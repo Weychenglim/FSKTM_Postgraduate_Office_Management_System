@@ -8,7 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Files } from 'lucide-react';
 import { DashboardTimeline } from './DashboardTimeline';
 import { MonitoringTasksCard } from './MonitoringTasksCard';
-import { PortalButton, PortalToast } from './PortalPrimitives';
+import { PortalButton } from './PortalPrimitives';
 import type { DashboardTask } from '../types';
 import { routeForStudentProgress, sidebarItemForPath } from '../constants/routes';
 import { resolveDashboardTaskRoute } from '../utils/workflowAgeing';
@@ -41,7 +41,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onNavigateToTab,
   onNavigateToRoute,
 }) => {
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [project, setProject] = useState<StudentProject | null>(null);
   const [projectLoadFailed, setProjectLoadFailed] = useState(false);
   const [projectAttempt, setProjectAttempt] = useState(0);
@@ -68,11 +67,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const stageAsking = question ? stageCard(question).asking : false;
   const stageCardNode = <ProjectStageQuestion question={question} onUpdate={setProject} />;
 
-  const triggerToast = (message: string) => {
-    setToastMessage(message);
-    window.setTimeout(() => setToastMessage(null), 3500);
-  };
-
   const navigateToAction = (task: DashboardTask) => {
     const route = resolveDashboardTaskRoute(task);
     if (onNavigateToRoute) {
@@ -84,7 +78,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   return (
     <div id="student-dashboard-container" className="space-y-8 animate-fade-in text-left font-sans text-xs pb-16">
-      <PortalToast message={toastMessage} />
 
       <DashboardHeader context={
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -130,7 +123,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
       <DashboardTimeline
         showManageTimeline={false}
-        onTimelineUpdate={triggerToast}
         visibleRoles={['STUDENT']}
         studentProject={projectStatus}
       />

@@ -8,7 +8,7 @@ import { resolveDashboardTaskRoute } from '../utils/workflowAgeing';
 import { DashboardTimeline } from './DashboardTimeline';
 import { MonitoringTasksCard } from './MonitoringTasksCard';
 import { ErrorState, LoadingState } from './StateViews';
-import { PortalButton, PortalToast, StatusBadge } from './PortalPrimitives';
+import { PortalButton, StatusBadge } from './PortalPrimitives';
 import { ActiveSemesterContext } from './ActiveSemesterContext';
 import { CoordinatorDelegations } from './CoordinatorDelegations';
 import { coordinatorProgrammeNames } from '../utils/coordinatorDelegations';
@@ -85,7 +85,6 @@ export const CoordinatorDashboard: React.FC<CoordinatorDashboardProps> = ({
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const loadWorkspace = useCallback(() => {
     setLoading(true);
@@ -103,11 +102,6 @@ export const CoordinatorDashboard: React.FC<CoordinatorDashboardProps> = ({
     loadWorkspace();
   }, [loadWorkspace]);
 
-  const triggerToast = (message: string) => {
-    setToastMessage(message);
-    window.setTimeout(() => setToastMessage(null), 3500);
-  };
-
   const programmes = coordinatorProgrammeNames(workspace);
   const programmeLabel = programmes.join(', ');
   const hasProgramme = programmes.length > 0;
@@ -122,7 +116,6 @@ export const CoordinatorDashboard: React.FC<CoordinatorDashboardProps> = ({
 
   return (
     <div id="coordinator-dashboard-container" className="space-y-8 animate-fade-in text-left font-sans text-xs pb-16">
-      <PortalToast message={toastMessage} />
       <DashboardHeader context={<ActiveSemesterContext />}
           actions={(
             <PortalButton
@@ -139,7 +132,6 @@ export const CoordinatorDashboard: React.FC<CoordinatorDashboardProps> = ({
 
       <DashboardTimeline
         showManageTimeline={false}
-        onTimelineUpdate={triggerToast}
         visibleRoles={['LECTURER']}
       />
 

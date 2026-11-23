@@ -24,14 +24,15 @@ import {
 import { ApiError, fieldErrors } from '../services/apiClient';
 import { CandidateCapacity } from './CandidateCapacity';
 import { appointmentDetailTypography as typography } from './AppointmentPrimitives';
-import { PortalButton, PortalToast, PortalConfirmModal, StatusBadge } from './PortalPrimitives';
+import { PortalButton, PortalConfirmModal, StatusBadge } from './PortalPrimitives';
 import { ErrorState, LoadingState } from './StateViews';
 import { OperationalIntakeFeedback, useOperationalIntake } from './OperationalIntakeFeedback';
 import { getSupervisorApplicationPrefill } from '../services/supervisorSectionAApi';
 import type { SupervisorApplicationPrefill, SupervisorCourseResult, SupervisorTitleOrigin } from '../types/supervisorSectionA';
 import { buildSupervisorSectionAInput, validateSupervisorSectionA } from '../utils/supervisorSectionA';
 import { SupervisorApplicationContactEditor } from './SupervisorApplicationContactEditor';
-import { useDecisionFeedback } from './DecisionFeedback';
+import { DecisionFeedbackProvider, useDecisionFeedback } from './DecisionFeedback';
+import { AlertMessage } from './AlertMessage';
 import { serializeProjectCourseCodes, validateProjectCourseCodes } from '../utils/projectCourseCodes';
 import { ApplicationRequiredMark, ApplicationFieldError, CoursesTakenSection, ProjectCourseCodeEntries, ResearchTitleOriginFields, SupervisorApplicationReviewSection, SupervisorStudentParticulars } from './SupervisorSectionAFormSections';
 import type { SupervisorApplicationDraftInput, SupervisorApplicationDraftResponse, SupervisorApplicationStep } from '../types/supervisorResearchIntent';
@@ -88,7 +89,7 @@ interface SupervisorAppointmentApplicationPageProps {
   onSuccess: (newApplication: StudentSupervisorApplication) => void;
 }
 
-export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmentApplicationPageProps> = ({
+const SupervisorAppointmentApplicationContent: React.FC<SupervisorAppointmentApplicationPageProps> = ({
   onBack,
   onSuccess,
 }) => {
@@ -111,7 +112,7 @@ export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmen
   const [draftInitialized, setDraftInitialized] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [draftBusy, setDraftBusy] = useState(false);
-  const [draftMessage, setDraftMessage] = useState<{ text: string; inDetails?: boolean } | null>(null);
+  const [draftMessage, setDraftMessage] = useState<{ text: string; kind: 'restore' | 'error' } | null>(null);
   const [confirmDraftAction, setConfirmDraftAction] = useState<'resume' | 'discard' | null>(null);
   const [courseResetKey, setCourseResetKey] = useState(0);
   const [savedFingerprint, setSavedFingerprint] = useState<string | null>(null);
@@ -148,18 +149,7 @@ export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmen
   const prefillRequest = useRef(0);
   const [requirementsLoading, setRequirementsLoading] = useState(true);
   const [requirementsError, setRequirementsError] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [toastTone, setToastTone] = useState<'info' | 'success' | 'warning' | 'danger'>('danger');
-  const publishFeedback = useDecisionFeedback();
-  const [toastEvent, setToastEvent] = useState(0);
-  const clearToast = () => setToastMessage(null);
-
-  const showToast = (message: string, tone: 'info' | 'success' | 'warning' | 'danger' = 'danger') => {
-    if (publishFeedback) { publishFeedback(message, tone); return; }
-    setToastMessage(message);
-    setToastTone(tone);
-    setToastEvent(value => value + 1);
-  };
+  const publishFeedback = useDecisionFeedback()!;
 
   const [supervisors, setSupervisors] = useState<SupervisorCandidate[]>([]);
   const [loadingSupervisors, setLoadingSupervisors] = useState(true);
@@ -201,9 +191,9 @@ export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmen
     try {
       const response = await saveSupervisorApplicationDraft(snapshot);
       setSavedDraft(response); setSavedFingerprint(snapshotFingerprint);
-      showToast('Draft saved.', 'success');
+      publishFeedback('Draft saved.', 'success');
     } catch (reason) {
-      setDraftMessage({ text: reason instanceof Error ? `Draft save could not be confirmed: ${reason.message}` : 'Draft save could not be confirmed. Your writing is still here; try again.' });
+      setDraftMessage({ kind: 'error', text: reason instanceof Error ? `Draft save could not be confirmed: ${reason.message}` : 'Draft save could not be confirmed. Your writing is still here. Try again.' });
     } finally { draftInFlight.current = false; setDraftBusy(false); }
   };
 
@@ -283,7 +273,7 @@ export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmen
       ?? (Math.min(draft.step, 3) as SupervisorApplicationStep);
     setCompletedSteps(([1, 2] as const).filter(previous => previous < resumeStep && validateStep(previous, draft, true)));
     setSavedFingerprint(draftFingerprint({ ...draft, projectCodeEntries: draft.projectCodeEntries.length ? draft.projectCodeEntries : [''] }));
-    setConfirmDraftAction(null); setDraftMessage({ text: `${automatic ? 'Draft restored.' : 'Draft resumed.'} Reselect any files and review your supervisor before submitting.`, inDetails: true });
+    setConfirmDraftAction(null); setDraftMessage({ kind: 'restore', text: `${automatic ? 'Draft restored.' : 'Draft resumed.'} Reselect any files and review your supervisor before submitting.` });
     if (automatic) {
       // Keep the page heading and progress visible on opening.
       setStep(resumeStep); setSubmissionError(null);
@@ -298,9 +288,10 @@ export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmen
     try {
       await deleteSupervisorApplicationDraft();
       setSavedDraft({ draft: null, updatedAt: null }); setSavedFingerprint(null);
-      setDraftMessage({ text: 'Saved draft discarded. Any writing on this page is still here.' }); setConfirmDraftAction(null);
+      publishFeedback('Saved draft discarded. Any writing on this page is still here.', 'success');
+      setConfirmDraftAction(null);
     } catch (reason) {
-      setDraftMessage({ text: reason instanceof Error ? `Saved draft could not be discarded: ${reason.message}` : 'Saved draft could not be discarded. Try again.' });
+      setDraftMessage({ kind: 'error', text: reason instanceof Error ? `Saved draft could not be discarded: ${reason.message}` : 'Saved draft could not be discarded. Try again.' });
       setConfirmDraftAction(null);
     } finally { draftInFlight.current = false; setDraftBusy(false); }
   };
@@ -444,7 +435,7 @@ export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmen
       // A late initial GET must not reintroduce the draft the server just deleted atomically.
       draftRequest.current += 1;
       setSavedDraft({ draft: null, updatedAt: null }); setDraftLoading(false);
-      showToast('Supervisor application submitted successfully!', 'success');
+      publishFeedback('Supervisor application submitted.', 'success');
       navigationComplete.current = true;
       onSuccess(toStudentSupervisorApplication(record));
     } catch (reason) {
@@ -474,8 +465,6 @@ export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmen
 
   return (
     <RecordPage navigationComplete={navigationComplete} title="Supervisor Appointment Application" subtitle="Complete your details, research intent and supervisor selection in four steps." backLabel="Back to Applications" onBack={onBack} dirty={dirty} busy={busy}><form id="submission-supervisor-form" noValidate onChangeCapture={clearChangedFieldError} onSubmit={handleSubmitRequest} className="supervisor-application-form space-y-6 text-left font-sans pb-6">
-      <PortalToast eventId={toastEvent} message={toastMessage} tone={toastTone} onClose={clearToast}
-        durationMs={toastTone === 'info' || toastTone === 'success' ? 4000 : undefined} />
       <PortalConfirmModal isOpen={confirmDraftAction !== null} title={confirmDraftAction === 'resume' ? 'Resume saved draft?' : 'Discard saved draft?'}
         message={confirmDraftAction === 'resume' ? 'This replaces your current writing with the saved text and choices. Any selected files will be cleared and must be reselected. The declaration must be confirmed again.' : 'This deletes the saved server draft. Any writing currently on this page will remain.'}
         confirmLabel={confirmDraftAction === 'resume' ? 'Resume saved draft' : 'Discard saved draft'} cancelLabel="Keep editing" isLoading={draftBusy}
@@ -528,7 +517,8 @@ export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmen
         {draftError ? <ErrorState message={draftError} onRetry={loadDraft} className="py-2" /> : null}
       </aside>
       </div>
-      {draftMessage ? <p role="status" className={draftMessage.inDetails ? 'sr-only' : 'text-xs leading-5 text-slate-600'}>{draftMessage.text}</p> : null}
+      {draftMessage?.kind === 'error' ? <AlertMessage type="error" message={draftMessage.text} /> : null}
+      {draftMessage?.kind === 'restore' ? <p role="status" className="sr-only">{draftMessage.text}</p> : null}
 
       <div data-application-step="1" hidden={step !== 1} inert={step !== 1 ? true : undefined} className="space-y-6">
       <section id="student-particulars" aria-labelledby="student-particulars-title" className="application-section scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 space-y-5">
@@ -758,3 +748,7 @@ export const SupervisorAppointmentApplicationPage: React.FC<SupervisorAppointmen
     </form></RecordPage>
   );
 };
+
+export function SupervisorAppointmentApplicationPage(props: React.ComponentProps<typeof SupervisorAppointmentApplicationContent>) {
+  return <DecisionFeedbackProvider scopeKey="supervisor-application"><SupervisorAppointmentApplicationContent {...props} /></DecisionFeedbackProvider>;
+}

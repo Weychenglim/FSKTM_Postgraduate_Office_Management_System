@@ -15,7 +15,7 @@ import {
   endSupervisorAppointment,
 } from '../services';
 import { type AppointmentEndOutcome, type SupervisorApplicationRecord } from '../types';
-import { PageHeader, PortalButton, PortalToast, StatusBadge } from './PortalPrimitives';
+import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
 import { ErrorState, LoadingState } from './StateViews';
 import { SupervisorRequestDetail, supervisorRequestMetadata, toSupervisorRequestPresentation } from './SupervisorRequestDetail';
 import { PrimaryRequestDecisionButtons, RequestMetadata, ViewStudentRecordAction, readableRecordStatus } from './RequestDetailPrimitives';
@@ -178,7 +178,6 @@ export const CoordinatorSupervisorApprovals: React.FC<CoordinatorSupervisorAppro
   const [sort] = useListState('coordinator-supervisor', 'sort', 'waiting');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const [rejectingRecordId, setRejectingRecordId] = useState<number | string | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [primaryDecision, setPrimaryDecision] = useState<{record: SupervisorApplicationRecord; action: 'approve' | 'reject'} | null>(null);
@@ -236,11 +235,6 @@ export const CoordinatorSupervisorApprovals: React.FC<CoordinatorSupervisorAppro
   const workspaceBusy = loading || busy || teamBusy || capacityBusy || !!rejectionReason.trim() || !!supportingReason.trim();
   useEffect(() => { onBusyChange?.(workspaceBusy); }, [onBusyChange, workspaceBusy]);
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
-
-  const notify = (message: string) => {
-    setToast(message);
-    window.setTimeout(() => setToast(null), 3000);
-  };
 
   const supporting = nominations.find(row => String(row.id) === supportingId);
   const decidePrimary = async () => {
@@ -327,25 +321,22 @@ export const CoordinatorSupervisorApprovals: React.FC<CoordinatorSupervisorAppro
     detail={!!localAppointmentId || !!routeTeamStudentId} onOpen={id => { if (onNavigateToApplication) onNavigateToApplication(String(id)); else setLocalAppointmentId(id); }} onNavigateToDossier={onNavigateToDossier}
     onEnd={endPrimaryAppointment} />;
   if (applicationId) return <>{decisionDialogs}<RecordPage pageKey={!initialApplicationId ? `coordinator-primary-${applicationId}` : undefined} title="Appointment request" metadata={!loading && !error && selected ? <RequestMetadata {...supervisorRequestMetadata(toSupervisorRequestPresentation(selected))} /> : undefined} actions={nextAction} backLabel={backLabel} onBack={closeRecord} dirty={!!rejectionReason.trim()} busy={busy}>
-    <PortalToast message={toast} />
     {!loading && !error && !selected ? <p className="card-description">This request is unavailable or outside your authorised scope.</p> : requestContent}
   </RecordPage></>;
   if (supportingId) return <>{decisionDialogs}<RecordPage pageKey={!initialSupportingId ? `coordinator-supporting-${supportingId}` : undefined} title="Supporting supervisor request" metadata={!loading && !error && supporting ? <RequestMetadata {...supportingRequestMetadata(supporting)} /> : undefined} actions={nextAction} backLabel={backLabel} onBack={closeRecord} dirty={!!supportingReason.trim()} busy={busy}>
-    <PortalToast message={toast} />
     {loading ? <LoadingState message="Loading supporting supervisor request…" /> : error ? <ErrorState message={error} onRetry={() => void loadRecords()} /> : supporting ? <>
       <CoSupervisorNominationCard detailView nomination={supporting} hideMetadata busy={busy} onAction={(_, action) => { setSupportingAction(action); setSupportingReason(''); }} summaryActions={<>
         <PortalButton variant="primary" icon={UserRound} size="sm" onClick={() => onNavigateToDossier?.(supporting.matricNo)}>View student record</PortalButton>
       </>} />
     </> : <p className="card-description">This request is unavailable or outside your authorised scope.</p>}
   </RecordPage></>;
-  if (localAppointmentId) return <RecordPage pageKey={`coordinator-appointment-${localAppointmentId}`} title="Supervisor appointment record" backLabel="Back to Supervisory teams" onBack={() => setLocalAppointmentId(undefined)}><PortalToast message={toast} />{lifecycleContent}</RecordPage>;
+  if (localAppointmentId) return <RecordPage pageKey={`coordinator-appointment-${localAppointmentId}`} title="Supervisor appointment record" backLabel="Back to Supervisory teams" onBack={() => setLocalAppointmentId(undefined)}>{lifecycleContent}</RecordPage>;
   const teamContent = <><SupervisoryTeamManagement role="Programme Coordinator" refreshVersion={refreshVersion + teamRefreshVersion}
     view={routeTeamStudentId ? 'detail' : 'roster'} routeStudentId={routeTeamStudentId} onNavigateToApplication={onNavigateToApplication} onNavigateToStudent={onNavigateToTeam}
     showResearchChanges={false} showRefresh={false} onNavigateToDossier={onNavigateToDossier} onNavigateToPanelRequest={onNavigateToPanelRequest} onBusyChange={setTeamBusy} onChanged={() => void loadRecords(false, true)} />{!routeTeamStudentId?lifecycleContent:null}
     {!routeTeamStudentId ? <CapacityReassessments role="Programme Coordinator" showRefresh={false} refreshVersion={refreshVersion + teamRefreshVersion} onBusyChange={setCapacityBusy} /> : null}</>;
-  if (routeTeamStudentId) return <RecordPage title="Supervision details" backLabel="Back to Supervisory teams" onBack={onNavigateToList} busy={busy}><PortalToast message={toast} />{teamContent}</RecordPage>;
+  if (routeTeamStudentId) return <RecordPage title="Supervision details" backLabel="Back to Supervisory teams" onBack={onNavigateToList} busy={busy}>{teamContent}</RecordPage>;
   return <div id="coordinator-supervisor-approvals" className="space-y-6 animate-fade-in text-left font-sans">
-    <PortalToast message={toast} />
     {showHeader ? <><PageHeader title="Supervisor Appointments" subtitle="Review appointment requests and manage supervision in your programmes."
        />
       <SupervisorWorkspaceNavigation role="Programme Coordinator" /></> : null}

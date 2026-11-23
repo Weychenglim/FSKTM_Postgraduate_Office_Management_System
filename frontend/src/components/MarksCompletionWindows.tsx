@@ -63,7 +63,7 @@ export function MarksCompletionWindows({ tasks, onChanged }: { tasks: Evaluation
       await grantCompletionWindows({taskIds:selected,deadline:due,reason:reason.trim()});
       committed.current=true;
       setSelected([]);setDeadline('');setReason('');
-    },refresh);setAwaitingLatest(!!outcome.refreshFailed);return outcome;}finally{setBusy(false);}
+    },refresh);setAwaitingLatest(!!outcome.refreshFailed);return {...outcome,refreshHandledInline:true};}finally{setBusy(false);}
   };
   const revokeWindow=async()=>{
     if(!revoke||!revokeReason.trim()||busy||awaitingLatest)return false;
@@ -71,7 +71,7 @@ export function MarksCompletionWindows({ tasks, onChanged }: { tasks: Evaluation
     try{const outcome=await completeDecision(async()=>{
       await revokeCompletionWindow(revoke.id,revokeReason.trim());committed.current=true;
       setRevoke(null);setRevokeReason('');
-    },refresh);setAwaitingLatest(!!outcome.refreshFailed);return outcome;}finally{setBusy(false);}
+    },refresh);setAwaitingLatest(!!outcome.refreshFailed);return {...outcome,refreshHandledInline:true};}finally{setBusy(false);}
   };
   return <section aria-label="Completion windows" className="marks-workspace space-y-4 rounded-xl border border-slate-200 bg-white p-5">
     <DraftNavigationGuard dirty={grantDirty||revokeDirty} busy={busy}/>

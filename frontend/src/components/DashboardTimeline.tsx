@@ -16,7 +16,6 @@ import { todayInMalaysia } from '../utils/dateFields';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 
 interface DashboardTimelineProps {
-  onTimelineUpdate?: (message: string) => void;
   onManageTimeline?: () => void;
   showManageTimeline?: boolean;
   visibleRoles?: TimelineRole[];

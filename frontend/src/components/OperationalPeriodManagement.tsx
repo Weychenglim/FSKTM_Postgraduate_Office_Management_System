@@ -16,9 +16,9 @@ import {getEvaluationPeriod,getEvaluationPeriods,getEvaluationPreviewTasks,getMa
 import {revokeCompletionWindow} from '../services/marksCompletionApi';
 import {formatMalaysiaDateTime,formatMalaysiaDateTimeCompact,formatMalaysiaDate,malaysiaDeadline,toMalaysiaDateTimeLocalValue} from '../utils/malaysiaDateTime';
 import {submitDeadlineExtension,type DeadlineExtensionTarget} from '../utils/operationalDeadlineExtension';
-import {completeDecision,createDecisionSubmission,decisionFailure} from '../utils/decisionSubmission';
+import {completeDecision,createDecisionSubmission,decisionFailure,savedDecisionFeedback} from '../utils/decisionSubmission';
 import {canEditTimelineSemester,canOfferMarksExtension,defaultMarksExtensionScope,getOperationalProgrammeOptions} from '../utils/operationalPeriodAccess';
-import {PortalButton,PortalCard,PortalToast,StatusBadge} from './PortalPrimitives';
+import {PortalButton,PortalCard,StatusBadge} from './PortalPrimitives';
 import {CoordinatorDataTable} from './CoordinatorBrowsePrimitives';
 import {PeriodActivityOverview} from './PeriodActivityOverview';
 import {PeriodCalendarConnection,type PeriodCalendarStatus} from './PeriodCalendarConnection';
@@ -151,10 +151,9 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   const [formNotice,setFormNotice]=useState('');
   const [formBlocked,setFormBlocked]=useState(false);
   const [creationLinkConflict,setCreationLinkConflict]=useState(false);
-  const [notice,setNotice]=useState<{message:string;tone:'success'|'warning'}|null>(null);
   const formSubmission=useRef(createDecisionSubmission());
   const initialForm=useRef('');
-  const feedback=useDecisionFeedback();
+  const feedback=useDecisionFeedback()!;
   const [editingPeriod,setEditingPeriod]=useState<OperationalPeriod|null>(null);
   const [editReason,setEditReason]=useState('');
   const [timelineEntryId,setTimelineEntryId]=useState('');
@@ -234,7 +233,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
         if(exists){focusedAnchor.current=hash;setHistory(null);setManaged({kind:anchor.kind,id:anchor.id});}
         else if (completionTaskId && anchor.kind==='marks') {
           focusedAnchor.current=hash;
-          setNotice({message:'The evaluation period is no longer available for this task. Return to the source record and review its current status.',tone:'warning'});
+          feedback('The evaluation period is no longer available for this task. Return to the source record and review its current status.','warning');
         }
         return;
       }
@@ -243,7 +242,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
     };
     followAnchor();window.addEventListener('hashchange',followAnchor);
     return()=>{window.removeEventListener('hashchange',followAnchor);};
-  },[loading,error,data,marks,activeTab,periodAnchor,manageLinkedWindow,completionTaskId]);
+  },[loading,error,data,marks,activeTab,periodAnchor,manageLinkedWindow,completionTaskId,feedback]);
 
   const refreshHistory=useCallback(async()=>{
     if(!history)return;
@@ -320,8 +319,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
     try {
       const result=await formSubmission.current.run(confirmCreate);
       if(!result.started)return;
-      const outcome={message:result.value.refreshFailed?'Submission window saved. The latest record could not be loaded. Reload before another action.':'Submission window saved.',tone:result.value.refreshFailed?'warning' as const:'success' as const};
-      if(feedback)feedback(outcome.message,outcome.tone);else setNotice(outcome);
+      const outcome=savedDecisionFeedback('Submission window saved.',result.value);
+      feedback(outcome.message,outcome.tone,undefined,outcome.retryRefresh);
       setCreateOpen(false);
     }catch(failure){const outcome=decisionFailure(failure);setFormError(outcome.message);setFormBlocked(outcome.blocked);setCreationLinkConflict(!editingPeriod&&!!timelineEntryId&&typeof failure==='object'&&failure!==null&&'status' in failure&&failure.status===409);}
   };
@@ -364,8 +363,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
     void openIndividualGrant(managedMarks,scopedGrantTask.taskId);
   },[recordReady,managedMarks,scopedGrantTask,openIndividualGrant]);
   useEffect(()=>{
-    if(managed&&data&&!loading&&!error&&!managedWindow){setManaged(null);setHistory(null);setNotice({message:'This window is no longer available. The overview has been refreshed.',tone:'warning'});}
-  },[managed,data,loading,error,managedWindow]);
+    if(managed&&data&&!loading&&!error&&!managedWindow){setManaged(null);setHistory(null);feedback('This window is no longer available. The overview has been refreshed.','warning');}
+  },[managed,data,loading,error,managedWindow,feedback]);
   const coverage=action?.kind==='enforcement'?programmeWindowCoverage(data?.periods.filter(period=>period.activity===action.activity)??[],programmes):[];
   const openManaged=(kind:'appointment'|'marks',id:number)=>{setHistory(null);setExtensionsOpen(false);setManaged({kind,id});};
   const selectActivity=(code:OperationalActivity|'MARKS')=>{setActiveTab(code);setHistory(null);requestAnimationFrame(()=>document.getElementById(`period-panel-${code}`)?.focus({preventScroll:true}));};
@@ -433,7 +432,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
     </DecisionDialog>
   </>;
 
-  return <><DraftNavigationGuard dirty={formDirty} busy={createOpen&&mutationBusy} onDiscard={()=>setCreateOpen(false)}/><PortalToast message={notice?.message??null} tone={notice?.tone} onClose={()=>setNotice(null)}/>
+  return <><DraftNavigationGuard dirty={formDirty} busy={createOpen&&mutationBusy} onDiscard={()=>setCreateOpen(false)}/>
    {loading?<PortalCard><p role="status" className="card-description">Loading submission windows…</p></PortalCard>:error?<AlertMessage type="error" title="Couldn’t load submission windows" message={error} actions={<PortalButton onClick={()=>void load().catch(()=>{})}>Retry periods</PortalButton>}/>:data?<>
     <PeriodActivityOverview data={data} marks={marks} selected={activeTab} busy={interacting} onSelect={selectActivity}/>
     <PortalCard id="operational-periods" className="period-workspace space-y-5">

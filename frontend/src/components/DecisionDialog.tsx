@@ -6,7 +6,7 @@ import {PortalButton, PortalToast, PortalConfirmModal} from './PortalPrimitives'
 import {useRecordDraft} from './RecordDraft';
 import {useDecisionFeedback} from './DecisionFeedback';
 import {AlertMessage} from './AlertMessage';
-import {createDecisionSubmission, decisionFailure, type DecisionOutcome} from '../utils/decisionSubmission';
+import {createDecisionSubmission, decisionFailure, savedDecisionFeedback, type DecisionOutcome} from '../utils/decisionSubmission';
 
 export interface DecisionDialogProps {
   isOpen: boolean;
@@ -48,7 +48,7 @@ export function DecisionDialog({isOpen, size='default', decisionKey, title, cont
   const [blocked, setBlocked] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [replace, setReplace] = useState(false);
-  const [notice, setNotice] = useState<{message: string; tone: 'success' | 'warning'} | null>(null);
+  const [notice, setNotice] = useState<ReturnType<typeof savedDecisionFeedback> | null>(null);
   const mounted = useRef(true);
   const lastIdentity = useRef(decisionKey ?? title);
   const identity = isOpen ? decisionKey ?? title : lastIdentity.current;
@@ -86,12 +86,12 @@ export function DecisionDialog({isOpen, size='default', decisionKey, title, cont
       const result = await submission.run(async () => onConfirm());
       if (!result.started || result.value === false) return;
       if (mounted.current && latestSession.current !== startedSession) return;
-      const refreshFailed = result.value && result.value.refreshFailed;
       const savedMessage = (result.value && result.value.successMessage) || successMessage;
-      const outcome = {tone: refreshFailed ? 'warning' as const : 'success' as const, message: refreshFailed
-        ? `${savedMessage} The latest record could not be loaded. Reload it before another action.` : savedMessage};
-      if (feedback) feedback(outcome.message, outcome.tone);
-      else if (mounted.current && latestScope.current === operationScope) setNotice(outcome);
+      const outcome = savedDecisionFeedback(savedMessage, result.value);
+      if (!(result.value && result.value.refreshFailed && result.value.refreshHandledInline)) {
+        if (feedback) feedback(outcome.message, outcome.tone, undefined, outcome.retryRefresh);
+        else if (mounted.current && latestScope.current === operationScope) setNotice(outcome);
+      }
       if (mounted.current && latestScope.current === operationScope) (onComplete ?? onClose)();
     } catch (failure) {
       const outcome = decisionFailure(failure);
@@ -114,7 +114,8 @@ export function DecisionDialog({isOpen, size='default', decisionKey, title, cont
 
   return <>
     {standaloneGuard && <DraftNavigationGuard dirty={isOpen && dirty} busy={isOpen && pending} onDiscard={onDiscard ?? onClose}/>}
-    <PortalToast message={notice?.message ?? null} tone={notice?.tone} onClose={() => setNotice(null)}/>
+    <PortalToast message={notice?.message ?? null} tone={notice?.tone} retryRefresh={notice?.retryRefresh}
+      durationMs={notice?.tone === 'success' ? 4000 : undefined} onClose={() => setNotice(null)}/>
     <PortalModal isOpen={isOpen} onClose={requestClose} busy={pending} labelledBy={titleId} describedBy={hasMessage?messageId:undefined} className={`${size==='extra-wide'?'max-w-4xl':size==='wide'?'max-w-3xl':'max-w-lg'} overscroll-contain p-6 md:p-8`}>
       <form onSubmit={event => {event.preventDefault(); void confirm();}} className={size==='extra-wide'?'space-y-8':'space-y-6'}>
         <div className="flex items-start justify-between gap-4">
@@ -130,7 +131,7 @@ export function DecisionDialog({isOpen, size='default', decisionKey, title, cont
         </div>
         {hasMessage ? <div id={messageId} className="text-xs font-normal leading-relaxed text-slate-700 [overflow-wrap:anywhere]">{message}</div> : null}
         {children ? <fieldset disabled={pending || blocked} className={`decision-dialog-fields min-w-0 ${size==='extra-wide'?'space-y-6':'space-y-4'}`}>{children}</fieldset> : null}
-        {error ? <AlertMessage type="error" title={blocked?'Record needs review':'Action wasn’t completed'} message={error}>
+        {error ? <AlertMessage type={blocked ? 'warning' : 'error'} title={blocked?'Record needs review':'Action wasn’t completed'} message={error}>
           {blocked ? <p>Review the latest record and your access before making another decision.</p> : null}
         </AlertMessage> : null}
         {replace ? <div role="alert" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4">

@@ -1,7 +1,7 @@
 import { PortalSelect } from './PortalSelect';
 import { DecisionDialog } from './DecisionDialog';
 import { useDecisionFeedback } from './DecisionFeedback';
-import { completeDecision } from '../utils/decisionSubmission';
+import { completeDecision, savedDecisionFeedback } from '../utils/decisionSubmission';
 import { useReturnToFocusReload } from '../utils/returnToFocus';
 import { CoordinatorFiltersBar, type CoordinatorFilterControls } from './CoordinatorBrowsePrimitives';
 import { useListState } from './ListState';
@@ -411,9 +411,9 @@ export function ResearchAmendments({ onChanged, onCreationSaved, role, refreshVe
       }
       const outcome = await completeDecision(async () => {}, () => load(true));
       if (!current()) return;
-      const message = outcome.refreshFailed ? 'Research change recorded. The latest record could not be loaded. Reload it before another action.' : 'Research change recorded.';
-      if (feedback) feedback(message, outcome.refreshFailed ? 'warning' : 'success');
-      else setNotice(message);
+      const notice = savedDecisionFeedback('Research change recorded.', outcome);
+      if (feedback) feedback(notice.message, notice.tone, undefined, notice.retryRefresh);
+      else setNotice(notice.message);
       onChanged?.();
     } catch (failure) {
       if (current()) {

@@ -69,6 +69,8 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
 }) => {
   const [data, setData] = useState<ReconciliationListResponse | null>(null);
   const [filters, setFilters] = useState<ReconciliationFilters>({ page: 1, pageSize: 10 });
+  const currentFilters = useRef(filters);
+  currentFilters.current = filters;
   const [preview, setPreview] = useState<ReconciliationPreview | null>(null);
   const [requestedIssue, setRequestedIssue] = useState<ReconciliationIssue | null>(null);
   const previewVersion = useRef(0);
@@ -93,7 +95,7 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
     setLoading(true);
     setError(null);
     try {
-      const issues = await getReconciliationIssues(filters);
+      const issues = await getReconciliationIssues(currentFilters.current);
       if (version !== listVersion.current) return;
       const lastPage = Math.max(1, Math.ceil(issues.count / issues.pageSize));
       if (issues.page > lastPage) {
@@ -108,12 +110,12 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
     } finally {
       if (version === listVersion.current && !correctingPage) setLoading(false);
     }
-  }, [filters]);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 180);
     return () => { window.clearTimeout(timer); listVersion.current += 1; };
-  }, [load]);
+  }, [filters, load]);
 
   useReturnToFocusReload(() => void load(), !loading && !saving && !previewing && !requestedIssue && !reason.trim());
   const openIssue = async (issue: ReconciliationIssue, propagateError = false) => {

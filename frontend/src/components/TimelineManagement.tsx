@@ -2,7 +2,7 @@ import {DecisionFeedbackProvider, useDecisionFeedback} from './DecisionFeedback'
 import { PortalSelect } from './PortalSelect';
 import { DecisionDialog } from './DecisionDialog';
 import { LinkedPeriodStatus } from './LinkedPeriodStatus';
-import { completeDecision } from '../utils/decisionSubmission';
+import { completeDecision, savedDecisionFeedback } from '../utils/decisionSubmission';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -112,7 +112,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const [view,setView] = useListState<'calendar'|'entries'|'history'>('OfficeCalendar','view','calendar');
   const feedback = useDecisionFeedback();
   const [savingEntry, setSavingEntry] = useState(false);
-  const [completion, setCompletion] = useState<{message: string; tone: 'success' | 'warning'} | null>(null);
+  const [completion, setCompletion] = useState<ReturnType<typeof savedDecisionFeedback> | null>(null);
   const savingEntryRef = useRef(false);
   const [publishReview, setPublishReview] = useState<{semesterId: number; token: string; count: number; publishedCount: number; label: string} | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -266,9 +266,21 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     setEditDrawerOpen(true);
   };
 
-  const refreshCommitted = async (message: string) => {
-    try {await loadEntries(true); feedback?.(message, 'success');}
-    catch {const warning = `${message} The latest calendar could not be loaded. Retry loading it before another action.`; setCompletion({message: warning, tone: 'warning'}); feedback?.(warning, 'warning');}
+  const addDialogOpen = useRef(false);
+  addDialogOpen.current = addDrawerOpen;
+  const closeAddDialog = () => {
+    addDialogOpen.current = false;
+    setAddDrawerOpen(false);
+    if (completion?.tone === 'warning') {
+      feedback?.(completion.message, completion.tone, undefined, completion.retryRefresh);
+    }
+    setCompletion(null);
+  };
+  const refreshCommitted = async (message: string, fromAddDialog = false) => {
+    const outcome = await completeDecision(async () => {}, () => loadEntries(true));
+    const notice = savedDecisionFeedback(message, outcome);
+    if (fromAddDialog && addDialogOpen.current) setCompletion(notice);
+    else feedback?.(notice.message, notice.tone, undefined, notice.retryRefresh);
   };
   const handleAddEntry = async (newEntryVal: Omit<TimelineEntry, 'id' | 'status'>) => {
     if (savingEntryRef.current) return false;
@@ -277,8 +289,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     try {
       const saved = await createTimelineEntry(newEntryVal, selectedSemesterId ?? undefined);
       const message = `Timeline entry created: "${timelineEntryToLegacy(saved).event}". Saved to draft; publish after review.`;
-      setCompletion({message, tone: 'success'});
-      void refreshCommitted(message);
+      void refreshCommitted(message, true);
       return true;
     } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to create timeline entry.'); return false;}
     finally {savingEntryRef.current = false; setSavingEntry(false);}
@@ -310,8 +321,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const handleImportSuccess = (importedEvents: TimelineEntry[], importedCount?: number) => {
     setEntries(importedEvents);
     const message = `Import completed! ${importedCount ?? importedEvents.length} entries saved to draft. Publish calendar after review.`;
-    setCompletion({message, tone: 'success'});
-    return refreshCommitted(message);
+    return refreshCommitted(message, true);
   };
 
   const getStatusTone = (status: TimelineEntry['status']) => {
@@ -395,8 +405,9 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
 
       {selectedSemester && <TimelineAddEventsModal isOpen={addDrawerOpen}
         completion={completion}
+        onCompletionRefreshed={() => setCompletion(savedDecisionFeedback('Latest calendar loaded.'))}
         error={entrySaveError} busy={savingEntry}
-        onClose={() => {setAddDrawerOpen(false); setCompletion(null);}} onSave={handleAddEntry}
+        onClose={closeAddDialog} onSave={handleAddEntry}
         onImportSuccess={handleImportSuccess}
         semesterId={selectedSemester.id} semesterLabel={selectedSemester.label}
       />}

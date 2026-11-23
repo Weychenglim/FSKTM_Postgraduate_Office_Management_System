@@ -2,6 +2,8 @@ import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {DecisionDialog, type DecisionDialogProps} from '../src/components/DecisionDialog';
+import {DecisionFeedbackProvider} from '../src/components/DecisionFeedback';
+import {completeDecision} from '../src/utils/decisionSubmission';
 
 const results: {name: string; error: string | null}[] = [];
 const check = (value: unknown, message: string) => { if (!value) throw new Error(message); };
@@ -40,9 +42,11 @@ const closeButton = () => {
   check(node, 'Missing accessible header X button'); return node!;
 };
 const reason = () => dialog().querySelector('textarea')!;
-async function mount(props: Partial<DecisionDialogProps> = {}) {
+async function mount(props: Partial<DecisionDialogProps> = {}, sharedFeedback = false) {
   root.unmount(); root = createRoot(document.getElementById('root')!); saves = 0;
-  flushSync(() => root.render(<Harness {...props}/>));
+  flushSync(() => root.render(sharedFeedback
+    ? <DecisionFeedbackProvider scopeKey="review"><Harness {...props}/></DecisionFeedbackProvider>
+    : <Harness {...props}/>));
   const opener = document.getElementById('open')!;
   opener.focus(); opener.click(); await until(() => dialog()?.open);
 }
@@ -98,6 +102,36 @@ await scenario('failed saves retain the reason and allow a deliberate retry', as
   await until(() => dialog().textContent?.includes('Service unavailable'));
   check(reason().value.includes('nominated expertise'), 'Failure cleared the reason');
   check(!button('Reject recommendation').disabled && saves === 1, 'Failure prevented retry');
+});
+await scenario('committed decision retries only the read in standalone and shared feedback', async () => {
+  for (const sharedFeedback of [false, true]) {
+    let reads = 0;
+    let finishRetry: (() => void) | undefined;
+    await mount({
+      onConfirm: () => completeDecision(
+        async () => { saves++; },
+        async () => {
+          reads++;
+          if (reads < 3) throw new Error('Records unavailable');
+          await new Promise<void>(resolve => { finishRetry = resolve; });
+        },
+      ),
+    }, sharedFeedback);
+    await typeReason(); button('Reject recommendation').click();
+    const retryButton = () => [...document.querySelectorAll('button')].find(node => node.textContent === 'Retry refresh');
+    await until(() => !dialog() && retryButton());
+    check(document.body.textContent?.includes('Panel recommendation rejected. The latest record could not be loaded.'), 'Saved outcome not visible');
+    retryButton()!.click();
+    await until(() => document.body.textContent?.includes('Records unavailable') && !retryButton()?.disabled);
+    check(saves === 1 && reads === 2, 'Failed retry repeated the write');
+    retryButton()!.click();
+    await until(() => !!finishRetry && retryButton()?.disabled);
+    retryButton()!.click();
+    check(reads === 3, 'Duplicate retry started another read');
+    finishRetry!();
+    await until(() => !retryButton());
+    check(saves === 1, 'Read recovery repeated the write');
+  }
 });
 await scenario('permission and conflict blocks survive closing and require a successful review reload', async () => {
   for (const status of [403, 409]) {

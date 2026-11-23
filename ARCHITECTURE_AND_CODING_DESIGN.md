@@ -2364,3 +2364,7 @@ The student profile uses the already-loaded amendment records to find the pendin
 The Office Research records header aligns its primary directory action with the page title using an optional RecordPage header class. The action uses the existing profile navigation callback and record busy guard.
 
 The shared appointment research summary uses a native disclosure for long abstracts. Staff summaries resolve the exact matric number through the research profile link endpoint, which returns only a student ID inside the existing current-profile scope. An unavailable link leaves the summary usable. The profile route enforces its existing access independently. Return navigation records the source path, query and history entry. Panel detail workspaces restore local request selection from the existing record history key and preserve the selected source request in the query when returning.
+
+## Read-only recovery after authenticated decisions
+
+`completeDecision` runs the write once and returns a retry of the follow-up read if that read fails. `DecisionDialog` and direct save handlers pass that retry through the session feedback queue. The retry checks that the original browser route is open, prevents overlapping reads and leaves the warning visible if the retry fails. Record views with their own persistent refresh controls handle the saved warning inline and suppress the duplicate toast. Workflow reconciliation reads the currently selected filters. Marks validation links errors to their score fields and uses the existing form focus helper.

@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PageHeader, PortalButton, PortalToast, StatusBadge } from './PortalPrimitives';
+import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
 import { EmptyState, LoadingState, ErrorState } from './StateViews';
 import { SupervisorRequestHistory } from './SupervisorRequestHistory';
 import { supervisorResearchPage } from '../utils/supervisorWorkspace';
@@ -538,7 +538,7 @@ export const LecturerSupervisorAppointments: React.FC<LecturerSupervisorAppointm
   const [researchRefresh, setResearchRefresh] = useState(0);
   const [teamRefresh, setTeamRefresh] = useState(0);
   const loadVersion = useRef(0);
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (propagateError = false) => {
     const version = ++loadVersion.current;
     setLoading(true); setError(null);
     try {
@@ -546,7 +546,13 @@ export const LecturerSupervisorAppointments: React.FC<LecturerSupervisorAppointm
       if (version === loadVersion.current) {
         setRequestsList(orderSupervisorQueueOldestFirst(requests)); setSupervisees(active); setCapacity(workload);
       }
-    } catch (failure) { if (version === loadVersion.current) { setError(failure instanceof Error ? failure.message : 'Supervisor appointments could not be loaded.'); setRequestsList([]); setSupervisees([]); setCapacity(null); } }
+    } catch (failure) {
+      if (version === loadVersion.current) {
+        setError(failure instanceof Error ? failure.message : 'Supervisor appointments could not be loaded.');
+        setRequestsList([]); setSupervisees([]); setCapacity(null);
+      }
+      if (propagateError) throw failure;
+    }
     finally { if (version === loadVersion.current) setLoading(false); }
   }, []);
   useEffect(() => { void loadData(); return () => { loadVersion.current += 1; }; }, [loadData]);
@@ -556,7 +562,7 @@ export const LecturerSupervisorAppointments: React.FC<LecturerSupervisorAppointm
   useReturnToFocusReload(() => void loadData(), !loading && !workspaceBusy && !initialApplicationId && !initialSupportingId && !isSupervisionDetail && routeView !== 'research');
   const refresh = () => { void loadData(); setResearchRefresh(value => value + 1); setTeamRefresh(value => value + 1); };
   if (initialApplicationId || initialSupportingId) return <LecturerAppointmentRequests primaryRequests={requestsList} primaryLoading={loading} primaryError={error} refreshVersion={teamRefresh}
-    onChanged={loadData} initialApplicationId={initialApplicationId} initialSupportingId={initialSupportingId} onCloseRoute={onNavigateToList} backLabel={requestBackLabel} onNavigateToDossier={onNavigateToDossier} />;
+    onChanged={() => loadData(true)} initialApplicationId={initialApplicationId} initialSupportingId={initialSupportingId} onCloseRoute={onNavigateToList} backLabel={requestBackLabel} onNavigateToDossier={onNavigateToDossier} />;
   if (researchPage) return <RecordPage metadata={researchMetadata} title={researchView === 'detail' ? researchDetailTitle ?? researchPage.title : researchPage.title} subtitle={researchPage.subtitle} backLabel={researchBackLabel ?? 'Back to research changes'} onBack={onNavigateToResearchList ?? (() => {})}>
     <LecturerResearchWorkspace onDetailMetadata={setResearchMetadata} onDetailTitle={setResearchDetailTitle} hideHeader showRefresh={false} onBusyChange={setWorkspaceBusy} routeView={researchView} routeRequestId={researchRequestId}
       onNavigateToRequest={onNavigateToResearchRequest} onNavigateToList={onNavigateToResearchList} onNavigateToProfile={onNavigateToResearchProfile}
@@ -572,7 +578,7 @@ export const LecturerSupervisorAppointments: React.FC<LecturerSupervisorAppointm
        />
     <SupervisorWorkspaceNavigation role="Lecturer" />
     {(routeView === 'list' || routeView === 'history') && <div className="space-y-5">
-      <LecturerAppointmentRequests primaryRequests={requestsList} primaryLoading={loading} primaryError={error} refreshVersion={teamRefresh} historyRoute={routeView === 'history'} onChanged={loadData} onNavigateToRequest={onNavigateToRequest} workload={capacity} onNavigateToDossier={onNavigateToDossier} onBusyChange={setWorkspaceBusy} />
+      <LecturerAppointmentRequests primaryRequests={requestsList} primaryLoading={loading} primaryError={error} refreshVersion={teamRefresh} historyRoute={routeView === 'history'} onChanged={() => loadData(true)} onNavigateToRequest={onNavigateToRequest} workload={capacity} onNavigateToDossier={onNavigateToDossier} onBusyChange={setWorkspaceBusy} />
       <LecturerAppointmentGuidance module="supervisor" section="requests" />
     </div>}
     {routeView === 'supervisees' && <LecturerSuperviseesWorkspace key="roster" role="Lecturer" lecturerId={lecturerId} view="roster" showResearchChanges={false} showRefresh={false} onBusyChange={setWorkspaceBusy} refreshVersion={teamRefresh} onNavigateToStudent={onNavigateToSupervisee} />}

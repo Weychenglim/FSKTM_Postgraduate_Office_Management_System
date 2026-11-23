@@ -12,12 +12,12 @@ import React, { useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Save } from 'lucide-react';
 
 import { RecordPage } from './RecordPage';
-import {readFormFeedback, type FormFeedbackState} from '../utils/formFeedback';
+import { AlertMessage } from './AlertMessage';
+import {focusFeedback, readFormFeedback, type FormFeedbackState} from '../utils/formFeedback';
 import type { EvaluationTask } from '../types';
 import { ApiError } from '../services/apiClient';
 import {
   PortalButton,
-  PortalToast,
   PortalCard,
   StatusBadge,
 } from './PortalPrimitives';
@@ -69,6 +69,8 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
   const submissionAttempt = useRef<{ snapshot: string; id: string } | null>(null);
   const savingRef = useRef(false);
   const initial = useRef(JSON.stringify({ values, comments }));
+  const saveFeedbackId = `mark-save-error-${task.id}`;
+  const markInputId = (componentId: string | number) => `mark-${task.id}-${componentId}`;
   const dirty = JSON.stringify({ values, comments }) !== initial.current;
   const reload = onReload ? async () => {
     const latest = await onReload();
@@ -106,11 +108,12 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
       return outcome;
     }
     catch (error) {
-      // Submission failures stay in the confirmation; draft failures use a dismissible toast.
+      // Keep the failure beside the draft or the confirmation that initiated it.
       if (submit) throw error;
       const feedback = readFormFeedback(error, error instanceof Error ? error.message : 'The mark draft could not be saved. Try again.');
       if (error instanceof ApiError && [403, 404, 409].includes(error.status ?? 0)) setDraftConflict(true);
       setSaveFeedback(feedback);
+      focusFeedback(feedback, {}, saveFeedbackId);
       return false;
     }
     finally { savingRef.current = false; setSaving(false); }
@@ -120,12 +123,12 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
   const errors = components.flatMap((component) => {
     const raw = values[component.id]?.mark;
     if (component.required && raw === '') {
-      return [`${component.name} is required.`];
+      return [{componentId: component.id, message: `${component.name} is required.`}];
     }
     if (raw === '') return [];
     const mark = Number(raw);
     if (!Number.isFinite(mark) || mark < 0 || mark > Number(component.maxMarks)) {
-      return [`${component.name} must be between 0 and ${component.maxMarks}.`];
+      return [{componentId: component.id, message: `${component.name} must be between 0 and ${component.maxMarks}.`}];
     }
     return [];
   });
@@ -154,7 +157,10 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
   const requestSubmission = () => {
     setSaveFeedback(null);
     setShowValidation(true);
-    if (!isReadOnly && !draftConflict && task.canSubmit === true && errors.length === 0) {
+    if (errors.length) {
+      const first = errors[0];
+      focusFeedback({message: first.message, fields: {mark: first.message}}, {mark: markInputId(first.componentId)}, saveFeedbackId);
+    } else if (!isReadOnly && !draftConflict && task.canSubmit === true) {
       setReviewedTask(buildTask('SUBMITTED'));
       setConfirmOpen(true);
     }
@@ -173,13 +179,6 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
           </StatusBadge>
         )}
       >
-
-
-    <PortalToast
-      message={showValidation && errors.length > 0 ? `Complete required marks: ${errors.join(' ')}` : saveFeedback?.message ?? null}
-      tone={showValidation && errors.length > 0 ? 'warning' : 'danger'}
-      onClose={() => {setShowValidation(false); setSaveFeedback(null);}}
-    />
     <fieldset id="mark-entry-detail-page" disabled={saving} className="marks-workspace space-y-6 text-left">
       <DecisionDialog isOpen={confirmOpen} decisionKey={task.id} kind="confirmation"
         title="Submit and lock marks?" context={<p>{task.studentName} · {task.studentId} · Task #{task.id} · {evaluatorRoleLabel(task)}</p>}
@@ -212,64 +211,74 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
         <div className="space-y-6">
           <PortalCard padding="none" className="overflow-hidden">
             <div className="divide-y divide-slate-100">
-              {components.map((component, index) => (
-                <div
-                  key={component.id}
-                  className="space-y-5 px-6 py-7 sm:px-8"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-5">
-                    <div className="flex min-w-0 basis-full items-start gap-3 sm:flex-1 sm:basis-0">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-navy text-xs font-black text-white">
-                        {index + 1}
-                      </span>
-                      <div>
-                        <h3 className="section-label">{component.name}</h3>
-                        {component.description ? <p className="card-description mt-1">{component.description}</p> : null}
+              {components.map((component, index) => {
+                const inputId = markInputId(component.id);
+                const message = showValidation ? errors.find(error => error.componentId === component.id)?.message : undefined;
+                return (
+                  <div
+                    key={component.id}
+                    className="space-y-5 px-6 py-7 sm:px-8"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-5">
+                      <div className="flex min-w-0 basis-full items-start gap-3 sm:flex-1 sm:basis-0">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-navy text-xs font-black text-white">
+                          {index + 1}
+                        </span>
+                        <div>
+                          <h3 className="section-label">{component.name}</h3>
+                          {component.description ? <p className="card-description mt-1">{component.description}</p> : null}
+                        </div>
+                      </div>
+                      <div className="w-36 shrink-0">
+                        <label className="block space-y-2">
+                          <span className="block text-sm font-semibold leading-5 text-slate-700">
+                            Marks / {component.maxMarks}
+                          </span>
+                          <input
+                            id={inputId}
+                            aria-label={`Marks / ${component.maxMarks} for ${component.name}`}
+                            aria-invalid={message ? true : undefined}
+                            aria-describedby={message ? `${inputId}-error` : undefined}
+                            disabled={isReadOnly}
+                            type="number"
+                            min="0"
+                            max={component.maxMarks}
+                            step="0.01"
+                            value={values[component.id]?.mark ?? ''}
+                            onChange={(event) => setValues((current) => ({
+                              ...current,
+                              [component.id]: {
+                                ...current[component.id],
+                                mark: event.target.value,
+                              },
+                            }))}
+                            className="form-control block text-right tabular-nums text-slate-900"
+                          />
+                        </label>
+                        {message ? <p id={`${inputId}-error`} className="mt-2 card-description text-rose-700">{message}</p> : null}
                       </div>
                     </div>
-                  <label className="block w-36 shrink-0 space-y-2">
-                    <span className="block text-sm font-semibold leading-5 text-slate-700">
-                      Marks / {component.maxMarks}
-                    </span>
-                    <input
-                      aria-label={`Marks / ${component.maxMarks} for ${component.name}`}
-                      disabled={isReadOnly}
-                      type="number"
-                      min="0"
-                      max={component.maxMarks}
-                      step="0.01"
-                      value={values[component.id]?.mark ?? ''}
-                      onChange={(event) => setValues((current) => ({
-                        ...current,
-                        [component.id]: {
-                          ...current[component.id],
-                          mark: event.target.value,
-                        },
-                      }))}
-                      className="form-control block text-right tabular-nums text-slate-900"
-                    />
-                  </label>
+                    <div>
+                      <label htmlFor={`marks-feedback-${task.id}-${component.id}`} className="form-label block">Component feedback</label>
+                      <textarea
+                        id={`marks-feedback-${task.id}-${component.id}`}
+                        aria-label={`Component feedback for ${component.name}`}
+                        rows={2}
+                        disabled={isReadOnly}
+                        value={values[component.id]?.feedback || ''}
+                        onChange={(event) => setValues((current) => ({
+                          ...current,
+                          [component.id]: {
+                            ...current[component.id],
+                            feedback: event.target.value,
+                          },
+                        }))}
+                        className="form-control mt-2 block min-h-[64px] w-full px-3 py-2"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label htmlFor={`marks-feedback-${task.id}-${component.id}`} className="form-label block">Component feedback</label>
-                    <textarea
-                      id={`marks-feedback-${task.id}-${component.id}`}
-                      aria-label={`Component feedback for ${component.name}`}
-                      rows={2}
-                      disabled={isReadOnly}
-                      value={values[component.id]?.feedback || ''}
-                      onChange={(event) => setValues((current) => ({
-                        ...current,
-                        [component.id]: {
-                          ...current[component.id],
-                          feedback: event.target.value,
-                        },
-                      }))}
-                      className="form-control mt-2 block min-h-[64px] w-full px-3 py-2"
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="border-t border-slate-200 px-6 py-7 sm:px-8">
@@ -295,6 +304,9 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
 
             {!isReadOnly ? (
               <div className="space-y-4">
+                {saveFeedback ? <div id={saveFeedbackId} tabIndex={-1}>
+                  <AlertMessage type={draftConflict ? 'warning' : 'error'} message={saveFeedback.message} />
+                </div> : null}
                 {draftConflict && reload ? <>
                   <p className="card-description">Your entries are still shown. Loading the latest record will replace them.</p>
                   <PortalButton fullWidth onClick={async () => {

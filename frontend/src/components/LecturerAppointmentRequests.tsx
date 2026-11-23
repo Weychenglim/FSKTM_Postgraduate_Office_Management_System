@@ -141,7 +141,7 @@ export function LecturerAppointmentRequests({ primaryRequests, primaryLoading, p
     if (!selected || !action || mutation.current || (!['accept', 'approve'].includes(action) && !reason.trim())) return false;
     mutation.current = true; setBusy(true);
     const operationScope = scopeRef.current;
-    const operationToken = detailVersion.current;
+    let operationToken = detailVersion.current;
     try {
       return await completeDecision(async () => {
         if (selected.kind === 'primary') { if (action === 'accept') await acceptSupervisorApplication(selected.id); else await rejectSupervisorApplication(selected.id, reason.trim()); }
@@ -149,7 +149,11 @@ export function LecturerAppointmentRequests({ primaryRequests, primaryLoading, p
         decisionSaved.current = true;
       }, async () => {
         await Promise.all([load(true), onChanged()]);
-        if (mounted.current && scopeRef.current === operationScope && detailVersion.current === operationToken) await open(selected, true, true);
+        if (mounted.current && scopeRef.current === operationScope && detailVersion.current === operationToken) {
+          const refreshDetail = open(selected, true, true);
+          operationToken = detailVersion.current;
+          await refreshDetail;
+        }
       });
     } finally { mutation.current = false; if (mounted.current) setBusy(false); }
   };

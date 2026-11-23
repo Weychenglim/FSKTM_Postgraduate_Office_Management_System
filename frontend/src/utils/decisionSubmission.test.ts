@@ -7,7 +7,17 @@ assert.equal(saved,1); assert.equal(refreshed,1);
 const failure = new Error('Save unavailable');
 await assert.rejects(completeDecision(async()=>{throw failure;},async()=>{refreshed++;}),error=>error===failure);
 assert.equal(refreshed,1,'Never refresh or report success after a failed save');
-assert.deepEqual(await completeDecision(async()=>{saved++;},async()=>{throw new Error('Reload unavailable');}),{refreshFailed:true});
+let failRefresh = true;
+const outcome = await completeDecision(async()=>{saved++;},async()=>{
+  refreshed++;
+  if (failRefresh) throw new Error('Reload unavailable');
+});
+assert.equal(outcome.refreshFailed,true);
+assert.equal(typeof outcome.retryRefresh,'function','A committed action must expose a read-only retry');
+await assert.rejects(outcome.retryRefresh!(), /Reload unavailable/);
+failRefresh = false;
+await outcome.retryRefresh!();
+assert.equal(refreshed,4,'The retry runs only the original read');
 assert.equal(saved,2,'Reload failure is a committed decision, not a reason to retry the save');
 let release!:()=>void;
 let operations=0;

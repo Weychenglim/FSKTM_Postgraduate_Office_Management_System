@@ -5272,3 +5272,11 @@ Added a responsive pending-review notice to the student research profile. It exp
 Promoted the Office Research profiles button to a navy header action with a book icon and a larger target. The production build and staff navigation checks passed. All eight directory browser scenarios passed at 1280 and 390 px, including header alignment and opening the directory from Research records history.
 
 Grouped marking and approved application actions in the same Supervisor and Panel appointment record footer. Browser verification passed for 14 supervision and 16 Panel scenarios at 1440, 1024 and 390 px, including exact submitted marks navigation for both evaluator roles.
+
+## Feedback recovery across the five owned modules (23 November 2026)
+
+Removed unused dashboard and Coordinator Supervisor approval timers. Supervisor application outcomes use the authenticated queue. Marks validation now shows the error under the score and focuses the first invalid field. Failed saves retain the draft or confirmation. Shared decisions, calendar saves, submission windows and research changes distinguish a committed write from a failed read and expose a read-only retry. The Add events dialog keeps recovery usable while an unsaved sibling draft is open. Marks editors with retained recovery keep a single inline warning and reload action. Workflow reconciliation retries with the current filters.
+
+Baseline comparison at `a07b6399` reproduces the Phase Six notification-read toast assertion and the three Periods workspace navigation/scoping failures. Both suites were also run against the feedback changes.
+
+Verification passed for TypeScript, the production build, 12 focused checks, and 13 mounted browser suites. The calendar fixture passed all 33 scenarios at 1440, 390 and 320 pixels through the local Chrome DevTools connection after the standard headless runner timed out. Regression cases cover read-only retry after a committed decision, calendar draft retention, marks field focus, and workflow repair recovery.

@@ -249,8 +249,12 @@ await run('Committed repair remains saved when its list refresh fails', async ()
   listFailure = true; await click('Apply audited repair');
   await until(() => text().includes('Repair completed') && text().includes('could not be loaded'));
   check(payloads.length === 1 && !button('Review and confirm repair'), 'Refresh failure permits duplicate repair');
+  await click('Retry refresh');
+  await until(() => active('[role="alert"]').some(node => node.textContent?.includes('Checks unavailable.')));
+  check(payloads.length === 1 && button('Retry refresh'), 'Failed read retry lost recovery or repeated repair');
   await click('Return to issues'); await until(() => text().includes('Checks unavailable.'));
-  listFailure = false; await click('Retry'); await until(() => text().includes('No matching issues'));
+  listFailure = false; await click('Retry refresh'); await until(() => text().includes('No matching issues') && !button('Retry refresh'));
+  check(payloads.length === 1 && requests.at(-1)?.searchParams.get('search') === 'MISSING.13', 'Retry repeated the repair or lost the active search');
 });
 await run('Repair previews and confirmation identify the exact semester and copy source', async () => {
   await mount(); await review('MISSING.13');

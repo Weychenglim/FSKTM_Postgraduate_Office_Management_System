@@ -424,7 +424,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
       notify(selected ? 'Period changes saved.' : 'Draft period created.','success');
     } catch (saveError) {
       if(requestedScope===contextScope.current){
-        if(committed){setSavedReadBlocked(true);notify('Period saved. The latest record could not be loaded. Reload it before another action.','warning');}
+        if(committed)setSavedReadBlocked(true);
         else {if(saveError instanceof ApiError&&(saveError.status===403||saveError.status===409))setConflictBlocked(true);report(readFormFeedback(saveError,marksMutationErrorMessage(saveError),PERIOD_FIELD_MAP));}
       }
     } finally {
@@ -482,7 +482,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
       }
     } catch (transitionError) {
       if(requestedScope===contextScope.current){
-        if(committed){setSavedReadBlocked(true);notify('Period changed. The latest record could not be loaded. Reload it before another action.','warning');}
+        if(committed)setSavedReadBlocked(true);
         else {if(transitionError instanceof ApiError&&(transitionError.status===403||transitionError.status===409))setConflictBlocked(true);if(!approval)setActionError(marksMutationErrorMessage(transitionError));}
       }
       if (approval&&!committed) throw transitionError;
@@ -716,7 +716,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
               </div>
             </div>
 
-            {savedReadBlocked?<AlertMessage type="warning" title="Changes saved; refresh required" message="The saved period could not be refreshed. Reload its current configuration before another change." actions={selected?<PortalButton disabled={selecting} onClick={()=>void recoverLatest()}>Reload saved period</PortalButton>:undefined}/>:null}
+            {savedReadBlocked?<AlertMessage type="warning" title="Changes saved; refresh required" message="The latest period could not be loaded. Reload its current configuration before another change." actions={selected?<PortalButton disabled={selecting} onClick={()=>void recoverLatest()}>Reload saved period</PortalButton>:undefined}/>:null}
             {conflictBlocked?<AlertMessage type="warning" title="Review latest period" message="The saved period changed or access was denied. Review its latest record before trying another write." actions={selected?<PortalButton disabled={selecting} onClick={()=>void recoverLatest()}>Review latest period</PortalButton>:undefined}/>:null}
             {selectionError?<AlertMessage type="error" title="Couldn’t reload period" message={selectionError}/>:null}
             <form onSubmit={savePeriod} className="feedback-fields space-y-4">
