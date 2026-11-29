@@ -1,3 +1,157 @@
+## UX cleanup readiness review (29 November 2026)
+
+Reviewed Dashboard and Timeline, Supervisor Appointments, Panel Appointments, and Workflow and Approval Tracking. TypeScript and the production build passed. All 16 targeted browser suites passed across 786 scenario executions. Office Dashboard, Appointment History, Research Intent Wizard and Periods passed on serial reruns after initial browser or suite timing failures. All 124 Periods interaction checks had already passed before its initial screenshot-stage timeout. The build retains the ExcelJS chunk-size warning.
+
+This review used browser fixtures and did not rerun the full live UAT walkthrough. Workflow Reports remains on hold, Marks served as a design reference, and My availability was left as requested. The research profile browser suite regenerated its existing screenshot evidence.
+
+## Research amendment return to Student Progress (29 November 2026)
+
+Opening an amendment from Student Progress now gives the detail page a Back action to the same dossier and tab. Existing research workspace entry points retain their own return destinations. Return-target checks, global record navigation checks and the four-width Office Dashboard fixture passed. The fixture verifies that all three staff roles restore the selected dossier tab and persist tab changes in the history entry.
+
+## Staff Student Progress history and amendment action (29 November 2026)
+
+The Research amendments card now uses a bordered Open amendment record button for each row. The button goes directly to that amendment and replaces the generic Supervisor Appointments shortcut.
+
+The staff Supervisor and Panel tabs put active appointments before pending requests. Earlier records sit inside one collapsed History section, newest lifecycle event first. The Office Dashboard fixture verified both tabs for Office Staff, Programme Coordinators and Lecturers at 1440, 1280, 390 and 320 pixels. It also verified the amendment button's styling and exact destination.
+
+## Student Progress research amendments (29 November 2026)
+
+The Supervisor tab now shows research amendments in a compact list with the changed fields, stage, update date and reason. An unchanged title appears once. Programme transfer rows are omitted, and a transfer-only response produces no card. Office Staff can still open each exact amendment record.
+
+The Office Dashboard browser suite passed at 1440, 1280, 390 and 320 pixels, including mixed and transfer-only dossier responses and the exact amendment destination. The Supervisor and Panel history layout is planned separately.
+
+## Calendar draft browser runner (28 November 2026)
+
+The standard runner now budgets 45 seconds for each of its three sequential browser runs and 15 seconds for setup and cleanup. The original 60-second suite timeout could expire before those runs finished. The original run passed during this check, and two consecutive runs after the change passed all 99 scenario executions at 1440, 390 and 320 pixels in about 18 and 19 seconds. The assertions and individual browser timeout stayed the same.
+
+## Calendar Entries schedule column (28 November 2026)
+
+Stacked the start and end dates in one Schedule column. Gave Category a wider gutter before Schedule and trimmed the Event column slightly. The Action heading and buttons share the same left alignment as the other columns. The Manage window link is available in the linked event editor.
+
+The Office Dashboard browser suite passed at 1440, 1280, 390 and 320 pixels. The desktop checks compare the heading and button edges directly.
+
+## Calendar Entries layout and linked window action (28 November 2026)
+
+Gave the Event column more space, kept dates on one line, and reserved room for the row actions. Linked Calendar entries now show Manage window under Edit event. The row and the editor open the same linked appointment or evaluation window.
+
+The Office Dashboard browser suite passed at 1440, 1280, 390 and 320 pixels, including exact window destinations and table containment. The Calendar editor suite passed its 99 scenario runs with a longer temporary runner timeout.
+
+## Reconciliation repair verification and Calendar event review (28 November 2026)
+
+Both real-HTTP browser journeys passed against disposable PostgreSQL at 1440 and 390 pixels, with 18 browser assertions per width. The fixture locates the exact legacy issue, verifies its audited repair, then confirms the server check timestamp advances and the issue disappears on return. Django destroyed the test database.
+
+Reviewed the Office Calendar event preview and editor. The preview shows dates, phase and responsible parties. Audience and date ownership are visible later in the Entries editor, where linked dates are read-only and Manage period opens the exact window. The preview suite passed at four widths. All 99 mounted Calendar editor cases passed in a temporary runner with a longer overall timeout after the default runner timed out.
+
+## Workflow Reconciliation summary (28 November 2026)
+
+Moved the check timestamp below Lecturer capacity and removed the manual Recheck records action. About these checks again uses labeled explanations for When, Meaning, Effects and Counts. TypeScript and the 20-scenario Reconciliation browser suite passed at all three widths. The separate reporting journey fixture was updated for the automatic refresh.
+
+The three summary cards share the stacked layout. Open issues shows a blocking badge when needed. Needs separate review uses the same wording in the card and filter. The scope note and read-only check guidance are in a collapsed disclosure below the cards, beside the check timestamp.
+
+The Reconciliation browser fixture passed all 20 scenarios at 1440, 390 and 320 pixels, including the two-blocker example and the unchanged summary totals after filtering. TypeScript and the production build passed.
+
+## Period details, Workflow Reconciliation and Student Progress UX (28 November 2026)
+
+Window details now identify the window type and semester and give opening and closing times a more compact layout. Published appointment windows still show the applicable date restriction. Timeline sync guidance appears with the linked event and relevant editing actions. Extension lists omit repeated introductions.
+
+Workflow Reconciliation now labels its totals across all modules and uses shorter check guidance. Staff Student Progress puts the enrolment audit behind a disclosure on the identity card. A missing timeline has one empty message, and the staff retrieval timestamp uses Malaysia time.
+
+The Periods, Office Dashboard and Workflow Reconciliation browser suites passed at desktop and mobile widths with fixture data. Three focused checks, TypeScript and the production build passed. The build retained the existing ExcelJS chunk-size warning.
+
+## Appointment cleanup readiness check (28 November 2026)
+
+The production frontend build, TypeScript check and 11 targeted browser suites passed on the current workspace. The combined pass covered Office Staff, Lecturer and Programme Coordinator appointment browsing, detail and return navigation, Lecturer Research profiles, both Student Supervisor submission confirmations, Office Supervisor replacement and Calendar deadline extension. All 12 authenticated appointment reads against the running local UAT service returned JSON and HTTP 200 across the three staff roles. Browser suites used fixture data. Live UAT verification covered authenticated reads. The build reported the existing ExcelJS chunk-size warning.
+
+## Panel appointment role consistency
+
+Matched the Lecturer Past Panel roster to Supervisor ending-date sorting and filtering. Nomination History uses submission chronology, and Office Staff and Coordinator request sorting follows the Supervisor date and waiting choices.
+
+Panel request details now return to their named source across Office Staff, Lecturer and Programme Coordinator. Requests and History preserve filters and pagination on return.
+
+Matched Office Staff, Lecturer and Programme Coordinator Panel request and history screens to the Supervisor grid and table. Lecturer workload and queue cards use the same text metrics as Supervisor. The existing review actions, Lecturer history membership and Panel assignment browsing remain available.
+
+Matched the Lecturer Panel request filter controls to Supervisor. Simplified the current My Panel students roster to student search and Project stage.
+
+## Lecturer and Coordinator Supervisor workspace cleanup
+
+Simplified Lecturer Research change Requests and History to one search field. The page header opens the paginated Research profiles directory, and the request card header holds the Requests and History switch.
+
+Removed the Lecturer Supervisor Requests and History guidance footer to match Panel. Moved replacement continuity into the Lecturer’s acceptance confirmation for the actual replacement request.
+
+Aligned the Supervisor Requests and History lists across Office Staff, Lecturer and Programme Coordinator. Lecturer requests now use the staff filter grid, and all three roles share the request table layout with their existing fields and actions.
+
+Gave the Lecturer and Student Supervisor submission date filter a dedicated row and a wider picker. The Office, Coordinator, Panel and staff research lists already wrap date filters within their grids.
+
+A single Appointment guidance item now spans the full width of its card.
+
+Matched the Lecturer Supervisor summary row to the Office icon, heading and metric order. All three cards now share the same metric unit typography, with singular and plural labels for queue counts.
+
+Simplified the Lecturer Supervisory load card to a text metric, such as “3 of 5 places used”, with “2 active · 1 awaiting approval” directly below. Removed the capacity bar and shaded breakdown background from this card.
+
+Emphasized the active and awaiting-approval breakdown on the Lecturer workload card. Removed repeated copy from the Lecturer request summary, request header and supervisee tables. Shortened the replacement and research decision guidance. Aligned Lecturer research and Coordinator transfer list headings with the Office list style, and used specific empty messages for Coordinator requests and supervision. Request type, approval and handover details remain available.
+
+## Lecturer Panel request history
+
+Panel History now uses the Supervisor History table with Student, Request type, Submitted, Outcome and Action. The request detail keeps the Panel review events.
+
+## Student Panel appointment guidance
+
+Restored the Panel Appointment subtitle under the title and added a browser assertion for its placement. The sidebar removes the instruction that repeated the Supervisor Appointments link and avoids repeating the listed supervisor. The student processing state shows the public status and omits the day count. The page retains who submits nominations, when confirmed member details appear, replacement continuity and Appointment FAQ.
+
+## Supervisor and Calendar browser regressions
+
+Resolved the four failures noted in earlier UX checks. Both Student Supervisor submission fixtures now verify the current success notification after the editor closes and assert a single request. The Office replacement fixture selects from the visible menu, verifies one submission and a page-wide confirmation, and checks that the original request reloads with further replacements blocked while review is pending. The Office Calendar fixture opens the current event editor, chooses a later end date and checks that an extension reason is required. The Calendar draft suite also verifies saving the date and reason together. All four browser suites passed, covering 320 scenario runs across desktop and mobile widths. TypeScript passed. The changes were limited to browser fixtures and this status entry.
+
+## Student Supervisor application progress
+
+Desktop progress buttons now have a pointer and underline on hover. Students can revisit steps in either direction after reaching them, including Review and submit. Forward jumps validate the intervening steps. The regression reproduced the reported Step 2 to Step 3 failure before the fix and passed afterward. TypeScript passed, and 32 of 34 browser scenarios passed at each tested width (1440, 390 and 320 pixels). The two previously recorded submission-confirmation failures still reproduce.
+
+## Student Supervisor final review layout
+
+Centered the declaration checkbox on the first line of the label, including when the declaration wraps.
+
+Increased the Step 4 type scale. Field labels use 14px semibold text and answers use 15px text across student details, courses, research, and supervisor and documents. Section headings use 18px semibold text.
+
+Increased vertical padding and gaps slightly within the Step 4 review card, including the Research Intent panel stack.
+
+Reordered Review and submit to match the wizard. One card groups student details and courses, research, then supervisor and documents. Full particulars, course results and the abstract appear inline. Research Intent uses the profile’s three compact panels, closed on entry. The declaration sits above the existing Back and Submit application controls. All 17 focused checks passed. Browser checks passed for form order, inline fields, independent intent panels, edit and Back navigation, declaration and submission payload at 1440, 390 and 320 pixels. The two previously recorded submission-confirmation failures still reproduce.
+
+## Student appointment FAQ
+
+Moved the standalone Supervisor FAQ button into the same sidebar card used by Student Panel. The heading is Appointment help when the FAQ is the card’s only action. Verified the pending-request layout and FAQ action at 1440, 1024 and 390 pixels.
+
+## Lecturer Panel and Coordinator appointment cleanup (27 November 2026)
+
+Removed the filter-count note under the Coordinator’s Panel assignments list heading.
+
+Aligned the Coordinator’s Panel Appointments subtitle with the Supervisor Appointments wording and retained the message for accounts without a managed programme.
+
+Restored the original Lecturer Panel History columns for the current stage, dated decision and waiting information. Restored the separate Panel nomination sidebar on the Lecturer supervisee detail, with the current member above the research details. The list guidance cleanup remains in place. Acceptance confirmations retain the approval and capacity guidance.
+
+## Student Supervisor application cleanup (27 November 2026)
+
+My supervisors opens pending requests through View application and omits the duplicate guidance card. The upload step keeps the file checklist, with missing setup and retry guidance available from the overview. Review and submit starts with the Research Intent preview collapsed and keeps Edit Research Intent beside it. The student overview browser suite and 17 focused checks passed. The wizard review and submission checks passed at 1440, 390 and 320 pixels. The two previously recorded browser failures involving the confirmation message after submission still reproduce.
+
+## Office appointment copy cleanup (27 November 2026)
+
+Matched the Office Supervisor and Panel Capacity concerns table headers and row layout with a shared table. Seeded four fictional students in the local UAT sandbox, each with an active Supervisor appointment under UAT Capacity (`UAT-CAPACITY`) and an active Panel assignment under UAT Panel New (`UAT-PANEL-NEW`). Both lecturers now appear near capacity at four active appointments, zero reserved places, and a limit of five. The persisted records were verified through both Office endpoints. TypeScript and all 13 focused frontend checks passed.
+
+Updated empty states in Office Supervisor and Panel Appointments for Needs attention, request history, supervisory teams and Panel assignments. Each state identifies the empty list or says that no records match the filters. Clear filters stays in the filter panel and preserves the selected category or view. TypeScript and the appointment history, Panel assignments and Office monitoring browser suites passed, with the new empty-state scenarios verified at 1440, 390 and 320 pixels.
+
+Clarified the Needs attention disclosure with examples of lecturer capacity issues and plain language for unsubmitted evaluations with extra time.
+
+Moved Dashboard Needs attention scope rules behind What appears here? and combined the waiting owner and duration. Removed procedural hints from Academic Semesters and the submission overview. Standardised Reserved places on both workload details and matched the Lecturer capacity roster to the shared table header. Removed redundant supervisee and Reconciliation copy, shortened the staff Student progress subtitle and kept ended Panel appointment facts in the summary without repeating them in the audit event. TypeScript and 21 focused checks passed. Browser checks passed for Needs attention at all four widths, as well as capacity, workload, Panel details, Reconciliation, Periods and Semester activation. The separate Calendar scenario still times out waiting for Extend the deadline.
+
+Updated the shared Supervisor request Research Intent card to use the research profile's bordered groups, with a tinted open header, compact field labels and answer dividers. Background and purpose still opens first and the full submitted text remains available. All 11 focused rendering checks and TypeScript passed. The browser check for the submitted detail passed at 1440, 390 and 320 pixels, and the research profile browser suite passed. The broader suites reported two Student submission-feedback failures and the existing Office replacement-flow timeout.
+
+Tightened the gap above the shared timestamp and status row from 24 to 8 pixels on appointment and research request detail pages. Browser geometry checks passed on Panel and Office research request details at 1440, 1024, and 390 pixels and on the routed Supervisor Coordinator detail at 1440 pixels. The broader Supervisor suite still stops at the existing Office replacement-flow timeout.
+
+The Office Supervisor and Panel module headings now use matching one-line subtitles, following the Marks overview. The Office appointment tables now omit the helper lines beneath their headings. Both attention pages use Capacity concerns for the same category. Table headings without helper text use a consistent title-to-filter gap whether or not the heading has a view switch. The Office Panel Requests page sets the spacing reference. Office Research records and the linked research profile directory use the same spacing. Both research lists now match the Current teams column-header background.
+
+Completed the first pass on Supervisor and Panel Appointments. Removed repeated page and card descriptions, kept eligibility and monitoring scope in the selected list, and shortened availability and replacement copy in the shared request details. Approvals, recorded outcomes, and confirmation controls retain their existing behavior.
+
+TypeScript, the production build, 18 focused checks, and the Office attention, Office monitoring and Panel request browser suites passed. Vite reported a large ExcelJS chunk. The Supervisor request browser suite timed out waiting for the Office approved replacement success message, including when rerun with the request detail source from HEAD.
+
 ## Form labels and the shared table style (26 November 2026)
 
 Wey Cheng and Xiang agreed one label style and one table style. This is Xiang's part: the labels, and the table style tried first on Registry. Wey Cheng moves Marks Records onto the table style next.
@@ -20,6 +174,34 @@ Wey Cheng and Xiang agreed one label style and one table style. This is Xiang's 
   - All 67 browser suites: 59 pass. The other 8 fail the same way on a clean `main`: calendarDrafts, officeDashboard, panelRequestDetail, periodsWorkspace, phaseSixFeedback, projectStages, supervisionDetail and marksVisualPolish (the same 49 checks).
   - The marksVisualPolish fixture now expects 14px filter labels on Marks Records and task assignment, the shared label size.
 
+## Marks Records mobile cards (26 November 2026)
+
+The Records view shows cards when the six-column table cannot fit. Each card shows the student, assessment, total mark and status, with View marks opening the full record. The 14-scenario browser fixture passed at 1440px, 390px and 320px. The desktop table uses Registry’s 12px headers and trials 12px row text, with 18px vertical cell padding and top alignment for multiline records. The Deadline column has extra room for overdue labels, and the Action column still fits View marks.
+
+## Known regression fixes (24 November 2026)
+
+Fixed the reminder fixture to create one editable timeline and one published snapshot. The RP2 handoff test now records a skipped Special Semester explicitly before activation, while the completion-tracking test verifies that eligible overdue work offers an audited Office retirement and remains active until a decision. A separate probe confirmed that a Not registered correction entered after rollover does not restore appointments already released at activation. The rollover behavior was outside the reported test corrections.
+
+Dashboard Action Centre covers the inline reconciliation callback. Periods browser cases exercise the current Back action, wait for guarded navigation and supply valid rubric evaluator roles. Marks browser cases use the current filters, dialogs, evaluator badge and calculated-total markup. Rubric family and version history tables have captions and column scopes. Version history and submitted assessment results have named, keyboard-focusable scroll regions. The Marks runner allows time for all 43 pages across three widths.
+
+Verification passed for 30 focused PostgreSQL tests, Dashboard Action Centre and project-stage checks, all 124 Periods executions, all 129 Marks visual executions, the additional rubric keyboard-focus assertions, TypeScript and the production build. The broader frontend run passed 436 of 440 tests, with four failures outside the triaged set in AppointmentRequestConsistency, SupervisionDetailLayout and WorkflowReportClarity.
+
+## Known regression triage (24 November 2026)
+
+Reproduced the same seven failures in 43 focused PostgreSQL tests on the working branch and 28 on clean main at `4017a140`. The five reminder cases fail in setup because their fixture publishes both the draft and its snapshot. An isolated probe using one draft and one published snapshot passed all five. The RP2 handoff fixture assumes activation leaves Special Semester unregistered when Registry now registers eligible students automatically. The test should explicitly record Not registered before checking skipped-semester behavior. Completion tracking still expects an eligible closed task to have no retirement action. The current requirement permits explicit, audited Office retirement. Keep the assertion that the task remains active before Office acts. The focused Registry opt-out and audited retirement tests both passed.
+
+DashboardActionCentre failed on both revisions because its callback count omitted the inline Workflow Reconciliation handler. A scratch assertion probe passed with the real callback included. Periods passed 28 of 31 desktop scenarios on both revisions. A scratch fixture update passed all 31 at 1440 px using the current Back label, waiting for the pending-detail navigation guard to release, and providing a rubric with valid evaluator roles. The original runners stop before the remaining widths.
+
+Marks visual reproduced the same 16 failing scenarios at 1440, 390 and 320 px, for 48 failing executions per revision. The full runner exceeded its four-minute limit on both revisions. Rerunning the tail separately confirmed the same failures and passing Office detail, overdue and completion scenarios. Many assertions expect old controls, labels or markup. The rubric-family table genuinely lacks a caption or accessible name. The submitted-marks table has valid row headers and the fixture incorrectly requires column scope on every header. The application and tracked tests were unchanged during triage.
+
+## Student dashboard project-stage test (24 November 2026)
+
+The confirmed RP Registration card assertion now checks the full dashboard condition, including the question guard, and still checks placement after the timeline. The focused project stage test passed before and after the assertion update. Requirements and architecture were reviewed because this change affects test coverage only.
+
+## Time wheel integration into the portal consistency branch (23 November 2026)
+
+Merged `origin/main` at `4017a140` into `codex/portal-consistency-and-toast` in `4826ddc7`. The restored local changes use the upstream time wheel and retain shared calendar controls for submission dates and date-only extensions. The pre-merge stash remains available.
+
 ## Time picker with wheels (23 November 2026)
 
 Wey Cheng found the 15-minute time list slow. The time picker now works like a phone clock in every module. Only the time picker changed.
@@ -35,6 +217,12 @@ Wey Cheng found the 15-minute time list slow. The time picker now works like a p
   - Real browser at 1280 and 390 px: 41 of 41 passed, covering typing, scrolling, clicking a number, arrow keys, the quick times, closing, and the panel fitting the screen.
   - Wey Cheng's browser suites: marksFeedback, marksPeriodDrafts, marksSafeguards, moduleFeedback, periodHistory and phaseOneDrafts pass. periodsWorkspace keeps the same 3 failures as `main` (Marks semester context), and marksVisualPolish fails the same checks as on `main`.
   - marksVisualPolish saves its screenshots over the tracked files in `output/`. Restore them with `git checkout -- output/` after running it.
+
+## Coordinator handoff integration (23 November 2026)
+
+Fast-forwarded `codex/portal-consistency-and-toast` to `ee9121f9` and restored the in-progress appointment and research work. The recovery stash retains the pre-integration snapshot. The status merge retains both sets of project notes.
+
+Migration `accounts.0026` applied on isolated PostgreSQL test databases. All 122 focused Django tests and one cross-module API check passed. The integration check covered separate email sign-ins, coordinator programme scope, lecturer report counts, capacity and appointment candidate lists, and retirement blocked by the linked programme and delegation. Frontend TypeScript passed. The development database was left untouched. Wey Cheng's UI consistency work is deferred.
 
 ## Coordinator accounts and portal consistency (22 November 2026)
 
@@ -66,6 +254,18 @@ Xiang asked for the Low issues from the 13 November QA run to be fixed before th
 - **Left open:** ISS-019's Acting coordinators wording and dates, in Wey Cheng's `CoordinatorDelegations.tsx`. The 7 Note items are decisions, not bugs.
 - **Shared files touched:** `TopHeader.tsx`, `App.tsx`, `apiClient.ts`.
 - **Committed** on branch `Xiang-qa-low`, then main (PR #34) merged in.
+
+## FYP risk based system test pack
+
+Prepared 37 case specifications for manual execution against the five owned FYP modules. The [test pack](outputs/fyp-testing-01a18227/FYP_Risk_Based_Test_Pack.docx) maps selected cases to the October catalogue and adds current-build checks for calendar publication, RP1/RP2 targeting, submitted feedback correction, overdue recovery and transfer initiation. It includes priority, fixtures, expected outcomes, decision and transition tables, and a blank stakeholder UAT questionnaire. Product requirements and architecture were reviewed. The pack records planned procedures and no new execution results.
+
+Section 7 now covers null input, conflicts, boundary values and equivalence partitions through six validation cases. Conflict validation uses the implemented overlap rules for submission windows and lecturer unavailability.
+
+Prepared the [Dashboard and Timeline unit test tables](outputs/fyp-testing-01a18227/Unit_Testing_01_Dashboard_and_Timeline.docx) for UT-01-001 through UT-01-012 in the supplied Word format. The Actual Result cells reflect the tester's report that the outcomes matched the Expected Result cells.
+
+Prepared the [Supervisor Appointments unit test tables](outputs/fyp-testing-01a18227/Unit_Testing_02_Supervisor_Appointments.docx) for UT-02-001 through UT-02-016 in the approved Word format and colours. The Actual Result cells reflect the tester's reported outcomes.
+
+Completed the remaining FYP unit test tables in the approved Word format: [Panel Appointments](outputs/fyp-testing-01a18227/Unit_Testing_03_Panel_Appointments.docx) (13), [Marks](outputs/fyp-testing-01a18227/Unit_Testing_04_Marks.docx) (19), and [Workflow and Approval Tracking](outputs/fyp-testing-01a18227/Unit_Testing_05_Workflow_and_Approval_Tracking.docx) (14). All 74 unit test case tables are now documented across the five modules. Actual Results reflect the tester's reported outcomes.
 
 ## Timeline import review screens
 
@@ -5318,3 +5518,45 @@ Removed unused dashboard and Coordinator Supervisor approval timers. Supervisor 
 Baseline comparison at `a07b6399` reproduces the Phase Six notification-read toast assertion and the three Periods workspace navigation/scoping failures. Both suites were also run against the feedback changes.
 
 Verification passed for TypeScript, the production build, 12 focused checks, and 13 mounted browser suites. The calendar fixture passed all 33 scenarios at 1440, 390 and 320 pixels through the local Chrome DevTools connection after the standard headless runner timed out. Regression cases cover read-only retry after a committed decision, calendar draft retention, marks field focus, and workflow repair recovery.
+
+## Visual consistency pass across the five owned modules (23 November 2026)
+
+Aligned action buttons, file icons, exports and status badges with the joint handoff. Moved the remaining native date and time controls in the five modules to the portal pickers, including the deadline control shared by submission and evaluation windows. Exact-minute selection preserves the existing Malaysia time payloads. The table layout and form-label casing decisions remain open.
+
+TypeScript, the production build and focused browser checks passed. Browser coverage included calendar and semester drafts, lecturer availability, Panel and Supervisor browsing, exports, Marks deadlines and history, and Workflow Reports at desktop and mobile widths. A completion-window test verifies that 12:07 Malaysia time is sent as 04:07 UTC. The three Periods workspace failures and the remaining Marks visual and Supervisor fixture failures reproduced on the branch before this pass.
+
+## Local UAT database migration (23 November 2026)
+
+Verified a private PostgreSQL backup, then applied all seven pending migrations to the isolated UAT database. The coordinator account link column is present and Django reports no pending migrations. An authenticated Office request to the running Needs attention endpoint changed from HTTP 500 to HTTP 200 and returned four summary categories.
+
+## Explicit edit mode for semester details (23 November 2026)
+
+Existing drafts open as a read-only summary with Edit details in the card header. Edit focuses the first field and shows Cancel and Save changes. Cancel confirms before discarding changes, and successful saves return to the summary. The existing validation, refresh recovery and activation safeguards still apply.
+
+Verified TypeScript, the production build and the semester draft, activation and contextual feedback browser suites. The edit and cancel flow passed at 1440, 390 and 320 pixels, including checks that the card does not overflow. The local UAT developer server serves the updated component.
+
+Aligned the Action heading and Open buttons to the left in the Academic Semesters list.
+
+Matched the Semester details summary labels and values to the edit form and increased the spacing between fields. Moved the readiness badge beside the Activation readiness heading and removed the repeated blocked-state instruction.
+
+## Excel exports and filter footers (23 November 2026)
+
+Aligned the remaining Supervisor record exports with the white outlined Excel controls. Restored the original outlined Clear filters button in the shared footer. Registry retains its primary Excel template download.
+
+TypeScript and the appointment structure regression passed. Desktop and mobile browser suites passed for Panel assignments, Marks exports and Office monitoring navigation.
+
+## Lecturer availability planning (23 November 2026)
+
+My availability defaults to the current semester and offers only the immediate upcoming draft when eligible. Archived and later semesters stay out of planning. The all-semester history retains each lecturer's own records and cancellation flow. Draft restrictions remain scheduled in Office capacity preparation and preserve configured limits. Draft date edits that would cut across an uncancelled restriction are rejected.
+
+234 backend tests passed across availability, capacity, activation, Supervisor and Panel workflows. TypeScript, production build and 20 mounted availability scenarios at 1440, 390 and 320 pixels passed. Restarted the local UAT backend and verified authenticated reads through the frontend proxy for semester planning and all-semester history. The planning endpoint returned Semester I 2026/2027 and its immediate draft successor.
+
+## Semester appointment expiry
+
+Added expiry to direct closure and semester activation, a closure preview of affected requests, in-app notices, and a data migration for pending requests linked to closed or archived semesters. Removed the Capacity Reassessment history screen, navigation buttons and Carryover actions from the UI. Students use the existing application form when intake opens again.
+
+Verified 71 focused PostgreSQL tests after the final review changes, all eight handover and reassessment browser journeys before the final backend review changes, the final mobile handover, the capacity workspace browser suite, and frontend type checks and build. The broader suite also reported existing failures in the unregistered Special Semester RP2 test and the draft lecturer availability summary test.
+
+Local UAT rollout completed on 24 November 2026. Verified the private PostgreSQL backup before applying appointments.0023, the sole pending migration on the running UAT database. No closed or archived semester had an eligible pending request. Appointment request statuses and timestamps and semester, approved appointment, workflow event and notification counts matched before and after. The restarted backend and frontend proxy passed health checks, and authenticated Office closure and handover previews returned the expiry list and signed preview token. A fresh connection reported no pending UAT migrations. The separate development and production environments were outside this rollout.
+
+On the final code, all 37 focused PostgreSQL tests passed, including all eight real HTTP browser journeys (90 assertions) at 1440 and 390 px. TypeScript, production build, Django system check and migration drift checks passed. Requirements and architecture were reviewed for this operational rollout.

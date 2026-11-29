@@ -1,3 +1,65 @@
+## Period details and staff student progress
+
+Period details lead with opening and closing times, programme coverage and any restrictions that affect new submissions. Timeline sync guidance appears with linked events or in the relevant edit or confirmation. Staff Student Progress keeps enrolment history available on demand and shows the record retrieval time in Malaysia time.
+
+Workflow Reconciliation shows open issues, issues with a repair available, and issues that need separate review. The open issue card highlights blocking issues when present. About these checks explains when checks run, what findings mean, what actions change, and how the counts are scoped. The issue review shows the evidence, specific next step and consequences of a repair.
+
+## Office appointment attention and request copy
+
+Dashboard Needs attention keeps its scope rules in a collapsed disclosure. Waiting records show the responsible reviewer and the recorded wait together. Supervisor and Panel workload details use Reserved places and explain how appointments and reservations count beside Capacity usage. Closed Panel appointments show the recorded outcome, reason and recorder in the appointment summary, with their lifecycle event still available in history.
+
+Office Supervisor and Panel Appointments each show a short purpose line beneath the page title in the same format as Marks. Attention cards show category, count and unit. The Office attention, request, team, assignment and research change tables omit descriptive hints beneath their headings. The shared research profile directory follows the same pattern. Both Office attention pages label the capacity category Capacity concerns. Appointment requests retain their approval history, review reasons, availability restrictions and the consequences of pending replacements.
+
+The read-only Research Intent card on Supervisor appointment requests uses three bordered groups, compact field labels and dividers between answers. Background and purpose opens by default. All roles retain the full submitted text and the ability to expand or collapse groups.
+
+Office Supervisor and Panel appointment lists describe an empty category or view in one line. When search or filters produce no results, the message identifies the affected records and the existing Clear filters action restores the selected list without changing its category or view.
+
+The Office Supervisor and Panel Capacity concerns tables use the same columns and row layout. Current load shows active appointments and reserved places on separate lines, with the capacity limit and reason in their own columns.
+
+## Lecturer and Coordinator Supervisor workspace
+
+Lecturer Research change Requests and History use one search field for student name, matric number or request. Research profiles sits in the page header and opens the paginated directory. Returning preserves the current request view and search.
+
+Lecturer Supervisor requests and Student Supervisor applications place the submission date filter on its own row in Requests and History.
+
+Office Staff, Lecturer and Programme Coordinator Supervisor request lists share the responsive filter grid, request table styling and Requests/History switch. Keep the existing filters and actions for each role. Office Staff and Programme Coordinator retain the proposed supervisor column and use the outcome date in History. Lecturer History uses the submitted date.
+
+Lecturer Supervisor summary cards follow the Office icon, heading and metric order. Workload and queue metrics use the same styling for their units.
+
+Lecturer Supervisor and Panel Requests and History omit general appointment guidance. Show continuity information in the primary Supervisor replacement acceptance dialog. Panel replacement and capacity guidance stays with the request and its decision.
+
+Lecturer Supervisor Appointment requests retain the module subtitle, request type, live waiting time and separate history outcomes. The Supervisory load card shows places used out of the configured limit as text, with the active and awaiting-approval breakdown directly below. Lecturer request, supervisee and research lists and Coordinator supervision and transfer lists use compact headings like the Office lists. Empty request and supervision lists distinguish unfiltered queues from searches with no results.
+
+## Student Supervisor application review
+
+Students can open the pending application directly from My supervisors. The upload step lists required and optional supporting documents. Missing configuration and setup errors remain visible before applying. Review and submit follows the form order of student details and courses, research, then supervisor and documents. Student particulars, course results and the full abstract appear inline. Research Intent uses three individually expandable groups. One edit link per section returns to its form step. The declaration sits above the existing Back and Submit application controls.
+
+The My supervisors overview places Appointment FAQ inside the student appointment guidance card. When the FAQ is the only action in that card, the heading is Appointment help.
+
+## Student Panel appointment guidance
+
+The Student Panel overview keeps a short hint directly under the page title, using the shared page heading style used by Marks Records. During faculty processing, the status reads “Panel appointment is being processed.” Processing duration is omitted from the student overview. The guidance gives students the relevant next step, including a link to Supervisor Appointments when they need to start or check an application. Students can see who submits a nomination, when Panel member details become available and what happens to a current assignment during replacement review.
+
+## Lecturer Panel review
+
+Office Staff, Lecturer and Programme Coordinator Panel Requests and History use the same responsive filter grid and row structure as Supervisor Appointments. Requests show the submission date and live stage wait. Office Staff and Programme Coordinator keep the Panel member column and filter History by the recorded outcome date. Lecturer History keeps the submission date and includes the lecturer’s reviewed requests that still await Coordinator approval. Request type distinguishes nominations from replacements using the recorded replaced appointment. View switches retain common search filters.
+
+Lecturer Panel workload and queue cards follow the Supervisor metric style. Workload shows places used and the active and awaiting-approval counts when capacity is available. Queue counts include the request unit.
+
+Lecturer Panel Requests and History offer request search, semester, request type, status and submission date, matching Lecturer Supervisor controls. Current My Panel students offers student search and Project stage. Past assignments retain their history filters.
+
+My Panel students Past matches Supervisor Past with Recently ended, Oldest endings first and an Ended on or after filter. Nomination records History sorts by submission date. Office Staff and Programme Coordinator Panel request History sorts by recorded outcome date and their open requests offer the same waiting and date choices as Supervisor.
+
+Panel request details opened by Office Staff, Lecturer or Programme Coordinator name their source in the Back action. Returning to Appointment requests or Request history restores the selected view, filters and page. A direct request link without a source returns to the appointment requests section.
+
+The Coordinator’s Supervisor Appointments and Panel Appointments pages use matching one-line hints beneath their titles. Each describes the actions available within the Coordinator’s programmes.
+
+Lecturer Panel request history matches Supervisor request history with Student, Request type, Submitted, Outcome and Action columns. Student Panel details for primary supervisors show the current Panel member above the research details. A separate Panel nomination card holds any proposed replacement and the available actions. It appears beside the main cards on desktop and before them on smaller screens. Approval consequences and last-place capacity warnings remain in the acceptance review.
+
+## Linked Programme Coordinator accounts
+
+Office staff can create a Programme Coordinator account from an existing lecturer and select the managed programme. The lecturer and coordinator sign in separately with their own passwords. The coordinator signs in with the `+coordinator` address and receives portal email at the lecturer's real inbox. Existing standalone coordinator accounts continue to work. The linked coordinator account does not count as an additional lecturer or appear in Supervisor and Panel candidate lists. An assigned programme or an active or upcoming delegation on the linked account must be cleared before the lecturer can retire or resign.
+
 ## Timeline import review screens
 
 Workbook selection, linked-event review and final import review occupy distinct screens in the same dialog. Review screens show a compact filename and import-action summary. Back preserves the workbook and linked-event decisions. Changing the file or import action invalidates the preview and confirmation. Final review retains applicable warnings and one confirmation.
@@ -380,7 +442,7 @@ Start Mark Entry Periods with a single period list and visible Draft, Published 
 
 ## Marks usability and necessary guidance (24 October 2026)
 
-Keep Marks guidance brief and relevant to the current state. Remove repeated setup instructions from empty summary cards and routine explanatory copy; retain period/monitoring scope, meaningful empty/error recovery, publish/lock consequences, backup exceptions and extra-time rules. Show a direct rubric setup link when no ready rubric is available and a local explanation when an editable task cannot be submitted. Lecturer tasks and submitted history reuse the portal filter panel with visible labels, immediate filtering and Clear filters, preserving remembered visible selections. Secondary monitoring follow-up/activity stays available in a collapsed disclosure. Show accurate result counts rather than inert pagination; only expose student navigation with a supplied destination. Rubric component and mark-feedback fields have persistent associated labels; wide tables remain readable and keyboard-scrollable. Preserve scoring, eligibility, role authority, audit and confirmation behaviour.
+Keep Marks guidance brief and relevant to the current state. Remove repeated setup instructions from empty summary cards and routine explanatory copy; retain period/monitoring scope, meaningful empty/error recovery, publish/lock consequences, backup exceptions and extra-time rules. Show a direct rubric setup link when no ready rubric is available and a local explanation when an editable task cannot be submitted. Lecturer tasks and submitted history reuse the portal filter panel with visible labels, immediate filtering and Clear filters, preserving remembered visible selections. Secondary monitoring follow-up/activity stays available in a collapsed disclosure. Show accurate result counts rather than inert pagination; only expose student navigation with a supplied destination. Rubric component and mark-feedback fields have persistent associated labels. Wide tables remain readable and keyboard-scrollable, including submitted assessment results. Preserve scoring, eligibility, role authority, audit and confirmation behaviour.
 
 ## Mark records workspace refinement (24 October 2026)
 
@@ -486,7 +548,7 @@ Before confirming a repair, Office sees the exact target semester, the source ca
 
 Reconciliation explains why saved records are flagged, the workflow impact and the available next step. Capacity issues identify the lecturer/staff number, academic semester and policy version. Published semester limits are authoritative; differences from older lecturer profile limits are valid policy variation and do not create reconciliation issues. Missing semester links show the recorded label/date signals and matching-semester count; a repair is offered only when the existing server checks verify it.
 
-The list uses shared summary cards, immediate filters, responsive tables and pagination. Summary totals cover all modules; filters narrow the list. Blocking issues take priority before pagination, followed by verified repairs. Recheck records explicitly reruns checks and displays a server check timestamp. Evidence is visible before secondary record references. Repair history is requested for the selected record on expansion. Existing Office-only access, reasons, confirmation, live validation, fingerprints and immutable audits remain mandatory. A committed repair cannot be repeated if subsequent refresh fails.
+The list uses shared summary cards, immediate filters, responsive tables and pagination. Summary totals cover all modules and filters narrow the list. Blocking issues take priority before pagination, followed by verified repairs. Checks run automatically and the server check timestamp appears below Lecturer capacity. Evidence is visible before secondary record references. Repair history is requested for the selected record on expansion. Existing Office-only access, reasons, confirmation, live validation, fingerprints and immutable audits remain mandatory. A committed repair cannot be repeated if subsequent refresh fails.
 
 ## Lecturer capacity navigation and policy summary (2026-10-23)
 
@@ -553,6 +615,8 @@ The Academic Semesters list shows Semester, Starts on, Ends on, Status and Actio
 Continue must only advance the wizard; entering Review must not validate its declaration or submit the application.
 
 Supervisor application step navigation must position the new step heading below the fixed header, including Continue from Supervisor and documents to Review and submit; keep keyboard focus on that heading.
+
+The desktop Supervisor application progress indicator must allow direct navigation between previously reached steps and make clickable steps identifiable on hover and keyboard focus. Forward jumps must validate the steps they leave or pass through. Students use Continue to unlock each step for the first time.
 
 ## Requirement button alignment (2026-10-22)
 
@@ -805,7 +869,7 @@ Keep title-source choice, conditional proposal/private-upload requirements, the 
 
 ## Appointment workspace correction (2026-10-18, implemented)
 
-Incoming lecturer Panel Requests use the authenticated selected-Panel queue; History uses the authenticated review-history membership, including accepted nominations still awaiting Coordinator approval. Show the recorded Panel decision/date separately from current workflow stage, with No decision recorded for cancellation before review. Outgoing submitted recommendations remain a visible section under My supervisees and retain their own ongoing/final workflow grouping. Confirmed appointment current/past views follow lifecycle status, with ending dates/outcomes for past appointments.
+Incoming lecturer Panel Requests use the authenticated selected-Panel queue. History uses the authenticated review-history membership, including accepted nominations still awaiting Coordinator approval. The History outcome reflects the recorded workflow status. Review events are available in the request detail. Outgoing submitted recommendations remain a visible section under My supervisees and retain their own ongoing/final workflow grouping. Confirmed appointment current/past views follow lifecycle status, with ending dates/outcomes for past appointments.
 
 All Panel list consumers use visible shared Requests/History or Current appointments/Past appointments controls and common filters. Lecturer Requests has three summary cards using authoritative active-plus-reserved workload and unfiltered incoming counts; loading/errors do not fabricate zeros. Preserve existing role-specific tab wording, roster/current member identities, pending nomination guards, Student privacy and existing Supervisor final-outcome grouping. Explicit incoming History routes override remembered view state. Supervisor view changes clear incompatible statuses; Student exact requests return to their actual overview or Applications source using validated navigation state.
 
@@ -1493,6 +1557,8 @@ The five owned completion modules are Dashboard/Timeline, Supervisor Appointment
 - Students may open only their own dossier. Unauthorized and nonexistent matric numbers must return the same `404` response so the endpoint does not disclose whether another student exists.
 - Student dossier payloads must exclude the entire Marks/evaluation section, including task periods, deadlines, status and completion metadata, as well as internal Panel stages, recommendation identifiers, pending selected-panel identity and staff audit actors. Pending Panel work is represented only as `FACULTY_PROCESSING`.
 - Dossiers must show current records before newest-first lifecycle history, reuse existing waiting/deadline derivations, and return null waiting metadata for terminal workflows.
+- The staff Supervisor and Panel tabs show active appointments first, then pending requests, and group earlier records in a collapsed History section. Each section uses the records authorized for the signed-in role.
+- The Supervisor tab's Research amendments card shows research changes only. It identifies the fields changed, the current stage and the date of the latest update. Programme transfer records are excluded from this card.
 - Dossier attention must order overdue authorized Marks tasks first, active workflow waits by longest age second, and active/upcoming Student Timeline milestones third.
 - Dossier navigation metadata must use existing module, record type, and record identifier fields. Approval, rejection, cancellation, submission, printing, and export remain in their owning modules.
 - Staff dossier routes use `/dashboard/progress/:studentId`; the Student self-view uses `/dashboard/progress`. The workspace remains outside the sidebar and is opened from existing workflow tables, report attention rows, and the Student Dashboard.
@@ -1624,6 +1690,7 @@ The five owned completion modules are Dashboard/Timeline, Supervisor Appointment
 - Dashboard/Timeline, Supervisor Appointments, Panel Appointments, Marks, and Workflow/Approval Tracking must share one faculty-wide academic-semester authority. At most one semester may have the persisted `ACTIVE` lifecycle at a time.
 - Academic sessions use consecutive-year values such as `2026/2027`; terms are limited to Semester I, Semester II, or Special Semester. Non-archived semester date ranges must not overlap.
 - Office Staff/Admin alone may create, edit, activate, extend, close, archive, or audit semesters. Every authenticated role may read the minimal active-semester context displayed on its dashboard.
+- An existing draft opens with a read-only Semester details summary. Office staff choose Edit details to change it. Cancel returns to the summary, with confirmation when there are unsaved edits. A successful save returns to the summary, and a failed save keeps the draft and its validation feedback visible.
 - Semester lifecycle transitions are one-way: Draft may become Active or Archived, Active may become Closed, and Closed may become Archived. Activation, handover, extension, closure, and archival require immutable audit records and mandatory operational reasons.
 - Activating a replacement semester must atomically close the previous active semester and its published Marks periods. An active semester past its end date is effectively expired and blocks new Supervisor, Panel, and Marks workflows until Office Staff closes or replaces it.
 - New Supervisor applications and Panel recommendations bind to the effective active semester on the server. Clients cannot select or override this relationship; unresolved prior-semester approvals and cancellations remain actionable and are labelled as carryover records.
@@ -1809,7 +1876,7 @@ Calendar, Lecturer capacity and Periods & deadlines must share the same working-
 
 ### Calendar event editing consistency — 31 October 2026
 
-Calendar event editing remains available after linking to a submission window. Linked dates are controlled by that window; unlinked end-date extensions require a reason through the normal event editor.
+Calendar Entries shows the start and end dates together in the Schedule column. Calendar event editing remains available after linking to a window. The linked event editor offers Manage window for the owning submission or evaluation window. Linked dates are controlled by that window. Unlinked end-date extensions require a reason through the normal event editor.
 
 ### Calendar import review usability — 31 October 2026
 
@@ -2000,7 +2067,7 @@ Supervisor, Panel and research-change request lists use one table per Requests/H
 
 ### 2026-11-02 — Rubric family creation modal
 
-Rubric family creation uses one persistent + New rubric family action in the page header, including the empty state. Creation opens a shared modal with cancel and unsaved-change protection; saving selects the new family for component configuration.
+Rubric family creation uses one persistent + New rubric family action in the page header, including the empty state. Creation opens a shared modal with cancel and unsaved-change protection; saving selects the new family for component configuration. The rubric family and version history tables have accessible names and keyboard-scrollable regions.
 
 
 ### 2026-11-02 — Assessment component workspace
@@ -2180,7 +2247,7 @@ Marks Records shows the marking period's assessment (RP1, RP2 or Unclassified) b
 
 Show Unclassified in the Assessment filter only when the current Marks Records view contains records with no assessment. Keep the label on those records and reset an unavailable Unclassified selection to All assessments.
 
-Keep the Marks Records table to six columns. Research titles are available through search, record details, and Excel export.
+Use the shared Registry table style for the six-column Marks Records desktop table, with 12px row text, roomier rows and top-aligned cells for multiline records. Where that table cannot fit, show a card per result with student, assessment, total mark, status, and a View marks action. Research titles are available through search, record details, and Excel export. Component scores remain available in record details.
 
 Office Supervisor and Panel missing-appointment tables show project stage for the active academic semester. Keep the broad coverage view and allow filtering for RP1, RP2, or Unconfirmed. In Supervisor Attention, show the RP1 count in the stage dropdown when no other filters are applied. Selecting RP1 preserves the other filters. Panel coverage requires active primary supervision. Exports follow the same filters and identify the project semester.
 
@@ -2287,8 +2354,24 @@ Students and authorised lecturers, programme coordinators and office staff use t
 
 My supervisors, My panel, staff supervision details, Panel recommendations and Panel assignment details use the shared Research summary card. Show the title, area and a short preview of long abstracts, with the full abstract available on demand. Include the programme when useful alongside the other research details. View research profile opens the student's approved plan and history for the student, active primary supervisor, in-scope programme coordinator or authorised office staff. Panel-only and supporting-only lecturers retain the summary. The profile back action returns to the originating record and its browse context. Submitted Supervisor application research keeps its original presentation.
 
+## Lecturer availability planning
+
+My availability defaults to the current semester and offers at most the immediate next semester when it is an eligible draft. Eligibility is automatic and a later draft cannot bypass an ineligible next term. Archived and closed semesters are excluded from planning. Lecturers can view and cancel their own retained restrictions through all-semester history. A draft restriction applies to new assignments for its role once the semester is active and the selected dates have begun. Published limits and existing assignments remain in place. Office cannot move draft semester dates outside a saved restriction until it is resolved.
+
 ## Portal feedback for appointment, marks, calendar and workflow actions
 
 A confirmed write shows one outcome. Routine success appears in the signed-in feedback queue and expires after four seconds of visible time. Search, filters and closing a clean dialog stay quiet. Form validation remains beside the inputs when their errors are known and focuses the first invalid field. A failed write keeps the form or decision open with its entered values. Permission and stale-record blocks direct the user to review the latest record.
 
 If a write succeeds and the follow-up read fails, say the change was saved and provide a read-only retry. Screens that block actions until recovery keep the warning and retry beside the affected record. Recovery never repeats the write.
+
+## Visual consistency across calendar, appointments, marks and workflow reporting
+
+Use uppercase for action buttons. Keep navigation, tabs, choices and selected field values in their existing case. Use navy for the primary action, white for Cancel and Export, and rose for Delete. Use Plus for new records, Upload for file selection or import, and Download for exports.
+
+Record exports use a white outlined button with a download icon, superseding earlier navy export styling. Where a filter footer contains an export, place the outlined Clear filters button on the left and the export on the right. Registry's template download retains its primary style in the import workflow.
+
+Use the portal date and time controls. Deadline and schedule fields retain exact minute selection and Malaysia time. Required dates, date bounds and read-only dates follow the existing workflow rules. Status badges include text and use green for completed work, amber for waiting or review required, rose for failed or overdue, blue for information, and grey for inactive states.
+
+## Appointment request expiry at semester close
+
+Pending Supervisor applications, co-supervisor nominations and Panel recommendations expire at official semester closure, including closure during activation of the next semester. The preview shows the pending records and flags Supervisor applicants who still have no active supervisor. Expiry releases capacity reservations, records the last review step and sends an in-app notice. Approved appointments follow the existing RP stage rules. A student may submit a new application through the existing form when intake opens again. The Supervisor Appointments UI omits Capacity Reassessment and its history.
