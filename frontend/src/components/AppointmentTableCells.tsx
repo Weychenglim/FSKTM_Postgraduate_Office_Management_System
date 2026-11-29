@@ -1,6 +1,36 @@
 import React from 'react';
 import { requestStatusLabel } from '../utils/lecturerRequests';
 import { appointmentRequestStatusTone } from '../utils/appointmentRequestStatus';
+import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
+import { PortalButton } from './PortalPrimitives';
+
+type CapacityConcernRow = {
+  id: number;
+  lecturerId: string;
+  lecturerName: string;
+  department: string;
+  activeLoad: number;
+  reservedLoad: number;
+  workloadLimit: number | null;
+  reason: string;
+  unavailableUntil?: string | null;
+};
+
+export function CapacityConcernsTable({ label, rows, onWorkload }: {
+  label: string;
+  rows: CapacityConcernRow[];
+  onWorkload: (lecturerId: string) => void;
+}) {
+  return <CoordinatorDataTable label={label} columns={['Lecturer', 'Department', 'Current load', 'Capacity limit', 'Reason for attention', 'Action']}
+    rows={rows.map(row => ({ key: row.id, cells: [
+      <><p>{row.lecturerName}</p><p className="card-caption mt-1">{row.lecturerId}</p></>,
+      row.department || 'Not recorded',
+      <><p>{row.activeLoad} active</p><p className="card-caption">{row.reservedLoad} reserved</p></>,
+      row.workloadLimit ?? 'Not configured',
+      <><p>{row.reason}</p>{row.unavailableUntil ? <p className="card-caption mt-1">Until {row.unavailableUntil}</p> : null}</>,
+      <PortalButton size="sm" onClick={() => onWorkload(row.lecturerId)}>View workload</PortalButton>,
+    ] }))}/>;
+}
 
 /** People are identities, rather than colour-coded workflow states. */
 export function AppointmentReviewerCell({ name, role }: { name?: string | null; role: string }) {

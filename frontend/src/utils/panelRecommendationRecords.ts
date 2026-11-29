@@ -1,10 +1,11 @@
 import { PanelRecommendationDraft, PanelRecommendationStatus } from '../types';
 
-export type PanelRecommendationRecordGroup = 'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+export type PanelRecommendationRecordGroup = 'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled' | 'Expired';
 
 export const panelRecommendationStatusGroup = (
   status: PanelRecommendationStatus,
 ): Exclude<PanelRecommendationRecordGroup, 'All'> => {
+  if (status === 'EXPIRED') return 'Expired';
   if (status === 'APPROVED') return 'Approved';
   if (status === 'CANCELLED_BY_SUPERVISOR' || status === 'CANCELLED_BY_OFFICE' || status === 'CANCELLED_CAPACITY_FULL') return 'Cancelled';
   if (status === 'REJECTED_BY_PANEL' || status === 'REJECTED_BY_COORDINATOR') {

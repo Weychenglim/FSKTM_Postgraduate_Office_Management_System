@@ -65,7 +65,7 @@ try {
   };
   const queueText = () => document.querySelector('table[aria-label="Appointment request records"] tbody')?.textContent ?? '';
   const mountQueue = async () => {
-    await mount('acting', <CoordinatorRequestsBrowse refreshVersion={0} onOpen={() => {}} onCarryover={() => {}} />);
+    await mount('acting', <CoordinatorRequestsBrowse refreshVersion={0} onOpen={() => {}} />);
     await until(() => queueText().includes(config.regularMatric));
   };
   const assertScope = async (active: boolean) => {

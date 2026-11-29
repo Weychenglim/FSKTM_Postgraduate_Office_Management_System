@@ -47,7 +47,8 @@ export function LecturerResearchWorkspace(props: React.ComponentProps<typeof Res
   const navigate = useNavigate();
   const location = useLocation();
   const setFilter = (key: string, value: string, replace = true) => setParams(current => researchFilterParams(current, key, value), { replace, state: location.state });
-  const selected = Number(props.routeView === 'profile' ? params.get('profileStudent') ?? params.get('student') : params.get('student'));
+  const lecturerRequestList = (props.role ?? 'Lecturer') === 'Lecturer' && props.routeView === 'list';
+  const selected = lecturerRequestList ? 0 : Number(props.routeView === 'profile' ? params.get('profileStudent') ?? params.get('student') : params.get('student'));
   const filters: ResearchPageQuery = {
     focus:props.role === 'Office Staff/Admin' ? 'all' : 'decision',
     programme:params.get('programme') ?? '', semester:params.get('semester') ?? '', type:params.get('type') ?? 'all', status:params.get('status') ?? '',
@@ -86,7 +87,8 @@ export function LecturerResearchWorkspace(props: React.ComponentProps<typeof Res
     }}
     onNavigateToNew={props.role==='Office Staff/Admin'?(kind)=>{if(selected>0)navigate(`${APP_ROUTES.supervisorResearchNew}?${officeResearchCreationParams(params,selected,kind)}`,{state:location.state});}:props.onNavigateToNew}
     studentFilter={selected > 0 ? selected : undefined} onStudentFilter={value => setFilter(props.routeView === 'profile' ? 'profileStudent' : 'student', value ? String(value) : '')}
-    onNavigateToProfile={studentId => { const next = new URLSearchParams(params); if (studentId ?? selected) next.set('profileStudent', String(studentId ?? selected));
+    onNavigateToProfile={studentId => { const next = new URLSearchParams(params);
+      if (studentId ?? selected) next.set('profileStudent', String(studentId ?? selected));
       const source = recordReturn(location.state?.recordReturn, {path: APP_ROUTES.supervisorResearchChanges + location.search, label: workspaceLabel, historyIndex: window.history.state?.idx}, APP_ROUTES.supervisorAppointments);
       navigate(`${APP_ROUTES.supervisorResearchProfile}?${next}`, {state: {recordReturn: source}}); }} />;
 }

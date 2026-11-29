@@ -2,19 +2,21 @@ from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from academics.models import AcademicSemester
-from . import test_capacity_reassessment as fixture
+from . import test_appointment_lifecycle as fixture
 from .co_supervision import CoSupervisionConflict, decide
-from .models import CoSupervisorNomination, PanelRecommendation
+from .models import CoSupervisorNomination, PanelRecommendation, SupervisorApplication
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class ArchivedCarryoverDecisionTests(APITestCase):
-    setUp = fixture.CapacityReassessmentTests.setUp
-    _lecturer = fixture.CapacityReassessmentTests._lecturer
-    closed_request = fixture.CapacityReassessmentTests.closed_request
+    setUp = fixture.AppointmentLifecycleTests.setUp
+    _lecturer = fixture.AppointmentLifecycleTests._lecturer
 
     def test_archived_coordinator_rejection_and_supporting_decisions_preserve_records(self):
-        self.closed_request()
+        pending = SupervisorApplication.objects.create(
+            student=self.student, proposed_supervisor=self.new_supervisor,
+            academic_semester=self.semester, status="PENDING_COORDINATOR",
+        )
         panel = PanelRecommendation.objects.create(
             profile=self.profile, supervisor=self.supervisor,
             recommended_member=self.panel, academic_semester=self.semester,
@@ -30,7 +32,7 @@ class ArchivedCarryoverDecisionTests(APITestCase):
             lifecycle_status=AcademicSemester.Lifecycle.ARCHIVED
         )
         self.client.force_authenticate(self.coordinator)
-        for kind, row in (("supervisor/applications", self.pending), ("panel/recommendations", panel)):
+        for kind, row in (("supervisor/applications", pending), ("panel/recommendations", panel)):
             before = row.status
             response = self.client.post(
                 f"/api/appointments/{kind}/{row.pk}/coordinator-reject/",

@@ -27,7 +27,7 @@ test('Appointment history mounted interactions and responsive layout',{timeout:2
    const encoded=stdout.match(/<pre id="test-results"[^>]*>([\s\S]*?)<\/pre>/)?.[1];assert.ok(encoded&&encoded!=='RUNNING',stdout.slice(-2500));
    const result=JSON.parse(encoded.replaceAll('&quot;','"').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&'));
    console.log(result.results.map(row=>`${row.error?'FAIL':'PASS'} ${width}px ${row.name}${row.error?`: ${row.error}`:''}`).join('\n'));
-   assert.equal(result.results.length,7);assert.deepEqual(result.results.filter(row=>row.error),[]);
+   assert.equal(result.results.length,9);assert.deepEqual(result.results.filter(row=>row.error),[]);
   }
   if(process.env.APPOINTMENT_HISTORY_SCREENSHOTS !== '0') for(const width of [1440,390])for(const view of ['current','past'])await promisify(execFile)(executable,['--headless=new','--disable-background-networking','--disable-component-update','--disable-sync','--disable-default-apps','--disable-extensions','--disable-gpu','--no-first-run','--no-default-browser-check',`--user-data-dir=${join(directory,`preview-${view}-${width}`)}`,'--window-size=1500,1250','--dump-dom','--virtual-time-budget=8000',`--screenshot=${join(output,`${view}-${width}.png`)}`,`${server.resolvedUrls.local[0]}appointment-history-test?width=${width}&preview=${view}`],{timeout:25000,maxBuffer:3*1024*1024,windowsHide:true});
  }finally{

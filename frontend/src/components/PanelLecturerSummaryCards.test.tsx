@@ -10,9 +10,10 @@ test('Panel landing metrics use active plus reserved capacity and incoming revie
   const html=render(<PanelLecturerSummaryCards workload={workload} reviewCount={3} awaitingCoordinatorCount={1}/>);
   assert.equal((html.match(/<article/g)??[]).length,3);
   for(const text of ['Panel workload','Needs your review','Awaiting Coordinator','2 active · 2 awaiting approval'])assert.ok(html.includes(text),text);
-  assert.match(html,/4 <span[^>]*>\/ 10/);
-  assert.match(html,/card-metric">3</);
-  assert.match(html,/card-metric">1</);
+  assert.match(html,/4 of 10 <span[^>]*>places used/);
+  assert.match(html,/card-metric">3 <span[^>]*>requests/);
+  assert.match(html,/card-metric">1 <span[^>]*>request</);
+  assert.doesNotMatch(html,/role="progressbar"|Incoming nominations awaiting your decision/);
   const single=render(<PanelLecturerSummaryCards workload={{...workload,workloadCount:2,currentStudents:2,confirmedAppointments:1,pendingNominations:1}} reviewCount={0} awaitingCoordinatorCount={0}/>);
   assert.match(single,/1 active · 1 awaiting approval/);
   assert.doesNotMatch(single,/active appointment \+|reserved nomination/);

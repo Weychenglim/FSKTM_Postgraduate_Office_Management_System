@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-test('Marks overview navigation, truthful states and responsive page hierarchy', { timeout: 240000 }, async () => {
+// Each page runs at three widths in a fresh browser profile.
+test('Marks overview navigation, truthful states and responsive page hierarchy', { timeout: 420000 }, async () => {
   const frontend = fileURLToPath(new URL('../', import.meta.url));
   const output = process.env.MARKS_OUTPUT || join(frontend, '../output/marks-visual-polish-20261024');
   await mkdir(output, { recursive: true });

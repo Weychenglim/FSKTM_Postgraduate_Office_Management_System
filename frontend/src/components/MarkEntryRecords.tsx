@@ -16,7 +16,7 @@ import {
   Files,
   Download,
 } from 'lucide-react';
-import { PageHeader, PortalButton } from './PortalPrimitives';
+import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
 import { LoadingState, ErrorState } from './StateViews';
 import { MarkRecord } from '../types';
 import { getMarkRecordPeriods, getMarkRecords, getMarksExport, getMarksProgrammeOptions } from '../services';
@@ -32,6 +32,31 @@ import { shortAssessmentLabel } from '../utils/assessment';
 const STATUS_OPTIONS: MarkRecordStatusTab[] = [
   'All Records', 'Submitted', 'Draft Saved', 'Not Started', 'Overdue', 'Review Required',
 ];
+
+function MarkRecordStatus({ record: rec }: { record: MarkRecord }) {
+  return (
+    <>
+    {rec.taskLifecycleStatus === 'RETIRED' ? (
+      <span title={rec.retirementReason || undefined}><StatusBadge tone="neutral">Retired</StatusBadge></span>
+    ) : rec.taskLifecycleStatus === 'PAUSED' ? (
+      <span title={rec.pauseReason || undefined}><StatusBadge tone="neutral">Paused</StatusBadge></span>
+    ) : rec.status === 'Review Required' ? (
+      <StatusBadge tone="warning">Review required</StatusBadge>
+    ) : rec.status === 'Submitted' ? (
+      <StatusBadge tone="success">Submitted</StatusBadge>
+    ) : rec.status === 'Draft' ? (
+      <StatusBadge tone="info">Draft Saved</StatusBadge>
+    ) : rec.status === 'Not Started' ? (
+      <StatusBadge tone="neutral">Not Started</StatusBadge>
+    ) : rec.status === 'Overdue' ? (
+      <StatusBadge tone="danger">Overdue</StatusBadge>
+    ) : (
+      <StatusBadge tone="neutral">Closed</StatusBadge>
+    )}
+    {rec.stageReviewRequired && rec.status !== 'Review Required' && <span className="mt-1 block text-xs font-medium text-amber-800">Review required</span>}
+    </>
+  );
+}
 
 interface MarkEntryRecordsProps {
   onBack: () => void;
@@ -326,7 +351,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
         backLabel={backLabel}
         onBack={onBack}
         subtitleClassName="leading-relaxed"
-        actions={!byLecturer && <PortalButton variant="primary" size="sm" icon={Download} isLoading={exporting}
+        actions={!byLecturer && <PortalButton variant="secondary" size="sm" icon={Download} isLoading={exporting}
           title="Download all matching records across every page as Excel" onClick={downloadExcel}
           disabled={loading || !!error || exporting || !filteredRecords.length}>
           Export Excel
@@ -453,7 +478,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
           <p className="text-sm font-semibold text-brand-navy">{filteredRecords.length} {filteredRecords.length === 1 ? 'record' : 'records'} found</p>
           {hasFilters && <span className="card-caption">Filters applied</span>}
         </div>
-        <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-blue-600" role="region" aria-label="Mark record results" tabIndex={0}>
+        <div className="mark-record-table-region portal-table overflow-x-auto focus-visible:outline-2 focus-visible:outline-blue-600" role="region" aria-label="Mark record results" tabIndex={0}>
           <table data-mark-record-table className="data-table mark-record-results">
             <caption className="sr-only">Mark records matching the selected status and search filters</caption>
             <thead>
@@ -468,76 +493,40 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
             </thead>
             <tbody className="divide-y divide-slate-100 font-sans">
               {paginatedRecords.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-slate-55/40 transition-colors">
+                  <tr key={rec.id} className="data-row">
 
                     <td className="data-td">
-                      <span className="mark-record-student">{rec.studentName}</span>
-                      <span className="mark-record-secondary">{rec.studentId}</span>
+                      <span className="table-primary">{rec.studentName}</span>
+                      <span className="table-note">{rec.studentId}</span>
                     </td>
                     <td className="data-td">
-                      <span className="mark-record-main-line">{shortAssessmentLabel(rec.assessment)}</span>
-                      {rec.periodName && <span className="mark-record-secondary break-words">{rec.periodName}</span>}
+                      <span className="table-primary">{shortAssessmentLabel(rec.assessment)}</span>
+                      {rec.periodName && <span className="table-note">{rec.periodName}</span>}
                     </td>
                     {/* Panel member examiner */}
                     <td className="data-td">
-                      <span className="mark-record-main-line break-words">{rec.panelMember}</span>
-                      {rec.evaluatorRoleLabel && <span className="mark-record-sub-line">{rec.evaluatorRoleLabel}</span>}
+                      <span className="table-primary">{rec.panelMember}</span>
+                      {rec.evaluatorRoleLabel && <span className="table-note">{rec.evaluatorRoleLabel}</span>}
                     </td>
 
-                    <td className={`data-td ${rec.deadlineState === 'OVERDUE' ? 'text-rose-600' : ''}`}>
-                      <span className="mark-record-main-line">{rec.stageReviewRequired && rec.status !== 'Submitted' ? 'On hold' : formatDeadlineText(rec)}</span>
+                    <td className="data-td">
+                      <span className={`table-primary ${rec.deadlineState === 'OVERDUE' ? 'text-rose-600' : ''}`}>{rec.stageReviewRequired && rec.status !== 'Submitted' ? 'On hold' : formatDeadlineText(rec)}</span>
                       {rec.dueAt && (
-                        <span className="mark-record-sub-line">
+                        <span className="table-note">
                           {new Date(rec.dueAt).toLocaleDateString()}
                         </span>
                       )}
                     </td>
 
-                    {/* Styled Status badge */}
-                    <td className="data-td whitespace-nowrap">
-                      {typeof rec.totalMark === 'number' && <span className="mark-record-score">{rec.totalMark}</span>}
-                      {rec.taskLifecycleStatus === 'RETIRED' ? (
-                        <span className="inline-flex px-2.5 py-1 rounded-full bg-slate-100 text-xs font-extrabold tracking-wider text-slate-600 uppercase border border-slate-200" title={rec.retirementReason || undefined}>
-                          Retired
-                        </span>
-                      ) : rec.taskLifecycleStatus === 'PAUSED' ? (
-                        <span className="inline-flex px-2.5 py-1 rounded-full bg-amber-50 text-xs font-extrabold tracking-wider text-amber-700 uppercase border border-amber-200" title={rec.pauseReason || undefined}>
-                          Paused
-                        </span>
-                      ) : rec.status === 'Review Required' ? (
-                        <span className="inline-block rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                          Review required
-                        </span>
-                      ) : rec.status === 'Submitted' ? (
-                        <span className="inline-flex px-2.5 py-1 rounded-full bg-emerald-50 text-xs font-extrabold tracking-wider text-emerald-600 uppercase border border-emerald-100">
-                          Submitted
-                        </span>
-                      ) : rec.status === 'Draft' ? (
-                        <span className="inline-flex px-2.5 py-1 rounded-full bg-blue-50 text-xs font-extrabold tracking-wider text-blue-500 uppercase border border-blue-100">
-                          Draft Saved
-                        </span>
-                      ) : rec.status === 'Not Started' ? (
-                        <span className="inline-flex px-2.5 py-1 rounded-full bg-slate-50 text-xs font-extrabold tracking-wider text-slate-500 uppercase border border-slate-200">
-                          Not Started
-                        </span>
-                      ) : rec.status === 'Overdue' ? (
-                        <span className="inline-flex px-2.5 py-1 rounded-full bg-rose-50 text-xs font-extrabold tracking-wider text-rose-600 uppercase border border-rose-100">
-                          Overdue
-                        </span>
-                      ) : (
-                        <span className="inline-flex px-2.5 py-1 rounded-full bg-gray-100 text-xs font-extrabold tracking-wider text-gray-600 uppercase border border-gray-200">
-                          Closed
-                        </span>
-                      )}
-                      {rec.stageReviewRequired && rec.status !== 'Review Required' && <span className="mt-1 block text-xs font-medium text-amber-800">Review required</span>}
+                    <td className="data-td">
+                      {typeof rec.totalMark === 'number' && <span className="table-primary mb-2 tabular-nums">{rec.totalMark}</span>}
+                      <MarkRecordStatus record={rec} />
                       {rec.submittedDate && rec.submittedDate !== '-' && <span className="card-caption mt-1 block">Submitted {rec.submittedDate}</span>}
                     </td>
 
                     {/* Row inspection trigger button */}
                     <td className="data-td whitespace-nowrap">
-                      <div className="mark-record-actions">
-                        <PortalButton variant="primary" size="sm" aria-label={`Open mark record ${rec.id}`} onClick={() => onViewRecordDetail(rec.id)}>View marks</PortalButton>
-                      </div>
+                      <PortalButton variant="primary" size="sm" aria-label={`Open mark record ${rec.id}`} onClick={() => onViewRecordDetail(rec.id)}>View marks</PortalButton>
                     </td>
 
                   </tr>
@@ -545,6 +534,31 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
             </tbody>
           </table>
         </div>
+
+        <ul className="mark-record-cards" aria-label="Mark record results" role="list">
+          {paginatedRecords.map(rec => (
+            <li key={rec.id} className="mark-record-card">
+              <div className="mark-record-card-heading">
+                <div className="min-w-0">
+                  <span className="mark-record-student">{rec.studentName}</span>
+                  <span className="mark-record-secondary">{rec.studentId}</span>
+                </div>
+                <div><MarkRecordStatus record={rec} /></div>
+              </div>
+              <dl className="mark-record-card-details">
+                <div>
+                  <dt>Assessment</dt>
+                  <dd>{shortAssessmentLabel(rec.assessment)}{rec.periodName && <span className="mark-record-secondary">{rec.periodName}</span>}</dd>
+                </div>
+                <div>
+                  <dt>Total mark</dt>
+                  <dd>{typeof rec.totalMark === 'number' ? rec.totalMark : 'No mark yet'}</dd>
+                </div>
+              </dl>
+              <PortalButton variant="primary" size="sm" aria-label={`Open mark record ${rec.id} for ${rec.studentName}`} onClick={() => onViewRecordDetail(rec.id)}>View marks</PortalButton>
+            </li>
+          ))}
+        </ul>
 
         <div id="records-pagination-footer" className="mark-record-pagination">
           <p className="mark-record-pagination-count">

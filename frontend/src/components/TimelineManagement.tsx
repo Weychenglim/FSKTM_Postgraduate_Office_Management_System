@@ -2,7 +2,7 @@ import {DecisionFeedbackProvider, useDecisionFeedback} from './DecisionFeedback'
 import { PortalSelect } from './PortalSelect';
 import { DecisionDialog } from './DecisionDialog';
 import { LinkedPeriodStatus } from './LinkedPeriodStatus';
-import { completeDecision } from '../utils/decisionSubmission';
+import { completeDecision, savedDecisionFeedback } from '../utils/decisionSubmission';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -44,6 +44,13 @@ interface TimelineManagementProps {
   onBack: () => void;
   backLabel?: string;
   onManageSemesters: () => void;
+}
+
+function linkedWindowUrl(entry: TimelineEntry, semesterId: number | null) {
+  if (semesterId === null) return undefined;
+  const anchor = entry.operationalPeriodId ? `operational-period-${entry.operationalPeriodId}`
+    : entry.marksPeriodId ? `marks-period-${entry.marksPeriodId}` : undefined;
+  return anchor ? `${APP_ROUTES.dashboardPeriods}?semester=${semesterId}&manage=window#${anchor}` : undefined;
 }
 
 const formatDisplayDate = (value?: string) => {
@@ -112,7 +119,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const [view,setView] = useListState<'calendar'|'entries'|'history'>('OfficeCalendar','view','calendar');
   const feedback = useDecisionFeedback();
   const [savingEntry, setSavingEntry] = useState(false);
-  const [completion, setCompletion] = useState<{message: string; tone: 'success' | 'warning'} | null>(null);
+  const [completion, setCompletion] = useState<ReturnType<typeof savedDecisionFeedback> | null>(null);
   const savingEntryRef = useRef(false);
   const [publishReview, setPublishReview] = useState<{semesterId: number; token: string; count: number; publishedCount: number; label: string} | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -266,9 +273,21 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     setEditDrawerOpen(true);
   };
 
-  const refreshCommitted = async (message: string) => {
-    try {await loadEntries(true); feedback?.(message, 'success');}
-    catch {const warning = `${message} The latest calendar could not be loaded. Retry loading it before another action.`; setCompletion({message: warning, tone: 'warning'}); feedback?.(warning, 'warning');}
+  const addDialogOpen = useRef(false);
+  addDialogOpen.current = addDrawerOpen;
+  const closeAddDialog = () => {
+    addDialogOpen.current = false;
+    setAddDrawerOpen(false);
+    if (completion?.tone === 'warning') {
+      feedback?.(completion.message, completion.tone, undefined, completion.retryRefresh);
+    }
+    setCompletion(null);
+  };
+  const refreshCommitted = async (message: string, fromAddDialog = false) => {
+    const outcome = await completeDecision(async () => {}, () => loadEntries(true));
+    const notice = savedDecisionFeedback(message, outcome);
+    if (fromAddDialog && addDialogOpen.current) setCompletion(notice);
+    else feedback?.(notice.message, notice.tone, undefined, notice.retryRefresh);
   };
   const handleAddEntry = async (newEntryVal: Omit<TimelineEntry, 'id' | 'status'>) => {
     if (savingEntryRef.current) return false;
@@ -277,8 +296,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     try {
       const saved = await createTimelineEntry(newEntryVal, selectedSemesterId ?? undefined);
       const message = `Timeline entry created: "${timelineEntryToLegacy(saved).event}". Saved to draft; publish after review.`;
-      setCompletion({message, tone: 'success'});
-      void refreshCommitted(message);
+      void refreshCommitted(message, true);
       return true;
     } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to create timeline entry.'); return false;}
     finally {savingEntryRef.current = false; setSavingEntry(false);}
@@ -310,8 +328,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const handleImportSuccess = (importedEvents: TimelineEntry[], importedCount?: number) => {
     setEntries(importedEvents);
     const message = `Import completed! ${importedCount ?? importedEvents.length} entries saved to draft. Publish calendar after review.`;
-    setCompletion({message, tone: 'success'});
-    return refreshCommitted(message);
+    return refreshCommitted(message, true);
   };
 
   const getStatusTone = (status: TimelineEntry['status']) => {
@@ -368,16 +385,21 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         </WorkspaceFilterCard>
         {loading ? <LoadingState message="Loading timeline…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> : <>
           <p role="status" className="card-description">{filteredEntries.length ? `Showing ${entryRange.start}–${entryRange.end} of ${filteredEntries.length} events` : 'No matching events. Adjust or clear the filters.'}</p>
-          <CoordinatorDataTable label="Timeline entries" columns={['Event','Category','Starts on','Ends on','Audience','Status','Action']} rows={shownEntries.map(ent => ({key:ent.id, cells:[
-            ent.event, ent.category, ent.startDate, ent.endDate,
-            <div className="flex flex-wrap gap-1.5">{ent.targetRole.map(role => <StatusBadge key={role} tone="neutral">{role === 'STUDENT' ? 'Student' : role === 'LECTURER' ? 'Lecturer' : role}</StatusBadge>)}</div>,
-            ent.linkedPeriodStatus ? <LinkedPeriodStatus status={ent.linkedPeriodStatus} compact/> : <StatusBadge tone={getStatusTone(ent.status)} dot pulse={ent.status==='Deadline'}>{ent.status}</StatusBadge>,
-            <div className="timeline-entry-actions flex items-center gap-2">
-              <PortalButton size="sm" disabled={!calendarEditable} onClick={() => handleOpenEditModal(ent)}>Edit event</PortalButton>
-              <PortalButton size="sm" variant="dangerSolid" icon={Trash2} title={`Delete ${ent.event}`} className="timeline-delete-button" aria-label={`Delete ${ent.event}`} disabled={!calendarEditable} onClick={() => handleDeleteEntry(ent.id, ent.event)} />
-            </div>
-
-          ]}))} />
+          <CoordinatorDataTable label="Timeline entries" columns={['Event','Category','Schedule','Audience','Status','Action']} rows={shownEntries.map(ent => ({key:ent.id, cells:[
+              ent.event, ent.category,
+              <dl className="grid lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-x-3 lg:gap-y-1">
+                <dt className="text-xs font-medium text-slate-500">Starts</dt>
+                <dd className="mb-1 lg:mb-0 lg:whitespace-nowrap">{ent.startDate}</dd>
+                <dt className="text-xs font-medium text-slate-500">Ends</dt>
+                <dd className="lg:whitespace-nowrap">{ent.endDate}</dd>
+              </dl>,
+              <div className="flex flex-wrap gap-1.5">{ent.targetRole.map(role => <StatusBadge key={role} tone="neutral">{role === 'STUDENT' ? 'Student' : role === 'LECTURER' ? 'Lecturer' : role}</StatusBadge>)}</div>,
+              ent.linkedPeriodStatus ? <LinkedPeriodStatus status={ent.linkedPeriodStatus} compact/> : <StatusBadge tone={getStatusTone(ent.status)} dot pulse={ent.status==='Deadline'}>{ent.status}</StatusBadge>,
+              <div className="timeline-entry-actions flex flex-wrap items-center gap-2">
+                <PortalButton size="sm" disabled={!calendarEditable} onClick={() => handleOpenEditModal(ent)}>Edit event</PortalButton>
+                <PortalButton size="sm" variant="dangerSolid" icon={Trash2} title={`Delete ${ent.event}`} className="timeline-delete-button" aria-label={`Delete ${ent.event}`} disabled={!calendarEditable} onClick={() => handleDeleteEntry(ent.id, ent.event)} />
+              </div>,
+            ]}))} />
           <WorkspacePagination page={currentEntryPage} pageCount={entryRange.totalPages} total={filteredEntries.length} pageSize={entryPageSize} noun="events" onPage={setEntryPage} onPageSize={size => {setEntryPageSize(size);setEntryPage(1);}} />
         </>}
       </section>
@@ -395,8 +417,9 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
 
       {selectedSemester && <TimelineAddEventsModal isOpen={addDrawerOpen}
         completion={completion}
+        onCompletionRefreshed={() => setCompletion(savedDecisionFeedback('Latest calendar loaded.'))}
         error={entrySaveError} busy={savingEntry}
-        onClose={() => {setAddDrawerOpen(false); setCompletion(null);}} onSave={handleAddEntry}
+        onClose={closeAddDialog} onSave={handleAddEntry}
         onImportSuccess={handleImportSuccess}
         semesterId={selectedSemester.id} semesterLabel={selectedSemester.label}
       />}
@@ -412,7 +435,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         }}
         entry={editingEntry}
         onSave={handleEditEntry}
-        managePeriodUrl={editingEntry && (editingEntry.operationalPeriodId || editingEntry.marksPeriodId) ? `${APP_ROUTES.dashboardPeriods}?semester=${selectedSemesterId}&manage=window${editingEntry.operationalPeriodId ? `#operational-period-${editingEntry.operationalPeriodId}` : `#marks-period-${editingEntry.marksPeriodId}`}` : undefined}
+        managePeriodUrl={editingEntry ? linkedWindowUrl(editingEntry, selectedSemesterId) : undefined}
         timelineLabel={selectedSemester?.label ?? 'the active timeline'}
       />
 

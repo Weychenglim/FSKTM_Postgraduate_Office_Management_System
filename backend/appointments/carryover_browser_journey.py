@@ -10,7 +10,7 @@ from django.test import LiveServerTestCase, override_settings
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import AccessToken
 
-from academics.models import AcademicSemester, AcademicSemesterAudit, LecturerAvailabilityWindow
+from academics.models import AcademicSemester, AcademicSemesterAudit
 from academics.test_capacity_helpers import publish_test_capacity_plan
 from marks.completion_windows import grant_completion_windows
 from marks.models import (
@@ -20,7 +20,7 @@ from marks.models import (
 )
 from . import co_supervision, test_appointment_lifecycle as fixtures
 from .models import (
-    CoSupervisorAppointment, PanelAppointment, PanelRecommendation,
+    PanelAppointment, PanelRecommendation,
     SupervisorApplication, SupervisorAppointment,
 )
 from .test_co_supervision_lifecycle import submitted_marks
@@ -95,7 +95,6 @@ class CarryoverBrowserJourney(LiveServerTestCase):
                 status="PENDING_COORDINATOR", replaces_appointment=self.supervisor_appointment,
                 replacement_reason="Acceptance replacement",
             )
-            candidate = self.new_supervisor
             approve_path = f"/appointments/supervisor/applications/{row.pk}/coordinator-approve/"
         elif kind == "CO_SUPERVISOR":
             row = co_supervision.nominate(
@@ -104,7 +103,6 @@ class CarryoverBrowserJourney(LiveServerTestCase):
             )
             co_supervision.decide(nomination_id=row.pk, actor=self.new_supervisor, action="accept")
             row.refresh_from_db()
-            candidate = self.new_supervisor
             approve_path = f"/appointments/co-supervisor/nominations/{row.pk}/approve/"
         else:
             row = PanelRecommendation.objects.create(
@@ -112,45 +110,36 @@ class CarryoverBrowserJourney(LiveServerTestCase):
                 supervisor=self.supervisor, recommended_member=self.panel,
                 status="PENDING_COORDINATOR", panel_decided_at=timezone.now(),
             )
-            candidate = self.panel
             approve_path = f"/appointments/panel/recommendations/{row.pk}/coordinator-approve/"
-        AcademicSemester.objects.filter(pk=self.semester.pk).update(lifecycle_status="CLOSED")
-        self.period.lifecycle_status = "CLOSED"
-        self.period.is_open = False
-        self.period.save()
+        from academics.services import close_semester
+        from marks.closure_preview import semester_closure_preview
+        from .capacity_reassessment import KINDS
+        from .models import CapacityReassessmentEvent
+
+        preview = semester_closure_preview(self.semester)
+        close_semester(self.semester, actor=self.office, reason="Official close", preview_token=preview["previewToken"])
         self.target_semester()
-        today = timezone.localdate()
-        LecturerAvailabilityWindow.objects.create(
-            academic_semester=self.semester, lecturer=candidate.lecturer,
-            starts_on=today, ends_on=today,
-            role="PANEL" if kind == "PANEL" else "SUPERVISOR",
-            reason="Private original-semester unavailability", created_by=self.office,
+        CapacityReassessmentEvent.objects.create(
+            **{KINDS[kind][1]: row}, actor=self.office, actor_role=self.office.role,
+            actor_name=self.office.full_name, action="GRANTED", request_status="PENDING_COORDINATOR",
+            target_semester=self.target, reason="Recorded before automatic expiry",
         )
         self.snapshot()
         self.run_journey(width, kind, requestId=row.pk, approvePath=approve_path)
         row.refresh_from_db()
-        self.assertEqual(row.status, "APPROVED")
+        self.assertEqual(row.status, "EXPIRED")
         self.assertEqual(row.academic_semester_id, self.semester.pk)
-        events = list(row.capacity_reassessments.order_by("pk"))
-        self.assertEqual(
-            [event.action for event in events],
-            ["GRANTED", "REPLACED", "REVOKED", "GRANTED", "REPLACED", "CONSUMED"],
-        )
-        self.assertTrue(all(event.actor_id == self.office.pk for event in events[:-1]))
-        self.assertEqual(events[-1].actor_id, self.coordinator.pk)
-        self.assertEqual(events[-1].policy["semesterId"], self.target.pk)
-        self.assertEqual(events[-1].policy["planId"], self.target.capacity_plans.get(lifecycle_status="PUBLISHED").pk)
-        if kind == "SUPERVISOR":
-            self.assertTrue(SupervisorAppointment.objects.filter(application=row, status="ACTIVE").exists())
-        elif kind == "CO_SUPERVISOR":
-            self.assertTrue(CoSupervisorAppointment.objects.filter(nomination=row, status="ACTIVE").exists())
-        else:
-            self.assertTrue(PanelAppointment.objects.filter(recommendation=row, status="ACTIVE").exists())
+        self.assertEqual(row.workflow_events.get(action="SEMESTER_EXPIRED").previous_status, "PENDING_COORDINATOR")
 
     def handover(self, width):
         today = timezone.localdate()
         AcademicSemester.objects.filter(pk=self.semester.pk).update(ends_on=today - timedelta(days=1))
         self.target_semester("DRAFT")
+        pending = SupervisorApplication.objects.create(
+            student=self.student, academic_semester=self.semester,
+            proposed_supervisor=self.new_supervisor, status="PENDING_COORDINATOR",
+            replaces_appointment=self.supervisor_appointment,
+        )
         recommendation = PanelRecommendation.objects.create(
             profile=self.profile, academic_semester=self.semester,
             supervisor=self.supervisor, recommended_member=self.panel, status="APPROVED",
@@ -179,6 +168,8 @@ class CarryoverBrowserJourney(LiveServerTestCase):
         self.period.refresh_from_db()
         self.assertEqual(self.semester.lifecycle_status, "CLOSED")
         self.assertEqual(self.target.lifecycle_status, "ACTIVE")
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, "EXPIRED")
         self.assertEqual(self.period.lifecycle_status, "CLOSED")
         self.assertFalse(self.period.is_open)
         audits = list(AcademicSemesterAudit.objects.order_by("pk"))

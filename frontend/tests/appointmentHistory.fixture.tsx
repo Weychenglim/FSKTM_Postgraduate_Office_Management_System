@@ -6,6 +6,7 @@ import {LecturerSuperviseesWorkspace} from '../src/components/LecturerSupervisee
 import {PanelAssignmentsWorkspace} from '../src/components/PanelAssignmentsWorkspace';
 import {PanelBrowse} from '../src/components/PanelBrowse';
 import {OfficeSupervisorWorkspace} from '../src/components/OfficeSupervisorWorkspace';
+import {OfficePanelAttention} from '../src/components/OfficePanelAttention';
 import type {PanelPresentation} from '../src/utils/panelPresentation';
 
 const container = document.getElementById('root')!;
@@ -20,6 +21,7 @@ const change = (field: HTMLInputElement | HTMLSelectElement, value: string) => {
   field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input', {bubbles: true}));
 };
 const search = () => container.querySelector<HTMLInputElement>('input[type="search"]')!;
+const status = (message: string) => [...container.querySelectorAll('[role="status"]')].some(el => el.textContent?.trim() === message);
 function BrowserNavigation() {
   const navigate = useNavigate();
   return <div hidden><button data-browser-back onClick={() => navigate(-1)}>Browser Back</button>
@@ -86,6 +88,75 @@ await scenario('Office supervision switch stays in each list header', async () =
   check(document.activeElement === button('Past'), 'Office switch lost keyboard focus');
   check(button('Current')!.closest('header'), 'Past Office supervision switch is outside its card header');
   check(container.textContent?.includes('Former Supporting Student'), 'Office supporting history lost');
+});
+
+await scenario('Office Supervisor and Panel attention distinguish a clear category from filtered-out records', async () => {
+  window.fetch = async input => {
+    const path = new URL(String(input), location.origin).pathname;
+    if (path.endsWith('/attention-summary/') || path.endsWith('/attention/summary/')) {
+      return Response.json({withoutSupervisor: 0, withoutPanel: 0, waitingRequests: 0, workloadConcerns: 0});
+    }
+    if (path.endsWith('/attention/')) return Response.json(envelope([]));
+    throw new Error(`Unexpected API: ${path}`);
+  };
+  for (const [workspace, cases] of [
+    [<OfficeSupervisorWorkspace/>, [
+      ['Without supervisor', 'No students are missing a primary supervisor.', 'students'],
+      ['Waiting requests', 'No requests are waiting for review.', 'requests'],
+      ['Capacity concerns', 'No supervisor capacity concerns for the active semester.', 'lecturers'],
+    ]],
+    [<OfficePanelAttention onRecord={() => {}} onWorkload={() => {}}/>, [
+      ['Without Panel', 'No students are missing a Panel appointment.', 'students'],
+      ['Waiting recommendations', 'No Panel recommendations are waiting for review.', 'recommendations'],
+      ['Capacity concerns', 'No Panel capacity concerns for the active semester.', 'lecturers'],
+    ]],
+  ] as const) {
+    await mount(workspace);
+    for (const [title, empty, noun] of cases) {
+      const category = () => [...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find(el => el.textContent?.startsWith(title));
+      await until(category);
+      category()!.click();
+      await until(() => status(empty));
+      change(search(), 'missing');
+      await until(() => status(`No ${noun} match your filters.`));
+      button('Clear filters')!.click();
+      await until(() => search().value === '' && status(empty));
+      check(category()?.getAttribute('aria-pressed') === 'true', 'Clearing filters changed the selected category');
+    }
+  }
+});
+
+await scenario('Office request, team and assignment lists use the empty message for their selected view', async () => {
+  window.fetch = async input => {
+    const path = new URL(String(input), location.origin).pathname;
+    if (/\/office-workspace\/(requests|teams|appointments)\/$/.test(path)) return Response.json(envelope([]));
+    throw new Error(`Unexpected API: ${path}`);
+  };
+  for (const workspace of [<OfficeSupervisorWorkspace requestsView/>, <PanelBrowse scope="office-requests" title="Appointment requests" records={[]} onOpen={() => {}}/>]) {
+    await mount(workspace);
+    await until(() => status('No ongoing appointment requests.'));
+    button('History')!.click();
+    await until(() => status('No final request outcomes yet.'));
+    change(search(), 'missing');
+    await until(() => status('No requests match your filters.'));
+    button('Clear filters')!.click();
+    await until(() => status('No final request outcomes yet.'));
+    check(button('History')?.getAttribute('aria-pressed') === 'true', 'Clearing filters exited request history');
+  }
+  for (const [workspace, current, past, filtered] of [
+    [<OfficeSupervisorWorkspace routeView="teams"/>, 'No current supervisory teams.', 'No past supervisor appointments.', 'No past appointments match your filters.'],
+    [<PanelAssignmentsWorkspace role="office" records={[]} onOpen={() => {}}/>, 'No current Panel assignments.', 'No past Panel assignments.', 'No assignments match your filters.'],
+  ] as const) {
+    await mount(workspace);
+    await until(() => status(current));
+    button('Past')!.click();
+    await until(() => status(past));
+    change(search(), 'missing');
+    await until(() => status(filtered));
+    button('Clear filters')!.click();
+    await until(() => status(past));
+    check(button('Past')?.getAttribute('aria-pressed') === 'true', 'Clearing filters exited past appointments');
+  }
 });
 
 await scenario('Lecturer can find both past roles and inspect a read-only appointment without opening the current team', async () => {

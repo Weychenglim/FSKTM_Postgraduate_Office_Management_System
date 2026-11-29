@@ -12,7 +12,7 @@ export const periodActivityName=(value:PeriodActivity)=>value==='SUPERVISOR_APPL
 export const periodActivities:PeriodActivity[]=['SUPERVISOR_APPLICATION','PANEL_RECOMMENDATION','MARKS'];
 
 export function PeriodActivityOverview({data,marks,selected,busy,onSelect}:{data:OperationalPeriodsResponse;marks:EvaluationPeriodOption[];selected:PeriodActivity;busy:boolean;onSelect:(activity:PeriodActivity)=>void}) {
- return <OfficeToolSection title="Submission overview" icon={CalendarClock} description="Review each activity, then open its windows and settings.">
+ return <OfficeToolSection title="Submission overview" icon={CalendarClock}>
   <div className="period-overview-table p-4 sm:p-5"><CoordinatorDataTable label="Submission activity overview" columns={['Activity','Submission rules','Schedule','Action']} rows={periodActivities.map(activity=>({key:activity,cells:[
    <div><p className="card-value">{periodActivityName(activity)}</p><p className="card-description mt-1">{activity==='SUPERVISOR_APPLICATION'?'Student applications':activity==='PANEL_RECOMMENDATION'?'Supervisor recommendations':'Assigned lecturer evaluations'}</p></div>,
    <StatusBadge tone={activity==='MARKS'?'neutral':data.enforcement[activity]?'success':'warning'}>{activity==='MARKS'?'Evaluation rules':data.enforcement[activity]?'Dates enforced':'Dates not enforced'}</StatusBadge>,

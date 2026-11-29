@@ -152,7 +152,7 @@ class SupervisorCapacityReservationTests(ReservationFixture, APITestCase):
         self.assertEqual((payload["activeLoad"], payload["reservedLoad"], payload["workloadCount"]), (0, 1, 1))
         self.assertEqual(payload["capacityState"], "NOT_CONFIGURED")
 
-    def test_closure_respects_each_request_policy_and_preserves_accepted(self):
+    def test_capacity_closure_leaves_other_semesters_and_accepted_requests_alone(self):
         self.limit(2)
         today = timezone.localdate()
         prior = AcademicSemester.objects.create(code="2095-2096-S1", academic_session="2095/2096", term="SEMESTER_I",
@@ -163,7 +163,6 @@ class SupervisorCapacityReservationTests(ReservationFixture, APITestCase):
         prior.lifecycle_status = "CLOSED"
         prior.save(update_fields=["lifecycle_status"])
         waiting = self.application(semester=prior)
-        reassessed = self.application(semester=prior)
         archived_semester = AcademicSemester.objects.create(code="2094-2095-S1", academic_session="2094/2095", term="SEMESTER_I",
             starts_on=today - timedelta(days=800), ends_on=today - timedelta(days=600), created_by=self.office_admin)
         publish_test_capacity_plan(archived_semester, self.office_admin)
@@ -173,10 +172,6 @@ class SupervisorCapacityReservationTests(ReservationFixture, APITestCase):
         accepted = self.application(accepted=True)
         reserved = self.application(accepted=True)
         higher = self.application()
-        from .capacity_reassessment import decide
-        decide(actor=self.office_admin, kind="SUPERVISOR", pk=reassessed.pk, action="authorize", data={
-            "reason": "Synthetic current-policy authorization", "expectedStatus": "SUBMITTED_TO_SUPERVISOR",
-            "expectedActiveSemesterId": self.academic_semester.pk, "expectedAuthorizationId": None, "expectedEventId": None})
         missing_policy = AcademicSemester.objects.create(code="2093-2094-S1", academic_session="2093/2094", term="SEMESTER_I",
             starts_on=today - timedelta(days=1200), ends_on=today - timedelta(days=1000), created_by=self.office_admin)
         unconfigured = self.application(semester=missing_policy)
@@ -187,12 +182,12 @@ class SupervisorCapacityReservationTests(ReservationFixture, APITestCase):
         other.proposed_supervisor = self.other_supervisor
         other.save()
         self.assertEqual(self.approve(accepted).status_code, 200)
-        for row, expected in [(waiting, "CANCELLED_CAPACITY_FULL"), (reserved, "PENDING_COORDINATOR"), (archived, "SUBMITTED_TO_SUPERVISOR"), (higher, "SUBMITTED_TO_SUPERVISOR"), (reassessed, "SUBMITTED_TO_SUPERVISOR"), (unconfigured, "SUBMITTED_TO_SUPERVISOR"), (legacy, "SUBMITTED_TO_SUPERVISOR"), (other, "SUBMITTED_TO_SUPERVISOR")]:
+        for row, expected in [(waiting, "SUBMITTED_TO_SUPERVISOR"), (reserved, "PENDING_COORDINATOR"), (archived, "SUBMITTED_TO_SUPERVISOR"), (higher, "SUBMITTED_TO_SUPERVISOR"), (unconfigured, "SUBMITTED_TO_SUPERVISOR"), (legacy, "SUBMITTED_TO_SUPERVISOR"), (other, "SUBMITTED_TO_SUPERVISOR")]:
             row.refresh_from_db()
             self.assertEqual(row.status, expected)
         self.client.force_authenticate(self.supervisor_user)
         history = self.client.get("/api/appointments/supervisor/request-history/").data
-        self.assertTrue(any(row["applicationId"] == waiting.pk and row["decision"] == "Capacity full" for row in history))
+        self.assertFalse(any(row["applicationId"] == waiting.pk for row in history))
 
     def test_office_cancellation_releases_reservation_for_another_student(self):
         self.limit(1)

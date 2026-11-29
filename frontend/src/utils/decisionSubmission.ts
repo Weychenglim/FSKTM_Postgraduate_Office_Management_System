@@ -1,11 +1,38 @@
-export interface DecisionOutcome { refreshFailed?: boolean; successMessage?: string }
+export interface DecisionOutcome {
+  refreshFailed?: boolean;
+  successMessage?: string;
+  retryRefresh?: () => Promise<unknown>;
+  refreshHandledInline?: boolean;
+}
+
+export function savedDecisionFeedback(message: string, outcome?: DecisionOutcome | void) {
+  if (outcome && outcome.refreshFailed) return {
+    message: `${message} The latest record could not be loaded.`,
+    tone: 'warning' as const,
+    retryRefresh: outcome.retryRefresh,
+  };
+  return {message, tone: 'success' as const, retryRefresh: undefined};
+}
 
 /** Refresh is secondary to the committed action: never offer to submit it again. */
 export async function completeDecision(save: () => Promise<unknown>, refresh?: () => Promise<unknown>): Promise<DecisionOutcome> {
+  const route = typeof window === 'undefined' ? undefined : window.location.href;
   await save();
   if (refresh) {
     try { await refresh(); }
-    catch { return { refreshFailed: true }; }
+    catch {
+      let pendingRetry: Promise<unknown> | undefined;
+      return {
+        refreshFailed: true,
+        retryRefresh: async () => {
+          if (route !== undefined && window.location.href !== route) {
+            throw new Error('Return to the original page to load the latest record.');
+          }
+          pendingRetry ??= Promise.resolve().then(refresh).finally(() => { pendingRetry = undefined; });
+          await pendingRetry;
+        },
+      };
+    }
   }
   return {};
 }

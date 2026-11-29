@@ -64,6 +64,7 @@ const inferWorkflowStatus = (recommendation: SubmittedRecommendation): PanelReco
   if (recommendation.workflowStatus) return recommendation.workflowStatus;
   if (recommendation.status === 'Approved') return 'APPROVED';
   if (recommendation.status === 'Rejected') return 'REJECTED_BY_COORDINATOR';
+  if (recommendation.status === 'Expired') return 'EXPIRED';
   if (recommendation.status === 'Cancelled') return 'CANCELLED_BY_SUPERVISOR';
   return 'SUBMITTED_TO_PANEL';
 };

@@ -222,11 +222,15 @@ try {
     await until(() => document.querySelector('input[type="search"]'));
     await enter(document.querySelector('input[type="search"]')!, config.foreignMatric);
     await until(() => button('Review issue'));
+    const checkedBefore = document.querySelector<HTMLTimeElement>('.office-tool-heading time')!.dateTime;
     const listing = await request<ReconciliationListResponse>(`/dashboard/reconciliation/?pageSize=100&search=${config.foreignMatric}`);
     const issue = listing.results.find(row => row.issueType === 'SEMESTER_UNASSIGNED' && row.recordId === String(config.legacyId))!;
     check(!!issue, 'Real reconciliation finds the exact synthetic legacy request');
-    const row = [...document.querySelectorAll('tr')].find(node => node.textContent?.includes('Academic semester is unassigned'));
-    await click('Review issue', row ?? document);
+    const reviewLabel = `Review ${issue.title} for ${config.foreignMatric}`;
+    const findingButton = () => buttons().find(node => node.getAttribute('aria-label') === reviewLabel);
+    const reviewButton = findingButton();
+    if (!reviewButton) throw Error('The exact legacy issue is missing from the Office list');
+    reviewButton.click();
     await until(() => text().includes('Reason for repair'));
     check(button('Review and confirm repair')!.disabled, 'Repair starts blocked without reason and acknowledgement');
     await enter(document.querySelector('textarea')!, 'A05 verified browser repair');
@@ -248,10 +252,12 @@ try {
     const repaired = await request<WorkflowReport>(`/dashboard/reports/?semester=${config.semesterCode}`);
     check(repaired.supervisor?.records.some(row => String(row.recordId) === String(config.legacyId)), 'Repair immediately reconciles the source-semester report');
     await click('Back to Workflow Reconciliation');
-    await until(() => button('Recheck records') && !button('Recheck records')!.disabled);
-    await click('Recheck records');
-    await until(() => button('Recheck records') && !button('Recheck records')!.disabled);
-    check(!text().includes('Academic semester is unassigned'), 'Recheck removes the repaired semester finding from the Office list');
+    await until(() => {
+      const checked = document.querySelector<HTMLTimeElement>('.office-tool-heading time');
+      return checked && Date.parse(checked.dateTime) > Date.parse(checkedBefore);
+    });
+    check(!findingButton() && !button('Recheck records'),
+      'The automatic refresh removes the repaired semester finding without a manual recheck');
     geometry();
     await mount('office', <TimelineManagement onBack={() => {}} onManageSemesters={() => {}} />);
     await until(() => button('Entries'));

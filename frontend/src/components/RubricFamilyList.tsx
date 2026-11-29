@@ -27,8 +27,9 @@ export function RubricFamilyList({rubrics, busy, onManage, filters, onFiltersCha
       <label className="form-label">Status<PortalSelect id="rubric-family-status" className="form-control form-control-md mt-2" value={status} onChange={event => {onFiltersChange({...filters, status: event.target.value, page: 1});}}><option value="available">Available families</option><option value="archived">Archived families</option><option value="all">All families</option></PortalSelect></label>
     </div>
     {rows.length ? <div className="overflow-x-auto" role="region" aria-label="Rubric families" tabIndex={0}><table className="data-table min-w-[760px] [&_th]:px-6 [&_th]:py-4 [&_td]:px-6 [&_td]:py-5">
+      <caption className="sr-only">Rubric families</caption>
       <colgroup><col style={{width: '32%'}} /><col style={{width: '17%'}} /><col style={{width: '17%'}} /><col style={{width: '18%'}} /><col style={{width: '16%'}} /></colgroup>
-      <thead><tr><th className="data-th">Family</th><th className="data-th">Current version</th><th className="data-th">Setup</th><th className="data-th">Usage</th><th className="data-th">Action</th></tr></thead>
+      <thead><tr><th scope="col" className="data-th">Family</th><th scope="col" className="data-th">Current version</th><th scope="col" className="data-th">Setup</th><th scope="col" className="data-th">Usage</th><th scope="col" className="data-th">Action</th></tr></thead>
       <tbody>{rows.slice((shownPage - 1) * 10, shownPage * 10).map(({code, current, versions}) => <tr key={code}>
         <td className="data-td"><span className="card-value block">{current.name}</span><span className="card-description mt-1 block">{code}</span></td>
         <td className="data-td">Version {current.version}{current.isArchived ? <span className="mt-2 block"><StatusBadge tone="neutral">Archived</StatusBadge></span> : null}</td>
@@ -43,6 +44,9 @@ export function RubricFamilyList({rubrics, busy, onManage, filters, onFiltersCha
 export function RubricVersionHistory({versions, selected, onSelect}: {versions: RubricVersion[]; selected: RubricVersion; onSelect: (row: RubricVersion) => void}) {
   return <PortalCard padding="none" className="overflow-hidden"><details>
     <summary className="cursor-pointer px-6 py-5 text-sm font-semibold text-slate-800">Version history · {versions.length} {versions.length === 1 ? 'version' : 'versions'}</summary>
-    <div className="max-h-96 overflow-auto"><table className="data-table min-w-[600px] [&_th]:px-6 [&_th]:py-4 [&_td]:px-6 [&_td]:py-4"><thead><tr><th className="data-th">Version</th><th className="data-th">Setup</th><th className="data-th">Usage</th><th className="data-th">Action</th></tr></thead><tbody>{versions.map(version => <tr key={version.id}><td className="data-td">Version {version.version}{version.isActive ? ' · Current' : ''}</td><td className="data-td">{version.isReady ? 'Ready' : 'Needs setup'}</td><td className="data-td">{version.usage?.length ?? 0} evaluation periods</td><td className="data-td"><PortalButton disabled={selected.id === version.id} onClick={() => onSelect(version)}>View version {version.version}</PortalButton></td></tr>)}</tbody></table></div>
+    <div className="max-h-96 overflow-auto" role="region" aria-label="Rubric version history" tabIndex={0}>
+      <table className="data-table min-w-[600px] [&_th]:px-6 [&_th]:py-4 [&_td]:px-6 [&_td]:py-4">
+        <caption className="sr-only">Rubric version history</caption>
+        <thead><tr><th scope="col" className="data-th">Version</th><th scope="col" className="data-th">Setup</th><th scope="col" className="data-th">Usage</th><th scope="col" className="data-th">Action</th></tr></thead><tbody>{versions.map(version => <tr key={version.id}><td className="data-td">Version {version.version}{version.isActive ? ' · Current' : ''}</td><td className="data-td">{version.isReady ? 'Ready' : 'Needs setup'}</td><td className="data-td">{version.usage?.length ?? 0} evaluation periods</td><td className="data-td"><PortalButton disabled={selected.id === version.id} onClick={() => onSelect(version)}>View version {version.version}</PortalButton></td></tr>)}</tbody></table></div>
   </details></PortalCard>;
 }

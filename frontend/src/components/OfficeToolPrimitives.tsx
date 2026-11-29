@@ -18,7 +18,7 @@ export function OfficeToolContext({children, label = 'Semester context'}: {child
 }
 
 export function OfficeToolSection({title, icon, description, actions, children, className = ''}: {
-  title: string; icon?: LucideIcon; description?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string;
+  title: React.ReactNode; icon?: LucideIcon; description?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
   return <PortalCard padding="none" className={`office-tool-section ${className}`}>
     <div className="office-tool-section-heading">

@@ -1,3 +1,4 @@
+import { DateField } from './DateFields';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {PortalButton,PortalCard,StatusBadge} from './PortalPrimitives';
 import {PortalSelect} from './PortalSelect';
@@ -15,7 +16,8 @@ function restrictionState(row:LecturerAvailabilityWindow) {
   if(row.isCancelled)return 'Cancelled';
   if(row.isEffective)return 'In effect';
   const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kuala_Lumpur'});
-  return row.startsOn>today?'Scheduled':'Ended';
+  if(row.semesterLifecycleStatus==='ARCHIVED'||row.semesterLifecycleStatus==='CLOSED'||row.endsOn<today)return 'Ended';
+  return row.semesterLifecycleStatus==='DRAFT'||row.startsOn>today?'Scheduled':'Ended';
 }
 type Confirmation={key:number;kind:'create';values:LecturerAvailabilityInput;semesterLabel:string}|{key:number;kind:'cancel';row:LecturerAvailabilityWindow};
 
@@ -24,7 +26,7 @@ export function LecturerAvailabilityPage(props:{onBack:()=>void;onChanged?:()=>v
 }
 
 function LecturerAvailabilityContent({onBack,onChanged}:{onBack:()=>void;onChanged?:()=>void}) {
-  const [scope,setScope]=useState<{semesterId?:number;limit:number;offset:number}>({limit:10,offset:0});
+  const [scope,setScope]=useState<{semesterId?:number;history?:boolean;limit:number;offset:number}>({limit:10,offset:0});
   const [data,setData]=useState<LecturerAvailabilityContext|null>(null);
   const [loading,setLoading]=useState(true);
   const [loadError,setLoadError]=useState('');
@@ -56,7 +58,7 @@ function LecturerAvailabilityContent({onBack,onChanged}:{onBack:()=>void;onChang
   useEffect(()=>{void load().catch(()=>{});return()=>{generation.current++;};},[load]);
   const selectedSemesterId=scope.semesterId??data?.semesterId;
   const semester=data?.semesters.find(row=>row.id===selectedSemesterId);
-  const writable=!!data?.canManage&&!loading&&!loadError&&!busy&&!confirmation;
+  const writable=!!semester&&!!data?.canManage&&!scope.history&&!loading&&!loadError&&!busy&&!confirmation;
   const valid=!!semester&&role!==''&&!!startsOn&&!!endsOn&&startsOn<=endsOn&&startsOn>=semester.startsOn&&endsOn<=semester.endsOn&&!!reason.trim();
   const dirty=!!startsOn||!!endsOn||!!reason.trim();
   const openCreate=(event:React.FormEvent)=>{
@@ -86,37 +88,49 @@ function LecturerAvailabilityContent({onBack,onChanged}:{onBack:()=>void;onChang
   const createConfirmation=confirmation?.kind==='create'?confirmation:null;
   const cancelConfirmation=confirmation?.kind==='cancel'?confirmation:null;
   return <RecordPage title="My availability" subtitle="Set when you cannot take new Supervisor or Panel assignments." backLabel="Back to dashboard" onBack={onBack} dirty={dirty||(!!cancelConfirmation&&!!cancellationReason.trim())} busy={busy}>
-    {data?<div className="max-w-md space-y-2">
+    {data&&!scope.history&&data.semesters.length>0?<div className="max-w-md space-y-2">
       <label htmlFor="availability-semester" className="form-label">Semester</label>
-      <PortalSelect id="availability-semester" className="form-control form-control-md" value={selectedSemesterId??''} disabled={busy||!!confirmation} onChange={event=>setScope(previous=>({...previous,semesterId:Number(event.target.value),offset:0}))}>
-        {!data.semesters.length?<option value="">No semester available</option>:data.semesters.map(row=><option key={row.id} value={row.id}>{row.label}</option>)}
+      <PortalSelect id="availability-semester" className="form-control form-control-md" value={semester?.id??''} disabled={busy||!!confirmation} onChange={event=>setScope(previous=>({...previous,semesterId:Number(event.target.value),offset:0}))}>
+        {!semester?<option value="" disabled>Select a semester</option>:null}
+        {data.semesters.map(row=><option key={row.id} value={row.id}>{row.label}{row.lifecycleStatus==='DRAFT'?' · Upcoming':''}</option>)}
       </PortalSelect>
     </div>:null}
     {loading?<LoadingState message="Loading your availability…"/>:null}
     {loadError?<ErrorState message={loadError} onRetry={()=>void load().catch(()=>{})}/>:null}
     {data&&!loading&&!loadError?<>
-      <PortalCard className="space-y-5">
-        <div className="space-y-2"><h2 className="section-heading">Add a restriction</h2><p className="text-sm leading-relaxed text-slate-700">Restrictions block new assignments for the selected role during these dates. Existing assignments stay in place. Your confirmation saves the restriction without Office approval.</p></div>
-        {!data.canManage?<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900">New restrictions are unavailable for this semester or your current lecturer status. Your history remains available.</p>:null}
+      {!scope.history&&(data.canManage&&semester?<PortalCard className="space-y-5">
+        <div className="space-y-2"><h2 className="section-heading">Add a restriction</h2><p className="text-sm leading-relaxed text-slate-700">{semester.lifecycleStatus==='DRAFT'?'Restrictions for this semester apply once it is active and the selected dates have begun. ':'Restrictions block new assignments for the selected role during these dates. '}Existing assignments stay in place. Your confirmation saves the restriction without Office approval.</p></div>
         <form onSubmit={openCreate} className="space-y-5">
           <fieldset disabled={!writable} className="grid min-w-0 gap-4 sm:grid-cols-3">
             <div className="min-w-0 space-y-2"><label htmlFor="availability-role" className="form-label">Role</label><PortalSelect name="role" id="availability-role" className="form-control form-control-md" value={role} required onChange={event=>setRole(event.target.value as LecturerAvailabilityRole)}>
               {!data.roles.length?<option value="">No eligible role</option>:data.roles.map(value=><option key={value} value={value}>{roleLabel(value)}</option>)}
             </PortalSelect></div>
-            <div className="min-w-0 space-y-2"><label htmlFor="availability-start" className="form-label">Starts on</label><input type="date" id="availability-start" className="form-control form-control-md w-full min-w-0 text-sm text-slate-900" required min={semester?.startsOn} max={semester?.endsOn} value={startsOn} onChange={event=>setStartsOn(event.target.value)}/></div>
-            <div className="min-w-0 space-y-2"><label htmlFor="availability-end" className="form-label">Ends on</label><input type="date" id="availability-end" className="form-control form-control-md w-full min-w-0 text-sm text-slate-900" required min={startsOn||semester?.startsOn} max={semester?.endsOn} value={endsOn} onChange={event=>setEndsOn(event.target.value)}/></div>
+            <div className="min-w-0 space-y-2"><label htmlFor="availability-start" className="form-label">Starts on</label><DateField id="availability-start" className="w-full min-w-0" required min={semester?.startsOn} max={semester?.endsOn} value={startsOn} onChange={value =>setStartsOn(value)}/></div>
+            <div className="min-w-0 space-y-2"><label htmlFor="availability-end" className="form-label">Ends on</label><DateField id="availability-end" className="w-full min-w-0" required min={startsOn||semester?.startsOn} max={semester?.endsOn} value={endsOn} onChange={value =>setEndsOn(value)}/></div>
             <div className="min-w-0 space-y-2 sm:col-span-3"><label htmlFor="availability-reason" className="form-label">Reason</label><textarea id="availability-reason" className="form-control form-control-md w-full text-sm text-slate-900" required rows={3} value={reason} onChange={event=>setReason(event.target.value)}/></div>
           </fieldset>
           {startsOn&&endsOn&&startsOn>endsOn?<p role="alert" className="text-sm text-rose-800">The end date must be on or after the start date.</p>:null}
           <div className="flex justify-end"><PortalButton type="submit" variant="primary" disabled={!writable||!valid}>Save restriction</PortalButton></div>
         </form>
-      </PortalCard>
+      </PortalCard>:<PortalCard>
+        <p role="status" className="text-sm text-slate-700">{!data.semesters.length
+          ? 'There is no current semester or eligible upcoming semester for availability planning.'
+          : !semester
+            ? 'This semester is no longer available for planning. Choose an available semester to add a restriction.'
+            : 'Only active lecturers who hold a Supervisor or Panel role can add restrictions.'}</p>
+      </PortalCard>)}
       <PortalCard className="min-w-0 space-y-5">
-        <div className="space-y-1"><h2 className="section-heading">Restriction history</h2><p className="text-sm text-slate-700">Scheduled, effective and past restrictions for this semester. Cancelled records remain in your history.</p></div>
-        {!data.restrictions.length?<EmptyState title="No restrictions recorded" description="You have no availability restrictions in this semester."/>:<ul aria-label="Availability restriction history" className="divide-y divide-slate-200">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1"><h2 className="section-heading">Restriction history</h2><p className="text-sm text-slate-700">{scope.history?'Restrictions across all semesters.':'Scheduled, effective and past restrictions for the selected semester.'}</p></div>
+          <PortalButton size="sm" disabled={busy||!!confirmation} onClick={()=>setScope(previous=>({...previous,history:!previous.history,offset:0}))}>
+            {scope.history?'Back to semester view':'View all history'}
+          </PortalButton>
+        </div>
+        {!data.restrictions.length?<EmptyState title="No restrictions recorded" description={scope.history?'You have no recorded availability restrictions.':'You have no availability restrictions in the selected semester.'}/>:<ul aria-label="Availability restriction history" className="divide-y divide-slate-200">
           {data.restrictions.map(row=>{
             const status=restrictionState(row);
             return <li key={row.id} className="min-w-0 space-y-3 py-5 first:pt-0 [overflow-wrap:anywhere]">
+              {scope.history&&row.semesterLabel?<p className="card-caption">{row.semesterLabel}{row.semesterLifecycleStatus==='ARCHIVED'?' · Archived':''}</p>:null}
               <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 space-y-1"><h3 className="text-sm font-semibold text-brand-navy">{roleLabel(row.role)} · {formatMalaysiaDate(row.startsOn)} to {formatMalaysiaDate(row.endsOn)}</h3><p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{row.reason}</p></div><StatusBadge tone={row.isEffective?'warning':row.isCancelled?'neutral':'info'}>{status}</StatusBadge></div>
               <p className="text-sm leading-relaxed text-slate-700">Recorded {formatMalaysiaDateTime(row.createdAt)}{row.createdBy?` by ${row.createdBy.name}`:''}</p>
               {row.isCancelled?<p className="text-sm leading-relaxed text-slate-800">Cancelled {formatMalaysiaDateTime(row.cancelledAt)}{row.cancelledBy?` by ${row.cancelledBy.name}`:''}. Reason: {row.cancellationReason||'Not recorded'}</p>:<PortalButton size="sm" disabled={busy||!!confirmation} onClick={()=>{setCancellationReason('');setConfirmation({key:++identity.current,kind:'cancel',row});}}>Cancel restriction</PortalButton>}

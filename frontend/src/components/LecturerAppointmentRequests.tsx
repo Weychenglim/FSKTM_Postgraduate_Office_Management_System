@@ -141,7 +141,7 @@ export function LecturerAppointmentRequests({ primaryRequests, primaryLoading, p
     if (!selected || !action || mutation.current || (!['accept', 'approve'].includes(action) && !reason.trim())) return false;
     mutation.current = true; setBusy(true);
     const operationScope = scopeRef.current;
-    const operationToken = detailVersion.current;
+    let operationToken = detailVersion.current;
     try {
       return await completeDecision(async () => {
         if (selected.kind === 'primary') { if (action === 'accept') await acceptSupervisorApplication(selected.id); else await rejectSupervisorApplication(selected.id, reason.trim()); }
@@ -149,7 +149,11 @@ export function LecturerAppointmentRequests({ primaryRequests, primaryLoading, p
         decisionSaved.current = true;
       }, async () => {
         await Promise.all([load(true), onChanged()]);
-        if (mounted.current && scopeRef.current === operationScope && detailVersion.current === operationToken) await open(selected, true, true);
+        if (mounted.current && scopeRef.current === operationScope && detailVersion.current === operationToken) {
+          const refreshDetail = open(selected, true, true);
+          operationToken = detailVersion.current;
+          await refreshDetail;
+        }
       });
     } finally { mutation.current = false; if (mounted.current) setBusy(false); }
   };
@@ -196,6 +200,9 @@ export function LecturerAppointmentRequests({ primaryRequests, primaryLoading, p
     busy={busy} dirty={!!reason.trim()} canConfirm={!!selected && !!action && !(action === 'accept' && acceptanceBlocked) && (['accept', 'approve'].includes(action) || !!reason.trim())}
     successMessage={action === 'accept' ? 'Request accepted and forwarded to the Programme Coordinator.' : action === 'approve' ? 'Supporting appointment approved.' : action === 'cancel' ? 'Nomination cancelled.' : 'Request rejected.'}
     onClose={() => { setAction(null); setReason(''); }} onConfirm={decide} onReload={async () => { if (selected) await open(selected, true, true); }}>
+    {action === 'accept' && selected?.kind === 'primary' && detail?.replacesAppointmentId != null
+      ? <p>The current supervisor stays appointed until Coordinator approval. Supporting supervisors and confirmed Panel appointments stay in place.</p>
+      : null}
     {action && !['accept', 'approve'].includes(action) ? <label className="form-label block">Reason (required)<textarea required rows={3} className="form-control form-control-md mt-2 min-h-24 resize-y text-sm font-normal" value={reason} disabled={busy} onChange={event => setReason(event.target.value)} /></label> : null}
   </DecisionDialog>;
   const primaryActions = detail && (detail.participantEligible === false || (detail.status === 'SUBMITTED_TO_SUPERVISOR' && !detailError && !decisionSaved.current)) ? <LecturerPrimaryRequestActions record={detail} blocked={!!detailError || decisionSaved.current} busy={busy}
@@ -210,18 +217,32 @@ export function LecturerAppointmentRequests({ primaryRequests, primaryLoading, p
         onAction={(_, value) => { if (!detailError) { setAction(value); setReason(''); } }}  /> : null}
     </> : loadError ? <ErrorState message={loadError} onRetry={() => { void load(); void onChanged(); }} /> : <LoadingState message="Loading request details…" />}
   </RecordPage></>;
+  const activeLoad = workload?.activeLoad ?? workload?.currentStudents ?? 0;
+  const reservedLoad = workload?.reservedLoad ?? 0;
+  const totalLoad = workload?.workloadCount ?? activeLoad + reservedLoad;
+  const workloadLimit = workload?.capacityState === 'NOT_CONFIGURED' ? 0 : workload?.workloadLimit ?? 0;
   return <>{decisionDialog}<div className="space-y-5">
     {!loading && !primaryLoading && !loadError && workload ? <div className="grid gap-4 md:grid-cols-3">
-      <AppointmentSummaryCard icon={UsersRound} title="Supervisory load" value="" supportingContent={<AppointmentWorkloadDetails active={workload.activeLoad ?? workload.currentStudents} reserved={workload.reservedLoad ?? 0} available={workload.capacityState==='NOT_CONFIGURED'?undefined:workload.availableSlots} unavailable={workload.capacityState === 'TEMPORARILY_UNAVAILABLE' && workload.unavailableUntil ? `Unavailable until ${formatMalaysiaDate(workload.unavailableUntil)}` : undefined}/>} badge={workload.capacityState === 'AVAILABLE' && workload.availableSlots === 1 ? '1 place remaining' : workload.capacityState ? capacityStateLabel(workload.capacityState) : 'Not configured'} tone={workload.selectable && workload.availableSlots !== 1 ? 'success' : 'warning'} progress={{ current: workload.workloadCount ?? (workload.activeLoad ?? workload.currentStudents) + (workload.reservedLoad ?? 0), max: workload.workloadLimit }} />
-      <AppointmentSummaryCard icon={ClipboardCheck} title="Needs your review" value={String(reviewCount)} description="Primary and supporting requests needing your decision." tone={reviewCount ? 'warning' : 'success'} />
-      <AppointmentSummaryCard icon={Clock3} title="Awaiting Coordinator" value={String(coordinatorCount)} description="Ongoing requests you can follow while final approval is pending." tone="info" />
+      <AppointmentSummaryCard icon={UsersRound} title="Supervisory load" stackedHeading
+        value={workloadLimit > 0 ? `${totalLoad} of ${workloadLimit}` : totalLoad}
+        unit={workloadLimit > 0 ? (workloadLimit === 1 ? 'place used' : 'places used') : undefined}
+        badge={workload.capacityState === 'AVAILABLE' && workload.availableSlots === 1 ? '1 place remaining' : workload.capacityState ? capacityStateLabel(workload.capacityState) : 'Not configured'}
+        tone={workload.selectable && workload.availableSlots !== 1 ? 'success' : 'warning'}
+        supportingContent={<AppointmentWorkloadDetails active={activeLoad} reserved={reservedLoad}
+          available={workload.capacityState === 'NOT_CONFIGURED' ? undefined : workload.availableSlots}
+          unavailable={workload.capacityState === 'TEMPORARILY_UNAVAILABLE' && workload.unavailableUntil ? `Unavailable until ${formatMalaysiaDate(workload.unavailableUntil)}` : undefined}
+          className="text-xs font-medium leading-snug tabular-nums text-slate-600" />} />
+      <AppointmentSummaryCard icon={ClipboardCheck} title="Needs your review" stackedHeading
+        value={reviewCount} unit={reviewCount === 1 ? 'request' : 'requests'} />
+      <AppointmentSummaryCard icon={Clock3} title="Awaiting Coordinator" stackedHeading
+        value={coordinatorCount} unit={coordinatorCount === 1 ? 'request' : 'requests'} />
     </div> : null}
     <section aria-label="Appointment requests" className="appointment-workspace-card rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <WorkspaceSectionHeader title="Appointment requests" description="Review supervision requests and follow their recorded progress and outcomes." actions={<RequestViewSwitch view={view} reviewCount={loading || primaryLoading || loadError ? 0 : reviewCount} onChange={value => setParams(current => lecturerRequestViewParams(current, value, rows), { replace: false })} />} />
+    <WorkspaceSectionHeader title="Appointment requests" actions={<RequestViewSwitch view={view} reviewCount={loading || primaryLoading || loadError ? 0 : reviewCount} onChange={value => setParams(current => lecturerRequestViewParams(current, value, rows), { replace: false })} />} />
     {notice ? <p role="status" className="card-description rounded-lg bg-slate-50 p-3">{notice}</p> : null}
     {loading || primaryLoading ? <LoadingState message="Loading appointment requests…" /> : loadError ? <ErrorState message={loadError} onRetry={() => { void load(); void onChanged(); }} /> : <>
-      <RequestFilters onReset={()=>setParams(current=>clearAppointmentFilterParams(current),{replace:true,state:location.state})} search={search} onSearch={value => setFilter('q', value)} type={type} onType={value => setFilter('type', value)} status={status} statuses={[...new Set(viewRows.map(row => row.status))]} onStatus={value => setFilter('status', value)} semester={semester} semesters={[...new Set(rows.map(row => row.semester).filter(Boolean))]} onSemester={value => setFilter('semester', value)} from={from} onFrom={value => setFilter('from', value)} />
-      {visible.length ? <LecturerAppointmentRequestList rows={visible.slice((page - 1) * pageSize, page * pageSize)} history={view === 'history'} onOpen={row => onNavigateToRequest ? onNavigateToRequest(String(row.id), row.kind) : void open(row)} /> : <p className="card-description rounded-lg bg-slate-50 p-4">{search || type !== 'all' || status || semester || from ? 'No matching requests. Adjust the filters to see more records.' : view === 'history' ? 'No final request outcomes yet.' : 'No ongoing appointment requests.'}</p>}
+      <RequestFilters workspaceGrid onReset={()=>setParams(current=>clearAppointmentFilterParams(current),{replace:true,state:location.state})} search={search} onSearch={value => setFilter('q', value)} type={type} onType={value => setFilter('type', value)} status={status} statuses={[...new Set(viewRows.map(row => row.status))]} onStatus={value => setFilter('status', value)} semester={semester} semesters={[...new Set(rows.map(row => row.semester).filter(Boolean))]} onSemester={value => setFilter('semester', value)} from={from} onFrom={value => setFilter('from', value)} />
+      {visible.length ? <LecturerAppointmentRequestList rows={visible.slice((page - 1) * pageSize, page * pageSize)} history={view === 'history'} onOpen={row => onNavigateToRequest ? onNavigateToRequest(String(row.id), row.kind) : void open(row)} /> : <p role="status" className="card-description py-6 text-center">{search.trim() || type !== 'all' || status || semester || from ? 'No requests match your filters.' : view === 'history' ? 'No final request outcomes yet.' : 'No ongoing appointment requests.'}</p>}
       <WorkspacePagination page={page} pageCount={pageCount} total={visible.length} noun="requests" pageSize={pageSize} onPageSize={value => setFilter('size', String(value))} onPage={value => setParams(current => { const next = new URLSearchParams(current); next.set('page', String(value)); return next; })} />
       {view === 'history' && appointments.length ? <details className="border-t border-slate-200 pt-4"><summary className="card-value cursor-pointer">Supporting appointment activity ({appointments.length})</summary><p className="card-description mt-2">Recorded appointment endings and replacements, separate from request decisions.</p><div className="mt-3 space-y-3">{appointments.map(row => <CoSupervisorAppointmentCard key={row.id} appointment={{ ...row, canEnd: false }} busy={false} canReplace={false} onEnd={() => {}} onReplace={() => {}} />)}</div></details> : null}
     </>}

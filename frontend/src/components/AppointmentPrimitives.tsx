@@ -57,16 +57,21 @@ export type AppointmentGuidanceCard = { title: string; content: React.ReactNode 
 export function AppointmentGuidance({ cards, onShowFAQChatbot }: { cards: AppointmentGuidanceCard[]; onShowFAQChatbot?: () => void }) {
   return <section aria-label="Appointment guidance" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><AppointmentIcon icon={CircleHelp} /><h2 className="section-label">Appointment guidance</h2></div>{onShowFAQChatbot ? <PortalButton size="sm" onClick={onShowFAQChatbot}>Appointment FAQ</PortalButton> : null}</div>
-    <div className="grid gap-5 sm:grid-cols-2">{cards.map(card => <article key={card.title} className="space-y-2"><h3 className="card-value">{card.title}</h3><div className="card-description space-y-2 text-slate-700">{card.content}</div></article>)}</div>
+    <div className={`grid gap-5${cards.length > 1 ? ' sm:grid-cols-2' : ''}`}>{cards.map(card => <article key={card.title} className="space-y-2"><h3 className="card-value">{card.title}</h3><div className="card-description space-y-2 text-slate-700">{card.content}</div></article>)}</div>
   </section>;
 }
 
-export function AppointmentSummaryCard({ title, value, description, badge, tone = 'neutral', progress, icon, iconTone = 'info', supportingContent }: {
-  title: string; value: React.ReactNode; supportingContent?: React.ReactNode; description?: string; badge?: string; tone?: React.ComponentProps<typeof StatusBadge>['tone']; progress?: { current: number; max: number }; icon?: LucideIcon; iconTone?: AppointmentTone;
+export function AppointmentSummaryCard({ title, value, unit, description, badge, tone = 'neutral', progress, icon, iconTone = 'info', supportingContent, stackedHeading = false }: {
+  title: string; value: React.ReactNode; unit?: string; supportingContent?: React.ReactNode; description?: string; badge?: string; tone?: React.ComponentProps<typeof StatusBadge>['tone']; progress?: { current: number; max: number }; icon?: LucideIcon; iconTone?: AppointmentTone; stackedHeading?: boolean;
 }) {
-  return <article aria-label={title} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3">{icon ? <AppointmentIcon icon={icon} tone={iconTone} /> : null}<h2 className="card-label">{title}</h2></div>{badge ? <StatusBadge tone={tone}>{badge}</StatusBadge> : null}</div>
-    <p className="card-metric">{progress ? <>{progress.current} <span className="font-medium text-slate-400">/ {progress.max}</span></> : value}</p>
+  const iconElement = icon ? <AppointmentIcon icon={icon} tone={iconTone} /> : null;
+  return <article aria-label={title} className={`${stackedHeading ? 'space-y-2' : 'space-y-3'} rounded-2xl border border-slate-200 bg-white p-5 shadow-sm`}>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      {stackedHeading ? iconElement : <div className="flex min-w-0 items-center gap-3">{iconElement}<h2 className="card-label">{title}</h2></div>}
+      {badge ? <StatusBadge tone={tone}>{badge}</StatusBadge> : null}
+    </div>
+    {stackedHeading ? <h2 className="card-value">{title}</h2> : null}
+    <p className="card-metric">{progress ? <>{progress.current} <span className="font-medium text-slate-400">/ {progress.max}</span></> : value}{unit ? <> <span className="text-xs font-medium tracking-normal text-slate-600">{unit}</span></> : null}</p>
     {progress ? <ProgressBar value={progress.current} max={progress.max} tone="info" /> : null}
     {supportingContent}
     {description ? <p className="card-description">{description}</p> : null}
@@ -74,10 +79,10 @@ export function AppointmentSummaryCard({ title, value, description, badge, tone 
 }
 
 /** One short supporting line keeps workload cards compact across both modules. */
-export function AppointmentWorkloadDetails({active,reserved,available,unavailable}: {
-  active:number; reserved:number; available?:number; unavailable?:string;
+export function AppointmentWorkloadDetails({active,reserved,available,unavailable,className = 'card-description'}: {
+  active:number; reserved:number; available?:number; unavailable?:string; className?:string;
 }) {
   const text=unavailable ?? (available==null?'Availability not configured'
     : `${active} active${reserved>0?` · ${reserved} awaiting approval`:''}`);
-  return <p className="card-description">{text}</p>;
+  return <p className={className}>{text}</p>;
 }

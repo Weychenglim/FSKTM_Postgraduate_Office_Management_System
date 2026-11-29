@@ -8,6 +8,13 @@ export function supervisorResearchLabel(role?: string) {
   return role === 'Programme Coordinator' ? 'Programme transfers' : role === 'Office Staff/Admin' ? 'Research records' : 'Research changes';
 }
 
+export function researchProfileDirectorySearch(search: string): string {
+  const params = new URLSearchParams(search);
+  params.delete('student');
+  params.delete('profileStudent');
+  return params.size ? `?${params}` : '';
+}
+
 export function supervisorResearchPage(view: 'detail' | 'profile' | 'new') {
   return {
     detail: { title: 'Research change request', subtitle: '' },

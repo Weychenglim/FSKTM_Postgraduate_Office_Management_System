@@ -1,3 +1,4 @@
+import { pickDate, requiredPickerValue } from './datePickerFixture';
 import React from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {createMemoryRouter,Link,RouterProvider} from 'react-router';
@@ -17,7 +18,7 @@ const button=(label:string)=>Array.from(document.querySelectorAll<HTMLButtonElem
 const input=(id:string)=>document.getElementById(id) as HTMLInputElement;
 const dialog=()=>document.querySelector('dialog[open]');
 function fill(id:string,value:string){const field=input(id);const proto=field.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value')!.set!.call(field,value);field.dispatchEvent(new Event('input',{bubbles:true}));}
-async function draft(){fill('availability-start','2099-03-01');fill('availability-end','2099-03-20');fill('availability-reason','Conference and field work');await until(()=>!button('Save restriction')?.matches(':disabled'));}
+async function draft(){await pickDate('availability-start','2099-03-01');await pickDate('availability-end','2099-03-20');fill('availability-reason','Conference and field work');await until(()=>!button('Save restriction')?.matches(':disabled'));}
 async function mount(overrides:any={},routed=false){
   root?.unmount();router?.dispose();router=null;context={semesters:[semester],semesterId:1,roles:['SUPERVISOR','PANEL'],restrictions:[record],canManage:true,pagination:{total:1,limit:10,offset:0},...overrides};posts=0;gets=0;changed=0;backs=0;
   read=async()=>Response.json(context);
@@ -27,12 +28,12 @@ async function mount(overrides:any={},routed=false){
   root=createRoot(container);
   if(routed){router=createMemoryRouter([{path:'/',element:<p>Previous page</p>},{path:'/availability',element:<><Link to="/dashboard">Dashboard sidebar</Link>{page}</>},{path:'/dashboard',element:<p>Fixture dashboard</p>}],{initialEntries:['/','/availability'],initialIndex:1});root.render(<RouterProvider router={router}/>);}
   else root.render(page);
-  await until(()=>!!button('Save restriction')||!!button('Retry'));
+  await until(()=>!!button('View all history')||!!button('Retry'));
 }
 async function scenario(name:string,run:()=>Promise<void>){try{await run();results.push({name,error:null});}catch(error){results.push({name,error:error instanceof Error?error.message:String(error)});}}
 
 await scenario('review has no POST and Go back or Close preserves the complete draft',async()=>{
-  await mount();await draft();button('Save restriction')!.click();await until(dialog);check(posts===0,'Review must not save');check(dialog()!.textContent?.includes('Conference and field work'),'Exact draft reason missing');check(dialog()!.textContent?.includes('existing assignments')||dialog()!.textContent?.includes('Existing assignments'),'Existing assignment consequence missing');check(dialog()!.textContent?.includes('pending'),'Pending final activation consequence missing');button('Go back')!.click();await until(()=>!dialog());check(input('availability-reason').value==='Conference and field work'&&input('availability-start').value==='2099-03-01','Go back lost draft');button('Save restriction')!.click();await until(dialog);document.querySelector<HTMLButtonElement>('[aria-label="Close dialog"]')!.click();await until(()=>!dialog());check(input('availability-end').value==='2099-03-20'&&posts===0,'Close lost draft or submitted');
+  await mount();await draft();button('Save restriction')!.click();await until(dialog);check(posts===0,'Review must not save');check(dialog()!.textContent?.includes('Conference and field work'),'Exact draft reason missing');check(dialog()!.textContent?.includes('existing assignments')||dialog()!.textContent?.includes('Existing assignments'),'Existing assignment consequence missing');check(dialog()!.textContent?.includes('pending'),'Pending final activation consequence missing');button('Go back')!.click();await until(()=>!dialog());check(input('availability-reason').value==='Conference and field work'&&requiredPickerValue('availability-start')==='2099-03-01','Go back lost draft');button('Save restriction')!.click();await until(dialog);document.querySelector<HTMLButtonElement>('[aria-label="Close dialog"]')!.click();await until(()=>!dialog());check(requiredPickerValue('availability-end')==='2099-03-20'&&posts===0,'Close lost draft or submitted');
 });
 await scenario('confirmation sends one exact mutation and reports a scheduled restriction once',async()=>{
   await mount();await draft();let release:(r:Response)=>void=()=>{};let body:any;write=async(_url,value)=>{body=value;return new Promise(resolve=>{release=resolve;});};button('Save restriction')!.click();await until(dialog);button('Confirm restriction')!.click();button('Confirm restriction')!.click();await until(()=>posts===1);check(body.role==='SUPERVISOR'&&body.semesterId===1&&body.startsOn==='2099-03-01'&&body.endsOn==='2099-03-20'&&body.reason==='Conference and field work','Incorrect mutation payload');release(Response.json({...record,id:2,...body}));await until(()=>!dialog()&&changed===1);check(posts===1,'Duplicate mutation');check(document.querySelectorAll('[aria-label="Dismiss notification"]').length===1,'Success must have a single toast');check(document.body.textContent?.includes('scheduled'),'Future restriction must be described as scheduled');
@@ -50,7 +51,23 @@ await scenario('history pages use selected semester and server pagination',async
   await mount({pagination:{total:11,limit:10,offset:0}});let query='';read=async url=>{query=url.search;return Response.json({...context,restrictions:[{...record,id:11,reason:'Eleventh record'}],pagination:{total:11,limit:10,offset:10}});};button('Next')!.click();await until(()=>container.textContent?.includes('Eleventh record'));const params=new URLSearchParams(query);check(params.get('semesterId')==='1'&&params.get('limit')==='10'&&params.get('offset')==='10','Incorrect scoped pagination');check(posts===0,'History must be read only');
 });
 await scenario('empty history explains that no restrictions are recorded',async()=>{await mount({restrictions:[],pagination:{total:0,limit:10,offset:0}});check(container.textContent?.includes('No restrictions'),'Empty history missing');});
-await scenario('read-only semester blocks creation but own history remains cancellable',async()=>{await mount({canManage:false});check(button('Save restriction')?.matches(':disabled'),'Creation must be blocked');check(!button('Cancel restriction')?.matches(':disabled'),'Own history remains cancellable');});
+await scenario('read-only semester omits creation but own history remains cancellable',async()=>{await mount({canManage:false});check(!button('Save restriction'),'Creation form should be hidden');check(!button('Cancel restriction')?.matches(':disabled'),'Own history remains cancellable');});
+await scenario('upcoming draft is labelled and archived entries are shown only in history',async()=>{
+  const upcoming={...semester,id:2,label:'Semester II 2099/2100',lifecycleStatus:'DRAFT'};
+  await mount({semesters:[semester,upcoming]});
+  const select=container.querySelector<HTMLSelectElement>('select:not([name])')!;
+  check(select.value==='1'&&select.options.length===2,'Current semester must be selected with one upcoming choice');
+  check(select.options[1].text.includes('Upcoming'),'Upcoming semester label missing');
+  read=async url=>Response.json(url.searchParams.get('history')==='1'
+    ? {...context,semesterId:null,canManage:false,restrictions:[{...record,semesterLabel:upcoming.label,semesterLifecycleStatus:'ARCHIVED'}]}
+    : context);
+  button('View all history')!.click();
+  await until(()=>!!button('Back to semester view'));
+  check(container.textContent?.includes('Archived')&&!button('Save restriction'),'Archive history should be visible without a save form');
+  button('Back to semester view')!.click();
+  await until(()=>!!button('Save restriction'));
+  check(posts===0,'Viewing restriction history must not mutate data');
+});
 await scenario('role selection only offers roles actually held',async()=>{await mount({roles:['PANEL']});const select=container.querySelector<HTMLSelectElement>('select[name="role"]');check(select?.value==='PANEL','Only held Panel role should be selected');check(!Array.from(select!.options).some(option=>option.value==='SUPERVISOR'),'Unheld role must not be offered');});
 await scenario('committed save with failed history refresh only offers a read retry',async()=>{
   await mount();await draft();write=async()=>{read=async()=>Response.json({detail:'History temporarily unavailable.'},{status:503});return Response.json({...record,id:2});};button('Save restriction')!.click();await until(dialog);button('Confirm restriction')!.click();await until(()=>!dialog()&&!!button('Retry'));check(posts===1&&changed===1,'Committed action must be reported once');check(document.querySelectorAll('[aria-label="Dismiss notification"]').length===1,'Refresh warning must be a single toast');read=async()=>Response.json(context);button('Retry')!.click();await until(()=>!!button('Save restriction'));check(posts===1&&input('availability-reason').value==='','History retry must neither repeat the saved mutation nor restore the committed draft');
@@ -63,7 +80,7 @@ await scenario('out-of-order semester reads cannot replace the latest history or
   release(Response.json({...context,semesterId:2,restrictions:[{...record,id:22,reason:'Stale semester record'}]}));await new Promise(resolve=>setTimeout(resolve,30));check(!container.textContent?.includes('Stale semester record'),'Stale response replaced current semester history');check(input('availability-reason').value==='Conference and field work','Semester reads discarded draft');
 });
 await scenario('page Back requires discard confirmation and Keep editing retains the draft',async()=>{
-  await mount();await draft();button('Back to dashboard')!.click();await new Promise(resolve=>setTimeout(resolve,20));check(backs===0,'Page Back discarded an unsaved restriction without confirmation');check(dialog()?.textContent?.includes('Discard unsaved changes?'),'Missing page discard confirmation');button('Keep editing')!.click();await until(()=>!dialog());check(input('availability-start').value==='2099-03-01'&&input('availability-reason').value==='Conference and field work','Keep editing discarded form values');button('Back to dashboard')!.click();await until(dialog);button('Discard changes')!.click();await until(()=>backs===1);check(posts===0,'Discarding a form must not save');
+  await mount();await draft();button('Back to dashboard')!.click();await new Promise(resolve=>setTimeout(resolve,20));check(backs===0,'Page Back discarded an unsaved restriction without confirmation');check(dialog()?.textContent?.includes('Discard unsaved changes?'),'Missing page discard confirmation');button('Keep editing')!.click();await until(()=>!dialog());check(requiredPickerValue('availability-start')==='2099-03-01'&&input('availability-reason').value==='Conference and field work','Keep editing discarded form values');button('Back to dashboard')!.click();await until(dialog);button('Discard changes')!.click();await until(()=>backs===1);check(posts===0,'Discarding a form must not save');
 });
 await scenario('sidebar and browser Back attempts retain the routed dirty form until discarded',async()=>{
   await mount({},true);await draft();container.querySelector<HTMLAnchorElement>('a')!.click();await new Promise(resolve=>setTimeout(resolve,20));check(router!.state.location.pathname==='/availability','Sidebar navigation lost the unsaved form');check(dialog()?.textContent?.includes('Discard unsaved changes?'),'Sidebar must show the navigation guard');button('Stay on this page')!.click();await until(()=>!dialog());void router!.navigate(-1);await until(dialog);check(router!.state.location.pathname==='/availability','Browser Back lost the unsaved form');button('Stay on this page')!.click();await until(()=>!dialog());check(input('availability-reason').value==='Conference and field work','Staying on route lost draft');container.querySelector<HTMLAnchorElement>('a')!.click();await until(dialog);button('Discard changes')!.click();await until(()=>router!.state.location.pathname==='/dashboard');check(posts===0,'Discard navigation must not submit');

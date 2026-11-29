@@ -1,3 +1,4 @@
+import { DateField } from './DateFields';
 import React,{useEffect,useState} from 'react';
 import type {SemesterTimelineEntry} from '../types/timeline';
 import {formatMalaysiaDate} from '../utils/malaysiaDateTime';
@@ -16,7 +17,10 @@ export function InformationalEventExtension({entry,onClose,onReload,busy=false}:
   }}>
     <div data-office-dashboard className="space-y-4">
       <p className="card-description">Current date: {entry?formatMalaysiaDate(entry.deadlineEnd):''} (complete Malaysia day)</p>
-      <label className="form-label block">New deadline (complete Malaysia day)<input type="date" className="form-control form-control-md mt-1" required value={deadline} onChange={event=>setDeadline(event.target.value)}/></label>
+      <div>
+        <label htmlFor="informational-event-deadline" className="form-label block">New deadline (complete Malaysia day)</label>
+        <DateField id="informational-event-deadline" className="mt-1" required disabled={busy} value={deadline} onChange={setDeadline}/>
+      </div>
       <label className="form-label block">Reason<textarea className="form-control form-control-md mt-1" rows={3} required value={reason} onChange={event=>setReason(event.target.value)}/></label>
     </div>
   </DecisionDialog>;

@@ -1,3 +1,4 @@
+import { DateField } from './DateFields';
 import { PortalSelect } from './PortalSelect';
 import { RecordPage } from './RecordPage';
 import { ClosureReview } from './ClosureReview';
@@ -9,6 +10,7 @@ import {
   CheckCircle2,
   Clock3,
   Edit3,
+  Eye,
   History,
   LayoutDashboard,
   Plus,
@@ -147,6 +149,9 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
   const [auditError, setAuditError] = useState<string | null>(null);
   const [auditAttempt, setAuditAttempt] = useState(0);
   const [form, setForm] = useState<AcademicSemesterInput>(EMPTY_FORM);
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [confirmDetailsDiscard, setConfirmDetailsDiscard] = useState(false);
+  const detailsFocus = useRef<'field' | 'edit' | null>(null);
   const [transition, setTransition] = useState<TransitionAction | null>(null);
   const [pendingTransition, setPendingTransition] = useState<TransitionAction | null | undefined>(undefined);
   const [closureAcknowledged,setClosureAcknowledged]=useState(false);
@@ -163,6 +168,14 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
   const writeLock=useRef(false);
   const blockedSemesterId=useRef<number|null>(null);
   const feedback=useDecisionFeedback();
+
+  useEffect(() => {
+    if (!detailsFocus.current || detailTab !== 'overview') return;
+    const target = document.getElementById(detailsFocus.current === 'field' ? 'semester-session' : 'semester-edit-details');
+    if (!target || target.matches(':disabled')) return;
+    detailsFocus.current = null;
+    target.focus();
+  }, [detailTab, editingDetails, loading, saving, savedRefreshFailure]);
 
   const loadSemesters = useCallback(async () => {
     setLoading(true);
@@ -218,6 +231,9 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
     setDetailTab('overview');
     setSelected(null);
     setForm(EMPTY_FORM);
+    setEditingDetails(false);
+    setConfirmDetailsDiscard(false);
+    detailsFocus.current = null;
     setTransition(null);
     setPendingTransition(undefined);setClosureAcknowledged(false);
     setReason('');
@@ -225,27 +241,45 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
     setError(null);
   };
 
-  const beginEdit = (semester: AcademicSemester, committed=false) => {
+  const openSemester = (semester: AcademicSemester, committed=false) => {
     if(!committed&&(savedRefreshFailure||saving||writeLock.current))return;
     setFormFeedback(null);setTransitionError(null);setTransitionBlocked(blockedSemesterId.current===semester.id);setReplaceTransition(false);setSavedRefreshFailure(false);
     setView('detail');
     setDetailTab('overview');
     setSelected(semester);
-    setForm({
-      academicSession: semester.academicSession,
-      term: semester.term,
-      startsOn: semester.startsOn,
-      endsOn: semester.endsOn,
-    });
+    setEditingDetails(false);
+    setConfirmDetailsDiscard(false);
+    detailsFocus.current = committed && editingDetails ? 'edit' : null;
     setTransition(null);
     setPendingTransition(undefined);setClosureAcknowledged(false);
     setReason('');
     setExtensionEnd(semester.endsOn);
   };
 
+  const beginDetailsEdit = () => {
+    if (selected?.lifecycleStatus !== 'DRAFT' || saving || loading || savedRefreshFailure) return;
+    setForm({
+      academicSession: selected.academicSession,
+      term: selected.term,
+      startsOn: selected.startsOn,
+      endsOn: selected.endsOn,
+    });
+    setFormFeedback(null);
+    detailsFocus.current = 'field';
+    setEditingDetails(true);
+  };
+
+  const closeDetailsEdit = () => {
+    setConfirmDetailsDiscard(false);
+    setFormFeedback(null);
+    detailsFocus.current = 'edit';
+    setEditingDetails(false);
+  };
+
   const saveDraft = async (event: React.FormEvent) => {
     event.preventDefault();
     if(saving||writeLock.current||savedRefreshFailure)return;
+    if (view === 'detail' && (!editingDetails || selected?.lifecycleStatus !== 'DRAFT' || !dirty)) return;
     const report=(feedback:FormFeedbackState)=>{setFormFeedback(feedback);focusFeedback(feedback,SEMESTER_IDS,'semester-save-feedback');};
     if (!isConsecutiveAcademicSession(form.academicSession)) {
       report({message:'Correct the highlighted fields, then save again.',fields:{academicSession:'Use consecutive years, for example 2026/2027.'}});
@@ -262,7 +296,7 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
       const saved = selected
         ? await updateAcademicSemester(selected.id, form)
         : await createAcademicSemester(form);
-      beginEdit(saved,true);
+      openSemester(saved,true);
       const outcome=selected ? 'Draft semester updated.' : 'Draft semester created.';
       if(await loadSemesters())showToast(outcome);
       else {setSavedRefreshFailure(true);showToast(`${outcome} The latest semester list could not be loaded. Reload before another action.`,'warning');}
@@ -307,7 +341,7 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
 
   const dirty = view === 'create'
     ? JSON.stringify(form) !== JSON.stringify(EMPTY_FORM)
-    : !!selected && selected.lifecycleStatus === 'DRAFT' && (form.academicSession !== selected.academicSession || form.term !== selected.term || form.startsOn !== selected.startsOn || form.endsOn !== selected.endsOn);
+    : editingDetails && !!selected && selected.lifecycleStatus === 'DRAFT' && (form.academicSession !== selected.academicSession || form.term !== selected.term || form.startsOn !== selected.startsOn || form.endsOn !== selected.endsOn);
   const transitionDirty=!!transition&&(reason!==''||(transition==='extend'&&extensionEnd!==selected?.endsOn)||closureAcknowledged);
   const chooseTransition=(next:TransitionAction|null)=>{
     if(saving||writeLock.current||pendingTransition!==undefined||(transitionBlocked&&next!==null)||(savedRefreshFailure&&next!==null))return;
@@ -331,29 +365,34 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
     onBack={() => { setView('list'); setTransition(null); setReason(''); setError(null); }} pageKey="academic-semester:record" dirty={dirty || transitionDirty} busy={saving}>
     {error ? savedRefreshFailure?<AlertMessage type="warning" title="Changes saved; refresh required" message={error} actions={<PortalButton onClick={()=>void loadSemesters()}>Reload semesters</PortalButton>}/>:<ErrorState compact title="Couldn’t refresh semesters" message={error} onRetry={loadSemesters} /> : null}
     {selected ? <OfficeToolViews<typeof detailTab> appearance="workspace" label="Semester views" value={detailTab} options={[{value:'overview',label:'Overview',icon:LayoutDashboard},{value:'history',label:'History',icon:History}]} onChange={setDetailTab}/> : null}
-      {detailTab === 'overview' && <PortalCard className="p-5">
-        <div className="mb-5 flex items-center justify-between">
-          <div>
-            <h2 className="section-heading">
-              Semester details
-            </h2>
+      {detailTab === 'overview' && <PortalCard role="region" aria-labelledby="semester-details-heading" className="p-5">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-brand-navy">
+              <CalendarRange className="size-4" aria-hidden="true" />
+            </span>
+            <h2 id="semester-details-heading" className="section-heading">Semester details</h2>
           </div>
-          <CalendarRange className="h-5 w-5 text-slate-500" />
+          {selected?.lifecycleStatus === 'DRAFT' && !editingDetails && (
+            <PortalButton id="semester-edit-details" size="sm" icon={Edit3} disabled={saving || loading || savedRefreshFailure} onClick={beginDetailsEdit}>
+              Edit details
+            </PortalButton>
+          )}
         </div>
 
-        {selected && selected.lifecycleStatus !== 'DRAFT' ? <dl className="grid gap-4 sm:grid-cols-2">
-          <div><dt className="card-label">Academic session</dt><dd className="card-value mt-1">{selected.academicSession}</dd></div>
-          <div><dt className="card-label">Term</dt><dd className="card-value mt-1">{selected.term === 'SEMESTER_I' ? 'Semester I' : selected.term === 'SEMESTER_II' ? 'Semester II' : 'Special semester'}</dd></div>
-          <div><dt className="card-label">Starts on</dt><dd className="card-value mt-1">{displayDate(selected.startsOn)}</dd></div>
-          <div><dt className="card-label">Ends on</dt><dd className="card-value mt-1">{displayDate(selected.endsOn)}</dd></div>
-          <div><dt className="card-label">Lifecycle</dt><dd className="card-value mt-1">{formatSemesterLifecycle(selected.lifecycleStatus)}</dd></div>
-        </dl> : <form onSubmit={saveDraft} className="feedback-fields academic-semester-fields grid gap-4 md:grid-cols-2">
+        {selected && (!editingDetails || selected.lifecycleStatus !== 'DRAFT') ? <dl className="academic-semester-fields grid gap-x-8 gap-y-6 rounded-xl bg-slate-50 p-5 sm:grid-cols-2 sm:p-6">
+          <div><dt className="form-label">Academic session</dt><dd className="mt-1.5">{selected.academicSession}</dd></div>
+          <div><dt className="form-label">Term</dt><dd className="mt-1.5">{selected.term === 'SEMESTER_I' ? 'Semester I' : selected.term === 'SEMESTER_II' ? 'Semester II' : 'Special semester'}</dd></div>
+          <div><dt className="form-label">Starts on</dt><dd className="mt-1.5">{displayDate(selected.startsOn)}</dd></div>
+          <div><dt className="form-label">Ends on</dt><dd className="mt-1.5">{displayDate(selected.endsOn)}</dd></div>
+          {selected.lifecycleStatus !== 'DRAFT' && <div><dt className="form-label">Lifecycle</dt><dd className="mt-1.5">{formatSemesterLifecycle(selected.lifecycleStatus)}</dd></div>}
+        </dl> : (view === 'create' || selected?.lifecycleStatus === 'DRAFT') && <form onSubmit={saveDraft} className="feedback-fields academic-semester-fields grid gap-4 sm:grid-cols-2">
           <label className="form-label">
             Academic session
             <input
               id="semester-session" aria-invalid={!!formFeedback?.fields.academicSession} aria-describedby={formFeedback?.fields.academicSession?'semester-session-error':undefined}
               value={form.academicSession}
-              disabled={saving||Boolean(selected && selected.lifecycleStatus !== 'DRAFT')}
+              disabled={saving}
               onChange={(event) => {setForm({ ...form, academicSession: event.target.value });setFormFeedback(value=>clearFeedbackFields(value,['academicSession','term']));}}
               placeholder="2026/2027"
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-sans not-italic normal-case tracking-normal text-xs font-bold"
@@ -365,7 +404,7 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
             <PortalSelect
               id="semester-term" aria-invalid={!!formFeedback?.fields.term} aria-describedby={formFeedback?.fields.term?'semester-term-error':undefined}
               value={form.term}
-              disabled={saving||Boolean(selected && selected.lifecycleStatus !== 'DRAFT')}
+              disabled={saving}
               onChange={(event) => {setForm({ ...form, term: event.target.value as AcademicSemesterInput['term'] });setFormFeedback(value=>clearFeedbackFields(value,['term']));}}
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-sans not-italic normal-case tracking-normal text-xs font-bold"
             >
@@ -377,37 +416,39 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
           </label>
           <label className="form-label">
             Starts on
-            <input
-              type="date"
+            <DateField
               id="semester-start" aria-invalid={!!formFeedback?.fields.startsOn} aria-describedby={formFeedback?.fields.startsOn?'semester-start-error':undefined}
               value={form.startsOn}
-              disabled={saving||Boolean(selected && selected.lifecycleStatus !== 'DRAFT')}
-              onChange={(event) => {setForm({ ...form, startsOn: event.target.value });setFormFeedback(value=>clearFeedbackFields(value,['startsOn','endsOn']));}}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-sans not-italic normal-case tracking-normal text-xs font-bold"
+              disabled={saving}
+              onChange={value => {setForm({ ...form, startsOn: value });setFormFeedback(value=>clearFeedbackFields(value,['startsOn','endsOn']));}}
+              className="mt-1 w-full"
             />
             <FieldError id="semester-start-error" message={formFeedback?.fields.startsOn}/>
           </label>
           <label className="form-label">
             Ends on
-            <input
-              type="date"
+            <DateField
               id="semester-end" aria-invalid={!!formFeedback?.fields.endsOn} aria-describedby={formFeedback?.fields.endsOn?'semester-end-error':undefined}
               value={form.endsOn}
-              disabled={saving||Boolean(selected && selected.lifecycleStatus !== 'DRAFT')}
-              onChange={(event) => {setForm({ ...form, endsOn: event.target.value });setFormFeedback(value=>clearFeedbackFields(value,['startsOn','endsOn']));}}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-sans not-italic normal-case tracking-normal text-xs font-bold"
+              disabled={saving}
+              onChange={value => {setForm({ ...form, endsOn: value });setFormFeedback(value=>clearFeedbackFields(value,['startsOn','endsOn']));}}
+              className="mt-1 w-full"
             />
             <FieldError id="semester-end-error" message={formFeedback?.fields.endsOn}/>
           </label>
-          {(!selected || selected.lifecycleStatus === 'DRAFT') ? (
-            <div className="md:col-span-2">
-              <div className="mb-4"><FormFeedback id="semester-save-feedback" feedback={formFeedback?.message === 'Correct the highlighted fields, then save again.' ? {...formFeedback, message:'Check the highlighted fields before saving.'} : formFeedback} fields={SEMESTER_FIELDS} showFieldSummary={false}/></div>
-              <PortalButton type="submit" icon={Save} variant="primary" disabled={saving || savedRefreshFailure || (!!selected && !dirty)}>
+          <div className="space-y-3 border-t border-slate-200 pt-4 sm:col-span-2">
+            {formFeedback && <FormFeedback id="semester-save-feedback" feedback={formFeedback.message === 'Correct the highlighted fields, then save again.' ? {...formFeedback, message:'Check the highlighted fields before saving.'} : formFeedback} fields={SEMESTER_FIELDS} showFieldSummary={false}/>}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {selected && <PortalButton disabled={saving} onClick={() => dirty ? setConfirmDetailsDiscard(true) : closeDetailsEdit()}>Cancel</PortalButton>}
+              <PortalButton type="submit" icon={Save} variant="primary" isLoading={saving} disabled={savedRefreshFailure || (!!selected && !dirty)}>
                 {selected ? 'Save changes' : 'Create draft'}
               </PortalButton>
             </div>
-          ) : null}
+          </div>
         </form>}
+        <PortalConfirmModal isOpen={confirmDetailsDiscard} title="Discard semester edits?"
+          message="Your changes to the semester details will be lost." confirmLabel="Discard changes" cancelLabel="Keep editing"
+          onCancel={() => setConfirmDetailsDiscard(false)} onConfirm={closeDetailsEdit} />
 
         {selected && lifecycleActions.length ? (
           <div className="mt-6 border-t border-slate-200 pt-5">
@@ -437,6 +478,7 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
         onActivated={async saved=>{
           // Commit the returned lifecycle before refresh so a failed read cannot offer activation again.
           setSelected(saved);
+          setEditingDetails(false);
           setTransition(null);setReason('');
           try {
             const rows=await getAcademicSemesters(includeArchived);
@@ -463,13 +505,12 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
           {transition === 'extend' ? (
             <label className="form-label mt-4 block">
               New end date
-              <input
-                type="date"
+              <DateField id="semester-extension-end"
                 min={selected.endsOn}
                 value={extensionEnd}
                 disabled={saving}
-                onChange={(event) => setExtensionEnd(event.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 md:max-w-xs font-sans not-italic normal-case tracking-normal text-xs font-bold"
+                onChange={value => setExtensionEnd(value)}
+                className="mt-1 w-full md:max-w-xs"
               />
             </label>
           ) : null}
@@ -606,7 +647,7 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
         </div>
       </OfficeToolContext>
 
-      <OfficeToolSection title="Semester records" icon={CalendarRange} description="Open a semester to review its dates, lifecycle actions and history.">
+      <OfficeToolSection title="Semester records" icon={CalendarRange}>
       <div className="office-tool-filters"><label className="form-label block w-full sm:max-w-sm">Semester status
         <PortalSelect className="form-control form-control-md mt-1" value={filter} onChange={event => { const value = event.target.value as LifecycleFilter; setFilter(value); setIncludeArchived(value === 'ALL' || value === 'ARCHIVED'); }}>
           <option value="ALL">All semesters, including archived</option>
@@ -628,7 +669,7 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
                 <th className="data-th">Starts on</th>
                 <th className="data-th">Ends on</th>
                 <th className="data-th">Status</th>
-                <th className="data-th text-right">Action</th>
+                <th className="data-th">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -649,8 +690,8 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
                       {formatSemesterLifecycle(semester.effectiveStatus)}
                     </StatusBadge>
                   </td>
-                  <td className="data-td text-right">
-                    <PortalButton icon={Edit3} variant="secondary" disabled={savedRefreshFailure||loading} onClick={() => beginEdit(semester)}>
+                  <td className="data-td">
+                    <PortalButton icon={Eye} variant="secondary" disabled={savedRefreshFailure||loading} onClick={() => openSemester(semester)}>
                       Open
                     </PortalButton>
                   </td>

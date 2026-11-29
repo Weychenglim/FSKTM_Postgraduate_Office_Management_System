@@ -175,6 +175,7 @@ export async function getPanelRecommendations(): Promise<SubmittedRecommendation
     date: r.submittedDate,
     status: r.status === 'APPROVED'
       ? 'Approved'
+      : r.status === 'EXPIRED' ? 'Expired'
       : r.status === 'CANCELLED_BY_SUPERVISOR' || r.status === 'CANCELLED_BY_OFFICE' || r.status === 'CANCELLED_CAPACITY_FULL'
       ? 'Cancelled'
       : r.status === 'REJECTED_BY_PANEL' || r.status === 'REJECTED_BY_COORDINATOR'
@@ -450,6 +451,7 @@ export function toStudentSupervisorApplication(
   const status: StudentSupervisorApplication['status'] =
     record.status === 'APPROVED'
       ? 'APPROVED'
+      : record.status === 'EXPIRED' ? 'EXPIRED'
       : record.status === 'CANCELLED_BY_STUDENT' || record.status === 'CANCELLED_BY_OFFICE' || record.status === 'CANCELLED_CAPACITY_FULL'
       ? 'CANCELLED'
       : record.status === 'REJECTED_BY_SUPERVISOR' || record.status === 'REJECTED_BY_COORDINATOR'

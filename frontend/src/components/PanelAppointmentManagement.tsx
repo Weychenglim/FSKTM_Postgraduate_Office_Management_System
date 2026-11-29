@@ -5,6 +5,7 @@ import type {PanelRecord,PanelWorkloadRecord} from '../types';
 import {getPanelAppointments} from '../services';
 import {getExactPanelRecord} from '../services/panelWorkspaceApi';
 import {toOfficePanelPresentation,panelBrowseRecordKey,type PanelPresentation} from '../utils/panelPresentation';
+import {panelRequestListLabel} from '../utils/recordNavigation';
 import {useReturnToFocusReload} from '../utils/returnToFocus';
 import {capacityStateLabel} from '../utils/lecturerCapacity';
 import {getPanelWorkloadUtilization} from '../utils/panelWorkloadRecords';
@@ -22,7 +23,7 @@ interface PanelAppointmentManagementProps {
  workloadBackLabel?:string;
  detailBackLabel?:string;routeView?:'list'|'detail'|'workload';routeRecordId?:string;
  onNavigateToList?:()=>void;onNavigateToWorkload?:(lecturerId?:string)=>void;
- onNavigateToRecord?:(id:string)=>void;onNavigateToDossier?:(id:string)=>void;onOpenCapacity?:()=>void;
+ onNavigateToRecord?:(id:string, sourceLabel?:string)=>void;onNavigateToDossier?:(id:string)=>void;onOpenCapacity?:()=>void;
 }
 export const PanelWorkloadSnapshotRow = ({ record: w }: { record: PanelWorkloadRecord }) => {
   const label = w.capacityState ? capacityStateLabel(w.capacityState) : w.availability;
@@ -76,8 +77,8 @@ export function PanelAppointmentManagement({detailBackLabel='Back to Panel Appoi
  if(routeView==='workload')return <PanelWorkloadMonitoring onBack={back} onOpenCapacity={onOpenCapacity} initialLecturerId={params.get('lecturer')??undefined} backLabel={workloadBackLabel}/>;
  if(routeView==='detail')return loading||(!error&&exactKey!==routeRecordId)?<RecordPage title="Panel appointment detail" backLabel={detailBackLabel} onBack={back}><LoadingState message="Loading Panel appointment record…"/></RecordPage>:error?<RecordPage title="Panel appointment detail" backLabel={detailBackLabel} onBack={back}><ErrorState message={error} onRetry={()=>void loadRecords()}/></RecordPage>:<PanelAppointmentDetail overview={routeRecordId?.startsWith('profile-')} appointmentView={routeRecordId?.startsWith('appointment-')} onViewRequest={id=>onNavigateToRecord?.(`recommendation-${id}`)} onViewAppointment={id=>onNavigateToRecord?.(`appointment-${id}`)} record={exact} backLabel={detailBackLabel} onBack={back} onLifecycleChanged={()=>loadRecords(true)} onOpenStudent={onNavigateToDossier}/>;
  return <StaffSupervisorBrowseContext.Provider value="Office Staff/Admin"><div id="panel-module-root" className="space-y-6 text-left">
-  <PageHeader title="Panel Appointments" subtitle="Monitor Panel nominations, appointments and records needing attention." actions={<OfficePanelTools onWorkload={()=>onNavigateToWorkload?.()}/>}/>
+  <PageHeader title="Panel Appointments" subtitle="Track appointment requests and review Panel assignments." actions={<OfficePanelTools onWorkload={()=>onNavigateToWorkload?.()}/>}/>
   <PanelWorkspaceNavigation role="office" section={section} onChange={value=>setParams(current=>{const next=new URLSearchParams(current);next.set('panelSection',value);next.delete('panelLecturer');return next;},{replace:true})}/>
-  {section==='attention'?<OfficePanelAttention onRecord={id=>onNavigateToRecord?.(id)} onWorkload={id=>onNavigateToWorkload?.(id)}/>:loading?<LoadingState message="Loading Panel records…"/>:error?<ErrorState message={error} onRetry={()=>void loadRecords()}/>:section==='appointments'?<PanelAssignmentsWorkspace role="office" records={records.map(toOfficePanelPresentation)} onOpen={open}/>:<PanelBrowse scope="office-requests" title="Appointment requests" description="Monitor ongoing nominations and final request outcomes across programmes." records={records.map(toOfficePanelPresentation)} onOpen={open} exportable/>}
+  {section==='attention'?<OfficePanelAttention onRecord={id=>onNavigateToRecord?.(id,'Needs attention')} onWorkload={id=>onNavigateToWorkload?.(id)}/>:loading?<LoadingState message="Loading Panel records…"/>:error?<ErrorState message={error} onRetry={()=>void loadRecords()}/>:section==='appointments'?<PanelAssignmentsWorkspace role="office" records={records.map(toOfficePanelPresentation)} onOpen={open}/>:<PanelBrowse scope="office-requests" title="Appointment requests" records={records.map(toOfficePanelPresentation)} onOpen={(row,view)=>onNavigateToRecord?.(panelBrowseRecordKey(row,'requests'),panelRequestListLabel(view))} exportable/>}
  </div></StaffSupervisorBrowseContext.Provider>;
 }

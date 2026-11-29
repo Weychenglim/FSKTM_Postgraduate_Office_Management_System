@@ -1,5 +1,6 @@
 import { IconHeading } from './IconHeading';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -25,6 +26,7 @@ import type {
 import { getStudentProgressDossier } from '../services';
 import { ApiError } from '../services/apiClient';
 import { APP_ROUTES } from '../constants/routes';
+import { formatMalaysiaDate, formatMalaysiaDateTime } from '../utils/malaysiaDateTime';
 import {
   formatProgressStatus,
   resolveStudentProgressRecordRoute,
@@ -32,6 +34,8 @@ import {
 } from '../utils/studentProgress';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { StudentLifecycleHistory, StudentLifecycleSummary } from './StudentLifecycleSummary';
+import { SupervisorRequestDisclosure } from './SupervisorRequestFields';
+import { researchChangedFieldsLabel } from './RequestedChangesComparison';
 import {
   PageHeader,
   PortalButton,
@@ -158,7 +162,9 @@ const SupervisorRecord: React.FC<{
         </div>
         <h3 className="section-label mt-3">{record.researchTitle}</h3>
         <p className="card-description mt-1">
-          Proposed supervisor: {record.proposedSupervisor}
+          {internal && record.appointment?.status === 'ACTIVE'
+            ? `Appointed supervisor: ${record.appointment.supervisor}`
+            : `Proposed supervisor: ${record.proposedSupervisor}`}
         </p>
         <p className="card-description mt-1">
           Research area: {record.researchArea || 'Not recorded'}
@@ -186,19 +192,67 @@ const SupervisorRecord: React.FC<{
   </PortalCard>
 );
 
+type AppointmentRecord = SupervisorDossierRecord | PanelDossierRecord;
+
+function latestLifecycleTime(record: AppointmentRecord) {
+  const dates = [
+    record.submittedAt,
+    record.cancelledAt,
+    record.coordinatorDecisionAt,
+    'supervisorDecisionAt' in record ? record.supervisorDecisionAt : record.panelDecisionAt,
+    record.appointment?.appointmentDate,
+    record.appointment?.endedAt,
+    ...(record.workflow?.map(event => event.createdAt) ?? []),
+    ...(record.appointment?.lifecycle?.map(event => event.createdAt) ?? []),
+  ];
+  return Math.max(0, ...dates.map(date => Date.parse(date ?? '') || 0));
+}
+
+function StaffAppointmentLifecycle<T extends AppointmentRecord>({
+  records, appointmentLabel, pendingLabel, renderRecord,
+}: {
+  records: T[];
+  appointmentLabel: string;
+  pendingLabel: string;
+  renderRecord: (record: T) => React.ReactNode;
+}) {
+  const active: T[] = [];
+  const pending: T[] = [];
+  const history: T[] = [];
+  for (const record of records) {
+    if (record.appointment?.status === 'ACTIVE') active.push(record);
+    else if (record.waitingOn) pending.push(record);
+    else history.push(record);
+  }
+  history.sort((left, right) => latestLifecycleTime(right) - latestLifecycleTime(left));
+
+  return <>
+    {active.length > 0 && <div className="space-y-3">
+      <h3 className="card-value">{appointmentLabel}</h3>
+      {active.map(renderRecord)}
+    </div>}
+    {pending.length > 0 && <div className="space-y-3">
+      <h3 className="card-value">{pendingLabel}</h3>
+      {pending.map(renderRecord)}
+    </div>}
+    {history.length > 0 && <details className="rounded-lg border border-slate-200 bg-white p-4">
+      <summary className="card-value cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-blue-600">History ({history.length})</summary>
+      <div className="mt-4 space-y-3">{history.map(renderRecord)}</div>
+    </details>}
+  </>;
+}
+
 const PanelRecord: React.FC<{
   record: PanelDossierRecord;
-  isCurrent: boolean;
   internal: boolean;
   office?: boolean;
   onNavigate: (route: string) => void;
-}> = ({ record, isCurrent, internal, office = false, onNavigate }) => (
-  <PortalCard padding="md" className={isCurrent ? 'border-l-4 border-l-cyan-600' : ''}>
+}> = ({ record, internal, office = false, onNavigate }) => (
+  <PortalCard padding="md">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge tone={statusTone(record.status)}>{formatProgressStatus(record.status)}</StatusBadge>
-          {isCurrent && <StatusBadge tone="info">Current</StatusBadge>}
         </div>
         <p className="card-description mt-3">
           {record.appointment
@@ -271,7 +325,8 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
   onNavigateToRoute,
 }) => {
   const [dossier, setDossier] = useState<StudentProgressDossierData | null>(null);
-  const [activeTab, setActiveTab] = useState<StudentProgressTab | null>(null);
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -295,7 +350,6 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
       .then((result) => {
         if (generation !== requestGeneration.current) return;
         setDossier(result);
-        setActiveTab(visibleProgressTabs(result.visibleSections, result.visibility)[0] ?? null);
       })
       .catch((reason) => {
         if (generation !== requestGeneration.current) return;
@@ -340,7 +394,9 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
   }
 
   const internal = dossier.visibility === 'INTERNAL';
+  const activeTab = tabs.find(tab => tab.toLowerCase() === searchParams.get('tab')) ?? tabs[0];
   const office = internal && currentUserRole === 'Office Staff/Admin';
+  const researchAmendments = dossier.researchAmendments?.filter(record => record.kind === 'RESEARCH') ?? [];
   const statusItems = [
     { section: 'SUPERVISOR', label: 'Supervisor', value: dossier.overview.supervisorStatus, icon: UserRound },
     { section: 'PANEL', label: 'Panel', value: dossier.overview.panelStatus, icon: PanelTop },
@@ -353,7 +409,7 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
       <PageHeader
         title={pageTitle}
         subtitle={internal
-          ? 'Authorised current state and complete persisted workflow history.'
+          ? 'Review this student’s academic progress and milestones.'
           : 'Review your supervision and panel history, semester milestones, and research changes. Upcoming deadlines and actions are on your dashboard.'}
         backLabel={backLabel}
         onBack={onBack}
@@ -386,9 +442,14 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
         </div>
         <StudentLifecycleSummary lifecycle={dossier.student.lifecycle} projectStage={dossier.student.projectStage}
           projectSemester={dossier.student.projectSemester} showStatusChange={!internal} />
+        {internal && (
+          <div className="mt-4" data-office-preserve={office || undefined}>
+            <SupervisorRequestDisclosure title="Enrolment history">
+              <StudentLifecycleHistory lifecycle={dossier.student.lifecycle} />
+            </SupervisorRequestDisclosure>
+          </div>
+        )}
       </PortalCard>
-
-      {internal && <div data-office-preserve={office || undefined}><StudentLifecycleHistory lifecycle={dossier.student.lifecycle} /></div>}
 
       {internal && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {statusItems.map(({ label, value, icon: Icon }) => (
@@ -412,7 +473,11 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
               type="button"
               role="tab"
               aria-selected={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
+              onClick={() => setSearchParams(params => {
+                const next = new URLSearchParams(params);
+                next.set('tab', tab.toLowerCase());
+                return next;
+              }, { replace: true, state: location.state })}
               className={`border-b-2 px-1 pb-3 text-xs font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                 activeTab === tab
                   ? 'border-brand-navy text-brand-navy'
@@ -439,34 +504,52 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
             {dossier.supervisoryTeam.nominations.length ? <p className="card-description mt-3">{dossier.supervisoryTeam.nominations.filter(nomination => ['SUBMITTED_TO_CO_SUPERVISOR', 'PENDING_COORDINATOR'].includes(nomination.status)).length} pending supporting nominations</p> : null}
             <PortalButton size="sm" className="mt-3" onClick={() => onNavigateToRoute(APP_ROUTES.supervisorAppointments)}>View team and history</PortalButton>
           </PortalCard> : null}
-          {dossier.researchAmendments?.length ? <PortalCard padding="md">
-            <h2 className="section-label">Research amendments and programme transfers</h2>
-            <div className="mt-3 space-y-3">{dossier.researchAmendments.map(row => <DossierRecordDisclosure key={row.id} office={office} current={false} title={`${row.kind === 'TRANSFER' ? 'Programme transfer' : 'Research amendment'} · ${row.stageLabel} · ${dateText(row.updatedAt)}`}><div className="card-description border-b border-slate-100 pb-3">
-              <p className="card-value">{row.kind === 'TRANSFER' ? 'Programme transfer' : 'Research amendment'} · {row.stageLabel}</p>
-              <p>{row.before.title} → {row.after.title}</p>
-              {row.kind === 'TRANSFER' ? <p>{row.sourceProgramme} → {row.destinationProgramme}</p> : null}
-              <p className="card-description mt-1">{dateText(row.updatedAt)} · {row.reason}</p>
-              {office && <RecordAction target={{ targetModule: 'SUPERVISOR_APPOINTMENTS', recordType: 'RESEARCH_AMENDMENT', recordId: String(row.id) }} label="Open amendment record" onNavigate={onNavigateToRoute} />}
-            </div></DossierRecordDisclosure>)}</div>
-            <PortalButton size="sm" className="mt-3" onClick={() => onNavigateToRoute(APP_ROUTES.supervisorAppointments)}>View amendment history</PortalButton>
-          </PortalCard> : null}
+          {researchAmendments.length > 0 && <PortalCard padding="md">
+            <h2 className="section-label">Research amendments</h2>
+            <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+              {researchAmendments.map(row => {
+                const changedFields = researchChangedFieldsLabel(row.before, row.after);
+                const titleChanged = row.before.title !== row.after.title;
+                return <li key={row.id} className="space-y-3 py-4">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <h3 className="card-value">{changedFields ? `${changedFields} change` : 'Research change'}</h3>
+                    <StatusBadge tone={statusTone(row.status)}>{row.stageLabel}</StatusBadge>
+                    <time className="card-description" dateTime={row.updatedAt}>{formatMalaysiaDate(row.updatedAt)}</time>
+                  </div>
+                  <div className="space-y-1 [overflow-wrap:anywhere]">
+                    {titleChanged && row.before.title && <p className="card-description"><span className="card-label">Previous title</span> {row.before.title}</p>}
+                    {row.after.title && <p className="card-description">{titleChanged && <span className="card-label">Proposed title </span>}{row.after.title}</p>}
+                    {row.reason && <p className="card-description"><span className="card-label">Reason</span> {row.reason}</p>}
+                  </div>
+                  <PortalButton size="sm" onClick={() => onNavigateToRoute(resolveStudentProgressRecordRoute({
+                    targetModule: 'SUPERVISOR_APPOINTMENTS', recordType: 'RESEARCH_AMENDMENT', recordId: String(row.id),
+                  }))}>Open amendment record</PortalButton>
+                </li>;
+              })}
+            </ul>
+          </PortalCard>}
           <h2 className="section-label">{internal ? 'Supervisor lifecycle' : 'Supervision history'}</h2>
           {dossier.supervisor.records.length === 0 ? (
             <EmptyState
               title={internal ? 'No Supervisor records' : 'No supervision history yet'}
               description={internal ? 'No Supervisor applications are available.' : 'Your supervisor applications and appointment history will appear here. Use Supervisor Appointments to submit an application.'}
             />
+          ) : internal ? (
+            <StaffAppointmentLifecycle
+              records={dossier.supervisor.records}
+              appointmentLabel="Active supervisor appointment"
+              pendingLabel="Pending supervisor requests"
+              renderRecord={record => <SupervisorRecord key={record.recordId} record={record}
+                isCurrent={false} internal office={office} onNavigate={onNavigateToRoute} />}
+            />
           ) : dossier.supervisor.records.map((record, index) => (
-            <DossierRecordDisclosure key={record.recordId} office={office} current={record.recordId === dossier.supervisor?.currentRecordId} title={`Supervisor record · ${formatProgressStatus(record.status)} · ${dateText(record.submittedAt)}`}>
             <SupervisorRecord
               key={record.recordId}
               record={record}
-              isCurrent={record.recordId === dossier.supervisor?.currentRecordId || (!internal && index === 0)}
-              internal={internal}
-              office={office}
+              isCurrent={record.recordId === dossier.supervisor?.currentRecordId || index === 0}
+              internal={false}
               onNavigate={onNavigateToRoute}
             />
-            </DossierRecordDisclosure>
           ))}
         </section>
       )}
@@ -476,20 +559,13 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
           <h2 className="section-label">{internal ? 'Panel lifecycle' : 'Panel appointment'}</h2>
           {!internal?<StudentPanelAppointmentSummary records={dossier.panel.records}/>:dossier.panel.records.length === 0 ? (
             <EmptyState title="No panel history yet" description="Panel appointment records will appear here when the faculty processes your appointment." />
-          ) : dossier.panel.records.map((record, index) => (
-            <DossierRecordDisclosure key={record.recordId ?? `${record.status}-${record.submittedAt}-${index}`} office={office} current={record.recordId ? record.recordId === dossier.panel?.currentRecordId : index === 0} title={`Panel record · ${formatProgressStatus(record.status)} · ${dateText(record.submittedAt)}`}>
-            <PanelRecord
-              key={record.recordId ?? `${record.status}-${record.submittedAt}-${index}`}
-              record={record}
-              isCurrent={record.recordId
-                ? record.recordId === dossier.panel?.currentRecordId
-                : index === 0}
-              internal={internal}
-              office={office}
-              onNavigate={onNavigateToRoute}
-            />
-            </DossierRecordDisclosure>
-          ))}
+          ) : <StaffAppointmentLifecycle
+            records={dossier.panel.records}
+            appointmentLabel="Active Panel appointment"
+            pendingLabel="Pending Panel nominations"
+            renderRecord={record => <PanelRecord key={record.recordId} record={record}
+              internal office={office} onNavigate={onNavigateToRoute} />}
+          />}
         </section>
       )}
 
@@ -542,14 +618,13 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
         <section className="space-y-4">
           <div>
             <h2 className="section-label">{office ? 'Calendar milestones' : internal ? 'Active Timeline milestones' : 'Semester milestones'}</h2>
-            <p className="card-description mt-1">
-              {dossier.timeline.semester && dossier.timeline.session
-                ? `${dossier.timeline.semester} · ${dossier.timeline.session}`
-                : 'No active Timeline'}
-            </p>
+            {dossier.timeline.semester && dossier.timeline.session ? (
+              <p className="card-description mt-1">{dossier.timeline.semester} · {dossier.timeline.session}</p>
+            ) : !internal && <p className="card-description mt-1">No active Timeline</p>}
           </div>
           {dossier.timeline.entries.length === 0 ? (
-            <EmptyState title="No active milestones" description="The active Timeline has no Student-targeted entries." />
+            <EmptyState title={internal && !dossier.timeline.semester ? 'No active timeline' : 'No active milestones'}
+              description={internal ? undefined : 'The active Timeline has no Student-targeted entries.'} />
           ) : (
             <div className="space-y-0 border-y border-slate-200">
               {dossier.timeline.entries.map((entry) => (
@@ -568,7 +643,9 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
       )}
 
       <p className="card-description">
-        {internal ? `Viewing as ${currentUserRole}. Generated` : 'Record retrieved'} {new Date(dossier.generatedAt).toLocaleString('en-MY')}.
+        Record retrieved <time dateTime={dossier.generatedAt}>{internal
+          ? formatMalaysiaDateTime(dossier.generatedAt)
+          : new Date(dossier.generatedAt).toLocaleString('en-MY')}</time>.
       </p>
     </div>
   );

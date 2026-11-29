@@ -45,7 +45,7 @@ const MERIDIEM = [0, 1];
 const QUICK_TIMES = ['09:00', '12:00', '17:00', '23:59'];
 const START_TIME = '09:00';
 const FADE = 'linear-gradient(to bottom, transparent 0%, #000 34%, #000 66%, transparent 100%)';
-const PANEL_CLASS = 'portal-select-menu fixed z-[10020] rounded-xl border border-slate-200/90 bg-white p-3 font-sans text-left normal-case tracking-normal shadow-[0_8px_28px_-6px_rgba(15,23,42,0.18),0_2px_6px_rgba(15,23,42,0.04)]';
+const PANEL_CLASS = 'portal-select-menu fixed z-[10020] overflow-y-auto rounded-xl border border-slate-200/90 bg-white p-3 font-sans text-left normal-case tracking-normal shadow-[0_8px_28px_-6px_rgba(15,23,42,0.18),0_2px_6px_rgba(15,23,42,0.04)]';
 const FOOTER_BUTTON = 'rounded-lg px-2 py-1.5 transition cursor-pointer text-[11px] font-extrabold uppercase tracking-wider';
 
 const mod = (value: number, size: number) => ((value % size) + size) % size;
@@ -77,14 +77,14 @@ function useAnchoredPanel(
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const height = panelRef.current?.offsetHeight || panelHeight;
+    const height = panelRef.current?.scrollHeight || panelHeight;
     const below = window.innerHeight - rect.bottom - GAP - MARGIN;
     const above = rect.top - GAP - MARGIN;
     const up = below < height && above > below;
     const width = Math.min(panelWidth, window.innerWidth - MARGIN * 2);
     const left = Math.max(MARGIN, Math.min(rect.left, window.innerWidth - MARGIN - width));
     setOpenUp(up);
-    setStyle({ left, width, ...(up ? { bottom: window.innerHeight - rect.top + GAP } : { top: rect.bottom + GAP }) });
+    setStyle({ left, width, maxHeight: Math.max(0, up ? above : below), ...(up ? { bottom: window.innerHeight - rect.top + GAP } : { top: rect.bottom + GAP }) });
   }, [triggerRef, panelRef, panelWidth, panelHeight]);
 
   useLayoutEffect(() => {
@@ -177,6 +177,7 @@ export const DateField: React.FC<DateFieldProps> = ({
   const { style, openUp } = useAnchoredPanel(open, setOpen, triggerRef, panelRef, PANEL_WIDTH, PANEL_HEIGHT);
   const today = todayInMalaysia();
   const chosen = parseDate(value) ? value : '';
+  const validChoice = chosen && inRange(chosen, min, max);
 
   useEffect(() => {
     if (disabled) setOpen(false);
@@ -185,11 +186,18 @@ export const DateField: React.FC<DateFieldProps> = ({
   useEffect(() => {
     if (!open || !moveFocus.current) return;
     moveFocus.current = false;
-    panelRef.current?.querySelector<HTMLElement>(`[data-day="${focused}"]`)?.focus({ preventScroll: true });
+    const panel = panelRef.current;
+    const day = panel?.querySelector<HTMLElement>(`[data-day="${focused}"]`);
+    if (!panel || !day) return;
+    day.focus({ preventScroll: true });
+    const bounds = panel.getBoundingClientRect();
+    const dayBounds = day.getBoundingClientRect();
+    if (dayBounds.top < bounds.top) panel.scrollTop += dayBounds.top - bounds.top;
+    if (dayBounds.bottom > bounds.bottom) panel.scrollTop += dayBounds.bottom - bounds.bottom;
   }, [open, focused]);
 
   const openPanel = () => {
-    setFocused(chosen || clampDate(today, min, max));
+    setFocused(clampDate(chosen || today, min, max));
     moveFocus.current = true;
     setOpen(true);
   };
@@ -258,12 +266,12 @@ export const DateField: React.FC<DateFieldProps> = ({
           : <span className="truncate font-semibold text-slate-400">{placeholder}</span>}
         <CalendarDays aria-hidden="true" className={`h-4 w-4 shrink-0 ${open ? 'text-brand-navy' : 'text-slate-400'}`} />
       </button>
-      {required && (
+      {required && !disabled && (
         <input
           tabIndex={-1}
           aria-hidden="true"
           required
-          value={chosen}
+          value={validChoice ? chosen : ''}
           onChange={() => undefined}
           onFocus={() => triggerRef.current?.focus()}
           className="sr-only"
@@ -752,8 +760,9 @@ export const DateTimeField: React.FC<{
   clearable?: boolean;
   invalid?: boolean;
   describedBy?: string;
+  className?: string;
   label: string;
-}> = ({ id, value, onChange, min, disabled = false, required = false, clearable = false, invalid = false, describedBy, label }) => {
+}> = ({ id, value, onChange, min, disabled = false, required = false, clearable = false, invalid = false, describedBy, className = '', label }) => {
   const [parts, setParts] = useState<[string, string]>(() => splitDateTime(value));
   const sent = useRef(value);
 
@@ -772,8 +781,8 @@ export const DateTimeField: React.FC<{
   };
 
   return (
-    <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
-      <DateField
+    <div className={`grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 ${className}`}>
+      <div className="min-w-0"><DateField
         id={id}
         value={parts[0]}
         min={min}
@@ -785,8 +794,9 @@ export const DateTimeField: React.FC<{
         aria-describedby={describedBy}
         className={invalid ? 'form-control-error' : ''}
         onChange={date => update(date, date ? parts[1] : '')}
-      />
-      <TimeField
+      /></div>
+      <div className="min-w-0"><TimeField
+        id={id ? `${id}-time` : undefined}
         value={parts[1]}
         disabled={disabled || !parts[0]}
         required={required}
@@ -795,7 +805,7 @@ export const DateTimeField: React.FC<{
         aria-describedby={describedBy}
         className={invalid ? 'form-control-error' : ''}
         onChange={time => update(parts[0], time)}
-      />
+      /></div>
     </div>
   );
 };

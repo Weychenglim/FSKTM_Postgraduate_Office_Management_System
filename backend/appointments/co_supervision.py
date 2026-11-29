@@ -302,6 +302,9 @@ def _lifecycle(row, actor, action, previous="", reason=""):
 def nominate(
     *, actor, student_id, candidate_id, justification, replaces_appointment_id=None
 ):
+    from .capacity_reassessment import lock_policy_semesters
+
+    lock_policy_semesters()
     student = (
         Student.objects.select_for_update().select_related("user").get(pk=student_id)
     )
@@ -470,7 +473,7 @@ def end_locked(row, *, actor, outcome, reason):
 
 @transaction.atomic
 def decide(*, nomination_id, actor, action, reason=""):
-    from .capacity_reassessment import lock_policy_semesters, capacity_semester, consume, assert_not_archived
+    from .capacity_reassessment import lock_policy_semesters, capacity_semester, assert_not_archived
     lock_policy_semesters()
     ref = CoSupervisorNomination.objects.only("student_id").get(pk=nomination_id)
     student = (
@@ -539,7 +542,7 @@ def decide(*, nomination_id, actor, action, reason=""):
             assessed_semester = capacity_semester(row)
         except CapacityConflict as exc:
             raise CoSupervisionConflict(str(exc)) from exc
-        capacity_result = _check_candidate(
+        _check_candidate(
             student=student,
             candidate=row.candidate,
             primary=primary,
@@ -587,7 +590,6 @@ def decide(*, nomination_id, actor, action, reason=""):
             record_id=appointment.pk,
         )
         # Snapshot the checked policy before the new appointment changes workload.
-        consume(row, actor, capacity_result)
     row.reason = reason if action in {"reject", "coordinator-reject"} else ""
     row.save(
         update_fields=[
@@ -634,7 +636,7 @@ def serialize_event(event):
     return {
         "id": event.pk,
         "action": event.action,
-        "actor": event.actor.full_name,
+        "actor": "System" if event.actor_role == "SYSTEM" else event.actor.full_name,
         "actorRole": event.actor_role,
         "previousStatus": event.previous_status,
         "newStatus": event.new_status,

@@ -54,7 +54,7 @@ assert.match(
 
 const appSource = readFileSync(resolve('src/App.tsx'), 'utf8');
 assert.equal(
-  (appSource.match(/onNavigateToRoute=\{(?:navigate|navigateOfficeRoute)\}/g) ?? []).length,
+  (appSource.match(/onNavigateToRoute=\{(?:navigate\}|navigateOfficeRoute\}|route =>)/g) ?? []).length,
   dashboardFiles.length + 3,
   'App should wire exact routes into every role dashboard, reports, progress dossiers, and reconciliation',
 );
@@ -86,6 +86,7 @@ const componentOpening = (name: string, length = 1600) => {
   const closing=remaining.search(/\n\s*\/>/);
   return appSource.slice(start, closing>=0?start+closing+remaining.slice(closing).indexOf('/>')+2:start+length);
 };
+assert.match(componentOpening('WorkflowReconciliationCentre'), /onNavigateToRoute=\{route =>[\s\S]*?openIndividualDeadline\(route,[\s\S]*?: navigate\(route\)\}/);
 assert.match(componentOpening('PanelAppointmentManagement'), /onOpenCapacity=/);
 assert.match(componentOpening('OfficeSupervisorWorkspace', 2400), /onOpenCapacity=/);
 assert.doesNotMatch(componentOpening('LecturerMarksEntry', 500), /onOpenCapacity=/);

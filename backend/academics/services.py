@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .models import AcademicSemester, AcademicSemesterAudit
+from .models import AcademicSemester, AcademicSemesterAudit, LecturerAvailabilityWindow
 
 
 class SemesterConflict(Exception):
@@ -75,6 +75,20 @@ def update_draft_semester(semester, *, actor, values):
     for field, value in values.items():
         setattr(semester, field, value)
     semester.full_clean()
+    dates_changed = (
+        before["startsOn"] != semester.starts_on.isoformat()
+        or before["endsOn"] != semester.ends_on.isoformat()
+    )
+    if dates_changed and (
+        LecturerAvailabilityWindow.objects.filter(
+            academic_semester=semester,
+            cancelled_at__isnull=True,
+        ).exclude(starts_on__gte=semester.starts_on, ends_on__lte=semester.ends_on).exists()
+    ):
+        raise SemesterConflict(
+            "The new semester dates would put a saved lecturer restriction outside the semester. "
+            "Ask the affected lecturer to review their restriction before changing the dates."
+        )
     semester.save()
     _audit(semester, actor, AcademicSemesterAudit.Action.UPDATE, before=before)
     return semester
@@ -128,7 +142,7 @@ def _activation_checks(semester, current, today):
     """Same rules for the read-only checklist and locked activation command."""
     from .capacity_services import validate_published_capacity_ready
 
-    capacity_errors = validate_published_capacity_ready(semester)
+    capacity_errors = validate_published_capacity_ready(semester, check_workload=True)
     return [
         {"key": "draft", "label": "Semester status", "ready": semester.lifecycle_status == AcademicSemester.Lifecycle.DRAFT,
          "message": "Draft semester ready for preparation." if semester.lifecycle_status == AcademicSemester.Lifecycle.DRAFT else "Only a draft semester can be activated."},
@@ -137,7 +151,7 @@ def _activation_checks(semester, current, today):
         {"key": "current", "label": "Current semester", "ready": current is None or today > current.ends_on,
          "message": "No current active semester to close." if current is None else f"The current semester, {current.label}, ends on {current.ends_on.strftime('%d %b %Y')}. Activation is available after that date." if today <= current.ends_on else f"{current.label} has ended and will be closed on activation."},
         {"key": "capacity", "label": "Lecturer limits", "ready": not capacity_errors,
-         "message": "A complete lecturer limits version is published." if not capacity_errors else "Publish a complete lecturer limits version for this semester.",
+         "message": "A complete lecturer limits version is published." if not capacity_errors else f"Review lecturer limits before activating. {capacity_errors[0]}",
          "issueCount": len(capacity_errors)},
     ], capacity_errors
 
@@ -194,6 +208,9 @@ def activate_semester(semester, *, actor, reason, preview_token=None, acknowledg
 
     validate_semester_closure(current, target_semester=semester, preview_token=preview_token, acknowledge_unfinished=acknowledge_unfinished)
     if current:
+        from appointments.semester_expiry import expire_semester_requests
+
+        expire_semester_requests(current, actor=actor, closed_at=now)
         before = semester_snapshot(current)
         current.lifecycle_status = AcademicSemester.Lifecycle.CLOSED
         current.closed_at = now
@@ -236,11 +253,13 @@ def close_semester(semester, *, actor, reason, preview_token=None, acknowledge_u
     semester = AcademicSemester.objects.select_for_update().get(pk=semester.pk)
     if semester.lifecycle_status != AcademicSemester.Lifecycle.ACTIVE:
         raise SemesterConflict("Only an active semester can be closed.")
+    from appointments.semester_expiry import expire_semester_requests
     from marks.closure_preview import validate_semester_closure
 
     validate_semester_closure(semester, preview_token=preview_token, acknowledge_unfinished=acknowledge_unfinished)
     before = semester_snapshot(semester)
     now = timezone.now()
+    expire_semester_requests(semester, actor=actor, closed_at=now)
     semester.lifecycle_status = AcademicSemester.Lifecycle.CLOSED
     semester.closed_at = now
     semester.save(update_fields=["lifecycle_status", "closed_at", "updated_at"])

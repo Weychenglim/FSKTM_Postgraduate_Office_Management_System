@@ -6,7 +6,7 @@ import type {AppointmentMarkingTarget} from '../utils/appointmentMarking';
 import { IconHeading } from './IconHeading';
 import { AppointmentIcon } from './AppointmentPrimitives';
 import { UsersRound, History, FileText, UserPlus, ArrowRightLeft, Send, X, Search, ChevronDown, CheckCircle, ListChecks } from 'lucide-react';
-import {SupervisionDetailSection, SupervisionOverview, SupervisionMember, SupervisionContactDetails, SupervisionPerson, supervisionDetailLabel, supervisionDetailBody} from './SupervisionDetailLayout';
+import {SupervisionDetailSection, SupervisionOverview, SupervisionMember, SupervisionContactDetails, SupervisionPerson, SupervisionResearchCard, supervisionDetailLabel, supervisionDetailBody} from './SupervisionDetailLayout';
 import {SupervisorRequestDisclosure} from './SupervisorRequestFields';
 import { PortalSelect } from './PortalSelect';
 import { CandidateCapacity } from './CandidateCapacity';
@@ -32,7 +32,6 @@ import type { CoSupervisorAction, CoSupervisorAppointment, CoSupervisorCandidate
 import { PortalButton, PortalCard, PortalConfirmModal, StatusBadge } from './PortalPrimitives';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { ResearchAmendments } from './ResearchAmendments';
-import { CapacityReassessments } from './CapacityReassessments';
 import type { UserRole } from '../types/auth';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { AppointmentMemberCard, appointmentDetailTypography } from './AppointmentPrimitives';
@@ -302,14 +301,15 @@ type EditAction = { kind: 'nominate'; team: SupervisoryTeam; replacement: CoSupe
   | { kind: 'decision'; nomination: CoSupervisorNomination; action: CoSupervisorAction }
   | { kind: 'end'; appointment: CoSupervisorAppointment };
 
-type StudentSupervisionContent = {requests?: React.ReactNode; onShowFAQChatbot?: () => void};
+type StudentSupervisionContent = {requests?: React.ReactNode; researchActions?: React.ReactNode; onShowFAQChatbot?: () => void};
 
 export function StudentSupervisorsOverview({ workspace, actions, content }: { workspace: SupervisoryWorkspace; actions?: React.ReactNode; content?: StudentSupervisionContent }) {
   const team = workspace.teams[0];
   const supporting = (team?.appointments ?? []).filter(row => row.status === 'ACTIVE');
   const previous = workspace.appointments.filter(row => row.status === 'ENDED');
   return <div data-student-supervision-overview>
-    <StudentAppointmentLayout guidance={<SupervisorAppointmentGuidance hasSupervisor={!!team?.primarySupervisor} hasPendingRequest={!!content?.requests} onShowFAQChatbot={content?.onShowFAQChatbot}/>}>
+    <StudentAppointmentLayout guidance={content?.requests && !team?.primarySupervisor && !content.onShowFAQChatbot ? undefined :
+      <SupervisorAppointmentGuidance hasSupervisor={!!team?.primarySupervisor} hasPendingRequest={!!content?.requests} onShowFAQChatbot={content?.onShowFAQChatbot}/>}>
     <StudentAppointmentCard title="My supervisors" memberLabel="Primary supervisor" name={team?.primarySupervisor?.name ?? 'Supervisor not appointed'} status={team?.primarySupervisor ? 'Active' : 'Not appointed'} tone={team?.primarySupervisor ? 'success' : 'neutral'}
       projectStage={team?.projectStage} projectSemester={team?.projectSemester}
       actions={team?.primarySupervisor ? actions : undefined} programme={team?.programme} semester={team?.primaryAppointmentDetails?.semester}
@@ -319,7 +319,7 @@ export function StudentSupervisorsOverview({ workspace, actions, content }: { wo
         </section>
     </StudentAppointmentCard>
     {content?.requests}
-    {team && Object.values(team.research).some(value=>value.trim()) ? <StudentResearchProfileSection standalone profile={{...team.research,programme:team.programme}}/> : null}
+    {team && Object.values(team.research).some(value=>value.trim()) ? <StudentResearchProfileSection standalone profile={{...team.research,programme:team.programme}} actions={content?.researchActions}/> : null}
     {previous.length ? <SupervisionDetailSection title="Appointment history" icon={History}><SupervisorRequestDisclosure title="Previous supporting supervisors"><div className="space-y-5">{previous.map(row=><article key={row.id} className="space-y-2"><p className={supervisionDetailBody}>{row.supervisor.name}</p><p className="text-sm leading-6 text-slate-600">Supporting supervisor · {displayDate(row.appointmentDate)}{row.endedAt ? ` – ${displayDate(row.endedAt)}` : ''}</p><StatusBadge tone="neutral">Ended</StatusBadge></article>)}</div></SupervisorRequestDisclosure></SupervisionDetailSection> : null}
     </StudentAppointmentLayout>
   </div>;
@@ -399,7 +399,7 @@ export function SupervisoryStudentDetailCard({ team, busy, initiallyOpen = false
             </div>
             <div className="mt-6 border-t border-slate-200 pt-6"><SupervisionPanelSummary plain panel={team.panel} busy={busy} onRecommend={onRecommendPanel} onViewRequest={onViewPanelRequest}/></div>
           </SupervisionDetailSection>
-          <StudentResearchProfileSection standalone profile={{...team.research,programme:team.programme}}/>
+          <SupervisionResearchCard profile={{...team.research,programme:team.programme}} matricNo={team.matricNo} returnLabel="supervisee"/>
         </div>
         {management ? <aside aria-label="Appointment information" className="min-w-0">{management}</aside> : null}
       </div>
@@ -481,7 +481,7 @@ export function SupervisoryTeamRouteContent({ workspace, view, routeStudentId, s
     const appointmentSemester=ownDetails?.semester??primary?.semester??team.primaryAppointmentDetails?.semester;
     const canOpenApprovedApplication=!!onNavigateToApplication && !!team.primaryAppointmentId
       && Number.isInteger(team.approvedApplicationId) && (team.approvedApplicationId??0)>0;
-    const approvedApplicationAction=canOpenApprovedApplication?<PortalButton size="sm" variant="primary" icon={FileText} disabled={busy} onClick={()=>onNavigateToApplication!(String(team.approvedApplicationId!))}>View approved application</PortalButton>:undefined;
+    const approvedApplicationAction=canOpenApprovedApplication?<PortalButton size="sm" icon={FileText} disabled={busy} onClick={()=>onNavigateToApplication!(String(team.approvedApplicationId!))}>View approved application</PortalButton>:undefined;
     const hasReplacementControls=role==='Office Staff/Admin' && primary?.appointmentLifecycle?.status==='ACTIVE'
       && !!(team.pendingPrimaryReplacement || (team.canChangePrimarySupervisor && team.primaryAppointmentId && onChangePrimarySupervisor));
     return <div className="space-y-5"><SupervisoryStudentDetailCard key={team.matricNo} team={team} busy={busy} initiallyOpen collapsible={false}
@@ -524,14 +524,14 @@ export function SupervisoryTeamRouteContent({ workspace, view, routeStudentId, s
     <ProjectStageFilter className="w-full sm:w-48" value={stage} semester={workspace.projectSemester} includeOtherStates
       onChange={value => { setStage(value); onPage(1); }} />
   </RequestFilters>{teams.length ? <section className="space-y-3" aria-label={staffView ? 'Supervisory teams' : 'Current supervisees'}>
-    <div className="flex items-center gap-2"><h3 className="section-label">{staffView ? 'Current teams' : 'Current supervisees'}</h3><span className="card-description">({teams.length})</span></div>
+    {staffView ? <div className="flex items-center gap-2"><h3 className="section-label">Current teams</h3><span className="card-description">({teams.length})</span></div> : null}
     <WorkspaceRecordTable label={staffView ? 'Supervisory team records' : 'Current supervisee records'} roster showProjectStage roleLabel={staffView ? 'Primary supervisor' : undefined} rows={teams.slice((currentPage - 1) * pageSize, currentPage * pageSize).map(team => ({
       key: team.studentId, studentName: team.studentName, matricNo: team.matricNo, programme: team.programme, projectStage: projectStageLabel(team.projectStage),
       role: staffView ? team.primarySupervisor?.name ?? 'Awaiting primary appointment' : lecturerId && String(team.primarySupervisor?.id) === lecturerId ? 'Primary supervisor' : lecturerId && team.appointments.some(row => row.status === 'ACTIVE' && String(row.supervisor.id) === lecturerId) ? 'Supporting supervisor' : 'Not recorded',
       actionLabel: 'View supervision', disabled: !onNavigateToStudent || busy,
       onOpen: () => onNavigateToStudent?.(team.matricNo), actionAriaLabel: `View supervision for ${team.studentName}`,
     }))} />
-    </section> : <EmptyState title={query || stage ? 'No matching supervisees' : 'No current supervisees'} description="Students in your current primary and supporting supervisory teams will appear here." />}
+    </section> : staffView ? <EmptyState title={query || stage ? 'No matching supervisees' : 'No current supervisees'} description="Students in your current primary and supporting supervisory teams will appear here." /> : <p role="status" className="card-description py-6 text-center">{query || stage ? 'No supervisees match your filters.' : 'No current supervisees.'}</p>}
     <WorkspacePagination page={currentPage} pageCount={pageCount} total={teams.length} noun={staffView ? 'teams' : 'supervisees'} onPage={onPage} pageSize={pageSize} onPageSize={onPageSize} />
   </div>;
 }
@@ -636,7 +636,7 @@ export function SupervisoryTeamManagement({ headerActions, onChanged, role, refr
     {loading ? <LoadingState message="Loading your supervisors…" /> : error ? <ErrorState message={error} onRetry={() => void load()} /> : workspace ? view ? routeContent : <StudentSupervisorsOverview workspace={workspace} actions={studentActions} content={studentContent}/> : null}
   </section>;
   return <section id="supervisory-team-management" className={view==='detail'?'font-sans space-y-5 text-left':'font-sans appointment-workspace-card rounded-2xl border border-slate-200 bg-white text-left shadow-sm'}>
-    {view!=='detail'?<WorkspaceSectionHeader title={view === 'roster' ? (role === 'Lecturer' ? 'My supervisees' : 'Supervisory teams') : view === 'requests' ? 'Supporting-supervisor requests' : view === 'history' ? 'Supporting appointment history' : 'Supervisory teams'} description={view === 'roster' ? (role === 'Lecturer' ? 'View your current supervisees and their supervision details.' : 'View students and their supervisory teams.') : 'One primary supervisor and up to two supporting co-supervisors.'}
+    {view!=='detail'?<WorkspaceSectionHeader title={view === 'roster' ? (role === 'Lecturer' ? 'My supervisees' : 'Supervisory teams') : view === 'requests' ? 'Supporting-supervisor requests' : view === 'history' ? 'Supporting appointment history' : 'Supervisory teams'} description={view === 'roster' ? (role === 'Lecturer' ? undefined : 'View students and their supervisory teams.') : 'One primary supervisor and up to two supporting co-supervisors.'}
        actions={headerActions}/>:null}
     {view!=='detail'&&role !== 'Lecturer' ? <p className="card-description">The primary supervisor manages Panel nominations and supervisor Marks. Supporting appointments provide research and progress access.</p> : null}
     {nominationNeedsRefresh&&!edit?<AlertMessage type="warning" title="Refresh supervisory team before continuing" message={notice??nominationRecoveryError??'Nomination eligibility could not be verified. Reload the current team before another action.'} actions={<PortalButton disabled={busy} onClick={reloadNominationAvailability}>Reload supervisory team</PortalButton>}/>:notice?<AlertMessage type={noticeType} message={notice}/>:null}
@@ -683,7 +683,6 @@ export function SupervisoryTeamManagement({ headerActions, onChanged, role, refr
       {history.length || historicalNominations.length ? <details><summary className="card-value cursor-pointer">My previous supporting appointments and nominations</summary><div className="mt-3 space-y-3">{history.map(row => <CoSupervisorAppointmentCard key={row.id} appointment={row} busy={busy} canReplace={false} onEnd={() => {}} onReplace={() => {}} />)}{historicalNominations.map(row => <CoSupervisorNominationCard key={row.id} nomination={row} busy={busy} onAction={() => {}} />)}</div></details> : null}
       {!teams.length && !reviews.length && !history.length && !historicalNominations.length ? <EmptyState title={query ? 'No matching teams' : 'No supervisory team records yet'} description="Supporting appointments and nominations will appear here when available." /> : null}
     </> : null}
-    {!view ? <CapacityReassessments role={role} onChanged={() => { void load(); onChanged?.(); }} /> : null}
-    {!view && showResearchChanges ? <ResearchAmendments role={role} onChanged={() => { void load(); onChanged?.(); }} /> : null}
+    {!view && showResearchChanges ? <ResearchAmendments role={role} /> : null}
   </section>;
 }

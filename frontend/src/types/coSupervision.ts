@@ -20,7 +20,7 @@ export interface CoSupervisorNomination {
   semester?: string;
   candidate: TeamPerson;
   nominator: TeamPerson;
-  status: 'SUBMITTED_TO_CO_SUPERVISOR' | 'PENDING_COORDINATOR' | 'APPROVED' | 'REJECTED_BY_CO_SUPERVISOR' | 'REJECTED_BY_COORDINATOR' | 'CANCELLED';
+  status: 'SUBMITTED_TO_CO_SUPERVISOR' | 'PENDING_COORDINATOR' | 'APPROVED' | 'REJECTED_BY_CO_SUPERVISOR' | 'REJECTED_BY_COORDINATOR' | 'CANCELLED' | 'EXPIRED';
   justification: string;
   reason: string;
   submittedAt: string;

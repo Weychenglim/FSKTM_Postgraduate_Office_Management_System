@@ -9,6 +9,7 @@ import { RecordPage } from './RecordPage';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   FileText,
   Plus, 
 } from 'lucide-react';
@@ -46,6 +47,7 @@ interface StudentSupervisorAppointmentProps {
   onNavigateToResearchRequest?: (id: string) => void;
   onNavigateToResearchList?: () => void;
   onNavigateToResearchProfile?: () => void;
+  researchBackLabel?: string;
   onNavigateToResearchNew?: () => void;
 }
 
@@ -78,7 +80,7 @@ const StudentSupervisorAppointmentContent: React.FC<StudentSupervisorAppointment
   onNavigateToApplication,
   backLabel = 'Back to Applications',
   lifecycleStatus,
-  researchView = 'list', researchRequestId,
+  researchView = 'list', researchRequestId, researchBackLabel,
   onNavigateToResearchRequest, onNavigateToResearchList, onNavigateToResearchProfile, onNavigateToResearchNew,
 }) => {
   const workflowEligible = !lifecycleStatus || lifecycleStatus === 'ACTIVE';
@@ -132,6 +134,8 @@ const StudentSupervisorAppointmentContent: React.FC<StudentSupervisorAppointment
   const [cancellationError, setCancellationError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const navigationComplete = useRef(false);
+  const researchNavigationComplete = useRef(false);
+  useEffect(() => { researchNavigationComplete.current = false; }, [routeView, researchView]);
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
 
   useReturnToFocusReload(loadApplications, !loadingApplications && !workspaceBusy && !isCancelling && !isCancelConfirmOpen && !activeDetailAp && !initialApplicationId && routeView !== 'newApplication' && routeView !== 'research');
@@ -236,10 +240,15 @@ const StudentSupervisorAppointmentContent: React.FC<StudentSupervisorAppointment
   </>;
 
   if (initialApplicationId && !activeDetailAp) return <div className="space-y-6">{pageHeader}{loadingApplications ? <LoadingState message="Loading request details…" /> : applicationsError ? <ErrorState message={applicationsError} onRetry={loadApplications} /> : <EmptyState title="Application not found" description="This application does not exist or is outside your access." />}</div>;
-  if (researchPage) return <RecordPage metadata={researchMetadata} title={researchView === 'detail' ? researchDetailTitle ?? researchPage.title : researchPage.title} subtitle={researchPage.subtitle} backLabel="Back to research changes" onBack={onNavigateToResearchList ?? (() => {})}>
+  if (researchPage) return <RecordPage metadata={researchMetadata} title={researchView === 'detail' ? researchDetailTitle ?? researchPage.title : researchPage.title} subtitle={researchView === 'profile' ? undefined : researchPage.subtitle}
+    navigationComplete={researchNavigationComplete} backLabel={researchBackLabel ?? 'Back to Research changes'} onBack={onNavigateToResearchList ?? (() => {})}>
     <LecturerResearchWorkspace onDetailMetadata={setResearchMetadata} onDetailTitle={setResearchDetailTitle} role="Student" hideHeader routeView={researchView} routeRequestId={researchRequestId} showRefresh={false}
       onNavigateToRequest={onNavigateToResearchRequest} onNavigateToList={onNavigateToResearchList} onNavigateToProfile={onNavigateToResearchProfile} onNavigateToNew={onNavigateToResearchNew}
-      onChanged={() => setResearchRefreshVersion(value => value + 1)} />
+      onChanged={() => setResearchRefreshVersion(value => value + 1)}
+      onCreationSaved={researchView === 'new' && onNavigateToResearchList ? () => {
+        researchNavigationComplete.current = true;
+        onNavigateToResearchList();
+      } : undefined} />
   </RecordPage>;
 
   if (routeView !== 'research' && (loadingApplications || applicationsError)) {
@@ -267,7 +276,11 @@ const StudentSupervisorAppointmentContent: React.FC<StudentSupervisorAppointment
       {routeView === 'overview' && <>
         <SupervisoryTeamManagement role="Student" view="studentOverview" showRefresh={false} onBusyChange={setWorkspaceBusy} refreshVersion={researchRefreshVersion} studentActions={approvedApplication && onNavigateToApplication ? <>
           <PortalButton size="sm" className="min-h-11" variant="primary" icon={FileText} onClick={() => onNavigateToApplication(String(approvedApplication.id))}>View approved application</PortalButton>
-        </> : undefined} studentContent={{onShowFAQChatbot, requests: pending.length > 0 ? <StudentSupervisorApplications applications={applications} compact onViewApplication={onNavigateToApplication}/> : undefined}} />
+        </> : undefined} studentContent={{
+          onShowFAQChatbot,
+          researchActions: onNavigateToResearchProfile ? <PortalButton size="sm" variant="primary" icon={BookOpen} onClick={onNavigateToResearchProfile}>View research profile</PortalButton> : undefined,
+          requests: pending.length > 0 ? <StudentSupervisorApplications applications={applications} compact onViewApplication={onNavigateToApplication}/> : undefined,
+        }} />
       </>}
       {routeView === 'applications' && !initialApplicationId && <>
         <StudentSupervisorApplications applications={applications} onViewApplication={onNavigateToApplication} />
@@ -282,6 +295,7 @@ const StudentSupervisorAppointmentContent: React.FC<StudentSupervisorAppointment
       {activeDetailAp ? <RecordPage navigationComplete={navigationComplete} title="Appointment request" backLabel={backLabel} onBack={closeActiveDetail} pageKey={initialApplicationId ? undefined : `student-application:${activeDetailAp.id}`} dirty={!!cancellationReason.trim()} busy={isCancelling} metadata={<RequestMetadata {...supervisorRequestMetadata(toStudentSupervisorRequestPresentation(activeDetailAp))} />}>
         <SupervisorRequestDetail request={toStudentSupervisorRequestPresentation(activeDetailAp)} actions={<>
           {activeDetailAp.workflowStatus === 'SUBMITTED_TO_SUPERVISOR' && hasFullCapacity ? <p className="card-description text-amber-800">{finalPlaceReserved ? 'The Supervisor’s final place is reserved by another accepted request awaiting Coordinator approval.' : 'The Supervisor currently has no available places.'} Your request remains pending.{canStudentCancelSupervisorApplication(activeDetailAp.workflowStatus,activeDetailAp.initiatedByOffice) ? ' You can cancel this request to apply elsewhere.' : ''}</p> : null}
+          {activeDetailAp.workflowStatus === 'EXPIRED' ? <p className="card-description">This request expired before final approval. {officeManagedReplacement ? 'Contact the Postgraduate Office for help with your replacement request.' : 'If you still need a supervisor, you can submit a new application when applications open.'}</p> : null}
           {activeDetailAp.workflowStatus === 'CANCELLED_CAPACITY_FULL' ? <><p className="card-description">This request closed automatically because Supervisor capacity is full. {officeManagedReplacement ? 'Contact the Postgraduate Office about this replacement request.' : canStartAnotherApplication ? 'You can choose another eligible Supervisor in a new application.' : 'Contact the Postgraduate Office if you need help with your appointment.'}</p>{canStartAnotherApplication && onNavigateToNewApplication ? <PortalButton variant="primary" onClick={handleCreateNewApplication} disabled={isCancelling || workspaceBusy}>New application</PortalButton> : null}</> : null}
           {activeDetailAp.workflowStatus
                   && workflowEligible

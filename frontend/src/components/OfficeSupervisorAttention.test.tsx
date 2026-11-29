@@ -3,6 +3,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {MemoryRouter} from 'react-router';
 import {SupervisorWorkspaceNavigation} from './SupervisorWorkspaceNavigation';
+import {OfficePanelAttentionTable} from './OfficePanelAttention';
 import {officeSupervisorApi} from '../services/staffSupervisorWorkspaceApi';
 import {APP_ROUTES} from '../constants/routes';
 
@@ -32,6 +33,14 @@ assert.doesNotMatch(coordinatorWait,/Unrelated primary supervisor/,'The primary 
 const workload=renderToStaticMarkup(<attention.OfficeAttentionTable category="workload" rows={[{id:5,lecturerId:'L5',lecturerName:'Lecturer Five',department:'Faculty',currentStudents:3,workloadLimit:0,capacityState:'NOT_CONFIGURED',reason:'Capacity not configured'}]} onStudent={()=>{}} onRequest={()=>{}} onWorkload={()=>{}}/>);
 assert.match(workload,/Capacity not configured|View workload/);
 assert.doesNotMatch(workload,/3 \/ 0|Full load/i);
+const nearCapacity = {id:6,lecturerId:'L6',lecturerName:'Lecturer Six',department:'Faculty',activeLoad:3,reservedLoad:1,currentStudents:4,workloadLimit:5,capacityState:'AVAILABLE',reason:'near_limit'};
+const supervisorCapacity = renderToStaticMarkup(<attention.OfficeAttentionTable category="workload" rows={[nearCapacity]} onStudent={()=>{}} onRequest={()=>{}} onWorkload={()=>{}}/>);
+const panelCapacity = renderToStaticMarkup(<OfficePanelAttentionTable category="workload" rows={[{...nearCapacity,availableSlots:1,unavailableUntil:null}]} onRecord={()=>{}} onWorkload={()=>{}}/>);
+assert.equal(supervisorCapacity.replace('Supervisor capacity concerns', 'Panel capacity concerns'), panelCapacity);
+assert.match(panelCapacity, />3 active<\/p><p[^>]*>1 reserved<\/p>/);
+assert.match(panelCapacity, /Near capacity limit/);
+const unavailablePanel = renderToStaticMarkup(<OfficePanelAttentionTable category="workload" rows={[{...nearCapacity,reason:'temporarily_unavailable',availableSlots:0,unavailableUntil:'2026-12-01'}]} onRecord={()=>{}} onWorkload={()=>{}}/>);
+assert.match(unavailablePanel, /Temporarily unavailable.*Until 2026-12-01/);
 const urls:string[]=[];
 globalThis.fetch=async(input:any)=>{urls.push(String(input));return new Response(JSON.stringify({results:[],total:0,page:1,pageSize:10,pageCount:0,facets:{programmes:[],semesters:[],statuses:[]}}),{status:200,headers:{'Content-Type':'application/json'}});};
 await officeSupervisorApi.attention({category:'students',q:'NEVER',page:2,size:25});

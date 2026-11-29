@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickDate } from './datePickerFixture';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { MarkSubmissionMonitoring } from '../src/components/MarkSubmissionMonitoring';
@@ -23,7 +24,7 @@ const unknown: string[] = [], checks: string[] = [];
 const periodQueries: string[] = [];
 let activeTaskReads = 0, submissionReads = 0;
 const component = { id: 3, code: 'research', name: 'Research quality', description: 'Clarity, evidence and research approach.', maxMarks: '100', required: true, isActive: true, displayOrder: 1, marksAwarded: '78', feedback: 'Clear research direction.' };
-const rubric = { id: 1, familyCode: 'RES', name: 'Research assessment', description: 'Research evaluation criteria.', version: 1, isActive: true, isReady: true, isLocked: page === 'rubrics-locked', targetMark: '100', componentTotal: '100', components: [component] };
+const rubric = { id: 1, allowedEvaluatorRoles: ['SUPERVISOR', 'PANEL'], familyCode: 'RES', name: 'Research assessment', description: 'Research evaluation criteria.', version: 1, isActive: true, isReady: true, isLocked: page === 'rubrics-locked', targetMark: '100', componentTotal: '100', components: [component] };
 const totals = { total: 3, submitted: 1, incomplete: 2, overdue: 1, supervisor: 1, panel: 2 };
 const period = { id: 1, name: 'Research project evaluation', semester: 'Semester I 2026/2027', semesterId: 1, semesterCode: '2026-1', rubricId: 1, rubricName: rubric.name, programmeScope: 'ALL', programmes: [], evaluatorRoles: ['SUPERVISOR', 'PANEL'], opensAt: '2026-10-01T00:00:00+08:00', closesAt: '2026-11-20T23:59:00+08:00', isOpen: true, lifecycleStatus: 'PUBLISHED', effectiveStatus: 'OPEN', taskTotals: totals, auditEvents: [] };
 const archivedPeriod = { ...period, id: 2, name: 'Previous research evaluation', lifecycleStatus: 'ARCHIVED', effectiveStatus: 'ARCHIVED', isOpen: false };
@@ -36,7 +37,7 @@ const retiredSubmission: EvaluationTask = { ...submitted, id: 20, taskLifecycleS
 const latestSubmission: EvaluationTask = { ...submitted, id: 21, taskLifecycleStatus: 'PAUSED', periodName: 'January evaluation', submittedAt: '2026-01-01T16:30:00Z' };
 const submissionRows = page === 'history-empty' ? [] : page === 'history-retained' ? [retiredSubmission, latestSubmission, panelSubmitted] : page === 'lecturer-mixed' ? [submitted, panelSubmitted] : [submitted];
 const lecturerTasks = page === 'lecturer-empty' ? [] : page === 'lecturer-panel-only' ? [panelTask] : page === 'lecturer-mixed' ? [task, submitted, panelTask, panelSubmitted] : [task, submitted];
-const records = ['Submitted', 'Overdue', 'Not Started'].map((status, index) => ({ id: `REC-${index + 1}`, taskId: index + 1, studentId: `DEMO-00${index + 1}`, studentName: `Fictional Student ${index + 1}`, panelMember: 'Fictional Evaluator', programme: index === 2 ? 'Master of Data Science' : 'Master of Computer Science', semester: period.semester, researchTitle: task.researchTitle, totalMark: index === 0 ? '78' : null, status, submittedDate: index === 0 ? '20 Oct 2026' : null, evaluatorRole: 'PANEL', evaluatorRoleLabel: 'Panel', deadlineState: index === 1 ? 'OVERDUE' : 'UPCOMING', taskLifecycleStatus: 'ACTIVE' }));
+const records = ['Submitted', 'Overdue', 'Not Started'].map((status, index) => ({ id: `REC-${index + 1}`, taskId: index + 1, studentId: `DEMO-00${index + 1}`, studentName: `Fictional Student ${index + 1}`, panelMember: 'Fictional Evaluator', programme: index === 2 ? 'Master of Data Science' : 'Master of Computer Science', semester: period.semester, researchTitle: task.researchTitle, totalMark: index === 0 ? '78' : null, status, submittedDate: index === 0 ? '20 Oct 2026' : null, evaluatorRole: 'PANEL', evaluatorRoleLabel: 'Panel', deadlineState: index === 1 ? 'OVERDUE' : 'UPCOMING', daysUntilDue: index === 1 ? -7 : null, taskLifecycleStatus: 'ACTIVE' }));
 const detail = { recordId: 'REC-1', taskId: 4, student: { studentId: task.studentId, name: task.studentName, programme: 'Master of Computer Science', semester: task.semester, researchTitle: task.researchTitle }, evaluator: { userId: 2, name: 'Fictional Evaluator', email: 'fictional@example.invalid', staffId: 'DEMO-STAFF', department: 'Computing', role: 'SUPERVISOR', roleLabel: 'Supervisor' }, assignment: { lifecycleStatus: 'ACTIVE', assignedAt: period.opensAt, assignedBy: 'Office', pausedAt: null, pausedBy: null, pauseReason: null, retiredAt: null, retiredBy: null, retirementReason: null }, period, rubric, entry: { status: 'SUBMITTED', totalMark: '78', comments: submitted.comments, submittedAt: submitted.submittedAt, updatedAt: submitted.submittedAt, isLocked: true }, correctionHistory: [], handoverHistory: [], officeActions: { canCorrect: false, canReopen: false, version: null } };
 const recordRows = records.map((row, index) => ({ ...row, semester: index === 2 ? 'Semester II 2026/2027' : row.semester, panelMember: index === 2 ? 'Fictional Evaluator Two' : row.panelMember }));
 const empty = page === 'overview-empty' || page === 'periods-empty' || page === 'rubrics-empty' || page === 'rubrics-create' || page === 'assignment-empty' || page === 'records-empty';
@@ -127,7 +128,7 @@ if (page === 'records-legacy') listMemory.set('MarkEntryRecords:currentPage', 99
 createRoot(document.getElementById('root')!).render(<ListState.Provider value={listMemory}><MemoryRouter initialEntries={[page === 'records-task-header' ? '/marks/records?view=lecturers&lecturer=20' : page === 'records-monitoring-empty' ? '/marks/records?monitor=incomplete' : page === 'history-retained' || page === 'history-error' ? '/marks/history' : '/marks']}><OfficeMonitoringProvider enabled={page === 'records-monitoring-empty'}><Preview /></OfficeMonitoringProvider></MemoryRouter></ListState.Provider>);
 const pause = (ms = 25) => new Promise(resolve => setTimeout(resolve, ms));
 const assert = (value: unknown, label: string) => { if (!value) throw Error(label); checks.push(label); };
-const until = async (test: () => unknown) => { for (let i = 0; i < 180; i++) { if (test()) return; await pause(); } throw Error('Fixture did not settle: ' + document.body.textContent?.slice(-500)); };
+const until = async (test: () => unknown) => { for (let i = 0; i < 180; i++) { if (test()) return; await pause(); } throw Error('Fixture did not settle after ' + checks.slice(-4).join(', ') + ': ' + document.body.textContent?.slice(-500)); };
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(row => row.textContent?.trim() === label);
 try {
   await until(() => !!document.querySelector('#root')?.firstElementChild);
@@ -210,19 +211,21 @@ try {
     const workspace = document.querySelector('#rubric-version-management')!;
     assert(!workspace.textContent?.includes('Select a rubric'), 'empty library does not ask users to select a nonexistent rubric');
     assert(!workspace.querySelector('[aria-label="Rubric version families"]'), 'empty library has no unused sidebar');
-    const start = button('Create rubric family');
+    const start = button('New rubric family');
     assert(!!start, 'empty library offers a direct create action');
     start!.focus(); assert(document.activeElement === start, 'empty-library create action is keyboard focusable');
-    const emptyCard = start!.closest('[data-rubric-empty]')!;
+    const emptyCard = workspace.querySelector('[data-rubric-empty]')!;
+    assert(emptyCard?.textContent?.includes('No rubric families yet'), 'empty library explains what to create');
     assert(emptyCard.getBoundingClientRect().width >= workspace.getBoundingClientRect().width - 2, 'empty state uses the available workspace width');
     if (page === 'rubrics-create') {
       start!.click(); await until(() => !!document.querySelector('#rubric-family-code'));
       await until(() => document.activeElement === document.querySelector('#rubric-family-code'));
       assert(document.activeElement === document.querySelector('#rubric-family-code'), 'creation moves focus to the first family field');
-      const form = workspace.querySelector('form')!;
-      assert(!workspace.querySelector('[data-rubric-empty]'), 'starting creation replaces the empty state');
-      assert(!workspace.querySelector('[aria-label="Rubric version families"]'), 'first-family form has no empty sidebar');
-      assert(form.getBoundingClientRect().width >= workspace.getBoundingClientRect().width - 100, 'first-family form uses the full work surface');
+      const dialog = document.querySelector('dialog[open]')!;
+      assert(!!dialog.querySelector('form'), 'first-family form is in the open dialog');
+      assert(!dialog.querySelector('[aria-label="Rubric version families"]'), 'first-family form has no empty sidebar');
+      const bounds = dialog.getBoundingClientRect();
+      assert(bounds.left >= 0 && bounds.right <= innerWidth, 'first-family dialog fits the viewport');
       assert(!!button('Create family'), 'existing family creation form remains usable');
     }
   }
@@ -288,7 +291,9 @@ try {
   if (page.startsWith('entry')) {
     const mark = document.querySelector<HTMLInputElement>('input[type=number]')!;
     assert(mark.getBoundingClientRect().height >= 42, 'mark input has usable height');
-    const total = [...document.querySelectorAll<HTMLElement>('.card-metric')].find(row => row.textContent?.includes('0.00'))!;
+    const totalLabel = [...document.querySelectorAll('p')].find(row => row.textContent === 'Calculated total');
+    const total = totalLabel?.nextElementSibling;
+    assert(total?.textContent?.includes('0.00'), 'calculated total starts at zero');
     assert(!!total && getComputedStyle(total).color !== 'rgb(255, 255, 255)', 'calculated total is visible on its surface');
     const feedback = document.querySelector<HTMLTextAreaElement>('textarea')!;
     assert(!!feedback.labels?.length && feedback.getAttribute('aria-label')?.includes(component.name), 'component feedback has a persistent associated label and component name');
@@ -324,9 +329,9 @@ try {
     assert(activeTaskReads === 0 && submissionReads === 1, 'history has its own read without requiring active tasks');
     assert(root().querySelectorAll('tbody tr').length === 2 && root().querySelector('tbody tr')?.textContent?.includes('January evaluation'), 'cross-year submission timestamps sort newest first');
     assert(root().textContent?.includes('Assignment ended') && root().textContent?.includes('Assignment paused'), 'ended and paused assignments remain visible');
-    await enter('marks-history-from', '2026-01-02'); await enter('marks-history-to', '2026-01-02');
+    await pickDate('marks-history-from', '2026-01-02'); await pickDate('marks-history-to', '2026-01-02');
     assert(root().querySelectorAll('tbody tr').length === 1 && root().querySelector('tbody')?.textContent?.includes('January evaluation'), 'inclusive date filters use the Malaysia day across midnight UTC');
-    await enter('marks-history-from', '2026-02-01');
+    await pickDate('marks-history-from', '2026-02-01');
     assert(!!root().querySelector('#history-date-error') && document.querySelector('#marks-history-to')?.getAttribute('aria-invalid') === 'true', 'invalid date ranges get a local field-linked error');
     button('Clear filters')!.click(); await pause();
     assert(root().querySelectorAll('tbody tr').length === 2, 'clear restores role submissions and clears dates');
@@ -398,7 +403,8 @@ try {
       assert(document.querySelector('article[aria-label="Assigned tasks"]')?.textContent?.includes('2'), 'summary counts follow the selected responsibility');
       assert(!!button('Continue marking') && !!button('View submission'), 'actions describe draft and submitted states');
       button('Continue marking')!.click(); await until(() => !!document.querySelector('#mark-entry-detail-page'));
-      assert(document.querySelector('[data-record-metadata]')?.textContent?.includes('Marking as Panel Member'), 'marking form keeps the panel responsibility visible');
+      const record = document.querySelector('[data-record-page]');
+      assert(record?.querySelector('fieldset')?.textContent?.trim() === 'Panel Member', 'marking form keeps the panel responsibility visible');
       button('Back to Marks Entry')!.click(); await until(() => !document.querySelector('#mark-entry-detail-page'));
       assert(roleButton('My panel students').getAttribute('aria-current') === 'page', 'returning from a marking record retains role selection');
       button('View submission history')!.click(); await until(() => !!document.querySelector('#marks-entry-history p[role="status"]'));
@@ -416,52 +422,95 @@ try {
     }
   }
   if (page === 'rubrics' || page === 'rubrics-locked') {
-    if (page === 'rubrics-locked') assert(document.body.textContent?.includes('Clone a new version') && !button('Add component'), 'locked rubric explains the next action and keeps editing unavailable');
-    else for (const field of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[placeholder],textarea[placeholder]')) assert(!!field.labels?.length, 'rubric component fields have persistent visible labels');
+    const familyRegion = document.querySelector<HTMLElement>('[role="region"][aria-label="Rubric families"]');
+    const familyTable = familyRegion?.querySelector('table');
+    assert(familyTable?.querySelector('caption')?.textContent?.trim() === 'Rubric families', 'the rubric family table has an accessible name');
+    assert([...familyTable!.querySelectorAll('thead th')].every(node => node.getAttribute('scope') === 'col'), 'rubric family columns identify their scope');
+    familyRegion!.focus();
+    assert(document.activeElement === familyRegion && familyRegion!.tabIndex === 0, 'the rubric family table is keyboard-scrollable');
+    button('Manage rubric')!.click();
+    await until(() => !!document.querySelector('[aria-label="Assessment components"]'));
+    const historyRegion = document.querySelector<HTMLElement>('[role="region"][aria-label="Rubric version history"]')!;
+    const historyDisclosure = historyRegion.closest('details')!.querySelector('summary')!;
+    historyDisclosure.click();
+    historyRegion.focus();
+    assert(document.activeElement === historyRegion && historyRegion.tabIndex === 0, 'the disclosed version history is keyboard-scrollable');
+    historyDisclosure.click();
+    if (page === 'rubrics-locked') {
+      assert(document.body.textContent?.includes('Select New version to create an editable copy') && !!button('New version') && !button('Add component'), 'locked rubric explains the next action and keeps editing unavailable');
+    } else {
+      button('Add component')!.click();
+      await until(() => !!document.querySelector('dialog[open]'));
+      for (const field of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('dialog[open] input[placeholder], dialog[open] textarea[placeholder]')) assert(!!field.labels?.length, 'rubric component fields have persistent visible labels');
+      button('Cancel')!.click();
+      await until(() => !document.querySelector('dialog[open]'));
+    }
   }
   if (page.startsWith('periods')) {
     const contextDetail = page === 'periods-context';
-    const archiveToggle = () => document.querySelector<HTMLInputElement>('#evaluation-period-list-toolbar input[type="checkbox"]');
     const periodList = () => document.querySelector('[aria-label="Configured evaluation periods"]');
+    const statusFilter = () => periodList()?.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Status"]');
+    const selectStatus = async (label: string) => {
+      statusFilter()!.click();
+      await until(() => !!document.querySelector('[role="listbox"]'));
+      const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node => node.textContent?.trim() === label);
+      assert(!!option, 'the period status can be selected');
+      option!.click(); await pause();
+    };
+    const managePeriod = (name: string) => periodList()?.querySelector<HTMLButtonElement>('[aria-label="Actions for ' + name + '"] button');
+    const returnToList = async () => {
+      button('Back to Mark Entry Periods')!.click();
+      await until(() => !!periodList());
+    };
     await until(() => contextDetail ? !!document.querySelector('form') : !!periodList());
     if (contextDetail) {
       assert(!!document.querySelector('form') && !periodList(), 'exact period context opens its editor directly');
       assert(document.querySelector<HTMLInputElement>('#marks-period-name')?.disabled, 'context-selected published identity stays locked');
-      button('Back to period list')!.click(); await until(() => !!periodList());
+      await returnToList();
     }
     assert(!document.querySelector('form'), 'browsing periods does not display the editor');
     if (page === 'periods-empty') {
       const emptyCard = document.querySelector('[data-period-empty]');
       assert(!!emptyCard && getComputedStyle(emptyCard).backgroundColor === 'rgb(255, 255, 255)', 'empty periods use the shared white workspace card');
-      assert(!document.querySelector('#evaluation-period-list-toolbar'), 'empty page omits the redundant list heading');
+      assert(!statusFilter(), 'empty page omits the redundant list filters');
       const newActions = [...document.querySelectorAll('button')].filter(node => node.textContent?.trim() === 'New period');
-      assert(newActions.length === 1 && emptyCard!.contains(newActions[0]), 'one creation action sits with the empty-state explanation');
+      assert(newActions.length === 1 && emptyCard!.textContent?.includes('Create your first period'), 'the list offers one creation action and explains the empty state');
       assert(!emptyCard!.querySelector('[role="alert"]'), 'an empty list is not presented as an alert');
     }
-    if (page === 'periods') for (const status of ['Draft', 'Published', 'Closed']) assert(periodList()?.textContent?.includes(status), `${status} lifecycle is visible in the list`);
-    if (page === 'periods-archived' || page === 'periods-archived-only') {
-      const archived = archiveToggle()!;
-      assert(!!archived && !archived.checked, 'archive option appears only when archived periods exist and starts off');
-      assert(!periodList()?.textContent?.includes(archivedPeriod.name), 'archived periods are hidden initially');
-      archived.click(); await until(() => !!periodList()?.textContent?.includes(archivedPeriod.name));
-      assert(document.body.textContent?.includes('Archived periods are read-only'), 'historical inclusion explains read-only access');
-      [...periodList()!.querySelectorAll('button')].find(node => node.textContent?.includes(archivedPeriod.name))!.click();
-      await until(() => !!document.querySelector('form'));
-      assert(document.querySelector<HTMLInputElement>('#marks-period-name')?.disabled && !button('Save changes') && !button('Archive'), 'archived detail remains read-only');
-      button('Back to period list')!.click(); await until(() => !!periodList());
-      archiveToggle()!.click(); await until(() => !periodList()?.textContent?.includes(archivedPeriod.name) && !document.body.textContent?.includes('Loading evaluation periods'));
-      assert(!archiveToggle()!.checked, 'archive filter returns to current periods');
-    } else assert(!archiveToggle(), 'archive option is hidden when there are no archived periods');
-    if (page === 'periods-archived-only') assert(document.body.textContent?.includes('No current evaluation periods'), 'archived-only empty state explains hidden historical periods');
-    if (page !== 'periods-empty' && page !== 'periods-archived-only') {
-      periodList()!.querySelector<HTMLButtonElement>('button')!.click();
-      await until(() => !!document.querySelector('[aria-label="Closure preview"]'));
-      assert(!periodList() && !document.querySelector('#evaluation-period-list-toolbar'), 'period detail has its own focused view');
-      assert(document.querySelector<HTMLInputElement>('#marks-period-name')?.disabled && !button('Save changes'), 'published period identity remains locked');
-      assert(button('Confirm closure / handover')?.disabled, 'closure still requires its reason and acknowledgement');
-      assert(!!button('Manage deadlines in Periods & deadlines'), 'published deadline control retains its central destination');
-      button('Back to period list')!.click(); await until(() => !!periodList());
+    if (page === 'periods') {
+      for (const status of ['Draft', 'Open', 'Closed']) assert(periodList()?.textContent?.includes(status), status + ' status is visible in the list');
     }
+    const hasArchived = page === 'periods-archived' || page === 'periods-archived-only';
+    if (hasArchived) {
+      assert(statusFilter()?.textContent?.trim() === 'Current periods', 'the list defaults to current periods');
+      assert(!managePeriod(archivedPeriod.name), 'archived periods are hidden initially');
+      if (page === 'periods-archived-only') assert(periodList()?.textContent?.includes('No matching periods'), 'the current filter has a clear empty state');
+      await selectStatus('Archived periods');
+      await until(() => !!managePeriod(archivedPeriod.name));
+      assert(!managePeriod(period.name), 'archived-only filtering excludes current periods');
+      managePeriod(archivedPeriod.name)!.click();
+      await until(() => !!document.querySelector('form'));
+      assert(document.querySelector<HTMLInputElement>('#marks-period-name')?.disabled && !button('Save changes') && !button('Archive period'), 'archived detail remains read-only');
+      await returnToList();
+      await selectStatus('Current periods');
+      await until(() => !managePeriod(archivedPeriod.name) && statusFilter()?.textContent?.trim() === 'Current periods' && !button('New period')?.disabled);
+    }
+    if (page !== 'periods-empty' && page !== 'periods-archived-only') {
+      managePeriod(period.name)!.click();
+      await until(() => !!document.querySelector('form'));
+      assert(!periodList(), 'period detail has its own focused view');
+      assert(document.querySelector<HTMLInputElement>('#marks-period-name')?.disabled && !button('Save changes'), 'published period identity remains locked');
+      assert(!!button('Manage periods & deadlines'), 'published deadline control retains its central destination');
+      button('Close period early')!.click();
+      await until(() => !!document.querySelector('[aria-label="Closure preview"]'));
+      const dialog = document.querySelector('dialog[open]')!;
+      const confirm = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(node => node.textContent?.trim() === 'Close period');
+      assert(confirm?.disabled, 'closure still requires its reason and acknowledgement');
+      button('Cancel')!.click();
+      await until(() => !document.querySelector('dialog[open]'));
+      await returnToList();
+    }
+    assert(button('New period')?.disabled === false, 'new draft action is ready after browsing');
     button('New period')!.click();
     await until(() => !!document.querySelector('#marks-period-name') && document.activeElement === document.querySelector('#marks-period-name'));
     const name = document.querySelector<HTMLInputElement>('#marks-period-name')!;
@@ -472,18 +521,19 @@ try {
       assert(document.querySelector('a[href="/marks/rubrics"]')?.textContent === 'Configure a rubric', 'missing rubric offers a direct setup destination');
       assert(button('Create draft')?.disabled, 'missing rubric still blocks creation');
     }
-    button('Back to period list')!.click(); await until(() => !!periodList());
+    await returnToList();
     assert(!document.querySelector('form'), 'returning to the list closes the editor without writing');
-    assert(document.activeElement === periodList() || document.activeElement?.textContent?.trim() === 'Evaluation periods', 'returning restores focus to the period list');
+    assert(document.activeElement === periodList(), 'returning restores focus to the period list');
     if (page === 'periods-new') { button('New period')!.click(); await until(() => !!document.querySelector('form')); }
-    if (page === 'periods-published') { periodList()!.querySelector<HTMLButtonElement>('button')!.click(); await until(() => !!document.querySelector('form')); }
-    if (page === 'periods-archived' || page === 'periods-archived-only') { archiveToggle()!.click(); await until(() => !!periodList()?.textContent?.includes(archivedPeriod.name)); }
+    if (page === 'periods-published') { managePeriod(period.name)!.click(); await until(() => !!document.querySelector('form')); }
+    if (hasArchived) { await selectStatus('Include archived periods'); await until(() => !!managePeriod(archivedPeriod.name)); }
     window.scrollTo(0, 0);
   }
   if (['rubrics', 'rubrics-locked', 'history', 'submitted', 'completion'].includes(page)) {
     for (const table of document.querySelectorAll('table')) {
       assert(!!table.querySelector('caption'), 'data tables have an accessible description');
-      assert([...table.querySelectorAll('th')].every(node => node.scope === 'col'), 'table headers identify their column scope');
+      assert([...table.querySelectorAll('thead th')].every(node => node.getAttribute('scope') === 'col'), 'column headers identify their scope');
+      assert([...table.querySelectorAll('tbody th, tfoot th')].every(node => node.getAttribute('scope') === 'row'), 'row headers identify their scope');
       const region = table.closest<HTMLElement>('[role="region"]');
       assert(!!region?.getAttribute('aria-label') && region.tabIndex === 0, 'wide data tables provide named keyboard-scroll regions');
     }
@@ -601,7 +651,25 @@ try {
 
       assert(surface.querySelectorAll('thead th').length === 6, 'related record metadata is grouped into six columns');
       assert(!!surface.querySelector('caption'), 'record table has an accessible caption');
-      document.querySelector<HTMLButtonElement>('[aria-label="Open mark record REC-1"]')!.click(); await pause();
+      const table = surface.querySelector<HTMLElement>('[data-mark-record-table]')!;
+      if (table.getClientRects().length) {
+        const heading = getComputedStyle(table.querySelector('th')!);
+        const cell = getComputedStyle(table.querySelector('td')!);
+        assert(heading.fontSize === '12px' && heading.fontWeight === '600' && heading.textTransform === 'none', 'record headers use the shared table typography');
+        assert(cell.fontSize === '12px' && [...table.querySelectorAll('.table-primary, .table-note')].every(line => getComputedStyle(line).fontSize === '12px'), 'desktop record text uses the 12px size');
+        assert(cell.paddingBlockStart === '18px' && cell.paddingBlockEnd === '18px' && cell.verticalAlign === 'top', 'record cells use roomier padding and align at the top');
+        assert(table.parentElement!.scrollWidth <= table.parentElement!.clientWidth + 1, 'desktop results fit the table region');
+        const overdue = [...table.querySelectorAll('.table-primary')].find(node => node.textContent === 'Overdue by 7 days');
+        assert(overdue, 'overdue deadline includes the age');
+        const label = document.createRange();
+        label.selectNodeContents(overdue!);
+        assert(label.getClientRects().length === 1, 'a short overdue deadline fits on one line');
+      } else {
+        assert(!!surface.querySelector('.mark-record-cards')?.getClientRects().length, 'record cards replace the table when space is limited');
+      }
+      const openRecord = [...surface.querySelectorAll<HTMLButtonElement>('button[aria-label^="Open mark record REC-1"]')].find(button => button.getClientRects().length);
+      assert(openRecord, 'the active layout exposes the record action');
+      openRecord!.click(); await pause();
       assert(document.querySelector('#route')?.textContent === '/marks/records/REC-1', 'record detail retains its identifier');
     }
   }

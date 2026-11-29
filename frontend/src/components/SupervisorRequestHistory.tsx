@@ -1,3 +1,4 @@
+import { DateField } from './DateFields';
 import { PortalSelect } from './PortalSelect';
 import { RecordPage } from './RecordPage';
 /**
@@ -226,6 +227,7 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
                 <option value="Approved">Approved</option>
                 <option value="Rejected">Rejected</option>
                 <option value="Cancelled">Cancelled</option>
+                <option value="Expired">Expired</option>
               </PortalSelect>
 
             </div>
@@ -253,15 +255,14 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
 
           {/* Date Picker Range Box */}
           <div className="md:col-span-1.5 space-y-1.5 text-left font-sans col-span-2">
-            <label className="form-label block">
+            <label className="form-label block" htmlFor="supervisor-history-date">
               Date range
             </label>
             <div className="relative">
-              <input
-                type="date"
-                className="form-control form-control-sm cursor-pointer"
+              <DateField id="supervisor-history-date" clearable
+                size="sm"
                 value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value)}
+                onChange={value => setDateFilter(value)}
               />
             </div>
           </div>
@@ -353,7 +354,7 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
                           {row.submittedDate}
                         </td>
                         <td className="py-4 px-6 text-xs font-semibold">
-                          <StatusBadge tone={row.decision === 'Approved' ? 'success' : row.decision === 'Cancelled' ? 'neutral' : 'danger'} dot>
+                          <StatusBadge tone={row.decision === 'Approved' ? 'success' : (row.decision === 'Cancelled' || row.decision === 'Expired') ? 'neutral' : 'danger'} dot>
                             {row.decision}
                           </StatusBadge>
                         </td>
@@ -430,7 +431,7 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
                     <span className="card-value font-mono text-brand-navy">
                       {selectedRecord.requestId}
                     </span>
-                    <StatusBadge tone={selectedRecord.decision === 'Approved' ? 'success' : selectedRecord.decision === 'Cancelled' ? 'neutral' : 'danger'} className="py-0.5 text-[9px]">
+                    <StatusBadge tone={selectedRecord.decision === 'Approved' ? 'success' : (selectedRecord.decision === 'Cancelled' || selectedRecord.decision === 'Expired') ? 'neutral' : 'danger'} className="py-0.5 text-[9px]">
                       {selectedRecord.decision}
                     </StatusBadge>
                   </div>
@@ -504,12 +505,9 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
                 )}
 
                 <div className="pt-2 text-right">
-                  <button
-                    onClick={() => setSelectedRecord(null)}
-                    className="px-5 py-2.5 bg-brand-navy hover:bg-slate-800 text-white rounded-xl text-xs font-extrabold uppercase tracking-widest transition"
-                  >
+                  <PortalButton onClick={() => setSelectedRecord(null)}>
                     Close Review
-                  </button>
+                  </PortalButton>
                 </div>
 
               </section></RecordPage> : null}

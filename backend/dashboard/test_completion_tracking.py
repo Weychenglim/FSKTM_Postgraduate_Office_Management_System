@@ -41,14 +41,16 @@ class CompletionWindowTrackingTests(APITestCase):
         self.academic_semester.lifecycle_status = AcademicSemester.Lifecycle.CLOSED
         self.academic_semester.save()
 
-    def test_closed_work_requires_review_instead_of_automatic_retirement(self):
+    def test_closed_work_offers_office_retirement_and_remains_active_until_decision(self):
         from .reconciliation import _detect_marks_issues
         self.close_semester()
         issues = [i for i in _detect_marks_issues() if i.record_id == str(self.mark_task.pk)
                   and i.record_type == "EVALUATION_TASK"]
         self.assertEqual(len(issues), 1)
-        self.assertEqual(issues[0].repairability, "REVIEW_REQUIRED")
-        self.assertNotEqual(issues[0].suggestion.get("action"), "RETIRE_MARKS_TASK")
+        self.assertEqual(issues[0].repairability, "REPAIRABLE")
+        self.assertEqual(issues[0].suggestion.get("action"), "RETIRE_MARKS_TASK")
+        self.mark_task.refresh_from_db()
+        self.assertEqual(self.mark_task.lifecycle_status, EvaluationTask.Lifecycle.ACTIVE)
 
     def test_extension_updates_counts_report_dossier_and_export(self):
         self.grant()

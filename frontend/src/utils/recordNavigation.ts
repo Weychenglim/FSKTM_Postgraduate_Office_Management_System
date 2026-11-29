@@ -30,6 +30,14 @@ export function recordBackSteps(currentIndex: unknown, source: RecordReturn): nu
     ? Number(currentIndex) - source.historyIndex! : 0;
 }
 
+export function researchProfileRecordReturn(value: unknown, fallback: RecordReturn): RecordReturn {
+  return recordReturn(value, recordReturn(value, fallback, APP_ROUTES.panelAppointments), APP_ROUTES.supervisorAppointments);
+}
+
+export function supervisorResearchRecordReturn(value: unknown, fallback: RecordReturn): RecordReturn {
+  return recordReturn(value, fallback, APP_ROUTES.dashboardProgress);
+}
+
 /** Student requests can be opened from the supervisory overview or the Applications list. */
 export function studentSupervisorRequestReturn(pathname: string, search: string, value: unknown, historyIndex?: unknown): RecordReturn {
   const fallback = { path: APP_ROUTES.supervisorAppointmentApplications + search, label: 'Applications' };
@@ -44,10 +52,23 @@ export function recordNavigationState(path: string, label: string) {
   return { recordReturn: { path, label } };
 }
 
+export function panelRequestListLabel(view: 'requests' | 'history'): string {
+  return view === 'history' ? 'Request history' : 'Appointment requests';
+}
+
+export function panelRequestListReturn(search: string): RecordReturn {
+  const params = new URLSearchParams(search);
+  params.set('panelSection', 'requests');
+  for (const key of ['panelLecturer', 'panelStudent', 'panelSource', 'panelRecords', 'student']) params.delete(key);
+  return { path: `${APP_ROUTES.panelAppointments}?${params}`, label: panelRequestListLabel('requests') };
+}
+
 export function recordSourceLabel(path: string, search = ''): string {
+  if (path === APP_ROUTES.panelAppointmentReviewed) return panelRequestListLabel('history');
   if (path === APP_ROUTES.panelAppointments) {
     const params = new URLSearchParams(search);
     if (params.get('panelSection') === 'appointments') return params.has('panelLecturer') ? 'Panel students' : 'Panel assignments';
+    if (params.get('panelSection') === 'requests') return panelRequestListLabel('requests');
   }
   if (path.startsWith('/supervisor-appointments/student-')) return 'Supervisor appointment overview';
   if (path.startsWith('/panel-appointments/records/profile-')) return 'Panel appointment overview';

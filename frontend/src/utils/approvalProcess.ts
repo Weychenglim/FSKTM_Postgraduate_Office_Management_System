@@ -63,10 +63,11 @@ export function buildSupervisorApprovalProcess({ kind, status: rawStatus, submit
   const approved = ['APPROVED', 'CONFIRMED', 'COMPLETED'].includes(status);
   const rejected = isRejection(status);
   const cancelled = isCancellation(status);
-  const terminal = approved || rejected || cancelled;
+  const expired = status === 'EXPIRED';
+  const terminal = approved || rejected || cancelled || expired;
   const terminalEvent = latest(event => normalized(event.newStatus) === status
     && normalized(event.previousStatus) !== status
-    && (approved ? isApproval(event) : rejected ? /REJECT/.test(normalized(event.action)) : /CANCEL|WITHDRAW|SYSTEM_CLOSE_CAPACITY/.test(normalized(event.action))));
+    && (approved ? isApproval(event) : rejected ? /REJECT/.test(normalized(event.action)) : /CANCEL|WITHDRAW|SYSTEM_CLOSE_CAPACITY|SEMESTER_EXPIRED/.test(normalized(event.action))));
   const legacyDecision = kind === 'research' ? latest(event => normalized(event.previousStatus)==='PENDING_COORDINATOR'
     && (isApproval(event) || /REJECT/.test(normalized(event.action)) && isRejection(normalized(event.newStatus)))
     && /COORDINATOR/.test(normalized(event.actorRole) + '_' + normalized(event.action))
@@ -141,12 +142,13 @@ export function buildSupervisorApprovalProcess({ kind, status: rawStatus, submit
       : stage.label;
     steps.push({ ...stage, label, state, ...recorded(details), description });
   }
-  steps.push({ id: 'outcome', label: 'Outcome', state: approved ? 'completed' : rejected ? 'rejected' : cancelled ? 'cancelled' : current != null ? 'upcoming' : 'unknown',
+  steps.push({ id: 'outcome', label: 'Outcome', state: approved ? 'completed' : rejected ? 'rejected' : (cancelled || expired) ? 'cancelled' : current != null ? 'upcoming' : 'unknown',
     ...(terminal ? recorded(terminalEvent) : {}),
     showRecordedDetails: !terminalEvent || !steps.some(step => step.occurredAt === terminalEvent.createdAt && step.actorName === terminalEvent.actorName && ['completed','rejected'].includes(step.state)),
     ...(terminalEvent?.reason && steps.some(step => step.reason === terminalEvent.reason) ? { reason: undefined } : {}),
     description: approved ? kind === 'research' || kind === 'transfer' ? 'Applied on approval.' : 'Request approved.'
       : rejected ? stoppedAt == null ? 'Request rejected. Deciding stage: Not recorded.' : `Request rejected at ${stages[stoppedAt].label}.`
+        : expired ? stoppedAt == null ? 'Expired when the semester closed.' : `Expired at semester close while awaiting ${stages[stoppedAt].label}.`
         : status === 'CANCELLED_CAPACITY_FULL' ? 'Closed automatically because Supervisor capacity is full.'
         : cancelled ? stoppedAt == null ? 'Request cancelled. Cancellation stage: Not recorded.' : `Request cancelled while awaiting ${stages[stoppedAt].label}.`
           : current != null ? 'Pending decision.' : 'Current workflow status: Not recorded.',

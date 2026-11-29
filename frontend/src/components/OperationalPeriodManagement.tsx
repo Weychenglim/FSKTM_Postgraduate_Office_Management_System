@@ -1,3 +1,4 @@
+import { DateField, DateTimeField } from './DateFields';
 import {CalendarClock,CalendarX,Info,Settings2} from 'lucide-react';
 import {AlertMessage} from './AlertMessage';
 import {SubmissionScheduleField} from './SubmissionScheduleField';
@@ -16,16 +17,15 @@ import {getEvaluationPeriod,getEvaluationPeriods,getEvaluationPreviewTasks,getMa
 import {revokeCompletionWindow} from '../services/marksCompletionApi';
 import {formatMalaysiaDateTime,formatMalaysiaDateTimeCompact,formatMalaysiaDate,malaysiaDeadline,toMalaysiaDateTimeLocalValue} from '../utils/malaysiaDateTime';
 import {submitDeadlineExtension,type DeadlineExtensionTarget} from '../utils/operationalDeadlineExtension';
-import {completeDecision,createDecisionSubmission,decisionFailure} from '../utils/decisionSubmission';
+import {completeDecision,createDecisionSubmission,decisionFailure,savedDecisionFeedback} from '../utils/decisionSubmission';
 import {canEditTimelineSemester,canOfferMarksExtension,defaultMarksExtensionScope,getOperationalProgrammeOptions} from '../utils/operationalPeriodAccess';
-import {PortalButton,PortalCard,PortalToast,StatusBadge} from './PortalPrimitives';
+import {PortalButton,PortalCard,StatusBadge} from './PortalPrimitives';
 import {CoordinatorDataTable} from './CoordinatorBrowsePrimitives';
 import {PeriodActivityOverview} from './PeriodActivityOverview';
 import {PeriodCalendarConnection,type PeriodCalendarStatus} from './PeriodCalendarConnection';
 import {marksConfigurationRoute,programmeWindowCoverage} from '../utils/periodPresentation';
 import {PortalSelect} from './PortalSelect';
 import {DecisionDialog} from './DecisionDialog';
-import {DateTimeField} from './DateFields';
 import {DraftNavigationGuard} from './DraftNavigationGuard';
 import {RecordPage} from './RecordPage';
 import {SubmissionWindowDialog} from './SubmissionWindowDialog';
@@ -152,10 +152,9 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   const [formNotice,setFormNotice]=useState('');
   const [formBlocked,setFormBlocked]=useState(false);
   const [creationLinkConflict,setCreationLinkConflict]=useState(false);
-  const [notice,setNotice]=useState<{message:string;tone:'success'|'warning'}|null>(null);
   const formSubmission=useRef(createDecisionSubmission());
   const initialForm=useRef('');
-  const feedback=useDecisionFeedback();
+  const feedback=useDecisionFeedback()!;
   const [editingPeriod,setEditingPeriod]=useState<OperationalPeriod|null>(null);
   const [editReason,setEditReason]=useState('');
   const [timelineEntryId,setTimelineEntryId]=useState('');
@@ -235,7 +234,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
         if(exists){focusedAnchor.current=hash;setHistory(null);setManaged({kind:anchor.kind,id:anchor.id});}
         else if (completionTaskId && anchor.kind==='marks') {
           focusedAnchor.current=hash;
-          setNotice({message:'The evaluation period is no longer available for this task. Return to the source record and review its current status.',tone:'warning'});
+          feedback('The evaluation period is no longer available for this task. Return to the source record and review its current status.','warning');
         }
         return;
       }
@@ -244,7 +243,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
     };
     followAnchor();window.addEventListener('hashchange',followAnchor);
     return()=>{window.removeEventListener('hashchange',followAnchor);};
-  },[loading,error,data,marks,activeTab,periodAnchor,manageLinkedWindow,completionTaskId]);
+  },[loading,error,data,marks,activeTab,periodAnchor,manageLinkedWindow,completionTaskId,feedback]);
 
   const refreshHistory=useCallback(async()=>{
     if(!history)return;
@@ -321,8 +320,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
     try {
       const result=await formSubmission.current.run(confirmCreate);
       if(!result.started)return;
-      const outcome={message:result.value.refreshFailed?'Submission window saved. The latest record could not be loaded. Reload before another action.':'Submission window saved.',tone:result.value.refreshFailed?'warning' as const:'success' as const};
-      if(feedback)feedback(outcome.message,outcome.tone);else setNotice(outcome);
+      const outcome=savedDecisionFeedback('Submission window saved.',result.value);
+      feedback(outcome.message,outcome.tone,undefined,outcome.retryRefresh);
       setCreateOpen(false);
     }catch(failure){const outcome=decisionFailure(failure);setFormError(outcome.message);setFormBlocked(outcome.blocked);setCreationLinkConflict(!editingPeriod&&!!timelineEntryId&&typeof failure==='object'&&failure!==null&&'status' in failure&&failure.status===409);}
   };
@@ -365,8 +364,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
     void openIndividualGrant(managedMarks,scopedGrantTask.taskId);
   },[recordReady,managedMarks,scopedGrantTask,openIndividualGrant]);
   useEffect(()=>{
-    if(managed&&data&&!loading&&!error&&!managedWindow){setManaged(null);setHistory(null);setNotice({message:'This window is no longer available. The overview has been refreshed.',tone:'warning'});}
-  },[managed,data,loading,error,managedWindow]);
+    if(managed&&data&&!loading&&!error&&!managedWindow){setManaged(null);setHistory(null);feedback('This window is no longer available. The overview has been refreshed.','warning');}
+  },[managed,data,loading,error,managedWindow,feedback]);
   const coverage=action?.kind==='enforcement'?programmeWindowCoverage(data?.periods.filter(period=>period.activity===action.activity)??[],programmes):[];
   const openManaged=(kind:'appointment'|'marks',id:number)=>{setHistory(null);setExtensionsOpen(false);setManaged({kind,id});};
   const selectActivity=(code:OperationalActivity|'MARKS')=>{setActiveTab(code);setHistory(null);requestAnimationFrame(()=>document.getElementById(`period-panel-${code}`)?.focus({preventScroll:true}));};
@@ -429,14 +428,17 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
           </div>
         </div>
       </section>:null}
-      {extension?.target.kind==='event'
-        ?<label className="form-label block">New deadline (complete Malaysia day)<input type="date" className="form-control form-control-md mt-1" required value={deadline} onChange={event=>setDeadline(event.target.value)}/></label>
-        :<div><label htmlFor="extension-deadline" className="form-label block">New deadline (Malaysia time)</label><DateTimeField id="extension-deadline" label="New deadline" required value={deadline} onChange={setDeadline}/></div>}
+      <div>
+        <label htmlFor="period-extension-deadline" className="form-label block">{extension?.target.kind==='event'?'New deadline (complete Malaysia day)':'New deadline (Malaysia time)'}</label>
+        {extension?.target.kind==='event'
+          ? <DateField id="period-extension-deadline" className="mt-1" required value={deadline} onChange={setDeadline}/>
+          : <DateTimeField id="period-extension-deadline" label="New deadline (Malaysia time)" className="mt-1" required value={deadline} onChange={setDeadline}/>}
+      </div>
       <label className="form-label block">Reason<textarea className="form-control form-control-md mt-1" rows={3} required value={reason} onChange={event=>setReason(event.target.value)}/></label>
     </DecisionDialog>
   </>;
 
-  return <><DraftNavigationGuard dirty={formDirty} busy={createOpen&&mutationBusy} onDiscard={()=>setCreateOpen(false)}/><PortalToast message={notice?.message??null} tone={notice?.tone} onClose={()=>setNotice(null)}/>
+  return <><DraftNavigationGuard dirty={formDirty} busy={createOpen&&mutationBusy} onDiscard={()=>setCreateOpen(false)}/>
    {loading?<PortalCard><p role="status" className="card-description">Loading submission windows…</p></PortalCard>:error?<AlertMessage type="error" title="Couldn’t load submission windows" message={error} actions={<PortalButton onClick={()=>void load().catch(()=>{})}>Retry periods</PortalButton>}/>:data?<>
     <PeriodActivityOverview data={data} marks={marks} selected={activeTab} busy={interacting} onSelect={selectActivity}/>
     <PortalCard id="operational-periods" className="period-workspace space-y-5">
@@ -468,16 +470,16 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
     </PortalCard>
    </>:null}
     {!managed && decisionDialogs}
-    {managed&&managedWindow?<RecordPage title={extensionsOpen?'Extension details':managedWindow.name} subtitle={extensionsOpen?'Review deadline changes and individual extra time.':managed.kind==='appointment'?'Review this submission window, its timeline connection and change history.':'Review this evaluation window, its timeline connection and extra time.'} backLabel={extensionsOpen?'Back to period':scopedGrantTaskId&&completionReturn?completionReturn.backLabel:'Back to periods & deadlines'} onBack={()=>{if(extensionsOpen){setExtensionsOpen(false);return;}if(scopedGrantTaskId&&completionReturn){completionReturn.onBack();return;}setManaged(null);setHistory(null);}} pageKey={`manage-window:${semesterId}:${managed.kind}:${managed.id}`} busy={mutationBusy||calendarBusy}>
+    {managed&&managedWindow?<RecordPage title={extensionsOpen?'Extension details':managedWindow.name} subtitle={extensionsOpen?undefined:[managed.kind==='appointment'?'Submission window':'Evaluation window',semesterLabel].filter(Boolean).join(' · ')} backLabel={extensionsOpen?'Back to period':scopedGrantTaskId&&completionReturn?completionReturn.backLabel:'Back to periods & deadlines'} onBack={()=>{if(extensionsOpen){setExtensionsOpen(false);return;}if(scopedGrantTaskId&&completionReturn){completionReturn.onBack();return;}setManaged(null);setHistory(null);}} pageKey={`manage-window:${semesterId}:${managed.kind}:${managed.id}`} busy={mutationBusy||calendarBusy}>
      <div data-office-dashboard className="period-workspace space-y-5">{error?<PortalCard><div role="alert" className="space-y-3"><p>{error}</p><p className="card-description">Reload this window before making another change.</p><PortalButton onClick={()=>void refreshAll().catch(()=>{})}>Reload window</PortalButton></div></PortalCard>:loading?<p role="status" className="card-description">Refreshing window…</p>:null}<fieldset disabled={!recordReady} className="space-y-5 min-w-0"><div hidden={extensionsOpen}><PortalCard className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4"><h2 className="section-heading">Submission schedule</h2><span aria-label="Submission schedule status"><WindowScheduleStatus {...managedWindow}/></span></div>
-      <div className="rounded-xl border border-slate-200 bg-slate-50 px-5 py-5 sm:px-6">
-       <p className="mb-4 text-xs text-slate-500">Malaysia time (UTC+08:00)</p>
-       <dl className="grid gap-5 sm:grid-cols-2"><div><dt className="text-xs text-slate-500">Opens</dt><dd className="mt-2"><time dateTime={managedWindow.opensAt} className="text-sm font-medium leading-6 text-slate-900">{windowStamp(managedWindow.opensAt)}</time></dd></div><div className="border-t border-slate-200 pt-5 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0"><dt className="text-xs text-slate-500">Closes</dt><dd className="mt-2"><time dateTime={managedWindow.closesAt} className="text-sm font-medium leading-6 text-slate-900">{windowStamp(managedWindow.closesAt)}</time></dd></div></dl>
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 sm:px-5">
+       <dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-xs text-slate-500">Opens</dt><dd className="mt-1"><time dateTime={managedWindow.opensAt} className="text-sm font-medium leading-6 text-slate-900">{windowStamp(managedWindow.opensAt)}</time></dd></div><div className="border-t border-slate-200 pt-3 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0"><dt className="text-xs text-slate-500">Closes</dt><dd className="mt-1"><time dateTime={managedWindow.closesAt} className="text-sm font-medium leading-6 text-slate-900">{windowStamp(managedWindow.closesAt)}</time></dd></div></dl>
+       <p className="card-description">Malaysia time (UTC+08:00)</p>
       </div>
       <dl className="grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)]"><dt className="text-xs leading-6 text-slate-500">Programmes</dt><dd className="text-sm leading-6 text-slate-900">{managedWindow.programmeScope==='ALL'?'All programmes':managedWindow.programmes.join(', ')}</dd></dl>
-      <p className="period-review-note">{managedAppointment?(managedAppointment.lifecycleStatus==='DRAFT'?'Publish this draft before its dates can control submissions.':!data?.enforcement[managedAppointment.activity]?'Dates are not enforced. Eligible users can still submit.':managedAppointment.effectiveStatus==='ENDED'?'Submissions through this window require approved extra time.':'Dates are enforced for new submissions. Existing requests remain reviewable.'):'Assigned lecturers may save and submit marks while the evaluation window or an eligible completion window permits it.'}</p>
-      {recordReady&&managedMarks?.lifecycleStatus==='CLOSED'&&!canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks)?<p className="card-description">This window is closed. No unfinished tasks are currently eligible for individual extra time.</p>:null}
+      {managedAppointment?.lifecycleStatus==='PUBLISHED'?<p className="card-description">{!data?.enforcement[managedAppointment.activity]?'Date restrictions are off. Eligible users can still submit outside these dates.':managedAppointment.effectiveStatus==='ENDED'?'Submissions through this window require approved extra time.':'Date restrictions apply to new submissions.'}</p>:null}
+      {recordReady&&managedMarks?.lifecycleStatus==='CLOSED'&&!canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks)?<p className="card-description">No unfinished tasks are eligible for individual extra time.</p>:null}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5">{managedAppointment?.lifecycleStatus==='DRAFT'?<><PortalButton size="sm" disabled={!calendarEditable||mutationBusy} onClick={()=>openPeriodForm(managedAppointment)}>Edit draft</PortalButton><PortalButton size="sm" variant="primary" disabled={!calendarEditable||mutationBusy} onClick={()=>openAction({kind:'publish',period:managedAppointment})}>Review and publish</PortalButton></>:null}
        {managedAppointment?.lifecycleStatus==='PUBLISHED'?<PortalButton size="sm" icon={CalendarClock} disabled={!calendarEditable||mutationBusy} onClick={()=>void openExtension({name:managedAppointment.name,target:{kind:'appointment',id:managedAppointment.id,revision:managedAppointment.revision,closesAt:managedAppointment.closesAt}})}>Extend deadline</PortalButton>:null}
        {managedMarks?<div className="flex w-full flex-wrap justify-end gap-3">
@@ -504,7 +506,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
       <p className="card-description">{data?.enforcement[activity]?'Date restrictions are already enabled for this activity. This draft will not affect access until published. Existing requests remain reviewable.':'Save a draft, publish it, then enable date restrictions separately. Existing requests remain reviewable.'}</p>
       <fieldset className="space-y-7 min-w-0" disabled={mutationBusy||formBlocked}>
       <section aria-label="Window details" className="space-y-4"><h3 className="section-heading">Window details</h3>
-      <label className="form-label block">Window name<input className="form-control form-control-md mt-1" required value={name} onChange={event=>setName(event.target.value)}/></label>
+      <label className="form-label block">Window name<input id="submission-window-name" className="form-control form-control-md mt-1" required value={name} onChange={event=>setName(event.target.value)}/></label>
 <div className="grid gap-5 sm:grid-cols-2">
       <label className="form-label block">Activity<PortalSelect disabled={!!editingPeriod} className="form-control form-control-md mt-1" value={activity} onChange={event=>setActivity(event.target.value as OperationalActivity)}>{activities.map(code=><option key={code} value={code}>{activityName(code)}</option>)}</PortalSelect></label>
       <label className="form-label block">Programme scope<PortalSelect className="form-control form-control-md mt-1" value={programmeScope} onChange={event=>setProgrammeScope(event.target.value as 'ALL'|'SELECTED')}><option value="ALL">All programmes</option><option value="SELECTED">Selected programmes</option></PortalSelect></label>

@@ -26,6 +26,10 @@ def _snapshot(semester, *, period=None, target_semester=None):
     """Caller owns semester locks; retain descendants until its transaction ends."""
     from .models import TaskCompletionWindow
 
+    if period is None and semester is not None:
+        from appointments.semester_expiry import lock_expiry_scope
+
+        lock_expiry_scope(semester)
     periods = EvaluationPeriod.objects.select_for_update(no_key=True).order_by('pk')
     if period is not None:
         periods = periods.filter(pk=period.pk)
@@ -81,10 +85,16 @@ def _snapshot(semester, *, period=None, target_semester=None):
         'entries': [_row(e) for e in entries],
         'activeTaskIds': sorted(active_task_ids),
     }
+    if period is None:
+        from appointments.semester_expiry import expiry_preview
+
+        state['expiringAppointments'] = expiry_preview(semester) if semester else []
     digest = hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
     payload = {'semesterId': semester.pk if semester else None, 'periods': list(rows.values()), 'totals': totals, 'requiresAcknowledgement': bool(totals['unfinished'])}
     if period is not None:
         payload['periodId'] = period.pk
+    if period is None:
+        payload['expiringAppointments'] = state['expiringAppointments']
     payload['previewToken'] = signing.dumps({'fingerprint': digest}, salt=TOKEN_SALT)
     return payload, digest, protected
 
@@ -112,13 +122,15 @@ def _validate(snapshot, *, preview_token=None, acknowledge_unfinished=False):
     if not preview_token:
         if payload['requiresAcknowledgement']:
             raise SemesterConflict('Review a fresh closure preview and acknowledge unfinished Marks work before continuing.')
+        if payload.get('expiringAppointments'):
+            raise SemesterConflict('Review a fresh closure preview of expiring appointment requests before continuing.')
         return
     try:
         token = signing.loads(preview_token, salt=TOKEN_SALT, max_age=1800)
     except (signing.BadSignature, TypeError, ValueError):
         raise SemesterConflict('The closure preview is invalid or expired. Refresh it and try again.')
     if not isinstance(token, dict) or token.get('fingerprint') != fingerprint:
-        raise SemesterConflict('Marks work changed since the closure preview. Refresh it and try again.')
+        raise SemesterConflict('Work changed since the closure preview. Refresh it and try again.')
     if payload['requiresAcknowledgement'] and acknowledge_unfinished is not True:
         raise SemesterConflict('Acknowledge unfinished Marks work before continuing.')
 

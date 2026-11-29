@@ -2,9 +2,9 @@ import React, {createContext, useContext, useEffect, useMemo, useRef, useState} 
 import {PortalToast} from './PortalPrimitives';
 
 export type FeedbackTone = 'info' | 'success' | 'warning' | 'danger';
-export type PublishDecisionFeedback = (message: string, tone: FeedbackTone, operationId?: string) => void;
+export type PublishDecisionFeedback = (message: string, tone: FeedbackTone, operationId?: string, retryRefresh?: () => Promise<unknown>) => void;
 const DecisionFeedback = createContext<PublishDecisionFeedback | null>(null);
-type Notice = {eventId: number; message: string; tone: FeedbackTone};
+type Notice = {eventId: number; message: string; tone: FeedbackTone; retryRefresh?: () => Promise<unknown>};
 
 /** The native top layer makes body portals inert. Wait until their output is usable. */
 function useFeedbackSuspended() {
@@ -27,19 +27,19 @@ function FeedbackOwner({children}: {children: React.ReactNode}) {
   const operations = useRef(new Set<string>());
   const suspended = useFeedbackSuspended();
   useEffect(() => {mounted.current = true; return () => {mounted.current = false;};}, []);
-  const publish = useMemo<PublishDecisionFeedback>(() => (message, tone, operationId) => {
+  const publish = useMemo<PublishDecisionFeedback>(() => (message, tone, operationId, retryRefresh) => {
     if (!mounted.current || !message) return;
     if (operationId !== undefined) {
       if (operations.current.has(operationId)) return;
       operations.current.add(operationId);
     }
-    const notice = {eventId: ++nextEvent.current, message, tone};
+    const notice = {eventId: ++nextEvent.current, message, tone, retryRefresh};
     setQueue(current => [...current, notice]);
   }, []);
   const notice = queue[0];
   return <DecisionFeedback.Provider value={publish}>
     {children}
-    {notice && !suspended && <PortalToast eventId={notice.eventId} message={notice.message} tone={notice.tone}
+    {notice && !suspended && <PortalToast eventId={notice.eventId} message={notice.message} tone={notice.tone} retryRefresh={notice.retryRefresh}
       durationMs={notice.tone === 'success' || notice.tone === 'info' ? 4000 : undefined}
       onClose={() => setQueue(current => current[0]?.eventId === notice.eventId ? current.slice(1) : current)}/>}
   </DecisionFeedback.Provider>;

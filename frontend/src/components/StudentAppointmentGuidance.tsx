@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getActiveSupervisorDocumentRequirements, getSupervisorDocumentSetup } from '../services/appointmentsApi';
 import type { SupervisorDocumentRequirement } from '../types';
-import { formatSupervisorDocumentSize, SUPERVISOR_DOCUMENT_MAX_FILES, SUPERVISOR_DOCUMENT_MAX_TOTAL_BYTES } from '../utils/supervisorDocuments';
 import { PortalButton } from './PortalPrimitives';
 import type { AppointmentGuidanceCard } from './StudentAppointmentPrimitives';
 import { StudentAppointmentNextStep } from './StudentAppointmentLayout';
@@ -11,11 +10,16 @@ type GuidanceProps = { hasSupervisor: boolean; hasPendingRequest?: boolean; onSh
 export function SupervisorAppointmentGuidanceView({ requirements, noDocumentsRequired = false, loading, error, onRetry, hasSupervisor, hasPendingRequest = false, onShowFAQChatbot }: GuidanceProps & {
   requirements: SupervisorDocumentRequirement[]; noDocumentsRequired?: boolean; loading: boolean; error: string | null; onRetry: () => void;
 }) {
-  const active = requirements.filter(row => row.isActive).sort((a, b) => a.displayOrder - b.displayOrder);
-  const cards: AppointmentGuidanceCard[] = hasSupervisor ? [{ title: 'Changing your supervisor', content: <p>Contact the Postgraduate Office if exceptional circumstances require a supervisor change.</p> }] : hasPendingRequest ? [{title: 'Follow your application', content: <p>Open your current request to see its approval progress and any decision notes.</p>}] : [{ title: 'Documents for a new application', content: loading ? <p role="status">Loading document requirements…</p> : error ? <><p role="alert">{error}</p><PortalButton size="sm" onClick={onRetry}>Retry requirements</PortalButton></> : active.length ? <>
-    <ul className="space-y-1">{active.map(row => <li key={row.id}>{row.label} <span className="card-label">({row.isRequired ? 'Required' : 'Optional'})</span></li>)}</ul>
-    <p>PDF or DOCX. Up to {SUPERVISOR_DOCUMENT_MAX_FILES} files, {formatSupervisorDocumentSize(SUPERVISOR_DOCUMENT_MAX_TOTAL_BYTES)} combined.</p>
-  </> : noDocumentsRequired ? <p>No supporting documents required.</p> : <p>Document requirements are not configured. Contact the Postgraduate Office before applying.</p> }];
+  const cards: AppointmentGuidanceCard[] = [];
+  if (hasSupervisor) {
+    cards.push({ title: 'Changing your supervisor', content: <p>Contact the Postgraduate Office if exceptional circumstances require a supervisor change.</p> });
+  } else if (!hasPendingRequest && !loading && (error || !requirements.some(row => row.isActive))) {
+    cards.push({ title: 'Supporting documents', content: error
+      ? <><p role="alert">{error}</p><PortalButton size="sm" onClick={onRetry}>Retry requirements</PortalButton></>
+      : noDocumentsRequired ? <p>No supporting documents required.</p>
+      : <p>Document requirements are not configured. Contact the Postgraduate Office before applying.</p> });
+  }
+  if (!cards.length && !onShowFAQChatbot) return null;
   return <StudentAppointmentNextStep cards={cards} onShowFAQChatbot={onShowFAQChatbot} />;
 }
 

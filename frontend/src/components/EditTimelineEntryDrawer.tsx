@@ -1,3 +1,4 @@
+import { DateField } from './DateFields';
 import { Link } from 'react-router';
 import { PortalSelect } from './PortalSelect';
 import { PortalModal, useModalTitle } from './PortalModal';
@@ -200,35 +201,33 @@ export const EditTimelineEntryDrawer: React.FC<EditTimelineEntryDrawerProps> = (
                 {managePeriodUrl && <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
                     <h3 className="section-heading">Linked submission window</h3>
-                    <p id="linked-event-dates-help" className="card-description">These dates are read-only. Use Manage period to change them.</p>
+                    <p id="linked-event-dates-help" className="card-description">These dates come from the linked window.</p>
                   </div>
-                  <Link aria-describedby="linked-event-dates-help" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-brand-navy bg-brand-navy px-3 py-2 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm hover:bg-brand-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/20" to={managePeriodUrl}><Calendar aria-hidden="true" className="h-3.5 w-3.5 shrink-0"/>Manage period</Link>
+                  <Link aria-describedby="linked-event-dates-help" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-brand-navy bg-brand-navy px-3 py-2 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm hover:bg-brand-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/20" to={managePeriodUrl}><Calendar aria-hidden="true" className="h-3.5 w-3.5 shrink-0"/>Manage window</Link>
                 </div>}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="form-label block">
+                    <label className="form-label block" htmlFor="edit-timeline-start">
                       Start date
                     </label>
-                    <input
-                      type="date"
+                    <DateField id="edit-timeline-start"
                       required
-                      readOnly={!!managePeriodUrl}
+                      disabled={busy || !!managePeriodUrl}
                       value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="form-control form-control-sm cursor-text"
+                      onChange={value => setStartDate(value)}
+                      size="sm"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="form-label block">
+                    <label className="form-label block" htmlFor="edit-timeline-end">
                       End date
                     </label>
-                    <input
-                      type="date"
+                    <DateField id="edit-timeline-end"
                       required
-                      readOnly={!!managePeriodUrl}
+                      disabled={busy || !!managePeriodUrl}
                       value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="form-control form-control-sm cursor-text"
+                      onChange={value => setEndDate(value)}
+                      size="sm"
                     />
                   </div>
                 </div>

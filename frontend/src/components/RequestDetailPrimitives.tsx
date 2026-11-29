@@ -37,7 +37,7 @@ export function RequestAuditHistory({ events, title = 'Audit history', showTeamR
 export function RequestMetadata({ submittedAt, submittedBy, statusLabel, statusTone = 'neutral', dateLabel = 'Submitted' }: { reference?: string; submittedAt?: string | null; submittedBy?: string; statusLabel?: string; statusTone?: 'neutral' | 'success' | 'warning' | 'danger' | 'info'; dateLabel?: string }) {
   const date = formatRequestDisplayDate(submittedAt);
   const actor = submittedBy && submittedBy !== 'Not recorded' ? submittedBy.split(' · ')[0] : null;
-  return <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+  return <div data-request-metadata className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
     {date!=='Not recorded'||actor?<p className="card-description text-slate-500 [overflow-wrap:anywhere]">{date!=='Not recorded'?`${dateLabel} ${date}`:dateLabel}{actor?` · by ${actor}`:''}</p>:null}
     {statusLabel?<StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>:null}
   </div>;
@@ -56,8 +56,8 @@ export function RequestDetailCard({ children, progress, actions, audit, padding 
 export const requestBodyTextClass = 'font-sans text-xs font-normal leading-relaxed text-slate-700 whitespace-pre-wrap break-words';
 
 /** Readable, equal-width actions for narrow detail sidebars; caller owns capabilities. */
-export function RequestDetailActions({ children }: { children: React.ReactNode }) {
-  return <div data-detail-actions className="space-y-3 [&_.flex]:flex-col [&_.flex]:items-stretch [&_.flex]:gap-3 [&_button]:w-full">{children}</div>;
+export function RequestDetailActions({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return <div data-detail-actions className={`space-y-3 [&_.flex]:flex-col [&_.flex]:items-stretch [&_.flex]:gap-3 [&_button]:w-full ${className}`}>{children}</div>;
 }
 
 export function PrimaryRequestDecisionButtons({ positiveLabel, disabled, positiveDisabled = false, onPositive, onReject }: {

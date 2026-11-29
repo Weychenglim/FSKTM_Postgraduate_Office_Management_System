@@ -1,6 +1,6 @@
 import { PortalSelect } from './PortalSelect';
 import { RequestStatusBadge } from './RequestStatusBadge';
-import {completeDecision} from '../utils/decisionSubmission';
+import {completeDecision,savedDecisionFeedback} from '../utils/decisionSubmission';
 import { useListState } from './ListState';
 import { RecordPage } from './RecordPage';
 import {DecisionFeedbackProvider, useDecisionFeedback} from './DecisionFeedback';
@@ -51,7 +51,6 @@ import { SupervisoryTeamManagement } from './SupervisoryTeamManagement';
 import { SupervisorWorkspaceNavigation } from './SupervisorWorkspaceNavigation';
 import { AppointmentSummaryCard } from './AppointmentPrimitives';
 import { WorkspaceSectionHeader, RequestFilters, WorkspacePagination } from './RequestWorkspacePrimitives';
-import { CapacityReassessments } from './CapacityReassessments';
 import { requestStatusLabel } from '../utils/lecturerRequests';
 import { formatRequestStageWaiting } from '../utils/requestStageWaiting';
 import { RequestMetadata, ViewStudentRecordAction } from './RequestDetailPrimitives';
@@ -199,7 +198,6 @@ const SupervisorAppointmentManagementContent: React.FC<SupervisorAppointmentMana
   const [itemsPerPage, setItemsPerPage] = useListState('SupervisorAppointmentManagement', 'size', 10);
   const [teamRefresh, setTeamRefresh] = useState(0);
   const [teamBusy, setTeamBusy] = useState(false);
-  const [carryBusy, setCarryBusy] = useState(false);
   const refresh = () => { if (routeView !== 'teams') loadRecords(); setTeamRefresh(value => value + 1); };
 
   const handleApplyFilters = () => {
@@ -308,8 +306,15 @@ const SupervisorAppointmentManagementContent: React.FC<SupervisorAppointmentMana
     if(primaryReplacement?.studentId===r.studentId&&primaryReplacement.appointmentId===r.appointmentLifecycle?.appointmentId)return <OfficeSupervisorReplacementForm
       appointmentId={primaryReplacement.appointmentId} backLabel="Back to appointment request" onBack={()=>setPrimaryReplacement(null)}
       onSubmitted={()=>{
-        setPrimaryReplacement(null);setReplacementNotice('Replacement requested. The proposed supervisor will review it next.');setTeamRefresh(value=>value+1);
-        Promise.resolve(providedRecord?onProvidedRecordRefresh?.():loadRecords(true)).catch(()=>publishFeedback('Replacement requested, but the record could not be refreshed. Reload to check its status.', 'warning'));
+        setPrimaryReplacement(null);
+        setTeamRefresh(value=>value+1);
+        void completeDecision(async () => {}, async () => {
+          if (providedRecord) await onProvidedRecordRefresh?.();
+          else await loadRecords(true);
+        }).then(outcome => {
+          const notice = savedDecisionFeedback('Replacement requested. The proposed supervisor will review it next.', outcome);
+          publishFeedback(notice.message, notice.tone, undefined, notice.retryRefresh);
+        });
       }}/>;
     const request=officeRequestPresentation(r);
     const hasRequest=r.applicationId!=null||!!r.workflow?.length;
@@ -348,7 +353,7 @@ const SupervisorAppointmentManagementContent: React.FC<SupervisorAppointmentMana
       </div> : null}
       <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Appointment records">
         {excel.error ? <p role="alert" className="card-description text-rose-700">{excel.error}</p> : null}
-        <WorkspaceSectionHeader title="Appointment records" description="View appointment records across students and lecturers." actions={<><PortalButton size="sm" disabled={loading || !!error} variant="primary" isLoading={excel.busy} onClick={()=>void handleExportData()}>Export Excel</PortalButton><PortalButton size="sm" onClick={onNavigateToRequirements}>Document requirements</PortalButton><PortalButton size="sm" onClick={onNavigateToWorkload}>View workload</PortalButton></>} />
+        <WorkspaceSectionHeader title="Appointment records" description="View appointment records across students and lecturers." actions={<><PortalButton size="sm" disabled={loading || !!error} variant="secondary" icon={Download} isLoading={excel.busy} onClick={()=>void handleExportData()}>Export Excel</PortalButton><PortalButton size="sm" onClick={onNavigateToRequirements}>Document requirements</PortalButton><PortalButton size="sm" onClick={onNavigateToWorkload}>View workload</PortalButton></>} />
         <RequestFilters onReset={handleResetFilters} search={searchQuery} onSearch={setSearchQuery} searchLabel="Find a record" searchPlaceholder="Student name, matric number, supervisor or research title">
           <label className="form-label">Programme<PortalSelect className="form-control form-control-sm mt-1" value={programmeFilter} onChange={event => setProgrammeFilter(event.target.value)}><option>All Programmes</option>{programmes.map(value => <option key={value}>{value}</option>)}</PortalSelect></label>
           <label className="form-label">Semester<PortalSelect className="form-control form-control-sm mt-1" value={semesterFilter} onChange={event => setSemesterFilter(event.target.value)}><option>All Semesters</option>{semesters.map(value => <option key={value}>{value}</option>)}</PortalSelect></label>
@@ -362,7 +367,6 @@ const SupervisorAppointmentManagementContent: React.FC<SupervisorAppointmentMana
         </>}
       </section>
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Records needing attention"><WorkspaceSectionHeader title="Records needing attention" description={`Longest waiting: ${longestWaitingText}`} /><div className="flex flex-wrap gap-2">{(['No Supervisor','Pending','Workload Alert'] as const).map(value => <PortalButton key={value} size="sm" onClick={() => { setActiveTab(value); setCurrentPage(1); }}>{value === 'No Supervisor' ? 'View students without supervisor' : value === 'Pending' ? 'View pending records' : 'View workload alerts'}</PortalButton>)}</div></section>
-      {!administrationMode?<CapacityReassessments role="Office Staff/Admin" showRefresh={false} refreshVersion={teamRefresh} onBusyChange={setCarryBusy} onChanged={loadRecords} />:null}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><WorkspaceSectionHeader title="Appointment guidance" /><p className="card-description">Submission document requirements are configured centrally and recorded when each application is created.</p><PortalButton size="sm" onClick={onNavigateToRequirements}>Manage document requirements</PortalButton></section>
     </>}
   </div>;

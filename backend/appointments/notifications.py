@@ -3,7 +3,8 @@ from announcements.models import Notification
 
 def publish_workflow_notification(
     *,
-    recipient,
+    recipient=None,
+    recipient_id=None,
     actor,
     event_key,
     title,
@@ -17,10 +18,11 @@ def publish_workflow_notification(
 ):
     """Create one idempotent in-app workflow notification."""
 
-    if recipient is None or recipient.pk == actor.pk:
+    recipient_id = recipient.pk if recipient is not None else recipient_id
+    if recipient_id is None or recipient_id == actor.pk:
         return None
     notification, _ = Notification.objects.get_or_create(
-        recipient=recipient,
+        recipient_id=recipient_id,
         event_key=event_key,
         defaults={
             "title": title,
