@@ -3979,6 +3979,8 @@ class CapacityResolverTests(TestCase):
         self.assertEqual(count_panel_workload(self.lecturer.user), 2)
 
     def test_temporary_unavailability_exposes_latest_applicable_end_date(self):
+        self.semester.lifecycle_status = AcademicSemester.Lifecycle.ACTIVE
+        self.semester.save(update_fields=["lifecycle_status"])
         self.publish_plan(supervisor_limit=0, panel_limit=5)
         internal_reason = "Private medical leave details must never be public."
         window = LecturerAvailabilityWindow.objects.create(
@@ -4103,6 +4105,8 @@ class CapacityResolverTests(TestCase):
         self.assertIsNone(result.unavailable_until)
 
     def test_default_date_uses_kuala_lumpur_local_date_at_midnight(self):
+        self.semester.lifecycle_status = AcademicSemester.Lifecycle.ACTIVE
+        self.semester.save(update_fields=["lifecycle_status"])
         self.publish_plan(supervisor_limit=3, panel_limit=5)
         LecturerAvailabilityWindow.objects.create(
             academic_semester=self.semester,

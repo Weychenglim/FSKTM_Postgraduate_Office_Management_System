@@ -137,7 +137,7 @@ class DeadlineReminderTests(TestCase):
         )
         self.draft_timeline = SemesterTimeline.objects.create(
             semester="Semester 1", session="2026/2027", academic_semester=self.semester,
-            is_active=False, uploaded_by=self.office, is_published=True, published_at=self.now,
+            is_active=True, uploaded_by=self.office, is_published=False,
         )
         self.timeline = SemesterTimeline.objects.create(
             semester="Semester 1", session="2026/2027", academic_semester=self.semester,

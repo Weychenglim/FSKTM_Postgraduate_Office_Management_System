@@ -58,6 +58,7 @@ class PanelRecommendation(models.Model):
         )
         CANCELLED_CAPACITY_FULL = "CANCELLED_CAPACITY_FULL", "Capacity full"
         CANCELLED_BY_OFFICE = "CANCELLED_BY_OFFICE", "Cancelled by Office"
+        EXPIRED = "EXPIRED", "Expired — semester closed"
         APPROVED = "APPROVED", "Approved"
 
     ACTIVE_STATUSES = (
@@ -246,6 +247,7 @@ class SupervisorApplication(models.Model):
         )
         CANCELLED_CAPACITY_FULL = "CANCELLED_CAPACITY_FULL", "Capacity full"
         CANCELLED_BY_OFFICE = "CANCELLED_BY_OFFICE", "Cancelled by Office"
+        EXPIRED = "EXPIRED", "Expired — semester closed"
         APPROVED = "APPROVED", "Approved"
 
     ACTIVE_STATUSES = (
@@ -554,6 +556,7 @@ class CoSupervisorNomination(models.Model):
         )
         REJECTED_BY_COORDINATOR = "REJECTED_BY_COORDINATOR", "Rejected by coordinator"
         CANCELLED = "CANCELLED", "Cancelled"
+        EXPIRED = "EXPIRED", "Expired — semester closed"
 
     PENDING_STATUSES = (Status.SUBMITTED_TO_CO_SUPERVISOR, Status.PENDING_COORDINATOR)
     student = models.ForeignKey(

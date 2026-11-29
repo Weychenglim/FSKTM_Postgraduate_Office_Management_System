@@ -8,6 +8,7 @@ from django.utils import timezone
 from accounts.models import Lecturer
 
 from .models import (
+    AcademicSemester,
     LecturerAvailabilityWindow,
     LecturerCapacityEntry,
     SemesterCapacityPlan,
@@ -54,7 +55,7 @@ def _non_negative(value):
         return 0
 
 
-def capacity_workload_counts(user_ids):
+def capacity_workload_counts(user_ids, *, expiring_semester_id=None):
     """Batch global commitments for plan previews and locked publication checks."""
     from appointments.models import (
         CoSupervisorAppointment, PanelAppointment, PanelRecommendation,
@@ -63,13 +64,11 @@ def capacity_workload_counts(user_ids):
 
     user_ids = set(user_ids)
 
-    def counts(model, field, statuses):
-        return {
-            row[field]: row["total"]
-            for row in model.objects.filter(
-                **{f"{field}__in": user_ids, "status__in": statuses}
-            ).order_by().values(field).annotate(total=Count("pk"))
-        }
+    def counts(model, field, statuses, *, reservations=False):
+        rows = model.objects.filter(**{f"{field}__in": user_ids, "status__in": statuses})
+        if reservations and expiring_semester_id is not None:
+            rows = rows.exclude(academic_semester_id=expiring_semester_id)
+        return {row[field]: row["total"] for row in rows.order_by().values(field).annotate(total=Count("pk"))}
 
     supervisor = counts(SupervisorAppointment, "supervisor_id", ["ACTIVE"])
     for user_id, total in counts(
@@ -78,22 +77,28 @@ def capacity_workload_counts(user_ids):
         supervisor[user_id] = supervisor.get(user_id, 0) + total
     return {
         "supervisorLoad": supervisor,
-        "supervisorReservations": counts(SupervisorApplication, "proposed_supervisor_id", ["PENDING_COORDINATOR"]),
+        "supervisorReservations": counts(SupervisorApplication, "proposed_supervisor_id", ["PENDING_COORDINATOR"], reservations=True),
         "supervisorPendingRequests": counts(SupervisorApplication, "proposed_supervisor_id", ["SUBMITTED_TO_SUPERVISOR"]),
         "panelLoad": counts(PanelAppointment, "panel_member_id", ["ACTIVE"]),
         "panelReservations": counts(
             PanelRecommendation, "recommended_member_id",
-            PanelRecommendation.WORKLOAD_RESERVED_STATUSES,
+            PanelRecommendation.WORKLOAD_RESERVED_STATUSES, reservations=True,
         ),
     }
 
 
 def capacity_plan_workloads(semester, user_ids):
-    """Plan inputs include forecast releases alongside live commitments."""
+    """Forecast completed appointments and reservations that end at handover."""
     from appointments.rp_rollover import expected_rp2_releases
 
     user_ids = set(user_ids)
-    workloads = capacity_workload_counts(user_ids)
+    outgoing = None
+    if semester.lifecycle_status == AcademicSemester.Lifecycle.DRAFT:
+        outgoing = AcademicSemester.objects.filter(
+            lifecycle_status=AcademicSemester.Lifecycle.ACTIVE,
+            ends_on__lt=semester.ends_on,
+        ).values_list("pk", flat=True).first()
+    workloads = capacity_workload_counts(user_ids, expiring_semester_id=outgoing)
     supervisor, panel = expected_rp2_releases(semester, user_ids)
     return {**workloads, "supervisorRp2Releases": supervisor, "panelRp2Releases": panel}
 
@@ -257,7 +262,7 @@ def resolve_lecturer_capacity(
     limit = _non_negative(configured_limit) if configured_limit is not None else None
 
     matched_window_end = None
-    if lecturer is not None:
+    if lecturer is not None and semester.lifecycle_status != AcademicSemester.Lifecycle.DRAFT:
         matched_window_end = (
             LecturerAvailabilityWindow.objects.filter(
                 academic_semester_id=semester.pk,

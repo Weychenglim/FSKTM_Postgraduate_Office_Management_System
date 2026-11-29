@@ -138,12 +138,18 @@ class CoordinatorWorkspaceTests(APITestCase):
         self.assertEqual(primary["applicationId"], self.application.pk)
         self.assertEqual(self.get(f"appointments/supporting/{supporting.pk}").data["id"], supporting.pk)
 
+    def record_reassessment(self, **request):
+        CapacityReassessmentEvent.objects.create(
+            **request, target_semester=self.semester, actor=self.office, actor_role=self.office.role,
+            actor_name=self.office.full_name, action="GRANTED", request_status="PENDING_COORDINATOR",
+        )
+
     def test_carryover_page_serializes_only_selected_scoped_requests(self):
         self.semester.lifecycle_status = "CLOSED"
         self.semester.save(update_fields=["lifecycle_status"])
         for number in range(1, 13):
-            self.application_for(number)
-        self.application_for(80, programme="Outside")
+            self.record_reassessment(supervisor_application=self.application_for(number, status="EXPIRED"))
+        self.record_reassessment(supervisor_application=self.application_for(80, programme="Outside", status="EXPIRED"))
         self.application_for(81, status="CANCELLED_BY_STUDENT")
         from .capacity_reassessment import request_payload
         with patch("appointments.capacity_reassessment.request_payload", wraps=request_payload) as serializer:
@@ -255,7 +261,7 @@ class CoordinatorWorkspaceTests(APITestCase):
         self.semester.lifecycle_status = "CLOSED"
         self.semester.save(update_fields=["lifecycle_status"])
         for number in range(1, 26):
-            self.application_for(number)
+            self.record_reassessment(supervisor_application=self.application_for(number, status="EXPIRED"))
         with CaptureQueriesContext(connection) as small_queries:
             small = self.get("carryover", size=10)
         with CaptureQueriesContext(connection) as larger_queries:
@@ -267,10 +273,11 @@ class CoordinatorWorkspaceTests(APITestCase):
     def test_carryover_panel_filter_is_specific_to_the_capacity_tool(self):
         self.semester.lifecycle_status = "CLOSED"
         self.semester.save(update_fields=["lifecycle_status"])
-        self.application_for(1)
-        self.nomination()
+        self.record_reassessment(supervisor_application=self.application_for(1, status="EXPIRED"))
+        self.record_reassessment(co_supervisor_nomination=self.nomination())
         panel = PanelRecommendation.objects.create(profile=self.profile, supervisor=self.supervisor,
-            recommended_member=self.panel, academic_semester=self.semester, status="PENDING_COORDINATOR")
+            recommended_member=self.panel, academic_semester=self.semester, status="EXPIRED")
+        self.record_reassessment(panel_recommendation=panel)
         response = self.get("carryover", type="panel")
         self.assertEqual(response.status_code, 200)
         self.assertEqual([(row["kind"], row["id"]) for row in response.data["results"]], [("PANEL", panel.pk)])
@@ -314,6 +321,8 @@ class CoordinatorWorkspaceTests(APITestCase):
         older_stage = self.application_for(10)
         older_stage.supervisor_decided_at = timezone.now() - timedelta(days=5)
         older_stage.save(update_fields=["supervisor_decided_at"])
+        self.record_reassessment(supervisor_application=older_stage)
+        self.record_reassessment(supervisor_application=older_submission)
         response = self.get("carryover", sort="waiting")
         self.assertEqual([row["id"] for row in response.data["results"]], [older_stage.pk, older_submission.pk])
         response = self.get("carryover", sort="oldest")

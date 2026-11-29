@@ -639,7 +639,7 @@ def update_capacity_entries_bulk(plan, *, actor, entries, mode, expected_fingerp
 
 
 def _capacity_plan_readiness_errors(
-    plan, *, entries=None, lecturers=None, workload_context=None,
+    plan, *, entries=None, lecturers=None, workload_context=None, check_workload=False,
 ):
     if entries is None:
         entries = list(
@@ -685,9 +685,9 @@ def _capacity_plan_readiness_errors(
             errors.append(
                 f"{entry.lecturer.staff_no}: entry Lecturer is not currently eligible."
             )
-    # Published versions are immutable history. Only a new publication must
-    # meet today's commitments; existing over-capacity policies remain readable.
-    if plan.lifecycle_status == SemesterCapacityPlan.Lifecycle.DRAFT and entries:
+    # Historical versions remain readable. Publication and activation check the
+    # commitments that will exist when the plan starts governing appointments.
+    if (plan.lifecycle_status == SemesterCapacityPlan.Lifecycle.DRAFT or check_workload) and entries:
         if workload_context is None:
             workload_context = capacity_plan_workloads(
                 plan.academic_semester,
@@ -723,7 +723,7 @@ def validate_capacity_plan_ready(plan) -> list[str]:
     return _capacity_plan_readiness_errors(plan)
 
 
-def validate_published_capacity_ready(semester) -> list[str]:
+def validate_published_capacity_ready(semester, *, check_workload=False) -> list[str]:
     published_plans = list(
         SemesterCapacityPlan.objects.filter(
             academic_semester=semester,
@@ -732,7 +732,7 @@ def validate_published_capacity_ready(semester) -> list[str]:
     )
     if len(published_plans) != 1:
         return ["Exactly one Published capacity plan is required."]
-    return _capacity_plan_readiness_errors(published_plans[0])
+    return _capacity_plan_readiness_errors(published_plans[0], check_workload=check_workload)
 
 
 def capacity_eligible_lecturers():

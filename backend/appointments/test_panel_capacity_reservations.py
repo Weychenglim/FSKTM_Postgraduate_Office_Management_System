@@ -174,13 +174,12 @@ class PanelCapacityReservationTests(APITestCase):
         waiting.refresh_from_db()
         self.assertEqual(waiting.status, 'CANCELLED_CAPACITY_FULL')
 
-    def test_closure_uses_each_policy_and_preserves_archived_missing_and_reassessed_requests(self):
+    def test_capacity_closure_leaves_other_semesters_for_semester_expiry(self):
         from datetime import timedelta
         from django.utils import timezone
         from academics.models import AcademicSemester
         from academics.test_capacity_helpers import publish_test_capacity_plan
         from accounts.models import Panel
-        from .capacity_reassessment import decide
         self.limit(2)
         today = timezone.localdate()
         old = AcademicSemester.objects.create(code='2098-2099-S1',academic_session='2098/2099',term='SEMESTER_I',
@@ -197,19 +196,13 @@ class PanelCapacityReservationTests(APITestCase):
         missing = AcademicSemester.objects.create(code='2096-2097-S1',academic_session='2096/2097',term='SEMESTER_I',
             starts_on=today-timedelta(days=1200),ends_on=today-timedelta(days=1000),created_by=self.office)
         lower=self.nomination(semester=old)
-        reassessed=self.nomination(semester=old)
         frozen=self.nomination(semester=archived)
         unconfigured=self.nomination(semester=missing)
         waiting=self.nomination()
         accepted=self.nomination('PENDING_COORDINATOR')
-        decide(actor=self.office,kind='PANEL',pk=reassessed.pk,action='authorize',data={
-            'reason':'Synthetic authorization','expectedStatus':'SUBMITTED_TO_PANEL',
-            'expectedActiveSemesterId':self.semester.pk,'expectedAuthorizationId':None,'expectedEventId':None})
         response=self.approve(accepted)
         self.assertEqual(response.status_code,200,response.data)
-        lower.refresh_from_db()
-        self.assertEqual(lower.status,'CANCELLED_CAPACITY_FULL')
-        for row in (reassessed,frozen,unconfigured,waiting):
+        for row in (lower,frozen,unconfigured,waiting):
             row.refresh_from_db()
             self.assertEqual(row.status,'SUBMITTED_TO_PANEL')
 

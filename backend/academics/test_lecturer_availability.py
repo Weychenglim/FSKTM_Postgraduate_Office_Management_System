@@ -9,6 +9,7 @@ from accounts.models import Lecturer, Panel, Supervisor
 
 from .capacity import CapacityRole, CapacityState, resolve_lecturer_capacity
 from .capacity_services import create_availability_window
+from .services import SemesterConflict, update_draft_semester
 from .models import (
     AcademicSemester,
     LecturerAvailabilityWindow,
@@ -149,7 +150,7 @@ class LecturerAvailabilityApiTests(TestCase):
             {self.semester.pk, self.draft.pk},
         )
 
-    def test_semester_selection_uses_explicit_id_then_draft_then_latest(self):
+    def test_semester_selection_uses_explicit_id_then_eligible_draft(self):
         explicit = self.client.get(self.endpoint, {"semesterId": self.draft.pk})
         self.assertEqual(explicit.status_code, 200)
         self.assertEqual(explicit.data["semesterId"], self.draft.pk)
@@ -159,9 +160,68 @@ class LecturerAvailabilityApiTests(TestCase):
         self.assertEqual(draft_default.data["semesterId"], self.draft.pk)
         self.draft.lifecycle_status = AcademicSemester.Lifecycle.CLOSED
         self.draft.save(update_fields=["lifecycle_status"])
-        latest_default = self.client.get(self.endpoint)
-        self.assertEqual(latest_default.data["semesterId"], self.draft.pk)
-        self.assertFalse(latest_default.data["canManage"])
+        no_default = self.client.get(self.endpoint)
+        self.assertIsNone(no_default.data["semesterId"])
+        self.assertFalse(no_default.data["canManage"])
+
+    def test_only_immediate_draft_is_writable_and_archive_history_is_owned(self):
+        archived = AcademicSemester.objects.create(
+            academic_session=self.draft.academic_session,
+            term=self.draft.term,
+            starts_on=self.draft.starts_on,
+            ends_on=self.draft.ends_on,
+            lifecycle_status=AcademicSemester.Lifecycle.ARCHIVED,
+            created_by=self.office,
+        )
+        later = AcademicSemester.objects.create(
+            academic_session="2027/2028",
+            term=AcademicSemester.Term.SEMESTER_I,
+            starts_on=self.draft.ends_on + timedelta(days=1),
+            ends_on=self.draft.ends_on + timedelta(days=2),
+            created_by=self.office,
+        )
+        self.assertEqual(
+            [row["id"] for row in self.client.get(self.endpoint).data["semesters"]],
+            [self.semester.pk, self.draft.pk],
+        )
+        for semester, status_code in ((archived, 409), (later, 409), (self.draft, 201)):
+            response = self.client.post(
+                self.endpoint, self.payload(
+                    semesterId=semester.pk, startsOn=semester.starts_on.isoformat(),
+                    endsOn=semester.ends_on.isoformat(),
+                ), format="json",
+            )
+            self.assertEqual(response.status_code, status_code, response.data)
+        self.create_window(lecturer=self.other)
+        self.draft.lifecycle_status = AcademicSemester.Lifecycle.ARCHIVED
+        self.draft.save(update_fields=["lifecycle_status"])
+        history = self.client.get(self.endpoint, {"history": "1"}).data
+        self.assertEqual([row["id"] for row in history["semesters"]], [self.semester.pk])
+        self.assertFalse(history["canManage"])
+        self.assertEqual(
+            [(row["semesterId"], row["semesterLifecycleStatus"]) for row in history["restrictions"]],
+            [(self.draft.pk, "ARCHIVED")],
+        )
+        self.assertEqual(self.client.post(
+            self.endpoint, self.payload(
+                semesterId=later.pk, startsOn=later.starts_on.isoformat(),
+                endsOn=later.ends_on.isoformat(),
+            ), format="json",
+        ).status_code, 409)
+
+    def test_draft_date_edit_cannot_cut_across_saved_restriction(self):
+        window = self.create_window(semester=self.draft, starts_on=self.draft.starts_on)
+        with self.assertRaisesRegex(SemesterConflict, "saved lecturer restriction"):
+            update_draft_semester(
+                self.draft, actor=self.office,
+                values={"starts_on": self.draft.starts_on + timedelta(days=1)},
+            )
+        self.assertEqual(self.cancel(window).status_code, 200)
+        updated = update_draft_semester(
+            self.draft, actor=self.office,
+            values={"starts_on": window.starts_on + timedelta(days=1)},
+        )
+        self.assertGreater(updated.starts_on, window.starts_on)
 
     def test_explicit_missing_or_malformed_semester_returns_404(self):
         for semester_id in (999999, "invalid", "", -1):
@@ -258,6 +318,17 @@ class LecturerAvailabilityApiTests(TestCase):
             on_date=self.today + timedelta(days=3),
         )
         self.assertEqual(outside.state, CapacityState.AVAILABLE)
+        self.semester.lifecycle_status = AcademicSemester.Lifecycle.DRAFT
+        self.semester.save(update_fields=["lifecycle_status"])
+        scheduled = resolve_lecturer_capacity(
+            user=self.lecturer.user,
+            semester=self.semester,
+            role=CapacityRole.SUPERVISOR,
+            on_date=self.today,
+        )
+        self.assertEqual(scheduled.limit, 5)
+        self.assertEqual(scheduled.state, CapacityState.AVAILABLE)
+        self.assertFalse(self.client.get(self.endpoint).data["restrictions"][0]["isEffective"])
 
     def test_dates_and_overlap_use_existing_service_rules(self):
         for changes in (

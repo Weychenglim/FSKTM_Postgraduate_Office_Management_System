@@ -175,6 +175,8 @@ def panel_record_from_recommendation(recommendation):
         PanelRecommendation.Status.CANCELLED_CAPACITY_FULL,
     ]:
         display_status = "Cancelled"
+    elif recommendation.status == PanelRecommendation.Status.EXPIRED:
+        display_status = "Expired"
     else:
         display_status = "Approved"
 
@@ -1014,6 +1016,7 @@ def review_history_view(request):
                 PanelRecommendation.Status.CANCELLED_BY_SUPERVISOR,
                 PanelRecommendation.Status.CANCELLED_BY_OFFICE,
                 PanelRecommendation.Status.CANCELLED_CAPACITY_FULL,
+                PanelRecommendation.Status.EXPIRED,
             ])
         )
         .select_related(
@@ -1262,7 +1265,7 @@ def coordinator_approve_view(request, pk):
     if not profile_student_is_workflow_eligible(recommendation.profile):
         return participant_ineligible_response()
 
-    from .capacity_reassessment import lock_policy_semesters, assert_request_capacity, consume
+    from .capacity_reassessment import lock_policy_semesters, assert_request_capacity
     with transaction.atomic():
         lock_policy_semesters()
         locked_student = Student.objects.select_for_update().get(
@@ -1318,7 +1321,7 @@ def coordinator_approve_view(request, pk):
                 status.HTTP_409_CONFLICT,
             )
         try:
-            capacity_result = assert_request_capacity(recommendation)
+            assert_request_capacity(recommendation)
         except CapacityConflict as exc:
             return error_response(str(exc), status.HTTP_409_CONFLICT)
         previous_status = recommendation.status
@@ -1343,7 +1346,6 @@ def coordinator_approve_view(request, pk):
         except AppointmentLifecycleConflict as exc:
             transaction.set_rollback(True)
             return error_response(str(exc), status.HTTP_409_CONFLICT)
-        consume(recommendation, request.user, capacity_result)
         from .capacity_closure import close_capacity_full_panel_requests
         close_capacity_full_panel_requests(panel_member=recommendation.recommended_member, actor=request.user)
         record_workflow_event(
@@ -2082,6 +2084,7 @@ def supervisor_coordinator_history_view(request):
                 SupervisorApplication.Status.CANCELLED_BY_STUDENT,
                 SupervisorApplication.Status.CANCELLED_BY_OFFICE,
                 SupervisorApplication.Status.CANCELLED_CAPACITY_FULL,
+                SupervisorApplication.Status.EXPIRED,
             ),
         )
         .select_related(
@@ -2315,6 +2318,7 @@ def supervisor_request_history_view(request):
                 SupervisorApplication.Status.CANCELLED_BY_STUDENT,
                 SupervisorApplication.Status.CANCELLED_BY_OFFICE,
                 SupervisorApplication.Status.CANCELLED_CAPACITY_FULL,
+                SupervisorApplication.Status.EXPIRED,
             ])
         )
         .select_related("student", "student__user")
@@ -2336,6 +2340,7 @@ def supervisor_request_history_view(request):
                 "researchTitle": application.research_title,
                 "submittedDate": format_display_date(application.submitted_at),
                 "decision": (
+                    "Expired" if application.status == SupervisorApplication.Status.EXPIRED else
                     "Capacity full" if application.status == SupervisorApplication.Status.CANCELLED_CAPACITY_FULL else
                     "Cancelled"
                     if application.status
@@ -2398,6 +2403,8 @@ def supervisor_records_view(request):
             SupervisorApplication.Status.REJECTED_BY_COORDINATOR,
         ]:
             return "Rejected"
+        if application.status == SupervisorApplication.Status.EXPIRED:
+            return "Expired"
         if application.status == SupervisorApplication.Status.CANCELLED_CAPACITY_FULL:
             return "Capacity full"
         if application.status in [
