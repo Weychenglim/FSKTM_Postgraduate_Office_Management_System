@@ -9,9 +9,15 @@ import {fileURLToPath} from 'node:url';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 
+const viewportWidths = [1440, 390, 320];
+const browserTimeoutMs = 45_000;
+const setupAndCleanupTimeoutMs = 15_000;
+
 // Run with: node --test tests/calendarDrafts.browser.test.mjs
 // Uses an isolated headless profile and mocked HTTP responses; no live portal APIs.
-test('mounted calendar draft regressions', {timeout:60000}, async()=>{
+test('mounted calendar draft regressions', {
+  timeout: viewportWidths.length * browserTimeoutMs + setupAndCleanupTimeoutMs,
+}, async()=>{
   const browsers=[process.env.CHROME_PATH,
     join(process.env.PROGRAMFILES||'C:/Program Files','Google/Chrome/Application/chrome.exe'),
     join(process.env['PROGRAMFILES(X86)']||'C:/Program Files (x86)','Microsoft/Edge/Application/msedge.exe'),
@@ -42,12 +48,12 @@ test('mounted calendar draft regressions', {timeout:60000}, async()=>{
         return {contents:await readFile(fileURLToPath(new URL(`../../.superpowers/sdd/phase-four-setup/task1-baseline/${name}`,import.meta.url)),'utf8'),loader:'tsx',resolveDir:join(fileURLToPath(new URL('../src/components/',import.meta.url)))};
       });}}]:[]});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    for(const width of [1440,390,320]){
+    for(const width of viewportWidths){
     const {stdout}=await promisify(execFile)(executable,[
       '--headless=new','--disable-gpu','--disable-background-networking','--disable-component-update','--no-first-run','--no-default-browser-check',
       `--user-data-dir=${join(directory,'profile-'+width)}`,'--dump-dom','--virtual-time-budget=15000',
       `http://127.0.0.1:${server.address().port}/?width=${width}`,
-    ],{timeout:45000,maxBuffer:2*1024*1024,windowsHide:true});
+    ],{timeout:browserTimeoutMs,maxBuffer:2*1024*1024,windowsHide:true});
     const result=stdout.match(/<pre id="test-results">([\s\S]*?)<\/pre>/)?.[1];
     assert.ok(result && result!=='RUNNING',`Browser tests did not finish: ${stdout.slice(-3000)}`);
     const decoded=result.replaceAll('&quot;','"').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');

@@ -1,3 +1,5 @@
+import { Plus } from 'lucide-react';
+import { PortalButton } from './PortalPrimitives';
 import {TimelineEventPicker} from './TimelineEventPicker';
 import React,{useEffect,useState} from 'react';
 import {Link} from 'react-router';
@@ -24,12 +26,12 @@ export function PeriodCalendarConnection({semesterId,kind,periodId,name,opensAt,
  useEffect(()=>{onInteractionChange(mode!==null||saving);return()=>onInteractionChange(false);},[mode,saving,onInteractionChange]);
  const open=(next:'link'|'create')=>{setEntryId('');setTitle(name);setLevel('P1');setRoles(kind==='marks'?['LECTURER']:['STUDENT','LECTURER']);setMode(next);};
  return <section aria-label="Semester timeline connection" className="space-y-4">
-  <div><h3 className="section-heading">Semester timeline</h3><p className="card-description mt-1">Event dates follow this window automatically.</p></div>
+  <h3 className="section-heading">Semester timeline</h3>
   {status==='loading'?<p role="status" className="card-description">Loading timeline connection…</p>:status==='error'?<p role="alert" className="card-description">Timeline connection could not be checked. Reload calendar events before linking or creating an event.</p>:status==='missing'?<div className="space-y-2"><p className="card-description">{editable?'No semester timeline exists yet. Set it up in Academic calendar, then return to link this window.':'Calendar links cannot be changed for this semester.'}</p>{editable?<Link className="period-text-link" to={`${APP_ROUTES.dashboardTimeline}?semester=${semesterId}`}>Set up semester timeline →</Link>:null}</div>:<>
-   {linked.length?<ul className="space-y-2">{linked.map(entry=><li key={entry.id}><p className="card-value">Linked: {entry.title||entry.detail}</p><p className="card-description mt-1">Research Project {entry.level==='P1'?'1':'2'} · {formatMalaysiaDate(entry.deadlineStart)} – {formatMalaysiaDate(entry.deadlineEnd)}</p></li>)}</ul>:<p className="card-value">Not linked to the semester timeline</p>}
+   {linked.length?<><ul className="space-y-2">{linked.map(entry=><li key={entry.id}><p className="card-value">Linked: {entry.title||entry.detail}</p><p className="card-description mt-1">Research Project {entry.level==='P1'?'1':'2'} · {formatMalaysiaDate(entry.deadlineStart)} – {formatMalaysiaDate(entry.deadlineEnd)}</p></li>)}</ul><p className="card-description">Linked event dates follow this window.</p></>:<p className="card-value">No linked timeline event</p>}
    {editable&&(!opensAt||!closesAt)?<p className="card-description">Configure opening and closing dates before linking an event.</p>:null}
-   {canChange?<div className="flex flex-wrap gap-x-6 gap-y-3"><button type="button" className="period-text-link" disabled={!available.length||saving} onClick={()=>open('link')}>Link existing event</button><button type="button" className="period-text-link" disabled={saving} onClick={()=>open('create')}>Create linked event</button></div>:null}
-   {canChange&&!available.length?<p className="card-description">No unlinked events are available. You can create a linked event here.</p>:null}
+   {canChange?<div className="flex flex-wrap gap-x-6 gap-y-3"><PortalButton size="sm" disabled={!available.length||saving} onClick={()=>open('link')}>Link existing event</PortalButton><PortalButton size="sm" icon={Plus} disabled={saving} onClick={()=>open('create')}>Create linked event</PortalButton></div>:null}
+   {canChange&&!available.length?<p className="card-description">No existing events are available to link.</p>:null}
   </>}
   <DecisionDialog isOpen={mode!==null} decisionKey={`${semesterId}:${kind}:${periodId}:${mode}`} title={mode==='create'?'Create linked timeline event':'Link timeline event'} context={name} message="After linking, manage dates through this submission window. The timeline follows automatically. Linking does not enable submission restrictions." confirmLabel={mode==='create'?'Create linked event':'Link event'} busy={saving} dirty={mode==='link'?!!entryId:title!==name||level!=='P1'||roles.join()!==(kind==='marks'?'LECTURER':'STUDENT,LECTURER')} canConfirm={canChange&&(mode==='link'?available.some(entry=>String(entry.id)===entryId):!!title.trim()&&roles.length>0)} successMessage={mode==='create'?'Linked timeline event created.':'Timeline event linked.'} onClose={()=>setMode(null)} onReload={async()=>{await onRefresh();}} onConfirm={async()=>{
    if(!canChange||!mode)return false;

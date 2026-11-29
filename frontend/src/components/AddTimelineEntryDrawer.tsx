@@ -1,3 +1,4 @@
+import { DateField } from './DateFields';
 import { PortalSelect } from './PortalSelect';
 import { RecordPage } from './RecordPage';
 import { AlertMessage } from './AlertMessage';
@@ -155,27 +156,25 @@ export const AddTimelineEntryDrawer: React.FC<AddTimelineEntryDrawerProps> = ({
                 {/* Field 3: Date Inputs grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="form-label block">
+                    <label className="form-label block" htmlFor="add-timeline-start">
                       Start date
                     </label>
-                    <input
-                      type="date"
+                    <DateField id="add-timeline-start"
                       required
                       value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="form-control form-control-sm cursor-text"
+                      onChange={value => setStartDate(value)}
+                      size="sm"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="form-label block">
+                    <label className="form-label block" htmlFor="add-timeline-end">
                       End date
                     </label>
-                    <input
-                      type="date"
+                    <DateField id="add-timeline-end"
                       required
                       value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="form-control form-control-sm cursor-text"
+                      onChange={value => setEndDate(value)}
+                      size="sm"
                     />
                   </div>
                 </div>

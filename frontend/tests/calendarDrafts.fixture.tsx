@@ -1,3 +1,4 @@
+import { pickDate } from './datePickerFixture';
 import React, {useState} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {createMemoryRouter, createBrowserRouter, RouterProvider} from 'react-router';
@@ -64,7 +65,7 @@ async function mount(nested=false,browser=false){root?.unmount();router?.dispose
  root=createRoot(document.getElementById('root')!);root.render(<React.StrictMode><RouterProvider router={router}/></React.StrictMode>);await until(()=>button('Add events')&&!button('Add events')!.disabled);
 }
 async function open(){await click('Add events');await until(()=>document.querySelector(title));}
-async function fill(){await change(title,'Keep calendar draft');const ds=document.querySelectorAll<HTMLInputElement>('form input[type="date"]');for(const [i,n]of [...ds].entries()){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(n,i?'2026-10-22':'2026-10-21');n.dispatchEvent(new Event('input',{bubbles:true}));}await pause();}
+async function fill(){await change(title,'Keep calendar draft');await pickDate('add-timeline-start','2026-10-21');await pickDate('add-timeline-end','2026-10-22');await pause();}
 async function file(){if(button('Change file'))await click('Change file');await click('Import from Excel');const n=document.querySelector<HTMLInputElement>('input[type=file]')!;const data=new DataTransfer();data.items.add(new File(['fixture'],'calendar.xlsx'));n.files=data.files;n.dispatchEvent(new Event('change',{bubbles:true}));await pause();}
 async function preview(){await click('Preview import');await until(()=>button('Import 1 event'));check(button('Import 1 event')!.disabled,'Warnings did not gate import');document.querySelector<HTMLInputElement>('[aria-label="Import preview"] input')!.click();await pause();}
 const unload=()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;};
@@ -174,9 +175,9 @@ await scenario('Committed refresh failure closes draft and Retry never mutates',
 await scenario('Linked event metadata remains editable and dates remain owned by window',async()=>{
  entry.operationalPeriodId=7;
  try {await mount();await click('Entries');await click('Edit event');await until(()=>document.querySelector(title));
- const dates=[...document.querySelectorAll<HTMLInputElement>('form input[type="date"]')];
- check(dates.length===2&&dates.every(n=>n.readOnly),'Linked dates are editable');
- const link=[...document.querySelectorAll<HTMLAnchorElement>('dialog a')].find(n=>n.textContent==='Manage period');
+ const dates=[...document.querySelectorAll<HTMLButtonElement>('#edit-timeline-start, #edit-timeline-end')];
+ check(dates.length===2&&dates.every(n=>n.disabled),'Linked dates are editable');
+ const link=[...document.querySelectorAll<HTMLAnchorElement>('dialog a')].find(n=>n.textContent==='Manage window');
  check(link?.getAttribute('href')==='/dashboard/periods?semester=2&manage=window#operational-period-7','Wrong direct window link');
  check(!button('Extend the deadline'),'Linked extension button remains');
  await change(title,'Updated linked title');await click('Save Changes');await until(()=>writes===1);
@@ -186,7 +187,7 @@ await scenario('Linked event metadata remains editable and dates remain owned by
 await scenario('Unlinked extension uses one save with a required reason',async()=>{
  await mount();await click('Entries');await click('Edit event');await until(()=>document.querySelector(title));
  check(!button('Extend the deadline'),'Separate extension button remains');
- await change('form .grid > div:nth-child(2) input[type="date"]','2026-11-02');
+ await pickDate('edit-timeline-end','2026-11-02');
  await until(()=>document.querySelector('textarea[maxlength="2000"]'));
  check(button('Save Changes')?.disabled,'Extension without reason is enabled');
  await change('textarea[maxlength="2000"]','Additional presentation sessions');

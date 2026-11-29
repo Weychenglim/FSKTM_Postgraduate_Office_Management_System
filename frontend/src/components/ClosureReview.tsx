@@ -1,3 +1,4 @@
+import { appointmentRequestStatusLabel } from '../utils/appointmentRequestStatus';
 import { ClosurePreviewSession } from '../utils/closurePreview';
 import React, { useEffect, useRef, useState } from 'react';
 import type { ClosureApproval, ClosurePreview } from '../types/marks';
@@ -18,6 +19,26 @@ export function ClosureSummary({ preview, retireUnfinished = false }: { preview:
     <tbody>{[...preview.periods, { ...preview.totals, periodId: -1, name: 'Total' }].map(row=><tr key={row.periodId}><th className="data-td-strong p-2">{row.name}</th>{[row.submitted,row.notStarted,row.draft,row.paused,row.activeWindows,row.unfinished].map((count,i)=><td className="data-td p-2" key={i}>{count}</td>)}</tr>)}</tbody></table></div>
   </section>;
 }
+export function AppointmentExpiryReview({ preview }: { preview: ClosurePreview }) {
+  const rows = preview.expiringAppointments;
+  if (!rows?.length) return null;
+
+  return <section aria-label="Appointment requests that will expire" className="space-y-2">
+    <h3 className="section-label">{rows.length} pending appointment {rows.length === 1 ? 'request' : 'requests'} will expire</h3>
+    <p className="card-description">Semester closure ends these requests and releases their reserved places. Existing appointments follow the RP stage rules.</p>
+    <div className="max-h-60 overflow-auto">
+      <table className="data-table">
+        <thead><tr><th className="data-th">Student</th><th className="data-th">Request</th><th className="data-th">Last review step</th></tr></thead>
+        <tbody>{rows.map(row => <tr key={`${row.kind}:${row.id}`}>
+          <td className="data-td">{row.student} · {row.matricNo}{row.needsSupervisor ? <span className="block font-semibold">No active supervisor</span> : null}</td>
+          <td className="data-td">{row.kind} #{row.id}</td>
+          <td className="data-td">{appointmentRequestStatusLabel(row.status)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </section>;
+}
+
 export function ClosureReview({ kind, id, disabled, confirmLabel='Confirm closure / handover', onAcknowledgementChange, onBlocked, onConfirm, children }: { children?: React.ReactNode; kind: 'semester' | 'handover' | 'period'; id: number; disabled: boolean; confirmLabel?: string; onAcknowledgementChange?: (acknowledged:boolean)=>void; onBlocked?: (error:ApiError)=>void; onConfirm: (approval: ClosureApproval) => Promise<void> }) {
   const session = useRef(new ClosurePreviewSession());
   const [preview,setPreview]=useState<ClosurePreview|null>(null);
@@ -42,7 +63,7 @@ export function ClosureReview({ kind, id, disabled, confirmLabel='Confirm closur
   };
   return <div className={kind === 'period' ? 'space-y-4' : 'my-4 space-y-4 border-y border-slate-200 py-4'}>
     {error?<p role="alert" className="card-description text-red-700">{error}</p>:null}
-    {preview?<><ClosureSummary preview={preview} retireUnfinished={kind === 'period'}/>{preview.requiresAcknowledgement?<label className="card-description flex items-start gap-3 text-slate-700"><input className="mt-0.5 shrink-0" type="checkbox" checked={acknowledged} onChange={e=>{setAcknowledged(e.target.checked);onAcknowledgementChange?.(e.target.checked);}} disabled={busy}/><span>{kind === 'period' ? 'I understand that closing this period will retire its unfinished tasks and end their extra-time windows.' : 'I acknowledge the unfinished tasks and active completion windows shown above.'}</span></label>:null}</>:!error?<p className="card-description">Loading closure preview…</p>:null}
+    {preview?<><AppointmentExpiryReview preview={preview}/><ClosureSummary preview={preview} retireUnfinished={kind === 'period'}/>{preview.requiresAcknowledgement?<label className="card-description flex items-start gap-3 text-slate-700"><input className="mt-0.5 shrink-0" type="checkbox" checked={acknowledged} onChange={e=>{setAcknowledged(e.target.checked);onAcknowledgementChange?.(e.target.checked);}} disabled={busy}/><span>{kind === 'period' ? 'I understand that closing this period will retire its unfinished tasks and end their extra-time windows.' : 'I acknowledge the unfinished tasks and active completion windows shown above.'}</span></label>:null}</>:!error?<p className="card-description">Loading closure preview…</p>:null}
     {children}
     <div className="flex gap-2">{error?<PortalButton disabled={busy} onClick={()=>setRevision(v=>v+1)}>Retry</PortalButton>:null}<PortalButton variant={kind === 'period' ? 'dangerSolid' : 'primary'} disabled={disabled||busy||!preview||(preview.requiresAcknowledgement&&!acknowledged)} onClick={()=>void confirm()}>{confirmLabel}</PortalButton></div>
   </div>;

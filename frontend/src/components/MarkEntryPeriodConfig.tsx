@@ -124,7 +124,7 @@ export function MarksPeriodDeadlineControls({value,onChange,editable,error}: {
   value:string;onChange:(value:string)=>void;editable:boolean;onManageTimeline?:()=>void;error?:string;
 }) {
   return <div className="space-y-3"><div><label htmlFor="marks-period-closesAt" className="form-label block">Closes at (Malaysia, UTC+08:00)</label>
-    <DateTimeField id="marks-period-closesAt" label="Closes at" required invalid={!!error} describedBy={error?'marks-period-closesAt-error':undefined} disabled={!editable} value={value} onChange={onChange}/>
+    <DateTimeField id="marks-period-closesAt" label="Closes at" className="mt-2" required invalid={!!error} describedBy={error?'marks-period-closesAt-error':undefined} disabled={!editable} value={value} onChange={onChange}/>
     <FieldError id="marks-period-closesAt-error" message={error}/>
   </div></div>;
 }
@@ -820,6 +820,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
                   <DateTimeField
                     id={PERIOD_FIELDS.opensAt.id}
                     label="Opens at"
+                    className="mt-2"
                     required
                     invalid={!!formFeedback?.fields.opensAt}
                     describedBy={formFeedback?.fields.opensAt ? `${PERIOD_FIELDS.opensAt.id}-error` : undefined}
@@ -863,7 +864,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
                 {selected?.lifecycleStatus === 'DRAFT' ? (
                   <PortalButton
                     icon={CheckCircle2}
-                    variant="success"
+                    variant="primary"
                     isLoading={saving}
                     disabled={!canPublish}
                     onClick={() => openFinalReview('publish')}

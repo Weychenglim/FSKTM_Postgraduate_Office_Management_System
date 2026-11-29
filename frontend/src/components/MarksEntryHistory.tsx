@@ -1,3 +1,4 @@
+import { DateField } from './DateFields';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Eye, Search } from 'lucide-react';
 import type { EvaluationTask, EvaluationTaskRole } from '../types';
@@ -73,11 +74,11 @@ export const MarksEntryHistory: React.FC<MarksEntryHistoryProps> = ({ onBack, on
           </PortalSelect>
         </label>
         <label htmlFor="marks-history-from" className="form-label min-w-0">Submitted from
-          <input id="marks-history-from" type="date" value={from} onChange={event => setFrom(event.target.value)} className="form-control form-control-sm mt-1" />
+          <DateField clearable id="marks-history-from" value={from} onChange={value => setFrom(value)} size="sm" className="mt-1" />
         </label>
         <label htmlFor="marks-history-to" className="form-label min-w-0">Submitted to
-          <input id="marks-history-to" type="date" value={to} onChange={event => setTo(event.target.value)}
-            aria-invalid={invalidRange || undefined} aria-describedby={invalidRange ? 'history-date-error' : undefined} className="form-control form-control-sm mt-1" />
+          <DateField clearable id="marks-history-to" value={to} onChange={value => setTo(value)}
+            aria-invalid={invalidRange || undefined} aria-describedby={invalidRange ? 'history-date-error' : undefined} size="sm" className="mt-1" />
         </label>
       </WorkspaceFilterCard>
       <div id="submitted-evaluation-results" aria-live="polite">

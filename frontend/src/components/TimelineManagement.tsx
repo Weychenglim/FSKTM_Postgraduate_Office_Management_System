@@ -46,6 +46,13 @@ interface TimelineManagementProps {
   onManageSemesters: () => void;
 }
 
+function linkedWindowUrl(entry: TimelineEntry, semesterId: number | null) {
+  if (semesterId === null) return undefined;
+  const anchor = entry.operationalPeriodId ? `operational-period-${entry.operationalPeriodId}`
+    : entry.marksPeriodId ? `marks-period-${entry.marksPeriodId}` : undefined;
+  return anchor ? `${APP_ROUTES.dashboardPeriods}?semester=${semesterId}&manage=window#${anchor}` : undefined;
+}
+
 const formatDisplayDate = (value?: string) => {
   if (!value) return '-';
   const date = new Date(value);
@@ -378,16 +385,21 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         </WorkspaceFilterCard>
         {loading ? <LoadingState message="Loading timeline…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> : <>
           <p role="status" className="card-description">{filteredEntries.length ? `Showing ${entryRange.start}–${entryRange.end} of ${filteredEntries.length} events` : 'No matching events. Adjust or clear the filters.'}</p>
-          <CoordinatorDataTable label="Timeline entries" columns={['Event','Category','Starts on','Ends on','Audience','Status','Action']} rows={shownEntries.map(ent => ({key:ent.id, cells:[
-            ent.event, ent.category, ent.startDate, ent.endDate,
-            <div className="flex flex-wrap gap-1.5">{ent.targetRole.map(role => <StatusBadge key={role} tone="neutral">{role === 'STUDENT' ? 'Student' : role === 'LECTURER' ? 'Lecturer' : role}</StatusBadge>)}</div>,
-            ent.linkedPeriodStatus ? <LinkedPeriodStatus status={ent.linkedPeriodStatus} compact/> : <StatusBadge tone={getStatusTone(ent.status)} dot pulse={ent.status==='Deadline'}>{ent.status}</StatusBadge>,
-            <div className="timeline-entry-actions flex items-center gap-2">
-              <PortalButton size="sm" disabled={!calendarEditable} onClick={() => handleOpenEditModal(ent)}>Edit event</PortalButton>
-              <PortalButton size="sm" variant="dangerSolid" icon={Trash2} title={`Delete ${ent.event}`} className="timeline-delete-button" aria-label={`Delete ${ent.event}`} disabled={!calendarEditable} onClick={() => handleDeleteEntry(ent.id, ent.event)} />
-            </div>
-
-          ]}))} />
+          <CoordinatorDataTable label="Timeline entries" columns={['Event','Category','Schedule','Audience','Status','Action']} rows={shownEntries.map(ent => ({key:ent.id, cells:[
+              ent.event, ent.category,
+              <dl className="grid lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-x-3 lg:gap-y-1">
+                <dt className="text-xs font-medium text-slate-500">Starts</dt>
+                <dd className="mb-1 lg:mb-0 lg:whitespace-nowrap">{ent.startDate}</dd>
+                <dt className="text-xs font-medium text-slate-500">Ends</dt>
+                <dd className="lg:whitespace-nowrap">{ent.endDate}</dd>
+              </dl>,
+              <div className="flex flex-wrap gap-1.5">{ent.targetRole.map(role => <StatusBadge key={role} tone="neutral">{role === 'STUDENT' ? 'Student' : role === 'LECTURER' ? 'Lecturer' : role}</StatusBadge>)}</div>,
+              ent.linkedPeriodStatus ? <LinkedPeriodStatus status={ent.linkedPeriodStatus} compact/> : <StatusBadge tone={getStatusTone(ent.status)} dot pulse={ent.status==='Deadline'}>{ent.status}</StatusBadge>,
+              <div className="timeline-entry-actions flex flex-wrap items-center gap-2">
+                <PortalButton size="sm" disabled={!calendarEditable} onClick={() => handleOpenEditModal(ent)}>Edit event</PortalButton>
+                <PortalButton size="sm" variant="dangerSolid" icon={Trash2} title={`Delete ${ent.event}`} className="timeline-delete-button" aria-label={`Delete ${ent.event}`} disabled={!calendarEditable} onClick={() => handleDeleteEntry(ent.id, ent.event)} />
+              </div>,
+            ]}))} />
           <WorkspacePagination page={currentEntryPage} pageCount={entryRange.totalPages} total={filteredEntries.length} pageSize={entryPageSize} noun="events" onPage={setEntryPage} onPageSize={size => {setEntryPageSize(size);setEntryPage(1);}} />
         </>}
       </section>
@@ -423,7 +435,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         }}
         entry={editingEntry}
         onSave={handleEditEntry}
-        managePeriodUrl={editingEntry && (editingEntry.operationalPeriodId || editingEntry.marksPeriodId) ? `${APP_ROUTES.dashboardPeriods}?semester=${selectedSemesterId}&manage=window${editingEntry.operationalPeriodId ? `#operational-period-${editingEntry.operationalPeriodId}` : `#marks-period-${editingEntry.marksPeriodId}`}` : undefined}
+        managePeriodUrl={editingEntry ? linkedWindowUrl(editingEntry, selectedSemesterId) : undefined}
         timelineLabel={selectedSemester?.label ?? 'the active timeline'}
       />
 

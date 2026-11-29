@@ -8,7 +8,7 @@ import {completeDecision} from '../utils/decisionSubmission';
 import {ClosurePreviewSession} from '../utils/closurePreview';
 import {PortalButton, StatusBadge} from './PortalPrimitives';
 import {OfficeToolSection} from './OfficeToolPrimitives';
-import {ClosureSummary} from './ClosureReview';
+import {AppointmentExpiryReview, ClosureSummary} from './ClosureReview';
 import {DecisionDialog} from './DecisionDialog';
 
 export function SemesterActivationSection({semester, dirty, busy, onCapacity, onArchive, onActivated}: {
@@ -76,8 +76,15 @@ export function SemesterActivationSection({semester, dirty, busy, onCapacity, on
   };
 
   return <>
-    {isDraft ? <OfficeToolSection title="Activation readiness" description="Prepare this semester now. Activate it only when all checks are ready."
-      actions={<><StatusBadge tone={checking?'neutral':readiness?.canActivate?'success':'warning'}>{checking?'Checking':readiness?.canActivate?'Ready':'Not ready'}</StatusBadge><PortalButton size="sm" variant="secondary" icon={RefreshCw} isLoading={checking} disabled={busy||dirty||checking} onClick={()=>{void refresh().catch(()=>{});}}>Refresh checks</PortalButton></>}>
+    {isDraft ? <OfficeToolSection title={
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span>Activation readiness</span>
+        {readiness && !checking && !error && (
+          <StatusBadge tone={readiness.canActivate ? 'success' : 'warning'}>{readiness.canActivate ? 'Ready' : 'Not ready'}</StatusBadge>
+        )}
+      </span>
+    } description="Prepare this semester now. Activate it only when all checks are ready."
+      actions={<PortalButton size="sm" variant="secondary" icon={RefreshCw} isLoading={checking} disabled={busy||dirty||checking} onClick={()=>{void refresh().catch(()=>{});}}>Refresh checks</PortalButton>}>
       <div className="px-5">
         {checking&&!open ? <p role="status" className="py-5 text-sm text-slate-600">Checking semester dates and lecturer limits…</p> : null}
         {error ? <div role="alert" className="space-y-3 py-5"><p className="text-sm text-rose-700">{error}</p><PortalButton size="sm" onClick={()=>{void refresh().catch(()=>{});}}>Retry checks</PortalButton></div> : null}
@@ -97,7 +104,8 @@ export function SemesterActivationSection({semester, dirty, busy, onCapacity, on
           <PortalButton variant="primary" disabled={busy||dirty||checking||!!error||!readiness?.canActivate} onClick={()=>{setReason('');setOpen(true);}}>Review activation</PortalButton>
           <PortalButton size="sm" variant="dangerSolid" icon={Archive} disabled={busy||dirty} onClick={onArchive}>Archive draft</PortalButton>
         </div>
-        <p className="text-xs leading-relaxed text-slate-600">{dirty?'Save your changes before reviewing activation or opening lecturer capacity.':readiness&&!readiness.canActivate?'Resolve the checks above before activation.':'Activation uses Malaysia time (UTC+08:00). All checks run again when you confirm.'}</p>
+        {dirty ? <p className="text-xs leading-relaxed text-slate-600">Save your changes before reviewing activation or opening lecturer capacity.</p>
+          : readiness?.canActivate && <p className="text-xs leading-relaxed text-slate-600">Activation uses Malaysia time (UTC+08:00). All checks run again when you confirm.</p>}
       </div>
     </OfficeToolSection>:null}
     <DecisionDialog isOpen={open} decisionKey={`semester-activation-${semester.id}-${attempt}`} kind="confirmation" title="Activate semester" context={semester.label}
@@ -110,6 +118,7 @@ export function SemesterActivationSection({semester, dirty, busy, onCapacity, on
       {checking?<p role="status" className="text-sm text-slate-600">Loading the latest activation review…</p>:null}
       {reviewError?<div role="alert" className="space-y-2"><p className="text-sm text-rose-700">{reviewError}</p><PortalButton size="sm" onClick={()=>setAttempt(value=>value+1)}>Retry review</PortalButton></div>:null}
       {!checking&&readiness&&!readiness.canActivate?<p role="alert" className="text-sm text-amber-800">{readiness.checks.filter(check=>!check.ready).map(check=>check.message).join(' ')}</p>:null}
+      {preview ? <AppointmentExpiryReview preview={preview}/> : null}
       {preview ? <section className="space-y-3" aria-label="Evaluation review">
         {preview.totals.unfinished===0?<p className="text-sm text-slate-700"><strong>No unfinished evaluations.</strong> Existing submitted marks remain recorded.</p>:<>
           <p className="text-sm font-semibold text-amber-800">{preview.totals.unfinished} evaluations need attention.</p>
