@@ -11,9 +11,9 @@ export function WorkloadFact({label, children}: {label:string; children:React.Re
   return <div className="min-w-0 space-y-2"><dt className="text-xs font-medium leading-5 text-slate-500">{label}</dt><dd className={workloadBody}>{children}</dd></div>;
 }
 
-export function WorkloadDetailSection({title, icon, count, children}: {title:string; icon:LucideIcon; count?:number; children:React.ReactNode}) {
+export function WorkloadDetailSection({title, icon, count, description, children}: {title:string; icon:LucideIcon; count?:number; description?:string; children:React.ReactNode}) {
   return <PortalCard padding="lg" role="region" aria-label={title}>
-    <IconHeading title={<>{title}{count !== undefined ? <span className="ml-2 text-sm font-normal text-slate-500">{count}</span> : null}</>} titleClassName="text-base font-semibold leading-6 text-brand-navy" icon={<AppointmentIcon icon={icon} tone="info"/>}/>
+    <IconHeading title={<>{title}{count !== undefined ? <span className="ml-2 text-sm font-normal text-slate-500">{count}</span> : null}</>} description={description} titleClassName="text-base font-semibold leading-6 text-brand-navy" icon={<AppointmentIcon icon={icon} tone="info"/>}/>
     <div className="mt-6">{children}</div>
   </PortalCard>;
 }
@@ -29,13 +29,12 @@ export function WorkloadCapacityUsage({configured, used, limit, available, utili
   configured:boolean; used:number; limit:number; available:number|null|undefined; utilization:number; tone:Tone;
   usedLabel:string; capacityLabel:string; breakdown:React.ReactNode; hint:string;
 }) {
-  return <WorkloadDetailSection title="Capacity usage" icon={Gauge}>
+  return <WorkloadDetailSection title="Capacity usage" icon={Gauge} description={hint}>
     <dl className="grid grid-cols-2 gap-6">
       <div className="space-y-2"><dt className="text-xs font-medium leading-5 text-slate-500">{usedLabel}</dt><dd className="text-2xl font-semibold leading-8 text-brand-navy">{used}{configured ? <span className="text-base font-normal text-slate-500"> / {limit}</span> : null}</dd></div>
       <div className="space-y-2"><dt className="text-xs font-medium leading-5 text-slate-500">Available slots</dt><dd className={configured && available != null ? 'text-2xl font-semibold leading-8 text-brand-navy' : workloadBody}>{configured ? available ?? 'Not recorded' : 'Not configured'}</dd></div>
     </dl>
     {configured ? <div className="mt-5 space-y-3"><div className="flex flex-wrap justify-between gap-x-5 gap-y-2 text-xs leading-5 text-slate-600"><p>{capacityLabel}: {limit}</p><p>Capacity utilization: {utilization}%</p></div><ProgressBar value={used} max={limit} tone={tone}/></div> : <p className="mt-5 text-sm leading-6 text-slate-600">Current semester capacity is not configured. Availability and utilization cannot be determined from a missing plan.</p>}
     <dl className="mt-6 grid gap-5 border-t border-slate-100 pt-5 sm:grid-cols-2">{breakdown}</dl>
-    <p className="mt-5 text-xs leading-6 text-slate-500">{hint}</p>
   </WorkloadDetailSection>;
 }

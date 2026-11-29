@@ -39,7 +39,7 @@ assert.doesNotMatch(roster, /Primary full abstract|Supporting full abstract|Curr
 assert.match(render('roster', { search: 'PG008' }), /Supporting Student/);
 assert.doesNotMatch(render('roster', { search: 'PG008' }), /Primary Student/);
 assert.match(render('roster', { search: 'primary research' }), /Primary Student/);
-assert.match(render('roster', { search: 'unmatched' }), /No matching supervisees/);
+assert.match(render('roster', { search: 'unmatched' }), /No supervisees match your filters\./);
 
 const stageRoster = render('roster', {role:'Lecturer', workspace:{...workspace, projectSemester:'Semester I', teams:[
   {...workspace.teams[0], projectStage:'P1'},

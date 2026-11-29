@@ -36,10 +36,14 @@ test('Origin choice is explicit and does not impose document requirements', () =
   assert.doesNotMatch(missing, /not configured|role="alert"/i);
 });
 
-test('Review includes draft research, supervisor, results, filenames and required declaration', () => {
-  const html = renderToStaticMarkup(<sections.SupervisorApplicationReviewSection researchTitle="Draft title" projectCourseCodes="WQD7002" researchArea="Networks" researchAbstract="A detailed abstract" supervisorName="Dr One" titleOrigin="STUDENT" rows={[course]} noCoursesTaken={false} filenames={['proposal.pdf']} declarationText="I confirm these particulars and results are accurate." declarationAccepted={false} onDeclarationAcceptedChange={() => {}} />);
-  for (const value of ['Draft title', 'WQD7002', 'Networks', 'Dr One', '1 completed course', 'proposal.pdf', 'I confirm these particulars and results are accurate.']) assert.ok(html.includes(value));
-  assert.match(html, /href="#courses-taken"/);
+test('Review follows form order while retaining the full application and required declaration', () => {
+  const html = renderToStaticMarkup(<sections.SupervisorApplicationReviewSection particulars={particulars} researchTitle="Draft title" projectCourseCodes="WQD7002" researchArea="Networks" researchAbstract="A detailed abstract" researchIntent={<p>Full answers</p>} supervisorName="Dr One" titleOrigin="STUDENT" rows={[course]} noCoursesTaken={false} filenames={['proposal.pdf']} declarationText="I confirm these particulars and results are accurate." declarationAccepted={false} onDeclarationAcceptedChange={() => {}} />);
+  assert.match(html, /Student details and courses[\s\S]*>Research<[^]*Supervisor and documents[^]*>Declaration</);
+  assert.equal((html.match(/Student One/g) ?? []).length, 1);
+  assert.match(html, /Research abstract[^]*A detailed abstract[^]*Research Intent[^]*Full answers/);
+  assert.doesNotMatch(html, /<details|View research details|View full student details/);
+  for (const value of ['Draft title', 'WQD7002', 'Networks', 'Dr One', 'Courses', 'proposal.pdf', 'I confirm these particulars and results are accurate.']) assert.ok(html.includes(value));
+  assert.match(html, /href="#student-particulars"/);
   assert.match(html, /A detailed abstract/);
   assert.match(html, /Research methods/);
   assert.doesNotMatch(html, /authenticated account and submission time|I have reviewed this application/);
@@ -51,10 +55,8 @@ test('Whole student form exposes four sequential steps and blocks hidden native 
   const { SupervisorAppointmentApplicationPage } = await import('./SupervisorAppointmentApplicationPage');
   const html = renderToStaticMarkup(<SupervisorAppointmentApplicationPage onBack={() => {}} onSuccess={() => {}} />);
   const sections = ['student-particulars', 'project-details', 'courses-taken', 'supervisor-selection', 'supporting-documents', 'review-declaration'];
-  for (const id of sections) {
-    assert.ok(html.includes(`id="${id}"`));
-    if (id !== 'review-declaration') assert.ok(html.includes(`href="#${id}"`));
-  }
+  for (const id of sections) assert.ok(html.includes(`id="${id}"`));
+  for (const id of ['student-particulars', 'project-details', 'supervisor-selection']) assert.ok(html.includes(`href="#${id}"`));
   assert.match(html, /Loading student particulars/);
   assert.match(html, /<form[^>]*noValidate/);
   assert.equal((html.match(/data-application-step=/g) ?? []).length, 4);

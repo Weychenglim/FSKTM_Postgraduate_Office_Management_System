@@ -28,7 +28,7 @@ export function SupervisionWorkbookExport({ role, params, disabled = false, lect
     }
   };
   return <div className="max-w-sm space-y-1">
-    <PortalButton variant="primary" size="sm" icon={Download} aria-description="Includes all filtered records across every page" title={lecturer ? 'Download this lecturer’s matching students across every page as Excel' : 'Download all matching supervision records across every page as Excel'} disabled={disabled || busy} isLoading={busy} onClick={() => void exportRecords()}>
+    <PortalButton variant="secondary" size="sm" icon={Download} aria-description="Includes all filtered records across every page" title={lecturer ? 'Download this lecturer’s matching students across every page as Excel' : 'Download all matching supervision records across every page as Excel'} disabled={disabled || busy} isLoading={busy} onClick={() => void exportRecords()}>
       Export Excel
     </PortalButton>
     {error ? <p role="alert" className="card-description text-rose-700">{error}</p> : null}

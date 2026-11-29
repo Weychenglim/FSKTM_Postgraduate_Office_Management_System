@@ -26,7 +26,7 @@ export function panelRecordedDate(value?: string | null): string | undefined {
 
 export function toOfficePanelPresentation(row:PanelRecord):PanelPresentation {
   if(row.recommendation)return {...row.recommendation, projectStage:row.projectStage, projectSemester:row.projectSemester};
-  const status:PanelPresentation['status']=row.status==='No Panel'?'NOT_SUBMITTED':row.status==='Recommendation'?'SUBMITTED_TO_PANEL':row.status==='Pending'?'PENDING_COORDINATOR':row.status==='Approved'||row.status==='Ended'?'APPROVED':row.status==='Rejected'&&row.rejectionStage==='Selected Panel'?'REJECTED_BY_PANEL':row.status==='Rejected'&&row.rejectionStage==='Programme Coordinator'?'REJECTED_BY_COORDINATOR':'UNKNOWN';
+  const status:PanelPresentation['status']=row.status==='Expired'?'EXPIRED':row.status==='No Panel'?'NOT_SUBMITTED':row.status==='Recommendation'?'SUBMITTED_TO_PANEL':row.status==='Pending'?'PENDING_COORDINATOR':row.status==='Approved'||row.status==='Ended'?'APPROVED':row.status==='Rejected'&&row.rejectionStage==='Selected Panel'?'REJECTED_BY_PANEL':row.status==='Rejected'&&row.rejectionStage==='Programme Coordinator'?'REJECTED_BY_COORDINATOR':'UNKNOWN';
   return {projectStage:row.projectStage,projectSemester:row.projectSemester,id:row.recommendationId??undefined,studentId:row.id,studentName:row.studentName,programme:row.programme,semester:row.semester,supervisorName:row.supervisor,proposedTopic:row.researchTitle??'',researchArea:row.researchArea,abstract:row.abstract,recommendedMember:row.panelMember,recommendedMemberId:row.panelMemberId??'',panelMemberEmail:row.panelMemberEmail,panelMemberDepartment:row.panelMemberDepartment,status,submittedDate:'',submittedAt:row.recommendationSubmittedAt,panelDecisionAt:row.panelDecisionAt,coordinatorDecisionAt:row.coordinatorDecisionAt,cancelledAt:row.cancelledAt,rejectionReason:row.rejectionReason,cancellationReason:row.cancellationReason,workflow:row.workflow,appointmentLifecycle:row.appointmentLifecycle,appointmentDate:panelRecordedDate(row.appointmentDate),waitingDays:row.waitingDays,waitingOn:row.waitingOn};
 }
 export function toAssignmentPanelPresentation(row:PanelAssignment):PanelPresentation {
@@ -46,7 +46,7 @@ export function buildPanelApprovalSteps(record:PanelPresentation):ApprovalStep[]
   const panel=latest(e=>e.previousStatus==='SUBMITTED_TO_PANEL'&&e.newStatus==='PENDING_COORDINATOR');
   const coordinator=latest(e=>e.previousStatus==='PENDING_COORDINATOR'&&e.newStatus==='APPROVED');
   const terminal=latest(e=>e.newStatus===record.status&&e.previousStatus!==e.newStatus);
-  const rejected=record.status.startsWith('REJECTED_'), cancelled=record.status.startsWith('CANCELLED_'), approved=record.status==='APPROVED';
+  const rejected=record.status.startsWith('REJECTED_'), cancelled=record.status.startsWith('CANCELLED_')||record.status==='EXPIRED', approved=record.status==='APPROVED';
   const stopped=record.status==='REJECTED_BY_PANEL'?0:record.status==='REJECTED_BY_COORDINATOR'?1:terminal?.previousStatus==='SUBMITTED_TO_PANEL'?0:terminal?.previousStatus==='PENDING_COORDINATOR'?1:undefined;
   const current=record.status==='SUBMITTED_TO_PANEL'?0:record.status==='PENDING_COORDINATOR'?1:undefined;
   const details=(event?:typeof events[number],date?:string|null)=>({actorName:event?.actorName||undefined,actorRole:event?.actorRole||undefined,occurredAt:event?.createdAt||date||undefined});

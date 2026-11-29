@@ -139,7 +139,7 @@ const SupervisorWorkloadMonitoringContent: React.FC<SupervisorWorkloadMonitoring
     {!loading && !error ? <WorkloadMonitoringSummary kind="supervisor" records={browse.filtered} /> : null}
     <section aria-label="Supervisor workload workspace" className="office-workload-records min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
       {excel.error?<p role="alert" className="card-description text-rose-700">{excel.error}</p>:null}
-      <WorkspaceSectionHeader title="Supervisor workload records" actions={<PortalButton onClick={()=>void handleExportExcel()} disabled={loading || !!error || excel.busy} isLoading={excel.busy} variant="primary" size="sm" icon={Download}>Export Excel</PortalButton>} />
+      <WorkspaceSectionHeader title="Supervisor workload records" actions={<PortalButton onClick={()=>void handleExportExcel()} disabled={loading || !!error || excel.busy} isLoading={excel.busy} variant="secondary" size="sm" icon={Download}>Export Excel</PortalButton>} />
       <div className="office-tool-filters rounded-xl border border-slate-200 bg-slate-50 p-3">
         <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <label className="form-label min-w-0">Find a lecturer<input type="search" className="form-control form-control-sm mt-1" placeholder="Name, staff ID or department" value={search} onChange={event => change(setSearch)(event.target.value)} /></label>

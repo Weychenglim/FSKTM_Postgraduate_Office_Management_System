@@ -26,7 +26,7 @@ for (const state of ['SUPERVISOR_REQUIRED','SUPERVISOR_APPROVAL_PENDING','READY_
   assert.doesNotMatch(pending, /Dr Panel|panel@example.test|P001|Department|10 Oct 2026/);
   assert.match(pending, /aria-label="Appointment guidance"/);
   if (state === 'SUPERVISOR_REQUIRED' || state === 'SUPERVISOR_APPROVAL_PENDING') assert.match(pending, /href="\/supervisor-appointments"/);
-  if (state === 'FACULTY_PROCESSING') assert.match(pending, /faculty processing/i);
+  if (state === 'FACULTY_PROCESSING') assert.match(pending, /Panel appointment is being processed/);
 }
 assert.doesNotMatch(renderPanel({...panel,readinessState:'FACULTY_PROCESSING'}), /Dr Panel|panel@example.test/);
 
@@ -34,7 +34,10 @@ const requirements: SupervisorDocumentRequirement[] = [{id:1,code:'PROPOSAL',lab
 const guide = (hasSupervisor: boolean, values = requirements) => renderToStaticMarkup(<SupervisorAppointmentGuidanceView requirements={values} loading={false} error={null} hasSupervisor={hasSupervisor} onRetry={() => {}} />);
 assert.match(guide(true), /What happens next|Changing your supervisor|Postgraduate Office/);
 assert.doesNotMatch(guide(true), /Documents for a new application|Research proposal|Research CV|10 MB/);
-assert.match(guide(false), /Research proposal|Required|Research CV|Optional|10 MB/);
+assert.doesNotMatch(guide(false), /Research proposal|Research CV|10 MB/);
+const pendingGuide = renderToStaticMarkup(<SupervisorAppointmentGuidanceView requirements={requirements} loading={false} error={null} hasSupervisor={false} hasPendingRequest onRetry={() => {}} onShowFAQChatbot={() => {}} />);
+assert.match(pendingGuide, /role="region"[\s\S]*Appointment help[\s\S]*Appointment FAQ/);
+assert.doesNotMatch(pendingGuide, /Follow your application|Supporting documents|What happens next/);
 assert.doesNotMatch(guide(true), /<details|Submission prerequisites|Approval process|Need Assistance|turnaround/);
 assert.doesNotMatch(guide(false), /Changing your supervisor/);
 assert.match(guide(false, []), /not configured|Postgraduate Office/);

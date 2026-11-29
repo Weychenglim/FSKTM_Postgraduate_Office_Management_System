@@ -22,6 +22,13 @@ async function click(text:string,scope:ParentNode=document){const target=button(
 async function value(element:HTMLTextAreaElement,text:string){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(element,text);element.dispatchEvent(new Event('input',{bubbles:true}));await pause();}
 function geometry(){
   check(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal overflow');
+  const metadata=container.querySelector('[data-record-metadata]');
+  if(metadata){
+    const gap=metadata.getBoundingClientRect().top-metadata.previousElementSibling!.getBoundingClientRect().bottom;
+    const contentGap=metadata.nextElementSibling!.getBoundingClientRect().top-metadata.getBoundingClientRect().bottom;
+    check(Math.abs(gap-8)<1,`Request heading to timestamp row: ${gap}px`);
+    check(Math.abs(contentGap-24)<1,`Timestamp row to request content: ${contentGap}px`);
+  }
   const columns=container.querySelector<HTMLElement>('[data-panel-request-columns]')!;
   if(columns.children.length===2){const main=columns.children[0].getBoundingClientRect(),aside=columns.children[1].getBoundingClientRect();if(innerWidth>=1280)check(aside.left-main.right>=27&&Math.abs(aside.top-main.top)<2,'Desktop aside alignment');else check(aside.top-main.bottom>=27,'Stacked review spacing');}
   for(const answer of container.querySelectorAll('dl dd')){check(getComputedStyle(answer).fontWeight==='400','Answers must have regular weight');check(parseFloat(getComputedStyle(answer).fontSize)>=14,'Answer text too small');}

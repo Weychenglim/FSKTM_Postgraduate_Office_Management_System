@@ -45,7 +45,7 @@ export function LecturerSupervisionHistory({lecturerId, actions, refreshVersion 
   </RecordPage> : null;
 
   return <><div hidden={!!selected} inert={selected ? true : undefined}><section className="appointment-workspace-card rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <WorkspaceSectionHeader title="My supervisees" description="Ended primary and supporting appointments." actions={actions}/>
+    <WorkspaceSectionHeader title="My supervisees" actions={actions}/>
     <CoordinatorFiltersBar filters={{...filters, status: ''}} facets={result.data?.facets} allProgrammesLabel="All programmes"
       includeEndDate={false} showStatus={false} history dateLabel="Ended" searchLabel="Find an appointment"
       typeLabel="Your role" typeOptions={[["all", "All roles"], ["primary", "Primary supervisor"], ["supporting", "Supporting supervisor"]]}

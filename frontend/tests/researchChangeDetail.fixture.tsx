@@ -1,6 +1,8 @@
 import React from 'react';
 import {createRoot,type Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router';
 import {ResearchAmendments,ResearchAmendmentCard,ResearchAmendmentForm,ResearchAmendmentRouteContent} from '../src/components/ResearchAmendments';
+import {StaffResearchWorkspace} from '../src/components/StaffResearchWorkspace';
 import type {ResearchAmendment,ResearchAmendmentOptions} from '../src/services/researchAmendmentsApi';
 import type {UserRole} from '../src/types/auth';
 
@@ -17,7 +19,7 @@ let root:Root|null=null,failRead=false;
 const button=(label:string)=>[...document.querySelectorAll<HTMLButtonElement>('button')].find(row=>row.textContent?.trim()===label);
 const click=async(label:string)=>{const target=button(label);check(target,`Missing button: ${label}`);target!.click();await new Promise(r=>setTimeout(r,0));};
 async function direct(element:React.ReactNode){root?.unmount();root=createRoot(container);root.render(element);await until(()=>!!container.textContent);}
-async function mount(role:UserRole='Lecturer',row=request){
+async function mount(role:UserRole='Lecturer',row=request,routedOffice=false){
   root?.unmount();root=createRoot(container);
   window.fetch=async(input,init)=>{
     check(!init?.method||init.method==='GET','No academic writes are permitted');
@@ -27,8 +29,16 @@ async function mount(role:UserRole='Lecturer',row=request){
     if(!row.status.startsWith('PENDING'))scoped.canDecide=false;
     return Response.json(url.pathname.endsWith('/options/')?{...options,profile:{...options.profile,title:'Later live profile title'},canSubmitResearch:role==='Student'}:/\/12\/$/.test(url.pathname)?scoped:{requests:[scoped],revisions:[]});
   };
-  root.render(<ResearchAmendments role={role} hideHeader showRefresh={false} routeView="detail" routeRequestId="12" onNavigateToProfile={()=>{}}/>);
+  root.render(routedOffice
+    ? <MemoryRouter><StaffResearchWorkspace role={role} routeView="detail" routeRequestId="12"/></MemoryRouter>
+    : <ResearchAmendments role={role} hideHeader showRefresh={false} routeView="detail" routeRequestId="12" onNavigateToProfile={()=>{}}/>);
   await until(()=>!container.textContent?.includes('Loading research changes')&&!!container.textContent);
+  if(routedOffice){
+    await until(()=>container.querySelector('[data-record-metadata]'));
+    const metadata=container.querySelector('[data-record-metadata]')!;
+    const gap=metadata.getBoundingClientRect().top-metadata.previousElementSibling!.getBoundingClientRect().bottom;
+    check(Math.abs(gap-8)<1,`Research request heading to timestamp row: ${gap}px`);
+  }
 }
 function geometry(){
   check(document.documentElement.scrollWidth<=innerWidth,'Viewport has horizontal overflow');
@@ -55,7 +65,7 @@ const toggle=async(text:string)=>{
 async function scenario(name:string,run:()=>Promise<void>){try{await run();results.push({name,error:null});}catch(error){results.push({name,error:String(error)});}}
 
 await scenario('Every role reads separate request surfaces with saved evidence',async()=>{
-  for(const role of ['Student','Lecturer','Programme Coordinator','Office Staff/Admin'] as const){await mount(role);
+  for(const role of ['Student','Lecturer','Programme Coordinator','Office Staff/Admin'] as const){await mount(role,request,role==='Office Staff/Admin');
     check(container.querySelectorAll('[data-research-request-detail] [role="region"]').length===3,'Expected three independent cards');
     for(const text of [request.before.title,request.after.title,request.reason,'Before this request','Proposed abstract'])check(container.textContent?.includes(text),text);
     check(!container.textContent?.includes('Later live profile title'),'Live profile replaced submitted evidence');

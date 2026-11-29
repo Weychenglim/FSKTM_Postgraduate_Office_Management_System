@@ -14,5 +14,3 @@ export interface CapacityReassessment {
   canAuthorize: boolean; canRevoke: boolean;
 }
 export interface CapacityReassessmentWorkspace { activeSemester: CapacitySemester | null; requests: CapacityReassessment[] }
-export interface CapacityAuthorizationInput { reason: string; expectedStatus: string; expectedActiveSemesterId: number; expectedAuthorizationId: number | null; expectedEventId: number | null }
-export interface CapacityRevocationInput { reason: string; expectedStatus: string; expectedAuthorizationId: number; expectedEventId: number | null }

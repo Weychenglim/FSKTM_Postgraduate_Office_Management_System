@@ -1,4 +1,4 @@
-import { ApplicationRequiredMark } from './SupervisorSectionAFormSections';
+import { ApplicationRequiredMark, supervisorReviewTypography } from './SupervisorSectionAFormSections';
 import React, { useCallback, useEffect, useState, useId } from 'react';
 import type { SupervisorResearchIntent } from '../types/supervisorResearchIntent';
 import { RESEARCH_INTENT_FIELDS, type ResearchIntentField } from '../utils/supervisorResearchIntent';
@@ -42,6 +42,29 @@ export function SupervisorResearchIntentText({ record }: { record: Partial<Super
 
 const intentGroups = ['Background and purpose', 'Questions and objectives', 'Research plan'] as const;
 
+function ResearchIntentPanel({record, group, profileView, review = false, open, onToggle}: {
+  record: Partial<SupervisorResearchIntent>; group: typeof intentGroups[number]; profileView?: boolean; review?: boolean;
+  open?: boolean; onToggle?: React.ToggleEventHandler<HTMLDetailsElement>;
+}) {
+  const label = review ? supervisorReviewTypography.label : profileView ? 'text-base font-semibold leading-6 text-brand-navy' : 'text-xs font-semibold leading-5 text-slate-700';
+  const body = review ? supervisorReviewTypography.body : profileView ? 'text-[15px] font-normal leading-7 text-slate-700' : 'text-sm font-normal leading-7 text-slate-900';
+  return <SupervisorRequestDisclosure title={group} variant="panel" open={open} onToggle={onToggle}>
+    <dl className="divide-y divide-slate-200">
+      {RESEARCH_INTENT_FIELDS.filter(field => field.group === group).map(({key,label: fieldLabel}) =>
+        <div key={key} className={profileView ? 'min-w-0 space-y-2.5 py-5' : 'min-w-0 space-y-1 py-3'}>
+          <dt className={label}>{profileView && key === 'timeline' ? 'Research timeline' : fieldLabel}</dt>
+          <dd className={`whitespace-pre-wrap ${body} [overflow-wrap:anywhere]`}>{record[key] || 'Not recorded'}</dd>
+        </div>)}
+    </dl>
+  </SupervisorRequestDisclosure>;
+}
+
+export function SupervisorResearchIntentReview({record}: {record: Partial<SupervisorResearchIntent>}) {
+  return <div className="space-y-3 [&_summary]:text-base">
+    {intentGroups.map(group => <ResearchIntentPanel key={group} group={group} record={record} review/>)}
+  </div>;
+}
+
 function SubmittedResearchIntentGroups({record, titleId, headingAs, profileView}: {
   record: Partial<SupervisorResearchIntent>; titleId: string; headingAs: 'h2' | 'h3'; profileView?: boolean;
 }) {
@@ -49,29 +72,20 @@ function SubmittedResearchIntentGroups({record, titleId, headingAs, profileView}
   const [openGroups, setOpenGroups] = useState<string[]>(profileView ? [] : [intentGroups[0]]);
   const allOpen = openGroups.length === intentGroups.length;
   return <div>
-    <div className={`${profileView ? 'mb-6' : 'mb-2'} flex flex-wrap items-center justify-between gap-2`}>
+    <div className={`${profileView ? 'mb-6' : 'mb-3'} flex flex-wrap items-center justify-between gap-2`}>
       <IconHeading as={Heading} titleId={titleId} title={profileView ? 'Current research plan' : 'Research Intent'} titleClassName={headingAs==='h2' ? 'text-base font-semibold text-brand-navy' : 'text-sm font-semibold text-brand-navy'} icon={headingAs==='h2' ? <AppointmentIcon icon={BookOpenText} tone="info"/> : undefined}/>
-      <button type="button" className={`min-h-11 text-xs font-semibold text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600 ${profileView
-        ? 'rounded-lg border border-slate-200 px-3 hover:border-blue-200 hover:bg-blue-50' : 'rounded px-2 hover:underline'}`}
+      <button type="button" className="min-h-11 rounded-lg border border-slate-200 px-3 text-[11px] font-extrabold uppercase tracking-wider text-blue-700 hover:border-blue-200 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600"
         onClick={()=>setOpenGroups(allOpen ? [] : [...intentGroups])}>{allOpen ? 'Collapse all' : 'Expand all'}</button>
     </div>
-    <div className={profileView ? 'space-y-3' : undefined}>
-      {intentGroups.map(group => <SupervisorRequestDisclosure key={group} title={group} variant={profileView ? 'panel' : 'plain'}
+    <div className={profileView ? 'space-y-3' : 'space-y-2'}>
+      {intentGroups.map(group => <ResearchIntentPanel key={group} group={group} record={record} profileView={profileView}
         open={openGroups.includes(group)} onToggle={event => {
           const open = event.currentTarget.open;
           setOpenGroups(current => {
             if (current.includes(group) === open) return current;
             return open ? [...current, group] : current.filter(value => value !== group);
           });
-        }}>
-        <dl className={profileView ? 'divide-y divide-slate-200' : 'space-y-5'}>
-          {RESEARCH_INTENT_FIELDS.filter(field => field.group === group).map(({key,label}) =>
-            <div key={key} className={profileView ? 'min-w-0 space-y-2.5 py-5' : 'min-w-0 space-y-1'}>
-              <dt className={profileView ? 'text-base font-semibold leading-6 text-brand-navy' : 'text-xs font-medium leading-6 text-slate-600'}>{profileView && key === 'timeline' ? 'Research timeline' : label}</dt>
-              <dd className={`whitespace-pre-wrap ${profileView ? 'text-[15px] font-normal leading-7 text-slate-700' : 'text-sm font-normal leading-7 text-slate-900'} [overflow-wrap:anywhere]`}>{record[key] || 'Not recorded'}</dd>
-            </div>)}
-        </dl>
-      </SupervisorRequestDisclosure>)}
+        }}/>)}
     </div>
   </div>;
 }

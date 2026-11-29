@@ -12,7 +12,7 @@ export function requestWaitingDays(since: string, now = new Date().toISOString()
   return start && end ? Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 86400000)) : null;
 }
 export function requestGroup(status: string, canDecide: boolean): RequestGroup {
-  if (status === 'APPROVED' || status.startsWith('REJECTED') || status.startsWith('CANCELLED')) return 'history';
+  if (status === 'APPROVED' || status === 'EXPIRED' || status.startsWith('REJECTED') || status.startsWith('CANCELLED')) return 'history';
   if (canDecide) return 'review';
   if (status.includes('COORDINATOR')) return 'coordinator';
   return 'other';

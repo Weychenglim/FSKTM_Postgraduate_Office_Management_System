@@ -3,7 +3,7 @@ import {Download, UserRoundSearch, Clock3, Gauge, ChevronRight} from 'lucide-rea
 import {AppointmentIcon} from './AppointmentPrimitives';
 import {WorkspaceFilterActions} from './RequestWorkspacePrimitives';
 import { PortalSelect } from './PortalSelect';
-import { AppointmentReviewerCell, AppointmentStatusCell } from './AppointmentTableCells';
+import { AppointmentReviewerCell, AppointmentStatusCell, CapacityConcernsTable } from './AppointmentTableCells';
 import React,{useEffect,useState} from 'react';
 import { useReturnToFocusReload } from '../utils/returnToFocus';
 import { formatRequestStageWaiting } from '../utils/requestStageWaiting';
@@ -19,9 +19,9 @@ import {exportOfficeBrowsePage} from '../utils/officeSupervisorExports';
 import type {CsvColumn} from '../utils/csvExport';
 
 const categories = [
-  {key:'students',icon:UserRoundSearch,title:'Without supervisor',unit:'students',description:'Active students without an active primary supervisor.',count:'withoutSupervisor'},
-  {key:'waiting',icon:Clock3,title:'Waiting requests',unit:'requests',description:'Ongoing appointment, research and transfer requests.',count:'waitingRequests'},
-  {key:'workload',icon:Gauge,title:'Workload concerns',unit:'lecturers',description:'Current capacity limits and missing configuration.',count:'workloadConcerns'},
+  {key:'students',icon:UserRoundSearch,title:'Without supervisor',unit:'students',count:'withoutSupervisor',empty:'No students are missing a primary supervisor.'},
+  {key:'waiting',icon:Clock3,title:'Waiting requests',unit:'requests',count:'waitingRequests',empty:'No requests are waiting for review.'},
+  {key:'workload',icon:Gauge,title:'Capacity concerns',unit:'lecturers',count:'workloadConcerns',empty:'No supervisor capacity concerns for the active semester.'},
 ] as const;
 const workloadReasons:Record<string,string>={near_limit:'Near capacity limit',full:'At capacity',over_capacity:'Above capacity limit',not_configured:'Capacity not configured'};
 export const officeRequestKindLabel=(kind:OfficeAttentionRequest['kind'])=>({primary:'Primary supervisor',supporting:'Supporting supervisor',research:'Research change',transfer:'Programme transfer'})[kind];
@@ -31,7 +31,14 @@ const studentReason=(row:OfficeAttentionStudent)=>row.pendingStatus?'Application
 type TableProps={category:OfficeAttentionCategory;rows:OfficeAttentionRow[];onStudent:(matric:string)=>void;onRequest:(row:OfficeAttentionRequest)=>void;onWorkload:(id:string)=>void};
 export function OfficeAttentionTable({category,rows,onStudent,onRequest,onWorkload}:TableProps) {
   if(category==='students')return <CoordinatorDataTable label="Students without a primary supervisor" columns={['Student','Programme','Project stage','Intake semester','Application status','Action']} rows={(rows as OfficeAttentionStudent[]).map(row=>({key:row.id,cells:[<><p>{row.studentName}</p><p className="card-caption mt-1">{row.matricNo}</p></>,row.programme||'Not recorded',projectStageLabel(row.projectStage),row.semester||'Not recorded',<AppointmentStatusCell status={row.pendingStatus} emptyLabel="No ongoing application"/>,<div className="flex flex-wrap justify-end gap-2"><PortalButton size="sm" className="whitespace-nowrap" onClick={()=>onStudent(row.matricNo)}>View details</PortalButton></div>]}))}/>;
-  if(category==='workload')return <CoordinatorDataTable label="Supervisor workload concerns" columns={['Supervisor','Department','Current load','Configured limit','Reason for attention','Action']} rows={(rows as OfficeAttentionWorkload[]).map(row=>({key:row.id,cells:[<><p>{row.lecturerName}</p><p className="card-caption mt-1">{row.lecturerId}</p></>,row.department||'Not recorded',<><p>{row.activeLoad ?? row.currentStudents} active</p><p className="card-caption">{row.reservedLoad ?? 0} reserved</p></>,row.workloadLimit==null||row.capacityState==='NOT_CONFIGURED'?'Not configured':row.workloadLimit,workloadReason(row),<PortalButton size="sm" onClick={()=>onWorkload(row.lecturerId)}>View workload</PortalButton>]}))}/>;
+  if(category==='workload')return <CapacityConcernsTable label="Supervisor capacity concerns" onWorkload={onWorkload}
+    rows={(rows as OfficeAttentionWorkload[]).map(row => ({
+      ...row,
+      activeLoad: row.activeLoad ?? row.currentStudents,
+      reservedLoad: row.reservedLoad ?? 0,
+      workloadLimit: row.capacityState === 'NOT_CONFIGURED' ? null : row.workloadLimit,
+      reason: workloadReason(row),
+    }))}/>;
   return <CoordinatorDataTable label="Requests waiting for review" columns={['Student','Request type','Programme','Current reviewer','Time at this stage','Action']} rows={(rows as OfficeAttentionRequest[]).map(row=>({key:row.key,cells:[<><p>{row.studentName}</p><p className="card-caption mt-1">{row.matricNo}</p></>,officeRequestKindLabel(row.kind),row.programme,<AppointmentReviewerCell name={['Supervisor','Supporting lecturer'].includes(row.waitingOn)?row.candidateName:undefined} role={row.waitingOn==='Supporting lecturer'?'Supporting Supervisor':row.waitingOn||requestStatusLabel(row.status)}/>,formatRequestStageWaiting(row.status,row.waitingDays),<PortalButton size="sm" onClick={()=>onRequest(row)}>View request</PortalButton>]}))}/>;
 }
 
@@ -72,10 +79,13 @@ function OfficeAttentionBrowse({category,refreshVersion,capacitySemester,rp1Coun
   const f=useCoordinatorFilters(`office-attention:${category}`,initialSort);
   const [projectStage,setProjectStage]=useListState('office-attention:students','projectStage','');
   const hasOtherFilters = Boolean(f.q.trim() || f.programme || f.semester || f.status);
+  const hasFilters = hasOtherFilters || (category === 'students' && !!projectStage) ||
+    (category === 'waiting' && (f.type !== 'all' || !!f.from || !!f.to));
   const params={...f.params,category,projectStage:category==='students'?projectStage:undefined};
   const result=useCoordinatorPage(officeSupervisorApi.attention,params,refreshVersion);
   const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState<string|null>(null),[exportNotice,setExportNotice]=useState<string|null>(null);
-  const noun=categories.find(item=>item.key===category)!.unit;
+  const info=categories.find(item=>item.key===category)!;
+  const noun=info.unit;
   const exportRecords=async()=>{
     if(exporting)return;
     setExporting(true);setExportError(null);setExportNotice(null);
@@ -83,13 +93,9 @@ function OfficeAttentionBrowse({category,refreshVersion,capacitySemester,rp1Coun
     catch(error){setExportError(error instanceof Error?error.message:'Records could not be exported.');}
     finally{setExporting(false);}
   };
-  const description=category==='students'?'Students with no active primary supervisor. Application status shows the current review stage, or no ongoing application.'
-    :category==='waiting'?'Monitor the current reviewer and calendar days at that stage. Waiting time does not imply an overdue request.'
-    :capacitySemester===undefined?'Current-semester supervision capacity, including primary and supporting appointments.'
-    :capacitySemester?`Capacity for ${capacitySemester.label}. Current load includes primary and supporting appointments.`:'No active academic semester. Capacity configuration needs review.';
-  const exportAction = <PortalButton variant="primary" size="sm" icon={Download} title="Download all matching records across every page as Excel" aria-description="Includes all filtered records across every page" disabled={result.loading||!!result.error||exporting} isLoading={exporting} onClick={()=>void exportRecords()}>Export Excel</PortalButton>;
+  const exportAction = <PortalButton variant="secondary" size="sm" icon={Download} title="Download all matching records across every page as Excel" aria-description="Includes all filtered records across every page" disabled={result.loading||!!result.error||exporting} isLoading={exporting} onClick={()=>void exportRecords()}>Export Excel</PortalButton>;
   return <section className="appointment-workspace-card rounded-2xl border border-slate-200 bg-white shadow-sm">
-    <WorkspaceSectionHeader title={categories.find(item=>item.key===category)!.title} description={description}/>
+    <WorkspaceSectionHeader title={info.title}/>
     {category==='workload'?<div data-workspace-filter-card className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <label className="form-label">Find a supervisor<input className="form-control form-control-sm mt-1" type="search" placeholder="Name, staff number or department" value={f.q} onChange={e=>f.change(f.setQ)(e.target.value)}/></label>
       <label className="form-label">Reason<PortalSelect className="form-control form-control-sm mt-1" value={f.status} onChange={e=>f.change(f.setStatus)(e.target.value)}><option value="">All reasons</option>{Object.entries(workloadReasons).map(([value,label])=><option value={value} key={value}>{label}</option>)}</PortalSelect></label>
@@ -101,7 +107,7 @@ function OfficeAttentionBrowse({category,refreshVersion,capacitySemester,rp1Coun
       statusLabel={officeAttentionStatusLabel}
       sortOptions={category==='students'?[['no_request','No ongoing application first'],['name','Student name']]:undefined} actions={exportAction} />}
     {exportError?<p role="alert" className="card-description text-rose-700">{exportError}</p>:null}{exportNotice?<p role="status" className="card-description">{exportNotice}</p>:null}
-    {result.loading?<LoadingState message="Loading attention records…"/>:result.error?<ErrorState message={result.error} onRetry={result.reload}/>:!result.data?.results.length?<p role="status" className="card-description py-6 text-center">No matching {noun}. Adjust the filters or choose another category.</p>:<OfficeAttentionTable category={category} rows={result.data.results} onStudent={onStudent} onRequest={onRequest} onWorkload={onWorkload}/>}
+    {result.loading?<LoadingState message="Loading attention records…"/>:result.error?<ErrorState message={result.error} onRetry={result.reload}/>:!result.data?.results.length?<p role="status" className="card-description py-6 text-center">{hasFilters ? `No ${noun} match your filters.` : info.empty}</p>:<OfficeAttentionTable category={category} rows={result.data.results} onStudent={onStudent} onRequest={onRequest} onWorkload={onWorkload}/>}
     {!result.loading&&!result.error?<CoordinatorPageFooter data={result.data} filters={f} noun={noun}/>:null}
   </section>;
 }
@@ -113,7 +119,7 @@ export function OfficeSupervisorAttention({refreshVersion=0,onStudent,onRequest,
   useEffect(()=>{let active=true;setSummaryLoading(true);setSummaryError(null);officeSupervisorApi.attentionSummary().then(value=>{if(active)setSummary(value);}).catch(error=>{if(active){setSummary(null);setSummaryError(error instanceof Error?error.message:'Attention counts could not be loaded.');}}).finally(()=>{if(active)setSummaryLoading(false);});return()=>{active=false;};},[refreshVersion,retry]);
   return <div className="space-y-5">
 
-    <div role="group" aria-label="Records needing attention" className="grid gap-3 sm:grid-cols-3">{categories.map(item=><button type="button" key={item.key} aria-pressed={category===item.key} onClick={()=>setCategory(item.key)} className={`flex flex-col items-stretch space-y-2 rounded-2xl border p-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${category===item.key?'border-brand-navy bg-blue-50/40 shadow-sm':'border-slate-200 bg-white hover:border-slate-400'}`}><span className="flex items-center justify-between gap-3"><AppointmentIcon icon={item.icon} tone="info"/><ChevronRight aria-hidden="true" focusable="false" className="h-4 w-4 shrink-0 text-slate-400"/></span><span className="card-value block">{item.title}</span><span className="card-metric block">{summaryLoading?'…':summary?summary[item.count]:'—'} <span className="card-caption font-medium">{summary&&!summaryLoading&&summary[item.count]===1?item.unit.slice(0,-1):item.unit}</span></span><span className="card-description block">{item.description}</span></button>)}</div>
+    <div role="group" aria-label="Records needing attention" className="grid gap-3 sm:grid-cols-3">{categories.map(item=><button type="button" key={item.key} aria-pressed={category===item.key} onClick={()=>setCategory(item.key)} className={`flex flex-col items-stretch space-y-2 rounded-2xl border p-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${category===item.key?'border-brand-navy bg-blue-50/40 shadow-sm':'border-slate-200 bg-white hover:border-slate-400'}`}><span className="flex items-center justify-between gap-3"><AppointmentIcon icon={item.icon} tone="info"/><ChevronRight aria-hidden="true" focusable="false" className="h-4 w-4 shrink-0 text-slate-400"/></span><span className="card-value block">{item.title}</span><span className="card-metric block">{summaryLoading?'…':summary?summary[item.count]:'—'} <span className="card-caption font-medium">{summary&&!summaryLoading&&summary[item.count]===1?item.unit.slice(0,-1):item.unit}</span></span></button>)}</div>
     {summaryError?<ErrorState message={`Attention counts unavailable. ${summaryError}`} onRetry={()=>setRetry(value=>value+1)}/>:null}
     <OfficeAttentionBrowse key={category} category={category} refreshVersion={refreshVersion} capacitySemester={summary?.capacitySemester} rp1Count={summaryLoading?null:summary?.withoutSupervisorRp1} onStudent={onStudent} onRequest={onRequest} onWorkload={onWorkload}/>
   </div>;

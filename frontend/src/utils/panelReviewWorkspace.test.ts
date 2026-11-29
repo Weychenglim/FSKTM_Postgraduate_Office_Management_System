@@ -29,7 +29,8 @@ test('explicit incoming History route overrides remembered Requests and shows ac
   assert.match(html,/Accepted applicant/);
   assert.doesNotMatch(html,/Needs review/);
   assert.match(html,/Awaiting Coordinator/);
-  assert.match(html,/>Accepted</);
+  assert.deepEqual([...html.matchAll(/<th[^>]*>([^<]+)<\/th>/g)].map(match=>match[1]), ['Student','Request type','Submitted','Outcome','Action']);
+  assert.match(html,/Panel nomination/);
   assert.match(html,/18 Oct 2026/);
   assert.match(html,/View request/);
   const reverseMemory=new Map<string,unknown>([['PanelBrowse:lecturer-reviews:view','history'],['PanelBrowse:supervisor-nominations:view','history']]);
@@ -37,13 +38,13 @@ test('explicit incoming History route overrides remembered Requests and shows ac
   assert.match(requests,/Needs review/);
   assert.doesNotMatch(requests,/Accepted applicant/);
 });
-test('cancelled incoming History distinguishes acceptance from cancellation before review',()=>{
+test('cancelled incoming History shows the outcome for nominations and replacements',()=>{
   const before:PanelRecommendationDraft={...pending,id:5,studentName:'Cancelled before review',status:'CANCELLED_BY_OFFICE',selectedPanelDecision:null};
-  const after:PanelRecommendationDraft={...accepted,id:6,studentName:'Cancelled after acceptance',status:'CANCELLED_BY_OFFICE'};
+  const after:PanelRecommendationDraft={...accepted,id:6,studentName:'Cancelled after acceptance',status:'CANCELLED_BY_OFFICE',replacesAppointmentId:7};
   const workspace=buildPanelReviewWorkspace([],[before,after]);
   const html=render(React.createElement(PanelBrowse,{scope:'cancelled-reviews',title:'Appointment requests',records:workspace.records,view:'history',requestViewForRecord:workspace.requestViewForRecord,onOpen:()=>{}}));
-  assert.match(html,/No decision recorded/);
-  assert.match(html,/>Accepted</);
+  assert.match(html,/Panel nomination/);
+  assert.match(html,/Panel replacement/);
   assert.match(html,/Cancelled by Office/);
   assert.doesNotMatch(html,/Review request/);
 });

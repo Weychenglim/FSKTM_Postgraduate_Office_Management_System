@@ -4,7 +4,10 @@ import type {AppointmentMarkingTarget} from '../utils/appointmentMarking';
 import {PanelSuperviseesWorkspace,PanelNominationRecords} from "./PanelSuperviseesWorkspace";
 import { PortalSelect } from './PortalSelect';
 import {PanelBrowse} from './PanelBrowse';
-import {PanelLecturerSummaryCards} from './PanelLecturerSummaryCards';
+import {useListState} from './ListState';
+import type {RequestListView} from './RequestWorkspacePrimitives';
+import {panelRequestListLabel} from '../utils/recordNavigation';
+import {PanelLecturerSummaryCards, PanelLecturerWorkloadCard} from './PanelLecturerSummaryCards';
 import {buildPanelReviewWorkspace} from '../utils/panelReviewWorkspace';
 import { PanelSuperviseeDetails, pendingPanelRequest } from './PanelSuperviseeRoster';
 import {PanelWorkspaceNavigation,panelWorkspaceSection,panelSuperviseeDetailParams} from './PanelWorkspaceNavigation';
@@ -26,7 +29,6 @@ import { useLocation, useSearchParams } from 'react-router';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { coordinatorProgrammeNames } from '../utils/coordinatorDelegations';
 import {
-  Users, 
   Clock, 
   CheckCircle, 
   ChevronRight, 
@@ -60,8 +62,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { PageHeader, PortalButton, ProgressBar, StatusBadge } from './PortalPrimitives';
 import { EmptyState, LoadingState, ErrorState } from './StateViews';
-import { AppointmentSection, AppointmentSummaryCard, AppointmentMemberCard, AppointmentWorkloadDetails } from './AppointmentPrimitives';
-import { LecturerAppointmentGuidance } from './LecturerAppointmentGuidance';
+import { AppointmentSection, AppointmentMemberCard } from './AppointmentPrimitives';
 import { RecommendPanelMemberDrawer } from './RecommendPanelMemberDrawer';
 import { SubmittedRecommendationsPage } from './SubmittedRecommendationsPage';
 import { PanelAssignmentDetail } from './PanelAssignmentDetail';
@@ -107,7 +108,6 @@ import { PanelRecommendationRecordsTable } from './PanelRecommendationRecordsTab
 import { WorkflowAuditLog } from './WorkflowAuditLog';
 import { compareLongestWaiting, formatWaitingText } from '../utils/workflowAgeing';
 import { AppointmentEndControl } from './AppointmentEndControl';
-import { capacityStateLabel } from '../utils/lecturerCapacity';
 
 // ==================== SUB-COMPONENTS & TYPES ====================
 
@@ -155,6 +155,7 @@ const isPendingPanelRecommendation = (recommendation: PanelRecommendationDraft) 
 const getRecommendationTone = (status: PanelRecommendationDraft['status']) => {
   if (status === 'APPROVED') return 'success' as const;
   if (status === 'REJECTED_BY_PANEL' || status === 'REJECTED_BY_COORDINATOR') return 'danger' as const;
+  if (status === 'EXPIRED') return 'neutral' as const;
   if (status === 'CANCELLED_BY_SUPERVISOR' || status === 'CANCELLED_BY_OFFICE' || status === 'CANCELLED_CAPACITY_FULL') return 'neutral' as const;
   return 'info' as const;
 };
@@ -178,7 +179,8 @@ export const getPanelRecommendationProgressItems = (
     status === 'APPROVED' ||
     status === 'REJECTED_BY_COORDINATOR';
   const panelRejected = status === 'REJECTED_BY_PANEL';
-  const cancelled = status === 'CANCELLED_BY_SUPERVISOR' || status === 'CANCELLED_BY_OFFICE' || status === 'CANCELLED_CAPACITY_FULL';
+  const expired = status === 'EXPIRED';
+  const cancelled = expired || status === 'CANCELLED_BY_SUPERVISOR' || status === 'CANCELLED_BY_OFFICE' || status === 'CANCELLED_CAPACITY_FULL';
   const coordinatorActive = status === 'PENDING_COORDINATOR';
   const coordinatorCompleted = status === 'APPROVED';
   const coordinatorRejected = status === 'REJECTED_BY_COORDINATOR';
@@ -206,7 +208,7 @@ export const getPanelRecommendationProgressItems = (
       id: 'coordinator',
       label: 'Coordinator approval',
       subtext: cancelled
-        ? 'Recommendation cancelled before final approval'
+        ? expired ? 'Expired before final approval' : 'Recommendation cancelled before final approval'
         : coordinatorRejected
         ? 'Programme Coordinator rejected this recommendation'
         : coordinatorCompleted
@@ -226,7 +228,7 @@ export const getPanelRecommendationProgressItems = (
     },
     {
       id: 'final',
-      label: cancelled ? 'Recommendation Cancelled' : status === 'APPROVED' ? 'Request approved' : 'Appointed Panel',
+      label: expired ? 'Recommendation expired' : cancelled ? 'Recommendation Cancelled' : status === 'APPROVED' ? 'Request approved' : 'Appointed Panel',
       subtext:
         cancelled
           ? recommendation.cancellationReason || PANEL_RECOMMENDATION_STATUS_LABELS[status]
@@ -386,7 +388,7 @@ export const PanelRecommendationReviewDrawer: React.FC<PanelRecommendationReview
 };
 
 export function PanelSubmittedRecommendations({records,onOpen}:{records:PanelRecommendationDraft[];onOpen:(row:PanelPresentation)=>void}) {
-  return <PanelBrowse scope="supervisor-nominations" title="Submitted recommendations" description="Track nominations you submitted, including those for former supervisees. History shows final request outcomes." records={records} onOpen={onOpen}/>;
+  return <PanelBrowse scope="supervisor-nominations" title="Submitted recommendations" records={records} onOpen={onOpen}/>;
 }
 
 interface LecturerPanelAppointmentsProps {
@@ -432,6 +434,8 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
     previousRoutedRecommendation.current = initialRecommendationId;
   }, [initialRecommendationId]);
   const isCoordinator = currentUser?.role === 'Programme Coordinator';
+  const [coordinatorRequestView, setCoordinatorRequestView] = useListState<RequestListView>('PanelBrowse:coordinator-requests','view','requests');
+  const requestView = isCoordinator ? coordinatorRequestView : routeView === 'reviewed' ? 'history' : 'requests';
 
   const publishFeedback = useDecisionFeedback()!;
 
@@ -442,7 +446,7 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
   const [panelReviewQueue, setPanelReviewQueue] = useState<PanelRecommendationDraft[]>([]);
   const [coordinatorReviewQueue, setCoordinatorReviewQueue] = useState<PanelRecommendationDraft[]>([]);
   const [coordinatorWorkspace, setCoordinatorWorkspace] = useState<CoordinatorPanelWorkspace | null>(null);
-  const coordinatorProgrammeLabel = coordinatorProgrammeNames(coordinatorWorkspace).join(', ');
+  const hasManagedProgrammes = coordinatorProgrammeNames(coordinatorWorkspace).length > 0;
   const [reviewedRequests, setReviewedRequests] = useState<PanelRecommendationDraft[]>([]);
   const [panelRecommendations, setPanelRecommendations] = useState<SubmittedRecommendation[]>([]);
   const [panelCandidates, setPanelCandidates] = useState<PanelCandidate[]>([]);
@@ -461,6 +465,10 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
   const selectedSuperviseeId = initialSuperviseeId ?? listParams.get('panelStudent');
   const workspaceRole=isCoordinator?'coordinator':'lecturer';
   const section=panelWorkspaceSection(workspaceRole,initialSuperviseeId&&!isCoordinator?'supervisees':listParams.get('panelSection'),routeView);
+  const reviewingLocalAssignment = !initialRecommendationId && isCoordinator && section === 'appointments';
+  const reviewBackLabel = reviewingLocalAssignment
+    ? (listParams.has('panelLecturer') ? 'Back to Panel students' : 'Back to Panel assignments')
+    : !initialRecommendationId && section === 'requests' ? `Back to ${panelRequestListLabel(requestView)}` : detailBackLabel;
   const [selectedSubmittedId,setSelectedSubmittedId]=useState<string|null>(() => /^panel-history:(\d+)$/.exec(mountedRecordKey.current)?.[1] ?? null);
   const changeSection=(value:string)=>setListParams(current=>{const next=new URLSearchParams(current);next.set('panelSection',value);next.delete('student');next.delete('panelStudent');next.delete('panelLecturer');return next;},{replace:true});
   const nominationRecordsOpen=!isCoordinator&&section==='supervisees'&&!selectedSuperviseeId&&(listParams.get('panelRecords')==='1'||routeView==='submitted');
@@ -629,6 +637,7 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
         date: r.submittedDate,
         status: (r.status === 'APPROVED'
           ? 'Approved'
+          : r.status === 'EXPIRED' ? 'Expired'
           : r.status === 'CANCELLED_BY_SUPERVISOR' || r.status === 'CANCELLED_BY_OFFICE' || r.status === 'CANCELLED_CAPACITY_FULL'
           ? 'Cancelled'
           : r.status === 'REJECTED_BY_PANEL' || r.status === 'REJECTED_BY_COORDINATOR'
@@ -732,8 +741,6 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
   const activeRecommendationsCount = submittedRecs.filter(isPendingPanelRecommendation).length;
   const visibleAssignments = assignments.filter(assignment => [assignment.studentId, assignment.studentName, assignment.researchTitle, assignment.supervisor].join(' ').toLowerCase().includes(assignmentSearch.trim().toLowerCase()));
   const incomingReviews = buildPanelReviewWorkspace(panelReviewQueue,reviewedRequests);
-  const activeAssignmentsCount = ownPanelCapacity?.workloadCount ?? ownPanelCapacity?.currentStudents ?? 0;
-  const workloadLimit = ownPanelCapacity?.workloadLimit ?? 0;
   const activeReviewQueue = useMemo(
     () => [...(isCoordinator ? coordinatorReviewQueue : panelReviewQueue)]
       .sort(compareLongestWaiting),
@@ -806,22 +813,21 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
           <PanelSuperviseeDetails key={selectedSupervisee.studentId} student={selectedSupervisee} pendingRequest={currentRecommendation??undefined} recommendations={submittedRecs} onRecommend={()=>setIsRecommendDrawerOpen(true)} onOpenRequest={row=>setSelectedSubmittedId(String(row.id))}/>
           : <EmptyState title="Supervisee unavailable" description="This student is no longer available in your active primary supervisees."/>}
       </RecordPage> : nominationRecordsOpen ? selectedSubmittedId===null?<PanelNominationRecords loading={loading} error={error} onRetry={()=>void loadData()} recommendations={submittedRecs} onBack={closeNominationRecords} onOpenRequest={row=>setSelectedSubmittedId(String(row.id))}/>:null : routeView!=='assignmentDetail'?<div id="main-panel-listing-view" className="space-y-6">
-        <PageHeader title="Panel Appointments" subtitle={isCoordinator?(coordinatorProgrammeLabel?`Review and monitor Panel appointments for ${coordinatorProgrammeLabel}.`:'No managed programme is assigned to this account.'):'Manage nominations for your supervisees and view your own Panel assignments.'}/>
+        <PageHeader title="Panel Appointments" subtitle={isCoordinator?(hasManagedProgrammes?'Review appointment requests and view Panel assignments in your programmes.':'No managed programme is assigned to this account.'):'Manage nominations for your supervisees and view your own Panel assignments.'}/>
         <PanelWorkspaceNavigation role={workspaceRole} section={section} onChange={changeSection}/>
         {loading?<LoadingState message="Loading Panel appointments…"/>:error?<ErrorState message={error} onRetry={loadData}/>:<>
           {section==='requests'&&!isCoordinator&&ownPanelCapacity?<PanelLecturerSummaryCards workload={ownPanelCapacity} reviewCount={incomingReviews.reviewCount} awaitingCoordinatorCount={incomingReviews.awaitingCoordinatorCount}/>:null}
-          {section==='requests'?<PanelBrowse scope={isCoordinator?'coordinator-requests':'lecturer-reviews'} title="Appointment requests" description={isCoordinator?'Approve eligible nominations after Panel acceptance. Other ongoing programme requests remain available for monitoring.':'Review nominations asking you to serve as a Panel member. History includes your recorded reviews and cancelled requests, including accepted nominations awaiting Coordinator approval.'} records={isCoordinator?coordinatorWorkspace?.records??[]:incomingReviews.records} initialHistory={routeView==='reviewed'} view={isCoordinator?undefined:routeView==='reviewed'?'history':'requests'} onViewChange={isCoordinator?undefined:value=>{if(value==='history')onNavigateToReviewed?.();else onNavigateToList?.();}} requestViewForRecord={isCoordinator?undefined:incomingReviews.requestViewForRecord} canReview={row=>canActOnPanelRecord(row,activeReviewRole)} onOpen={row=>{setSelectedReviewerRole(activeReviewRole);setSelectedRecommendationReadOnly(!canActOnPanelRecord(row,activeReviewRole));setSelectedRecommendation(row as PanelRecommendationDraft);}}/>:null}
+          {section==='requests'?<PanelBrowse scope={isCoordinator?'coordinator-requests':'lecturer-reviews'} title="Appointment requests" records={isCoordinator?coordinatorWorkspace?.records??[]:incomingReviews.records} initialHistory={routeView==='reviewed'} view={requestView} onViewChange={isCoordinator?setCoordinatorRequestView:value=>{if(value==='history')onNavigateToReviewed?.();else onNavigateToList?.();}} requestViewForRecord={isCoordinator?undefined:incomingReviews.requestViewForRecord} canReview={row=>canActOnPanelRecord(row,activeReviewRole)} onOpen={row=>{setSelectedReviewerRole(activeReviewRole);setSelectedRecommendationReadOnly(!canActOnPanelRecord(row,activeReviewRole));setSelectedRecommendation(row as PanelRecommendationDraft);}}/>:null}
           {section==='supervisees'&&!isCoordinator?<>
             <PanelSuperviseesWorkspace students={eligibleSupervisees} recommendations={submittedRecs} onOpenStudent={openSupervisee} onOpenRecords={openNominationRecords}/>
           </>:null}
           {section==='appointments'?<>
-            {!isCoordinator?<AppointmentSummaryCard icon={Users} title="Panel workload" value={activeAssignmentsCount} progress={ownPanelCapacity?.capacityState!=='NOT_CONFIGURED'&&workloadLimit>0?{current:activeAssignmentsCount,max:workloadLimit}:undefined} badge={ownPanelCapacity?.capacityState==='AVAILABLE'&&ownPanelCapacity.availableSlots===1?'1 place remaining':ownPanelCapacity?.capacityState?capacityStateLabel(ownPanelCapacity.capacityState):'Not configured'} tone={ownPanelCapacity?.selectable&&ownPanelCapacity.availableSlots!==1?'success':'warning'} supportingContent={<AppointmentWorkloadDetails active={ownPanelCapacity?.confirmedAppointments??0} reserved={ownPanelCapacity?.pendingNominations??0} available={ownPanelCapacity?.capacityState==='NOT_CONFIGURED'?undefined:ownPanelCapacity?.availableSlots} unavailable={ownPanelCapacity?.capacityState==='TEMPORARILY_UNAVAILABLE'?'Temporarily unavailable':undefined}/>}/>:null}
+            {!isCoordinator&&ownPanelCapacity?<PanelLecturerWorkloadCard workload={ownPanelCapacity}/>:null}
             {isCoordinator?<PanelAssignmentsWorkspace role="coordinator" records={coordinatorWorkspace?.records??[]} suspended={!!selectedRecommendation}
               onOpen={row=>{setSelectedReviewerRole('PROGRAMME_COORDINATOR');setSelectedRecommendationReadOnly(true);setSelectedRecommendation(row as PanelRecommendationDraft);}}/>
               :<PanelBrowse scope="lecturer-appointments" title="My Panel students" appointments records={assignments.map(toAssignmentPanelPresentation)} onOpen={row=>onNavigateToAssignment?.(row.studentId,row.appointmentLifecycle?.appointmentId)}/>}
           </>:null}
         </>}
-        {!isCoordinator&&section!=='supervisees'?<LecturerAppointmentGuidance module="panel" panelContext={section==='requests'?'reviews':'appointments'}/>:null}
       </div>:loading?<RecordPage title="Panel assignment" backLabel={detailBackLabel} onBack={navigateToList}><LoadingState message="Loading Panel assignment…"/></RecordPage>:error?<RecordPage title="Panel assignment" backLabel={detailBackLabel} onBack={navigateToList}><ErrorState message={error} onRetry={loadData}/></RecordPage>:selectedAssignment?<PanelAssignmentDetail assignment={selectedAssignment} onBack={navigateToList} onOpenMarksEntry={onNavigateToMarks} onOpenStudent={onNavigateToDossier}
         sourceRequestOpen={listParams.get('panelSource') === `assignment-${selectedAssignment.appointmentId}`}
         onSourceRequestChange={open => setPanelSource(open ? `assignment-${selectedAssignment.appointmentId}` : null)}/>:<RecordPage title="Panel assignment" backLabel={detailBackLabel} onBack={navigateToList}><EmptyState title="Panel assignment not found" description="The requested appointment does not exist or is outside your access."/></RecordPage>}
@@ -847,8 +853,8 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
         />
       )}
 
-      <PanelRecommendationReviewDrawer backLabel={!initialRecommendationId&&isCoordinator&&section==='appointments'?(listParams.has('panelLecturer')?'Back to Panel students':'Back to Panel assignments'):detailBackLabel} onOpenStudent={onNavigateToDossier}
-        presentation={!initialRecommendationId&&isCoordinator&&section==='appointments'?'appointment':'request'}
+      <PanelRecommendationReviewDrawer backLabel={reviewBackLabel} onOpenStudent={onNavigateToDossier}
+        presentation={reviewingLocalAssignment?'appointment':'request'}
         sourceRequestOpen={!!selectedRecommendation && listParams.get('panelSource') === `review-${selectedRecommendation.id}`}
         onSourceRequestChange={open => setPanelSource(open && selectedRecommendation ? `review-${selectedRecommendation.id}` : null)}
         isOpen={selectedRecommendation !== null}

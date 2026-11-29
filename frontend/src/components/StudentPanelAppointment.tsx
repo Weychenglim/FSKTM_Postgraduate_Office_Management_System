@@ -29,13 +29,13 @@ interface StudentPanelAppointmentProps {
 function panelGuidance(appointment: StudentPanelAppointmentView) {
   switch (appointment.readinessState) {
     case 'SUPERVISOR_REQUIRED':
-      return { title: 'Start with a supervisor application', content: <><p>Your primary supervisor submits the Panel nomination after their appointment is approved.</p><Link className="inline-block rounded text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" to={APP_ROUTES.supervisorAppointments}>Open Supervisor appointments</Link></> };
+      return { title: 'Start with a supervisor application', content: <><p>Once appointed, your primary supervisor submits the Panel nomination.</p><Link className="inline-block rounded text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" to={APP_ROUTES.supervisorAppointments}>Open Supervisor Appointments</Link></> };
     case 'SUPERVISOR_APPROVAL_PENDING':
-      return { title: 'Check your supervisor application', content: <><p>Open the application to see its progress and any decision notes.</p><Link className="inline-block rounded text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" to={APP_ROUTES.supervisorAppointments}>View Supervisor application</Link></> };
+      return { title: 'Application progress', content: <Link className="inline-block rounded text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" to={APP_ROUTES.supervisorAppointments}>Open Supervisor Appointments</Link> };
     case 'READY_FOR_PANEL_RECOMMENDATION':
-      return { title: 'Arrange your Panel nomination', content: <p>Contact your primary supervisor{appointment.supervisorName ? `, ${appointment.supervisorName},` : ''} to discuss a suitable Panel member. They submit the nomination in this portal.</p> };
+      return { title: 'Choosing a Panel member', content: <p>Discuss a suitable Panel member with your primary supervisor. They submit the nomination.</p> };
     case 'FACULTY_PROCESSING':
-      return { title: 'During faculty processing', content: <p>Panel member details are released after confirmation. For questions about the nomination, contact your primary supervisor{appointment.supervisorName ? `, ${appointment.supervisorName}` : ''}.</p> };
+      return { title: 'Questions about your nomination', content: <p>Contact your primary supervisor. Your Panel member’s details appear here after confirmation.</p> };
     case 'CONFIRMED':
       return { title: 'Requesting a Panel change', content: <p>Discuss the reason with your primary supervisor{appointment.supervisorName ? `, ${appointment.supervisorName}` : ''}. They submit the replacement nomination; your current Panel remains assigned until it is approved.</p> };
   }
@@ -45,7 +45,7 @@ export function StudentPanelAppointmentOverview({ appointment, onShowFAQChatbot,
   appointment: StudentPanelAppointmentView;
 }) {
   const confirmed = appointment.status === 'CONFIRMED' && appointment.readinessState === 'CONFIRMED';
-  const waiting = formatWaitingText(appointment);
+  const waiting = appointment.readinessState === 'FACULTY_PROCESSING' ? null : formatWaitingText(appointment);
   const guidance = panelGuidance(appointment);
   const supervisorPending = appointment.readinessState === 'SUPERVISOR_APPROVAL_PENDING';
   return <div data-student-panel-overview>
@@ -54,7 +54,7 @@ export function StudentPanelAppointmentOverview({ appointment, onShowFAQChatbot,
           projectStage={appointment.projectStage} projectSemester={appointment.projectSemester}
           programme={appointment.programme} semester={appointment.semester} department={appointment.panelMemberDepartment} email={appointment.panelMemberEmail} appointmentDate={appointment.appointmentDate}/>
         : <SupervisionDetailSection title="My panel" icon={UsersRound}>
-          <div className="space-y-4"><p className={body}>{getPanelReadinessCopy(appointment.readinessState).title}</p>{waiting !== 'Not waiting' ? <p className="text-xs leading-6 text-slate-500">{waiting}</p> : null}</div>
+          <div className="space-y-4"><p className={body}>{getPanelReadinessCopy(appointment.readinessState).title}</p>{waiting && waiting !== 'Not waiting' ? <p className="text-xs leading-6 text-slate-500">{waiting}</p> : null}</div>
           <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
           <StudentAppointmentAcademicFields programme={appointment.programme} stage={appointment.projectStage} projectSemester={appointment.projectSemester} displayedSemester={appointment.semester}/>
           <PanelDetailFact title="Semester" value={appointment.semester}/>

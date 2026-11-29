@@ -9,8 +9,8 @@ import {OfficeSupervisorTools} from './OfficeSupervisorTools';
 import {SupervisorWorkloadMonitoring} from './SupervisorWorkloadMonitoring';
 import {StaffSupervisorBrowseContext} from './StaffSupervisorBrowseContext';
 import {SupervisorAppointmentManagement} from './SupervisorAppointmentManagement';
-import {CoordinatorRequestsBrowse,CoordinatorSupervisorBrowse,CoordinatorStudentBrowse,CoordinatorAppointmentHistory,CoordinatorTeamsToolbar,CoordinatorCapacityBrowse,SupportingAppointmentRecord} from './CoordinatorSupervisorWorkspace';
-import {PageHeader,PortalButton} from './PortalPrimitives';
+import {CoordinatorRequestsBrowse,CoordinatorSupervisorBrowse,CoordinatorStudentBrowse,CoordinatorAppointmentHistory,CoordinatorTeamsToolbar,SupportingAppointmentRecord} from './CoordinatorSupervisorWorkspace';
+import {PageHeader} from './PortalPrimitives';
 import {SupervisorWorkspaceNavigation} from './SupervisorWorkspaceNavigation';
 import {RecordPage} from './RecordPage';
 import {LoadingState,ErrorState} from './StateViews';
@@ -22,12 +22,11 @@ import {decideCoSupervisor} from '../services/coSupervisionApi';
 import type {SupervisorApplicationRecord,SupervisorRecord} from '../types';
 import type {CoSupervisorNomination} from '../types/coSupervision';
 import type {SupervisorGroup,BrowseParams} from '../services/coordinatorWorkspaceApi';
-import type {CapacityRequestKind} from '../types/capacityReassessment';
 import {formatMalaysiaDate} from '../utils/malaysiaDateTime';
 
 type Props=React.ComponentProps<typeof SupervisorAppointmentManagement>&{requestsView?:boolean;supportingRequestId?:string;onNavigateToSupporting?:(id:string)=>void;onNavigateToAdministrationRecord?:(id:string)=>void;onNavigateToPastRecord?:(id:string)=>void};
 export function officeApplicationRecord(row:SupervisorApplicationRecord&{email?:string;workloadLimit?:string}):SupervisorRecord {
- const status:SupervisorRecord['status']=row.appointmentLifecycle?.status==='ENDED'?'Ended':row.status==='APPROVED'?'Approved':row.status.startsWith('REJECTED')?'Rejected':row.status.startsWith('CANCELLED')?'Cancelled':'Pending';
+ const status:SupervisorRecord['status']=row.appointmentLifecycle?.status==='ENDED'?'Ended':row.status==='APPROVED'?'Approved':row.status==='EXPIRED'?'Expired':row.status.startsWith('REJECTED')?'Rejected':row.status.startsWith('CANCELLED')?'Cancelled':'Pending';
  return {...row,applicationId:row.id,studentId:row.studentId,supervisor:row.proposedSupervisor,status,workflowStatus:row.status,
   appointmentId:row.appointmentLifecycle?.appointmentId,researchTopic:row.researchTitle,abstract:row.researchAbstract,
   email:row.email,workloadLimit:row.workloadLimit,approvalRecordedAt:row.coordinatorDecisionAt,approvedDate:row.coordinatorDecisionAt?formatMalaysiaDate(row.coordinatorDecisionAt):undefined,
@@ -64,8 +63,7 @@ function OfficeSupportingRecord({id,onBack,backLabel}: {id:string;onBack:()=>voi
 function OfficeSupervisorBody(props:Props) {
  const focusRequest=useRef(false);
  const navigate=useNavigate(),location=useLocation();
- const [refresh,setRefresh]=useState(0),[capacityTarget,setCapacityTarget]=useState<{kind:CapacityRequestKind;id:number}|null>(null),[supportingAppointment,setSupportingAppointment]=useState<number|null>(null);
- const [tool,setTool]=useListState<'capacity'|null>('office-supervisor','tool',null);
+ const [refresh,setRefresh]=useState(0),[supportingAppointment,setSupportingAppointment]=useState<number|null>(null);
  const [teamView,setTeamView]=useListState<'requests'|'history'>('office-supervision','view','requests');
  const [group,setGroup]=useListState<{group:SupervisorGroup;source:BrowseParams}|null>('office-supervision','supervisor',null);
  if(props.supportingRequestId)return <OfficeSupportingRecord id={props.supportingRequestId} onBack={props.onNavigateToList??(()=>{})} backLabel={props.backLabel??'Back to Appointment requests'}/>;
@@ -73,7 +71,6 @@ function OfficeSupervisorBody(props:Props) {
  if(props.routeView==='detail'&&props.routeRecordId?.startsWith('request-'))return <OfficePrimaryRecord {...props} id={props.routeRecordId.slice(8)}/>;
  if(props.routeView==='workload')return <SupervisorWorkloadMonitoring backLabel={props.backLabel} onBack={props.onNavigateToList??(()=>{})} onOpenCapacity={props.onOpenCapacity} initialLecturerId={new URLSearchParams(location.search).get('lecturer')??undefined}/>;
  if(['detail','teamDetail'].includes(props.routeView??''))return <SupervisorAppointmentManagement {...props}/>;
- if(tool==='capacity')return <CoordinatorCapacityBrowse initialTarget={capacityTarget} refreshVersion={refresh} onClose={()=>{setTool(null);setCapacityTarget(null);}}/>;
  if(supportingAppointment!==null)return <SupportingAppointmentRecord id={supportingAppointment} onBack={()=>setSupportingAppointment(null)}/>;
  if(props.routeView==='teams'&&group&&teamView==='requests')return <RecordPage pageKey={`office-supervisor-students:${group.group.id}`} title={group.group.name} subtitle="Students under supervision" backLabel="Back to Supervisory teams" onBack={()=>setGroup(null)}><CoordinatorStudentBrowse group={group.group} source={group.source} refreshVersion={refresh} onOpen={id=>props.onNavigateToTeam?.(id)}/></RecordPage>;
  const sourceLabel=props.routeView==='teams'?'Supervisory teams':props.requestsView?'Appointment requests':'Needs attention';
@@ -87,6 +84,6 @@ function OfficeSupervisorBody(props:Props) {
   const query=new URLSearchParams();query.set('lecturer',lecturer);
   navigate(`${APP_ROUTES.supervisorAppointmentWorkload}?${query}`,{state:{recordReturn:{path:location.pathname+location.search,label:'Needs attention',historyIndex:window.history.state?.idx}}});
  };
- return <div className="space-y-6"><PageHeader title="Supervisor Appointments" subtitle="Identify records needing follow-up, monitor requests and manage supervisory teams." actions={<div className="flex flex-wrap gap-2"><PortalButton size="sm" onClick={()=>{setCapacityTarget(null);setTool('capacity');}}>Capacity reassessments</PortalButton><OfficeSupervisorTools onResearchRecords={researchRecords} onWorkload={props.onNavigateToWorkload??(()=>{})} onRequirements={props.onNavigateToRequirements??(()=>{})}/></div>}/><SupervisorWorkspaceNavigation role="Office Staff/Admin"/>{props.routeView==='teams'?<>{teamView==='history'?<CoordinatorAppointmentHistory viewActions={<CoordinatorTeamsToolbar focusRequest={focusRequest} view={teamView} onChange={setTeamView}/>} refreshVersion={refresh} onOpen={row=>row.kind==='primary'&&row.applicationId?(props.onNavigateToPastRecord??props.onNavigateToRecord)?.(`request-${row.applicationId}`):setSupportingAppointment(row.id)}/>:<CoordinatorSupervisorBrowse viewActions={<CoordinatorTeamsToolbar focusRequest={focusRequest} view={teamView} onChange={setTeamView}/>} refreshVersion={refresh} onOpen={(group,source)=>setGroup({group,source})}/>}</>:props.requestsView?<CoordinatorRequestsBrowse refreshVersion={refresh} onOpen={(id,kind)=>kind==='primary'?props.onNavigateToRecord?.(`request-${id}`):props.onNavigateToSupporting?.(String(id))} onCarryover={target=>{setCapacityTarget(target);setTool('capacity');}}/>:<OfficeSupervisorAttention refreshVersion={refresh} onStudent={id=>props.onNavigateToRecord?.(`student-${id}`)} onRequest={openAttentionRequest} onWorkload={openWorkload}/>}</div>;
+ return <div className="space-y-6"><PageHeader title="Supervisor Appointments" subtitle="Track appointment requests and review supervisory teams." actions={<OfficeSupervisorTools onResearchRecords={researchRecords} onWorkload={props.onNavigateToWorkload??(()=>{})} onRequirements={props.onNavigateToRequirements??(()=>{})}/>}/><SupervisorWorkspaceNavigation role="Office Staff/Admin"/>{props.routeView==='teams'?<>{teamView==='history'?<CoordinatorAppointmentHistory viewActions={<CoordinatorTeamsToolbar focusRequest={focusRequest} view={teamView} onChange={setTeamView}/>} refreshVersion={refresh} onOpen={row=>row.kind==='primary'&&row.applicationId?(props.onNavigateToPastRecord??props.onNavigateToRecord)?.(`request-${row.applicationId}`):setSupportingAppointment(row.id)}/>:<CoordinatorSupervisorBrowse viewActions={<CoordinatorTeamsToolbar focusRequest={focusRequest} view={teamView} onChange={setTeamView}/>} refreshVersion={refresh} onOpen={(group,source)=>setGroup({group,source})}/>}</>:props.requestsView?<CoordinatorRequestsBrowse refreshVersion={refresh} onOpen={(id,kind)=>kind==='primary'?props.onNavigateToRecord?.(`request-${id}`):props.onNavigateToSupporting?.(String(id))}/>:<OfficeSupervisorAttention refreshVersion={refresh} onStudent={id=>props.onNavigateToRecord?.(`student-${id}`)} onRequest={openAttentionRequest} onWorkload={openWorkload}/>}</div>;
 }
 export function OfficeSupervisorWorkspace(props:Props) {return <StaffSupervisorBrowseContext.Provider value="Office Staff/Admin"><OfficeSupervisorBody {...props}/></StaffSupervisorBrowseContext.Provider>;}

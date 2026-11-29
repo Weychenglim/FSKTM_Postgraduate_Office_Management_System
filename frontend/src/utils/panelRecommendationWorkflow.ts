@@ -44,6 +44,7 @@ export const PANEL_RECOMMENDATION_STATUS_LABELS: Record<PanelRecommendationStatu
   CANCELLED_BY_SUPERVISOR: appointmentRequestStatusLabel('CANCELLED_BY_SUPERVISOR'),
   CANCELLED_BY_OFFICE: appointmentRequestStatusLabel('CANCELLED_BY_OFFICE'),
   CANCELLED_CAPACITY_FULL: appointmentRequestStatusLabel('CANCELLED_CAPACITY_FULL'),
+  EXPIRED: appointmentRequestStatusLabel('EXPIRED'),
   APPROVED: appointmentRequestStatusLabel('APPROVED'),
 };
 
@@ -53,6 +54,7 @@ const REJECTED_STATUSES: PanelRecommendationStatus[] = [
   'CANCELLED_BY_SUPERVISOR',
   'CANCELLED_BY_OFFICE',
   'CANCELLED_CAPACITY_FULL',
+  'EXPIRED',
 ];
 
 export const isRejectedPanelRecommendationStatus = (status: PanelRecommendationStatus): boolean =>

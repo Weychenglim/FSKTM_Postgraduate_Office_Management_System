@@ -59,8 +59,8 @@ export function getResearchProfileLink(matricNo: string) {
 export function getResearchAmendmentOptions(studentId?: number, minimal = false, selectedOnly = false, includeResearchIntent = false) {
   const params = new URLSearchParams();
   if (minimal) params.set('minimal', 'true');
-  else if (studentId !== undefined) {
-    params.set('studentId', String(studentId));
+  else {
+    if (studentId !== undefined) params.set('studentId', String(studentId));
     if (selectedOnly) params.set('selectedOnly', 'true');
   }
   if (includeResearchIntent) params.set('includeResearchIntent', 'true');
@@ -97,8 +97,8 @@ export async function getNextResearchAmendment(filters: ResearchPageQuery, curre
   const nextRow = nextPage.requests.find(row => row.id !== currentId);
   return nextRow && nextPage.pagination ? {id:nextRow.id,page:nextPage.pagination.page} : null;
 }
-export async function loadResearchAmendmentWorkspace({coordinator, office=false, student=false, routeView, requestId, studentId, pageQuery}: {
-  coordinator: boolean; office?:boolean; student?: boolean; routeView?: 'list' | 'detail' | 'profile' | 'new'; requestId?: string; studentId?: number; pageQuery?: ResearchPageQuery;
+export async function loadResearchAmendmentWorkspace({coordinator, office=false, student=false, lecturer=false, routeView, requestId, studentId, pageQuery}: {
+  coordinator: boolean; office?:boolean; student?: boolean; lecturer?:boolean; routeView?: 'list' | 'detail' | 'profile' | 'new'; requestId?: string; studentId?: number; pageQuery?: ResearchPageQuery;
 }): Promise<ResearchAmendmentCollection & {options: ResearchAmendmentOptions}> {
   if ((coordinator||office) && routeView === 'detail') {
     const id = Number(requestId);
@@ -108,7 +108,7 @@ export async function loadResearchAmendmentWorkspace({coordinator, office=false,
   }
   const paged = (coordinator||office) && routeView === 'list';
   const [options, data] = await Promise.all([
-    getResearchAmendmentOptions(paged ? undefined : studentId, paged, routeView === 'profile' && studentId !== undefined,
+    getResearchAmendmentOptions(paged ? undefined : studentId, paged, (lecturer && routeView === 'list') || (routeView === 'profile' && studentId !== undefined),
       routeView === 'profile' || (student && (routeView === 'new' || routeView === undefined))),
     paged ? getResearchAmendmentsPage(pageQuery ?? {},office) : getResearchAmendments(studentId),
   ]);

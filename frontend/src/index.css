@@ -132,6 +132,8 @@
 
   /* Appointment collection spacing shared by all staff role views. */
   .appointment-workspace-card { @apply space-y-5 p-5 sm:space-y-6 sm:py-7; }
+  .appointment-workspace-card:has(> [data-compact-workspace-heading]:first-child) { padding-block-start: 1rem; }
+  .appointment-workspace-card > [data-compact-workspace-heading]:not(:last-child) { margin-block-end: 0.75rem; }
 
   /* Standard white content card */
   .app-card { @apply bg-white rounded-2xl border border-slate-200/80; }
@@ -173,6 +175,19 @@
   .drawer-header { @apply px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-white shrink-0 select-none; }
   .drawer-body { @apply flex-1 overflow-y-auto px-6 py-5 space-y-4 bg-white; }
   .drawer-footer { @apply px-6 py-5 border-t border-slate-100 bg-white flex items-center justify-end gap-3 shrink-0; }
+}
+
+/* Match the view switch row and let the title fit beside it on narrow screens. */
+.appointment-workspace-card > [data-compact-workspace-heading]:has(+ [data-workspace-filter-card]) {
+  min-block-size: 2.5rem;
+}
+.appointment-workspace-card > [data-compact-workspace-heading]:has(+ [data-workspace-filter-card]) > :first-child {
+  flex-basis: 0;
+  padding-block: 0.625rem;
+}
+
+[data-record-page] > :first-child:has(+ [data-record-metadata] > [data-request-metadata]) {
+  margin-block-end: 0.5rem;
 }
 
 @layer base {

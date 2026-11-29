@@ -28,7 +28,6 @@ import { requestGroup, requestStatusLabel, requestWaitingDays } from '../utils/l
 import { RequestViewSwitch, RequestFilters, WorkspaceSectionHeader, WorkspaceRecordTable, WorkspacePagination, workspacePageSize, type RequestListView } from './RequestWorkspacePrimitives';
 import { SupervisorWorkspaceNavigation } from './SupervisorWorkspaceNavigation';
 import { useListState } from './ListState';
-import { CapacityReassessments } from './CapacityReassessments';
 import { nextCoordinatorRequest, type NextCoordinatorRequest } from '../utils/coordinatorQueue';
 import { getCoordinatorTeam, getCoordinatorSupportingRequest, getCoordinatorPrimaryRequest, getCoordinatorRequests, type CoordinatorRequestRow as CoordinatorBrowseRequestRow } from '../services/coordinatorWorkspaceApi';
 
@@ -161,7 +160,6 @@ export const CoordinatorSupervisorApprovals: React.FC<CoordinatorSupervisorAppro
   const [supportingAction, setSupportingAction] = useState<CoSupervisorAction | null>(null);
   const [supportingReason, setSupportingReason] = useState('');
   const [teamBusy, setTeamBusy] = useState(false);
-  const [capacityBusy, setCapacityBusy] = useState(false);
   const [view, setView] = useListState<RequestListView>('coordinator-supervisor', 'view', 'requests');
   const [search, setSearch] = useListState('coordinator-supervisor', 'search', '');
   const [type, setType] = useListState('coordinator-supervisor', 'type', 'all');
@@ -232,7 +230,7 @@ export const CoordinatorSupervisorApprovals: React.FC<CoordinatorSupervisorAppro
   }, [loadRecords, refreshVersion, supportingId, workspaceView, routeTeamStudentId]);
 
   useEffect(() => { retainedNext.current = null; setRejectingRecordId(null); setRejectionReason(''); setSupportingAction(null); setSupportingReason(''); setPrimaryDecision(null); }, [applicationId, supportingId]);
-  const workspaceBusy = loading || busy || teamBusy || capacityBusy || !!rejectionReason.trim() || !!supportingReason.trim();
+  const workspaceBusy = loading || busy || teamBusy || !!rejectionReason.trim() || !!supportingReason.trim();
   useEffect(() => { onBusyChange?.(workspaceBusy); }, [onBusyChange, workspaceBusy]);
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
@@ -334,7 +332,7 @@ export const CoordinatorSupervisorApprovals: React.FC<CoordinatorSupervisorAppro
   const teamContent = <><SupervisoryTeamManagement role="Programme Coordinator" refreshVersion={refreshVersion + teamRefreshVersion}
     view={routeTeamStudentId ? 'detail' : 'roster'} routeStudentId={routeTeamStudentId} onNavigateToApplication={onNavigateToApplication} onNavigateToStudent={onNavigateToTeam}
     showResearchChanges={false} showRefresh={false} onNavigateToDossier={onNavigateToDossier} onNavigateToPanelRequest={onNavigateToPanelRequest} onBusyChange={setTeamBusy} onChanged={() => void loadRecords(false, true)} />{!routeTeamStudentId?lifecycleContent:null}
-    {!routeTeamStudentId ? <CapacityReassessments role="Programme Coordinator" showRefresh={false} refreshVersion={refreshVersion + teamRefreshVersion} onBusyChange={setCapacityBusy} /> : null}</>;
+    </>;
   if (routeTeamStudentId) return <RecordPage title="Supervision details" backLabel="Back to Supervisory teams" onBack={onNavigateToList} busy={busy}>{teamContent}</RecordPage>;
   return <div id="coordinator-supervisor-approvals" className="space-y-6 animate-fade-in text-left font-sans">
     {showHeader ? <><PageHeader title="Supervisor Appointments" subtitle="Review appointment requests and manage supervision in your programmes."

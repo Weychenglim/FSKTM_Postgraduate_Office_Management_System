@@ -72,6 +72,11 @@ assert.match(history, /<th[^>]*>Outcome<\/th>/);
 assert.doesNotMatch(history, /Waiting at this stage|Current stage/);
 assert.doesNotMatch(history, /aria-label="Not applicable"/);
 assert.match(history, /Cancelled by Office/);
+const expired: StudentSupervisorApplication = {
+  ...applications[0], status: 'EXPIRED', workflowStatus: 'EXPIRED',
+};
+assert.match(render('?view=history', [expired]), /Expired — semester closed/);
+assert.match(render('', [expired]), /No ongoing supervisor requests/);
 const overview = render('', applications, true);
 assert.match(overview, /Current request|Dr Proposed 1/);
 assert.doesNotMatch(overview, /Dr Historical|Request views|Research title|SV-APP-/);

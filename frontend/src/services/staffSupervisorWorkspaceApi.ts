@@ -1,8 +1,7 @@
 import { request } from './apiClient';
-import { browseQuery, getCoordinatorRequests, getCoordinatorTeams, getCoordinatorAppointments, getCoordinatorCarryover, getCoordinatorCarryoverRecord, getCoordinatorSupportingAppointment, type BrowseParams, type BrowsePage, type CoordinatorRequestRow, type SupervisorGroup, type CoordinatorStudentRow, type CoordinatorAppointmentRow, type CarryoverRow } from './coordinatorWorkspaceApi';
+import { browseQuery, getCoordinatorRequests, getCoordinatorTeams, getCoordinatorAppointments, getCoordinatorSupportingAppointment, type BrowseParams, type BrowsePage, type CoordinatorRequestRow, type SupervisorGroup, type CoordinatorStudentRow, type CoordinatorAppointmentRow } from './coordinatorWorkspaceApi';
 import type { SupervisorApplicationRecord } from '../types';
 import type { SupervisoryWorkspace, CoSupervisorNomination, CoSupervisorAppointment } from '../types/coSupervision';
-import type { CapacityReassessment, CapacitySemester, CapacityRequestKind } from '../types/capacityReassessment';
 const base='/appointments/office-workspace';
 export type OfficeAttentionCategory = 'students'|'waiting'|'workload';
 export interface OfficeAttentionSummary {withoutSupervisor:number;withoutSupervisorRp1?:number|null;waitingRequests:number;workloadConcerns:number;capacitySemester:{id:number;label:string}|null}
@@ -17,8 +16,6 @@ export const officeSupervisorApi = {
  supervisors:(params:BrowseParams)=>request<BrowsePage<SupervisorGroup>>(`${base}/teams/?${browseQuery(params)}`),
  students:(params:BrowseParams)=>request<BrowsePage<CoordinatorStudentRow>>(`${base}/teams/?${browseQuery(params)}`),
  appointments:(params:BrowseParams)=>request<BrowsePage<CoordinatorAppointmentRow>>(`${base}/appointments/?${browseQuery(params)}`),
- carryover:(params:BrowseParams)=>request<BrowsePage<CarryoverRow>>(`${base}/carryover/?${browseQuery(params)}`),
- carryoverRecord:(kind:CapacityRequestKind,id:number)=>request<{record:CapacityReassessment;activeSemester:CapacitySemester|null}>(`${base}/carryover/${kind}/${id}/`),
  supportingAppointment:(id:number)=>request<CoSupervisorAppointment>(`${base}/appointments/supporting/${id}/`),
  primary:(id:string)=>request<SupervisorApplicationRecord&{email:string;workloadLimit:string}>(`${base}/requests/primary/${encodeURIComponent(id)}/`),
  supporting:(id:string)=>request<CoSupervisorNomination>(`${base}/requests/supporting/${encodeURIComponent(id)}/`),
@@ -27,5 +24,5 @@ export const officeSupervisorApi = {
 export const coordinatorSupervisorApi = {
  requests:getCoordinatorRequests, supervisors:(params:BrowseParams)=>getCoordinatorTeams<SupervisorGroup>(params),
  students:(params:BrowseParams)=>getCoordinatorTeams<CoordinatorStudentRow>(params), appointments:getCoordinatorAppointments,
- carryover:getCoordinatorCarryover,carryoverRecord:getCoordinatorCarryoverRecord,supportingAppointment:getCoordinatorSupportingAppointment,
+ supportingAppointment:getCoordinatorSupportingAppointment,
 };

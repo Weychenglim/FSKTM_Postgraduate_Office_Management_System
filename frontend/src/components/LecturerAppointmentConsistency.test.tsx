@@ -25,12 +25,11 @@ import { LecturerAppointmentGuidance } from './LecturerAppointmentGuidance';
 import { PanelSuperviseeDetails } from './PanelSuperviseeRoster';
 const summary = renderToStaticMarkup(<AppointmentSummaryCard title="Panel Workload" value={2} progress={{current:2,max:5}} badge="Available" description="Current semester" />);
 assert.match(summary, /card-label|card-metric|card-description|Available|Current semester/);
-for (const module of ['supervisor','panel'] as const) {
-  const guidance = renderToStaticMarkup(<LecturerAppointmentGuidance module={module} />);
-  assert.match(guidance, /aria-label="Appointment guidance"/);
-  assert.doesNotMatch(guidance, /<details|Need Assistance|Approval process|turnaround/);
-  assert.equal((guidance.match(/<article/g) ?? []).length,2);
-}
+const guidance = renderToStaticMarkup(<LecturerAppointmentGuidance />);
+assert.match(guidance, /aria-label="Appointment guidance"/);
+assert.doesNotMatch(guidance, /<details|Need Assistance|Approval process|turnaround|Taking over supervision/);
+assert.equal((guidance.match(/<article/g) ?? []).length,1);
+assert.doesNotMatch(guidance, /sm:grid-cols-2/, 'A single guidance item spans the card');
 const panelStudent = {studentId:'PG007',studentName:'Research Student',programme:'Programme',semester:'Semester',supervisorName:'Supervisor',supervisorId:'L1',supervisorAppointmentId:1,proposedTopic:'Current title',researchArea:'Area',abstract:'Abstract',currentPanelMember:'Current Panel',currentPanelMemberId:'L2',panelAppointmentId:2,canRecommend:true};
 const panelCard = (canRecommend:boolean,replacement:boolean) => renderToStaticMarkup(<PanelSuperviseeDetails student={{...panelStudent,canRecommend,panelAppointmentId:replacement?2:null}} onRecommend={()=>{}} onOpenRequest={()=>{}} />);
 assert.match(panelCard(true,true),/Request replacement/);
@@ -47,9 +46,3 @@ assert.match(outgoing,/Former supervisee/);
 assert.match(outgoing,/Awaiting Coordinator/);
 assert.match(outgoing,/aria-label="Request views"/);
 assert.doesNotMatch(outgoing,/<details|<summary/);
-const incomingGuide=renderToStaticMarkup(<LecturerAppointmentGuidance module="panel" panelContext="reviews"/>);
-assert.match(incomingGuide,/Accepting a nomination/);
-assert.doesNotMatch(incomingGuide,/Replacing a Panel member|Panel candidate eligibility/);
-const assignmentGuide=renderToStaticMarkup(<LecturerAppointmentGuidance module="panel" panelContext="appointments"/>);
-assert.match(assignmentGuide,/Current and past appointments/);
-assert.doesNotMatch(assignmentGuide,/Replacing a Panel member/);

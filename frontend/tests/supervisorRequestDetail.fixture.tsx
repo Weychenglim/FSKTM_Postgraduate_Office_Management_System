@@ -17,13 +17,13 @@ import type {SupervisorSectionASnapshot} from '../src/types/supervisorSectionA';
 const snapshot: SupervisorSectionASnapshot={version:1,studentParticulars:{name:'Applicant at submission',studentId:'EXAMPLE-001',programme:'Original Computing Programme',semester:'Semester I 2026/2027',identityType:'PASSPORT',identityNumber:'SYNTHETIC-PASSPORT',email:'submitted@example.test',phone:'SYNTHETIC-PHONE',address:'Recorded address\nSecond line'},titleOrigin:'STUDENT',noCoursesTaken:false,courseResults:[{courseName:'Research methods',courseCode:'TEST7001',semesterSession:'Semester II 2025/2026',grade:'A-'}],declaration:{text:'I confirm these submitted particulars.\nThis is synthetic test evidence.',acceptedAt:'2026-10-17T02:30:00Z',acceptedBy:12},capturedAt:'2026-10-17T02:30:00Z'};
 const intent={...emptySupervisorResearchIntent(),introduction:'Recorded introduction\nSecond paragraph.',aim:'Recorded aim',significance:'Recorded significance',researchQuestions:'Recorded question',researchObjectives:'Recorded objective',methodology:'Recorded methodology',expectedOutcomes:'Recorded outcomes',skillsNeeded:'Recorded skills',timeline:'Recorded timeline'};
 const base: SupervisorApplicationRecord={id:701,studentId:'CURRENT-001',studentName:'Current profile name',programme:'Current programme',semester:'Current semester',proposedSupervisor:'Dr Example Supervisor',proposedSupervisorId:'L1',researchTitle:'Explainable recommendations for student research support',researchArea:'Data science',researchAbstract:'Submitted abstract.\n\nA second paragraph preserved in full.',projectCourseCodes:'TEST7002',researchProfileReady:true,status:'SUBMITTED_TO_SUPERVISOR',rejectionReason:'',submittedAt:'2026-10-17T02:30:00Z',workflow:[{id:1,action:'SUBMIT',actorName:'Applicant at submission',actorRole:'Student',previousStatus:'',newStatus:'SUBMITTED_TO_SUPERVISOR',reason:'',createdAt:'2026-10-17T02:30:00Z'}],documents:[{id:9,name:'research-proposal.pdf',requirementCode:'PROPOSAL',requirementLabel:'Research proposal',contentType:'application/pdf',size:2048,checksum:null,availability:'AVAILABLE',uploadedAt:'2026-10-17T02:30:00Z'}]};
-let mode='', reads:string[]=[], actionCount=0, recovered=false;
+let mode='', reads:string[]=[], actionCount=0, recovered=false, replacementPosts=0;
 const pending: (()=>void)[]=[];
 window.fetch=async(input,init)=>{
   const path=new URL(String(input),location.origin).pathname;
   reads.push(path);
   if(path.endsWith('/appointments/991/replacement/')){
-    if(init?.method==='POST'){const payload=JSON.parse(String(init.body));if(payload.proposedSupervisorId!=='L2'||payload.reason!=='Supervisor is taking extended leave.')throw Error('Incorrect replacement payload');mode='replacement-pending';return Response.json({...base,id:702,initiatedByOffice:true});}
+    if(init?.method==='POST'){replacementPosts++;const payload=JSON.parse(String(init.body));if(payload.proposedSupervisorId!=='L2'||payload.reason!=='Supervisor is taking extended leave.')throw Error('Incorrect replacement payload');mode='replacement-pending';return Response.json({...base,id:702,initiatedByOffice:true});}
     if(mode==='replacement-error'&&!recovered)return Response.json({detail:'Availability check unavailable'},{status:503});
     return Response.json({appointmentId:991,studentId:base.studentId,studentName:base.studentName,programme:base.programme,currentSupervisor:base.proposedSupervisor,researchTitle:base.researchTitle,researchArea:base.researchArea,researchAbstract:base.researchAbstract,projectCourseCodes:'TEST7002',canSubmit:mode!=='replacement-pending',blockedReason:mode==='replacement-pending'?'A replacement is already awaiting review.':null,pendingApplicationId:mode==='replacement-pending'?702:null,candidates:[{id:'L2',name:'Dr Replacement',filled:0,total:5,selectable:true}]});
   }
@@ -197,17 +197,23 @@ await scenario('Actual routed Coordinator request puts exactly one lifecycle car
   flushSync(()=>root.render(<CoordinatorSupervisorApprovals initialApplicationId="701" backLabel="Back to history"/>));
   await until(()=>!!document.querySelector('[data-supervisor-appointment-record]'));
   await until(()=>!text().includes('Loading submitted'));
+  const metadata=document.querySelector('[data-record-metadata]')!;
+  const gap=metadata.getBoundingClientRect().top-metadata.previousElementSibling!.getBoundingClientRect().bottom;
+  check(Math.abs(gap-8)<1,`Coordinator request heading to timestamp row: ${gap}px`);
   const cards=document.querySelectorAll<HTMLElement>('[data-supervisor-appointment-record]');check(cards.length===1,'Routed host duplicates appointment record');
   const sidebar=cards[0].closest<HTMLElement>('[data-request-sidebar]');check(sidebar,'Actual route appends lifecycle outside the shared layout');
   check(Math.abs(cards[0].getBoundingClientRect().width-sidebar!.getBoundingClientRect().width)<2,'Routed record width differs');
   check(reads.some(path=>path.endsWith('/requests/primary/701/')),'Actual Coordinator API route was not exercised');verifyLayout();
 });
 await scenario('Office approved request opens the existing change form and returns to its request',async()=>{
-  flushSync(()=>root.unmount());root=createRoot(document.getElementById('root')!);mode='';reads=[];
+  flushSync(()=>root.unmount());root=createRoot(document.getElementById('root')!);mode='';reads=[];replacementPosts=0;
   const approved={...base,status:'APPROVED' as const,appointmentLifecycle:{appointmentId:991,status:'ACTIVE' as const,endOutcome:null,endReason:null,endedAt:null,endedBy:null,supersedesAppointmentId:null,replacementAppointmentId:null}};
   let refreshes=0;
   flushSync(()=>root.render(<SupervisorAppointmentManagement routeView="detail" routeRecordId={base.studentId} providedRecord={officeApplicationRecord(approved)} onProvidedRecordRefresh={()=>{refreshes++;}}/>));
   await until(()=>button('Request supervisor change'));
+  const metadata=document.querySelector('[data-record-metadata]')!;
+  const gap=metadata.getBoundingClientRect().top-metadata.previousElementSibling!.getBoundingClientRect().bottom;
+  check(Math.abs(gap-8)<1,`Office request heading to timestamp row: ${gap}px`);
   check(reads.some(path=>path.endsWith('/appointments/991/replacement/')),'Eligibility was not checked on the server');
   check(disclosure('Manage appointment')?.contains(button('Request supervisor change')!),'Change control is outside management');
   disclosure('Manage appointment')!.querySelector('summary')!.click();await click('Request supervisor change');
@@ -215,12 +221,16 @@ await scenario('Office approved request opens the existing change form and retur
   await click('Back to appointment request');await until(()=>button('Request supervisor change'));
   disclosure('Manage appointment')!.querySelector('summary')!.click();await click('Request supervisor change');
   await until(()=>document.querySelector('#replacement-supervisor'));
-  const select=document.querySelector<HTMLSelectElement>('select')!;
-  select.value='L2';select.dispatchEvent(new Event('change',{bubbles:true}));
+  document.querySelector<HTMLButtonElement>('#replacement-supervisor')!.click();
+  const replacementOption=()=>[...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option=>option.textContent?.includes('Dr Replacement'));
+  await until(replacementOption);
+  replacementOption()!.click();
   const reason=document.querySelector<HTMLTextAreaElement>('#primary-replacement-reason')!;
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(reason,'Supervisor is taking extended leave.');reason.dispatchEvent(new Event('input',{bubbles:true}));
-  await until(()=>!button('Send for review')?.disabled);await click('Send for review');
-  await until(()=>text().includes('Replacement requested. The proposed supervisor will review it next.'));
+  await until(()=>button('Send for review')?.disabled===false);await click('Send for review');
+  const confirmations=()=>[...document.querySelectorAll('[aria-label="Dismiss notification"]')].filter(button=>button.closest('[role="status"]')?.textContent?.includes('Replacement requested. The proposed supervisor will review it next.'));
+  await until(()=>confirmations().length>0);
+  check(confirmations().length===1&&replacementPosts===1,'Replacement should submit and confirm exactly once');
   await until(()=>text().includes('A replacement is already awaiting review.'));
   check(!button('Request supervisor change'),'Submitted replacement still offers another change');
   check(refreshes===1,'Source request was not refreshed after submission');

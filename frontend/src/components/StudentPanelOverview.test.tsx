@@ -42,8 +42,8 @@ test('faculty processing is generic and renders no accidental internal nominatio
   const html=render({...appointment,status:'PENDING',readinessState:'FACULTY_PROCESSING',waitingDays:3,waitingOn:'FACULTY_PROCESSING',
     recommendedMember:'Private candidate',rejectionReason:'Private reason',workflow:[{reason:'Private audit'}],
   } as StudentPanelAppointmentView);
-  assert.match(html,/faculty processing/i);
-  assert.match(html,/3 days/);
+  assert.match(html,/Panel appointment is being processed/);
+  assert.doesNotMatch(html,/3 days|Waiting on Faculty Processing|During faculty processing/);
   assert.doesNotMatch(html,/Private|Dr Confirmed|confirmed@example.test|L071|20 Oct 2026|Approve|Reject|Audit history/);
 });
 

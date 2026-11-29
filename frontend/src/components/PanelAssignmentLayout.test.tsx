@@ -31,10 +31,9 @@ test('Compact lifecycle preserves terminal outcome, actor and exact actions with
   assert.doesNotMatch(html,/Aina Sofea Rahman|Dr Amir|End Appointment/);
 });
 
-test('Supervisee details keep appointed and proposed members in independent surfaces and retain research',()=>{
+test('Supervisee details keep the appointed member and proposed replacement in separate regions',()=>{
   const html=render(<PanelSuperviseeDetails student={{...student,canRecommend:false}} pendingRequest={{...recommendation,status:'PENDING_COORDINATOR',recommendedMember:'Dr Proposed'}} onRecommend={()=>{}} onOpenRequest={()=>{}}/>);
-  assert.match(html,/data-panel-supervisee-columns/);
-  assert.match(html,/Current appointed panel member/);
+  assert.match(html,/Current appointed panel member[\s\S]*Research summary[\s\S]*Panel nomination/);
   for(const text of ['Dr Appointed','Dr Proposed','Proposed replacement','Research summary','First paragraph.','Second paragraph.','View pending request'])assert.ok(html.includes(text),text);
   assert.doesNotMatch(html,/>Request replacement<|>Nominate panel member</);
 });

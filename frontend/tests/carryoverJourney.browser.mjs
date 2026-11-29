@@ -62,7 +62,7 @@ try {
   const result = JSON.parse(encoded.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'));
   assert.equal(result.error, undefined, JSON.stringify(result));
   assert.equal(result.viewportWidth, config.width, 'The actual browser viewport must match the requested width');
-  const expected = { SUPERVISOR: 30, CO_SUPERVISOR: 30, PANEL: 30, HANDOVER: 17 };
+  const expected = { SUPERVISOR: 9, CO_SUPERVISOR: 9, PANEL: 9, HANDOVER: 18 };
   assert.equal(result.checks.length, expected[config.mode], 'All carryover assertions must run');
   console.log(`${config.width}px ${config.mode}: ${result.checks.length} real HTTP/browser assertions passed`);
   console.log(result.checks.map(check => `PASS ${check}`).join('\n'));

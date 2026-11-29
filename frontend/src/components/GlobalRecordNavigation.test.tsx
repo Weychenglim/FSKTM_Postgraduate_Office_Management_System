@@ -30,7 +30,7 @@ for (const html of [marking, submitted]) {
 page(<UploadNewDocument onBack={() => {}} onUploadSuccess={() => {}} />, 'File upload');
 const coordinator = page(<MemoryRouter><CoordinatorSupervisorApprovals initialApplicationId="17" /></MemoryRouter>, 'Coordinator notification');
 assert.doesNotMatch(coordinator, /<h1[^>]*>Supervisor Appointment Approvals|Programme Appointment Records|supervisory-team-management/i, 'Deep links open only the selected request');
-const dossier = page(<StudentProgressDossier currentUserRole="Lecturer" studentId="M123" onBack={() => {}} onNavigateToRoute={() => {}} backLabel="Back to Appointment request" />, 'Loading dossier');
+const dossier = page(<MemoryRouter><StudentProgressDossier currentUserRole="Lecturer" studentId="M123" onBack={() => {}} onNavigateToRoute={() => {}} backLabel="Back to Appointment request" /></MemoryRouter>, 'Loading dossier');
 assert.match(dossier, /Back to Appointment request/);
 const announcements = renderToStaticMarkup(<AnnouncementManagement />);
 assert.match(announcements, /New announcement/, 'Announcements starts with a list and an explicit compose action');

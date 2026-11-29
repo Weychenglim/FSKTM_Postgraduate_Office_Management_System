@@ -1,3 +1,4 @@
+import { DateField } from './DateFields';
 import { PortalSelect } from './PortalSelect';
 import { useReturnToFocusReload } from '../utils/returnToFocus';
 import {useStaffSupervisorBrowse} from './StaffSupervisorBrowseContext';
@@ -28,6 +29,7 @@ export type CoordinatorFilters = ReturnType<typeof useCoordinatorFilters>;
 export type CoordinatorFilterControls = Pick<CoordinatorFilters, 'q'|'programme'|'semester'|'type'|'status'|'from'|'to'|'sort'|'setPage'|'setStatus'|'setFrom'|'setTo'|'setSort'|'change'|'setQ'|'setProgramme'|'setSemester'|'setType'|'reset'>;
 export function CoordinatorFiltersBar({ filters: f, facets, history = false, requests = false, typeOptions, allProgrammesLabel, searchLabel = 'Find a request', searchPlaceholder = 'Student, matric number or supervisor', typeLabel = 'Request type', semesterLabel='Semester', dateLabel, sortOptions, includeStatusAndDates = true, includeEndDate = true, showStatus = includeStatusAndDates, statusFieldLabel = 'Status', statusLabel = requestStatusLabel, extraFilters, actions }: { actions?: React.ReactNode; extraFilters?: React.ReactNode; filters: CoordinatorFilterControls; facets?: BrowsePage<unknown>['facets']; history?: boolean; requests?: boolean; typeOptions?: [string,string][]; allProgrammesLabel?: string; searchLabel?: string; searchPlaceholder?: string; typeLabel?: string; semesterLabel?:string; dateLabel?: string; sortOptions?: [string,string][]; includeStatusAndDates?: boolean; includeEndDate?: boolean; showStatus?: boolean; statusFieldLabel?:string; statusLabel?: (value: string) => string }) {
   const {office}=useStaffSupervisorBrowse();
+  const dateCaption = dateLabel ?? (history ? 'Outcome' : 'Submitted');
   return <WorkspaceFilterCard onReset={f.reset} actions={actions}>
       <label className="form-label min-w-0">{searchLabel}<input className="form-control form-control-sm mt-1" type="search" value={f.q} placeholder={searchPlaceholder} onChange={event => f.change(f.setQ)(event.target.value)} /></label>
       {extraFilters}
@@ -36,8 +38,8 @@ export function CoordinatorFiltersBar({ filters: f, facets, history = false, req
       {typeOptions ? <label className="form-label min-w-0">{typeLabel}<PortalSelect className="form-control form-control-sm mt-1" value={f.type} onChange={e => f.change(f.setType)(e.target.value)}>{typeOptions.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</PortalSelect></label> : null}
       {showStatus ? <label className="form-label min-w-0">{statusFieldLabel}<PortalSelect className="form-control form-control-sm mt-1" value={f.status} onChange={e => f.change(f.setStatus)(e.target.value)}><option value="">All statuses</option>{facets?.statuses.map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}</PortalSelect></label> : null}
       {includeStatusAndDates ? <>
-        <label className="form-label min-w-0">{dateLabel ?? (history ? 'Outcome' : 'Submitted')} on or after<input type="date" className="form-control form-control-sm mt-1" value={f.from} onChange={e => f.change(f.setFrom)(e.target.value)} /></label>
-        {includeEndDate ? <label className="form-label min-w-0">{dateLabel ?? (history ? 'Outcome' : 'Submitted')} on or before<input type="date" className="form-control form-control-sm mt-1" value={f.to} onChange={e => f.change(f.setTo)(e.target.value)} /></label> : null}
+        <label className="form-label min-w-0">{dateCaption} on or after<DateField aria-label={`${dateCaption} on or after`} clearable size="sm" className="mt-1" value={f.from} onChange={f.change(f.setFrom)} /></label>
+        {includeEndDate ? <label className="form-label min-w-0">{dateCaption} on or before<DateField aria-label={`${dateCaption} on or before`} clearable size="sm" className="mt-1" value={f.to} onChange={f.change(f.setTo)} /></label> : null}
       </> : null}
       {!sortOptions || sortOptions.length > 1 ? <label className="form-label min-w-0">Sort by<PortalSelect className="form-control form-control-sm mt-1" value={f.sort} onChange={e => {f.setSort(e.target.value);f.setPage(1);}}>{sortOptions ? sortOptions.map(([value,label]) => <option value={value} key={value}>{label}</option>) : <>{requests && !history ? <option value="waiting">Longest waiting at this stage</option> : null}<option value="newest">{history ? 'Recently recorded' : 'Newest first'}</option><option value="oldest">Oldest first</option></>}</PortalSelect></label> : null}
   </WorkspaceFilterCard>;
