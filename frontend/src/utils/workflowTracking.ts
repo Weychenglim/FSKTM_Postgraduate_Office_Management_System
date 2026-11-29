@@ -7,6 +7,7 @@ type SupervisorWorkflowStatus =
   | 'REJECTED_BY_COORDINATOR'
   | 'CANCELLED_BY_STUDENT'
   | 'CANCELLED_BY_OFFICE'
+  | 'EXPIRED'
   | 'CANCELLED_CAPACITY_FULL'
   | 'APPROVED';
 

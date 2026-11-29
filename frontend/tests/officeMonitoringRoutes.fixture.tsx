@@ -46,7 +46,7 @@ function Harness() {
   return <><output id="current-route">{path + location.search}</output>
     <OfficeDashboardLayout enabled><OfficeMonitoringProvider enabled>
       {path === '/dashboard' ? <AdministrationDashboard onNavigateToTab={() => {}} onNavigateToRoute={route => navigate(route, { state: officeWorkloadNavigationState(route) })} />
-        : path === '/supervisor-appointments/requests' ? <StaffSupervisorBrowseContext.Provider value="Office Staff/Admin"><CoordinatorRequestsBrowse refreshVersion={0} onOpen={() => {}} onCarryover={() => {}} /></StaffSupervisorBrowseContext.Provider>
+        : path === '/supervisor-appointments/requests' ? <StaffSupervisorBrowseContext.Provider value="Office Staff/Admin"><CoordinatorRequestsBrowse refreshVersion={0} onOpen={() => {}} /></StaffSupervisorBrowseContext.Provider>
         : path === '/marks/records' ? <MarkEntryRecords initialStatusTab="Submitted" onBack={back} onViewRecordDetail={() => {}} />
         : <PanelAppointmentManagement routeView={path.endsWith('/workload') ? 'workload' : 'list'} workloadBackLabel={location.state?.officeDashboardOrigin ? 'Back to Dashboard' : undefined} onNavigateToList={back} />}
     </OfficeMonitoringProvider></OfficeDashboardLayout></>;

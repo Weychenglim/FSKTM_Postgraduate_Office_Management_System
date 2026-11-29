@@ -55,7 +55,7 @@ window.fetch = async (input, init) => {
       (!url.searchParams.get('repairability') || issue.repairability === url.searchParams.get('repairability')))
       .sort((a, b) => Number(a.severity !== 'BLOCKING') - Number(b.severity !== 'BLOCKING') || Number(a.repairability !== 'REPAIRABLE') - Number(b.repairability !== 'REPAIRABLE') || a.title.localeCompare(b.title) || a.issueId.localeCompare(b.issueId));
     const page = Number(url.searchParams.get('page') || 1), size = Number(url.searchParams.get('pageSize') || 10);
-    body = { summary: { total: open.length, accepted: issues.length - open.length, blocking: 0, warnings: open.length, repairable: open.filter(row => row.repairability === 'REPAIRABLE').length, reviewRequired: open.filter(row => row.repairability !== 'REPAIRABLE').length },
+    body = { summary: { total: open.length, accepted: issues.length - open.length, blocking: open.filter(row => row.severity === 'BLOCKING').length, warnings: open.filter(row => row.severity === 'WARNING').length, repairable: open.filter(row => row.repairability === 'REPAIRABLE').length, reviewRequired: open.filter(row => row.repairability === 'REVIEW_REQUIRED').length },
       checkedAt: '2026-10-23T02:30:00Z', count: selected.length, page, pageSize: size, availableProgrammes: ['Master of AI'], results: selected.slice((page - 1) * size, page * size).map(issuePayload) };
     if (holdList) { holdList = false; await new Promise<void>(resolve => { heldList = resolve; }); }
     if (listFailure) { status = 500; body = { error: 'Checks unavailable.' }; }
@@ -90,10 +90,10 @@ window.fetch = async (input, init) => {
   } else throw Error(`Unexpected API ${url.pathname}`);
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 };
-const mount = async () => {
-  root?.unmount(); requests = []; payloads = []; route = ''; listFailure = previewFailure = auditFailure = conflict = false; issues = initialIssues(); acceptances = new Map();
+const mount = async (seed = initialIssues()) => {
+  root?.unmount(); requests = []; payloads = []; route = ''; listFailure = previewFailure = auditFailure = conflict = false; issues = seed; acceptances = new Map();
   root = createRoot(document.getElementById('root')!);
-  root.render(<MemoryRouter><OfficeDashboardLayout enabled><WorkflowReconciliationCentre onBack={() => {}} onNavigateToRoute={value => { route = value; }} /></OfficeDashboardLayout></MemoryRouter>);
+  root.render(<MemoryRouter><OfficeDashboardLayout enabled><WorkflowReconciliationCentre onBack={() => {}} onNavigateToRoute={value => { route = value; }} onOpenCapacity={() => {}} /></OfficeDashboardLayout></MemoryRouter>);
   await until(() => active('table[aria-label="Reconciliation issues"]').length);
 };
 const run = async (name: string, operation: () => Promise<void>) => { try { await operation(); results.push({ name }); } catch (error) { results.push({ name, error: String(error) }); } };
@@ -102,11 +102,27 @@ const review = async (id: string) => {
   await click('Review issue'); await until(() => text().includes('Why this was flagged'));
 };
 const audit = () => active<HTMLElement>('summary').find(node => node.textContent === 'Review and repair history for this record')!;
+const returnToPage = () => {
+  window.dispatchEvent(new Event('blur'));
+  window.dispatchEvent(new Event('focus'));
+};
 
-await run('Shared list, explanation, search, paging and explicit recheck', async () => {
+await run('Shared list, search, paging and automatic recheck on return', async () => {
   await mount();
-  check(active('section[aria-label="Reconciliation summary"] article').length === 3, 'Summary must separate totals and next steps');
+  const summary = active<HTMLElement>('section[aria-label="Reconciliation summary"]')[0];
+  const openCard = summary.querySelector('article[aria-label="Open issues"]');
+  check(summary.querySelectorAll('article').length === 3, 'Summary must separate totals and next steps');
+  check(openCard?.querySelector('.card-metric')?.textContent === '13', 'Open total is wrong');
+  check(!openCard?.textContent?.includes('blocking'), 'Zero blocking issues should not show a badge');
   check(requests.every(url => !url.pathname.endsWith('/audits/')), 'History eagerly fetched');
+  const capacity = button('Lecturer capacity')!;
+  const checked = active<HTMLElement>('.office-tool-heading time')[0];
+  check(checked?.getAttribute('datetime') === '2026-10-23T02:30:00Z', 'Check timestamp is missing from the page header');
+  check(checked!.getBoundingClientRect().top >= capacity.getBoundingClientRect().bottom, 'Timestamp belongs below Lecturer capacity');
+  if (innerWidth >= 768) {
+    check(Math.abs(checked!.closest('p')!.getBoundingClientRect().right - capacity.getBoundingClientRect().right) < 2, 'Timestamp and Lecturer capacity do not share a right edge');
+  }
+  check(!button('Recheck records'), 'Manual recheck is still visible');
   check(text().includes('L001') && !text().includes('Capacity limits differ'), 'List hides identity or comparison');
   const table = active<HTMLTableElement>('table[aria-label="Reconciliation issues"]')[0];
   check(table.textContent?.includes('Capacity roles differ'), 'List retains the long technical title');
@@ -114,20 +130,30 @@ await run('Shared list, explanation, search, paging and explicit recheck', async
   await click('Next'); await until(() => text().includes('Page 2 of 2'));
   enter('input[type="search"]', 'L001'); await until(() => active('table[aria-label="Reconciliation issues"] tbody tr').length === 1);
   check(text().includes('Showing 1–1 of 1'), 'Search did not reset paging');
+  check(active('article[aria-label="Open issues"] .card-metric')[0]?.textContent === '13', 'Filtering the list changed the all-module total');
   await click('Clear filters'); await until(() => active('table[aria-label="Reconciliation issues"] tbody tr').length === 10);
-  const before = requests.length; await click('Recheck records'); await until(() => requests.length > before && button('Next'));
+  const before = requests.length;
+  returnToPage();
+  await until(() => requests.length > before && active('.office-tool-heading time').length && button('Next'));
   check(!button('Apply filters'), 'Introduced an apply-filter button');
 });
-await run('Check help uses the available width and keeps explanations brief', async () => {
-  await mount();
-  const help = active<HTMLElement>('.reconciliation-check-help')[0];
-  help.querySelector('summary')!.click(); await pause();
-  const content = help.querySelector<HTMLElement>('.reconciliation-check-copy')!;
-  check(content, 'Missing compact check explanation');
-  check(content.textContent!.length < 420, 'Check help is still a long instruction block');
-  check(content.textContent?.includes('Approved capacity increases are not issues'), 'Short help still implies approved increases are issues');
-  check(content.textContent?.includes('never changes records'), 'Short help loses read-only explanation');
-  check(content.getBoundingClientRect().width >= help.clientWidth - 24, 'Help leaves avoidable empty width');
+await run('Blocking count is visible and summary scope stays in labeled optional help', async () => {
+  const seed = initialIssues();
+  await mount([seed[0], seed[seed.length - 1]].map(issue => ({ ...issue, severity: 'BLOCKING' })));
+  await until(() => active('article[aria-label="Open issues"]')[0]?.textContent?.includes('2 blocking'));
+  const summary = active<HTMLElement>('section[aria-label="Reconciliation summary"]')[0];
+  const cards = [...summary.querySelectorAll('article')];
+  check(cards.map(card => card.querySelector('.card-metric')?.textContent).join(',') === '2,1,1', 'Totals and next-step counts do not match the two issues');
+  check(cards[2].getAttribute('aria-label') === 'Needs separate review', 'Separate review count is unclear');
+  check(!cards.some(card => card.querySelector('.card-description')), 'Cards still show explanatory footnotes');
+  const help = summary.querySelector('details')!;
+  check(!help.open && !summary.innerText.includes('across all modules'), 'Scope text appears outside collapsed help');
+  help.querySelector('summary')!.click();
+  await until(() => help.open);
+  const content = help.querySelector('div')!;
+  check([...content.querySelectorAll('strong')].map(label => label.textContent).join(',') === 'When,Meaning,Effects,Counts', 'Check help does not use labeled explanations');
+  check(content.innerText.includes('Filters narrow the list below.'), 'Check help does not explain scope');
+  check(content.innerText.includes('Checking leaves records unchanged'), 'Check help loses read-only explanation');
   check(document.documentElement.scrollWidth <= innerWidth + 1, 'Help overflows the viewport');
 });
 await run('Repeated student issues retain distinct record references and full programme details', async () => {
@@ -233,7 +259,7 @@ await run('Preview, audit and list errors remain local and retryable', async () 
   await until(() => text().includes('Why this was flagged')); auditFailure = true; audit().click();
   await until(() => text().includes('History unavailable.')); auditFailure = false; await click('Retry');
   await until(() => text().includes('Office reviewer')); await click('Back to Workflow Reconciliation');
-  listFailure = true; await click('Recheck records'); await until(() => text().includes('Checks unavailable.'));
+  listFailure = true; await until(() => active('.office-tool-heading time').length); returnToPage(); await until(() => text().includes('Checks unavailable.'));
   check(!active('section[aria-label="Reconciliation summary"]').length, 'Failed check shows stale totals');
   listFailure = false; await click('Retry'); await until(() => active('table[aria-label="Reconciliation issues"]').length);
 });
@@ -279,7 +305,7 @@ await run('Coordinator issues retain their workflow module identity', async () =
 });
 await run('A shrinking last page stays in loading state until its replacement arrives', async () => {
   await mount(); await click('Next'); await until(() => text().includes('Page 2 of 2'));
-  issues = issues.slice(0, 2); await click('Recheck records');
+  issues = issues.slice(0, 2); returnToPage();
   // The corrected-page request starts after the debounce. No old rows may flash meanwhile.
   await pause(); await pause();
   check(!active('table[aria-label="Reconciliation issues"]').length, 'Out-of-range refresh briefly restores obsolete rows');

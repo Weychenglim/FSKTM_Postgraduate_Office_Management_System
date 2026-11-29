@@ -22,11 +22,16 @@ function changedFields(before: ResearchSnapshot, after: ResearchSnapshot) {
   return fields.filter(field => (before[field] ?? '') !== (after[field] ?? ''));
 }
 
-export function researchRevisionSummary(before: ResearchSnapshot, after: ResearchSnapshot) {
+export function researchChangedFieldsLabel(before: ResearchSnapshot, after: ResearchSnapshot) {
   const labels = changedFields(before, after).map(field => field === 'timeline' ? 'timeline' : fieldLabels[field].toLowerCase());
   if (!labels.length) return null;
   const summary = fieldList.format(labels);
-  return `${summary[0].toUpperCase()}${summary.slice(1)} updated`;
+  return `${summary[0].toUpperCase()}${summary.slice(1)}`;
+}
+
+export function researchRevisionSummary(before: ResearchSnapshot, after: ResearchSnapshot) {
+  const label = researchChangedFieldsLabel(before, after);
+  return label ? `${label} updated` : null;
 }
 
 /** Displays saved snapshots; never substitutes the student's live profile. */

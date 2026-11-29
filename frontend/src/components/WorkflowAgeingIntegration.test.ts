@@ -19,7 +19,7 @@ assert.doesNotMatch(panelTable,/Overdue/,'Waiting age does not manufacture an ov
 
 const studentPanel = readComponent('StudentPanelAppointment.tsx');
 assert.match(studentPanel, /formatWaitingText\(appointment\)/);
-assert.match(studentPanel, /faculty processing/i);
+assert.match(studentPanel, /readinessState === 'FACULTY_PROCESSING' \? null : formatWaitingText\(appointment\)/);
 assert.doesNotMatch(
   studentPanel,
   /Your appointed panel will appear here after the selected panel lecturer/,

@@ -205,7 +205,8 @@
 /* Semester forms: labels above fields, with readable entered/selected values. */
 .academic-semester-fields .form-label { display:flex; flex-direction:column; gap:8px; }
 .academic-semester-fields :is(input,textarea) { display:block; }
-.academic-semester-fields :is(input,textarea,button[aria-haspopup="listbox"]) { margin-top:0; min-height:42px; color:#0f172a; font-size:14px; font-weight:600; }
+.academic-semester-fields :is(dd,input,textarea,button[aria-haspopup="listbox"],button[aria-haspopup="dialog"]) { color:#0f172a; font-size:14px; font-weight:600; }
+.academic-semester-fields :is(input,textarea,button[aria-haspopup="listbox"],button[aria-haspopup="dialog"]) { margin-top:0; min-height:42px; }
 .academic-semester-fields button[aria-haspopup="listbox"] > span { font-size:inherit; font-weight:inherit; }
 .academic-semester-fields :is(input,textarea)::placeholder { color:#64748b; font-weight:400; }
 @media(min-width:1024px) {
@@ -651,7 +652,6 @@
 [data-office-dashboard] .capacity-readiness { padding:16px; border:1px solid #fcd6aa; border-radius:12px; background:#fffbeb; color:#92400e; font-size:13px; line-height:1.65; }
 [data-office-dashboard] .capacity-readiness summary { cursor:pointer; font-weight:600; }
 [data-office-dashboard] .capacity-table { container-type:inline-size; }
-[data-office-dashboard] .capacity-table .data-thead { background:#f8fafc; }
 [data-office-dashboard] .capacity-table .data-th { color:#475569; font-size:13px; font-weight:600; text-align:left; text-transform:none; letter-spacing:0; }
 [data-office-dashboard] .capacity-table :is(.data-td,.data-td-strong) { vertical-align:top; color:#334155; font-size:14px; line-height:1.5; font-weight:400; }
 [data-office-dashboard] .capacity-table .data-row { border-bottom-color:#e2e8f0; }
@@ -776,16 +776,15 @@
 [data-office-dashboard] #timeline-records-box .timeline-entry-actions { align-items:center; }
 @media (min-width:1024px) {
  [data-office-dashboard] #timeline-records-box { overflow-x:auto; }
- [data-office-dashboard] #timeline-records-box table { min-width:1120px; }
+ [data-office-dashboard] #timeline-records-box table { min-width:1000px; }
  [data-office-dashboard] #timeline-records-box th { padding:14px 16px; }
- [data-office-dashboard] #timeline-records-box th:first-child { width:18%; }
- [data-office-dashboard] #timeline-records-box th:nth-child(2) { width:12%; }
- [data-office-dashboard] #timeline-records-box th:nth-child(3),
- [data-office-dashboard] #timeline-records-box th:nth-child(4) { width:11%; }
- [data-office-dashboard] #timeline-records-box th:nth-child(5) { width:13%; }
- [data-office-dashboard] #timeline-records-box th:nth-child(6) { width:17%; }
- [data-office-dashboard] #timeline-records-box th:last-child { width:18%; }
- [data-office-dashboard] #timeline-records-box :is(th,td):last-child { text-align:left; }
+ [data-office-dashboard] #timeline-records-box th:nth-child(1) { width:25%; }
+ [data-office-dashboard] #timeline-records-box th:nth-child(2) { width:14%; }
+ [data-office-dashboard] #timeline-records-box td:nth-child(2) { padding-inline-end:22px; }
+ [data-office-dashboard] #timeline-records-box th:nth-child(3) { width:17.5%; }
+ [data-office-dashboard] #timeline-records-box th:nth-child(4) { width:12%; }
+ [data-office-dashboard] #timeline-records-box th:nth-child(5) { width:14%; }
+ [data-office-dashboard] #timeline-records-box th:nth-child(6) { width:17.5%; }
  [data-office-dashboard] #timeline-records-box .timeline-entry-actions { flex-wrap:nowrap; }
  [data-office-dashboard] #recent-timeline-updates-card th:last-child { width:42%; }
 }
@@ -804,16 +803,11 @@
 }
 
 [data-office-dashboard] .capacity-workspace h1[tabindex="-1"]:focus { outline:none; }
-[data-office-dashboard] .reconciliation-workspace .reconciliation-check-help {
-  border-left: 3px solid #cbd5e1;
-  padding: 4px 0 4px 14px;
-}
 [data-office-dashboard] .reconciliation-effect {
   border-left: 3px solid #94a3b8;
   padding: 12px 16px;
   background: #f8fafc;
 }
-[data-office-dashboard] .reconciliation-check-copy { width:100%; }
 @media(min-width:1024px) {
  [data-office-dashboard] .reconciliation-workspace table[aria-label="Reconciliation issues"] :is(th,td) { padding-left:12px; padding-right:12px; vertical-align:top; }
  [data-office-dashboard] .reconciliation-workspace table[aria-label="Reconciliation issues"] th:first-child { width:29%; }
@@ -826,7 +820,6 @@
 
 /* Compact calendar status and secondary row actions. */
 [data-office-dashboard] #timeline-records-box .timeline-linked-status { display:grid; justify-items:start; gap:6px; }
-[data-office-dashboard] #timeline-records-box .timeline-entry-actions > a { white-space:nowrap; }
 [data-office-dashboard] #timeline-records-box .timeline-delete-button { width:34px; height:34px; padding:0; flex-shrink:0; gap:0; }
 
 /* Keep the destructive action aligned regardless of the management label. */
