@@ -9,7 +9,7 @@ from academics.capacity_services import (clone_capacity_plan, update_capacity_en
     publish_capacity_plan, capacity_plan_content_fingerprint)
 from academics.models import AcademicSemester, LecturerAvailabilityWindow, SemesterCapacityPlan
 from academics.test_capacity_helpers import publish_test_capacity_plan
-from appointments.capacity_reassessment import assert_request_capacity, consume, decide
+from appointments.models import CapacityReassessmentEvent
 from appointments.models import (AppointmentWorkflowEvent, PanelAppointment, PanelRecommendation,
     StudentResearchProfile, SupervisorApplication, SupervisorAppointment)
 from . import test_reconciliation as fixture
@@ -108,22 +108,24 @@ class PanelRepairCapacityTests(TestCase):
             role='PANEL',starts_on=today,ends_on=today,reason='Synthetic restriction',created_by=self.office)
         self.assertEqual(self.repair_issue(row)['repairability'], 'REVIEW_REQUIRED')
 
-    def authorize_approved_request(self, row, target):
-        row.status = 'PENDING_COORDINATOR'
-        row.save(update_fields=['status'])
-        decide(actor=self.office,kind='PANEL',pk=row.pk,action='authorize',data={
-            'reason':'Synthetic carryover','expectedStatus':row.status,'expectedActiveSemesterId':target.pk,
-            'expectedAuthorizationId':None,'expectedEventId':None})
-        result = assert_request_capacity(row)
-        row.status = 'APPROVED'
-        row.save(update_fields=['status'])
-        consume(row, row.workflow_events.get().actor, result)
+    def historical_grant(self, target, *, consumed=True, **request):
+        fields = {
+            **request, "target_semester": target, "actor": self.office,
+            "actor_role": self.office.role, "actor_name": self.office.full_name,
+        }
+        grant = CapacityReassessmentEvent.objects.create(
+            **fields, action="GRANTED", request_status="PENDING_COORDINATOR", reason="Historical carryover",
+        )
+        if consumed:
+            CapacityReassessmentEvent.objects.create(
+                **fields, action="CONSUMED", request_status="APPROVED", authorization=grant,
+            )
 
     def test_consumed_office_reassessment_remains_the_policy_for_approved_repair(self):
         self.source_limit(0)
         target = self.new_current_semester(5)
         row = self.request()
-        self.authorize_approved_request(row, target)
+        self.historical_grant(target, panel_recommendation=row)
         self.new_current_semester(0)
         issue = self.repair_issue(row)
         self.assertEqual(issue['repairability'], 'REPAIRABLE')
@@ -156,20 +158,14 @@ class PanelRepairCapacityTests(TestCase):
     def test_stale_unconsumed_reassessment_cannot_be_used_for_repair(self):
         target = self.new_current_semester(5)
         row = self.request()
-        row.status = 'PENDING_COORDINATOR'
-        row.save(update_fields=['status'])
-        decide(actor=self.office,kind='PANEL',pk=row.pk,action='authorize',data={
-            'reason':'Synthetic carryover','expectedStatus':row.status,'expectedActiveSemesterId':target.pk,
-            'expectedAuthorizationId':None,'expectedEventId':None})
-        row.status = 'APPROVED'
-        row.save(update_fields=['status'])
+        self.historical_grant(target, panel_recommendation=row, consumed=False)
         self.new_current_semester(5)
         self.assertEqual(self.repair_issue(row)['repairability'], 'REVIEW_REQUIRED')
 
     def test_archived_consumed_target_cannot_be_used_for_repair(self):
         target = self.new_current_semester(5)
         row = self.request()
-        self.authorize_approved_request(row, target)
+        self.historical_grant(target, panel_recommendation=row)
         self.new_current_semester(5)
         AcademicSemester.objects.filter(pk=target.pk).update(lifecycle_status='ARCHIVED')
         self.assertEqual(self.repair_issue(row)['repairability'], 'REVIEW_REQUIRED')
@@ -177,7 +173,7 @@ class PanelRepairCapacityTests(TestCase):
     def test_consumed_policy_is_rechecked_against_workload_added_after_approval(self):
         target = self.new_current_semester(1)
         row = self.request()
-        self.authorize_approved_request(row, target)
+        self.historical_grant(target, panel_recommendation=row)
         self.new_current_semester(5)
         self.request(active=True)
         self.assertEqual(self.repair_issue(row)['repairability'], 'REVIEW_REQUIRED')
@@ -221,17 +217,13 @@ class PanelRepairCapacityTests(TestCase):
         application = SupervisorApplication.objects.create(student=self.student,proposed_supervisor=self.lecturer,
             academic_semester=self.semester,status='PENDING_COORDINATOR',research_title='Synthetic repair',
             research_area='Computing',research_abstract='Synthetic approved research')
-        decide(actor=self.office,kind='SUPERVISOR',pk=application.pk,action='authorize',data={
-            'reason':'Synthetic carryover','expectedStatus':application.status,'expectedActiveSemesterId':target.pk,
-            'expectedAuthorizationId':None,'expectedEventId':None})
-        result = assert_request_capacity(application)
+        self.historical_grant(target, supervisor_application=application)
         application.status = 'APPROVED'
         application.coordinator_decided_at = timezone.now()
         application.save(update_fields=['status','coordinator_decided_at'])
         AppointmentWorkflowEvent.objects.create(supervisor_application=application,actor=coordinator,
             actor_role=User.Role.COORDINATOR,action='COORDINATOR_APPROVE',
             previous_status='PENDING_COORDINATOR',new_status='APPROVED')
-        consume(application,coordinator,result)
         self.new_current_semester(5)
         self.authenticate(self.office)
         issue = self.issue('SUPERVISOR_HANDOFF_INCOMPLETE',record_id=application.pk)

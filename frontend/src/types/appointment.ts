@@ -84,7 +84,8 @@ export type SupervisorAppointmentStatus =
   | 'No Supervisor'
   | 'Workload Alert'
   | 'Rejected'
-  | 'Cancelled';
+  | 'Cancelled'
+  | 'Expired';
 
 export interface SupervisorRecord extends WorkflowAgeingMetadata {
   acceptanceCapacity?: SupervisorAcceptanceCapacity | null;
@@ -130,7 +131,8 @@ export type PanelAppointmentStatus =
   | 'Pending'
   | 'Recommendation'
   | 'Rejected'
-  | 'Cancelled';
+  | 'Cancelled'
+  | 'Expired';
 
 export interface PanelRecord extends WorkflowAgeingMetadata {
   projectStage?: string | null;
@@ -278,7 +280,8 @@ export type PanelRecommendationStatus =
   | 'APPROVED'
   | 'CANCELLED_BY_SUPERVISOR'
   | 'CANCELLED_CAPACITY_FULL'
-  | 'CANCELLED_BY_OFFICE';
+  | 'CANCELLED_BY_OFFICE'
+  | 'EXPIRED';
 
 // A panel-member recommendation a lecturer drafts/submits for a supervisee.
 export interface PanelRecommendationDraft extends WorkflowAgeingMetadata {
@@ -430,7 +433,7 @@ export interface SubmittedRecommendation extends WorkflowAgeingMetadata {
   recommendedPanel: string;
   recommendedPanelId?: string;
   date: string;
-  status: 'Approved' | 'Pending Approval' | 'Rejected' | 'Cancelled';
+  status: 'Approved' | 'Pending Approval' | 'Rejected' | 'Cancelled' | 'Expired';
   workflowStatus?: PanelRecommendationStatus;
   semester: string;
   programme?: string;
@@ -460,7 +463,7 @@ export interface SupervisorRequestHistoryRow extends WorkflowAgeingMetadata {
   programme: string;
   researchTitle: string;
   submittedDate: string;
-  decision: 'Approved' | 'Rejected' | 'Cancelled' | 'Pending Approval';
+  decision: 'Approved' | 'Rejected' | 'Cancelled' | 'Expired' | 'Pending Approval';
   semester: string;
   abstract: string;
   decisionReason?: string;
@@ -486,6 +489,7 @@ export type StudentSupervisorApplicationStatus =
   | 'PENDING REVIEW'
   | 'RETURNED'
   | 'CANCELLED'
+  | 'EXPIRED'
   | 'APPROVED';
 
 export interface StudentSupervisorApplication extends WorkflowAgeingMetadata {
@@ -525,6 +529,7 @@ export type SupervisorApplicationWorkflowStatus =
   | 'CANCELLED_BY_STUDENT'
   | 'CANCELLED_BY_OFFICE'
   | 'CANCELLED_CAPACITY_FULL'
+  | 'EXPIRED'
   | 'APPROVED';
 
 export interface SupervisorWorkflowEvent {

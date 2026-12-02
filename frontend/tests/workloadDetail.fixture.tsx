@@ -21,6 +21,9 @@ function geometry(){
   const content=heading.closest('[role="region"]')!.lastElementChild!;
   check(content.getBoundingClientRect().top-heading.getBoundingClientRect().bottom>=23,'Heading and content are cramped');
  });
+ const capacityHeading=cards[1].querySelector('h2')!.parentElement!;
+ check(capacityHeading.textContent?.includes('across semesters')&&capacityHeading.textContent?.includes('reserve a place'),'Capacity scope is missing beside its heading');
+ check(cards[1].querySelector('dt')&&Array.from(cards[1].querySelectorAll('dt')).some(label=>label.textContent==='Reserved places'),'Reserved places label differs by role');
  check(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal overflow');
  for(const dd of document.querySelectorAll('dd'))check(parseFloat(getComputedStyle(dd).fontSize)>=14,'Values are too small');
 }
@@ -32,7 +35,7 @@ scenario('Supervisor separates identity, capacity and students while preserving 
 });
 scenario('Panel reservations remain distinct and capacity is not double counted',()=>{
  mount(<PanelWorkloadDetails record={panel}/>);geometry();
- check(text().includes('Pending reservations')&&text().includes('Active + reserved')&&text().includes('Capacity utilization: 40%'),'Panel capacity facts missing');
+ check(text().includes('Reserved places')&&text().includes('Active + reserved')&&text().includes('Capacity utilization: 40%'),'Panel capacity facts missing');
  check(text().includes('Pending reservation')&&text().includes('Active appointment'),'Workload types missing');
 });
 scenario('Missing configuration retains real load without fabricating availability or percentage',()=>{

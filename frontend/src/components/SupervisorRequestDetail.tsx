@@ -115,7 +115,7 @@ export function SupervisorRequestDetail({ request, actions, administration, cont
         {request.applicationId != null ? <SupervisorSectionAParticulars {...sectionA}/> : <p className="text-xs leading-relaxed text-slate-600">Submitted student particulars are unavailable for this record.</p>}
         {sectionA.record ? <SupervisorSubmittedCourses record={sectionA.record}/> : null}
       </section> : null}
-      {request.unavailableUntil ? <p className="mt-4 text-xs leading-relaxed text-amber-800">The Supervisor is unavailable for new appointments until {formatMalaysiaDate(request.unavailableUntil)}. This workflow remains recorded.</p> : null}
+      {request.unavailableUntil ? <p className="mt-4 text-xs leading-relaxed text-amber-800">The Supervisor is unavailable for new appointments until {formatMalaysiaDate(request.unavailableUntil)}.</p> : null}
       {request.initiatedByOffice ? <p className="mt-4 text-xs text-slate-600">Office-initiated replacement</p> : null}
     </PortalCard>
 

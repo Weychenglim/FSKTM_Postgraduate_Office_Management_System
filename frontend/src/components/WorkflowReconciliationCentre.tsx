@@ -12,7 +12,6 @@ import {
   Clock,
   FileSearch,
   Gauge,
-  RefreshCw,
   ShieldCheck,
   Wrench,
 } from 'lucide-react';
@@ -69,6 +68,8 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
 }) => {
   const [data, setData] = useState<ReconciliationListResponse | null>(null);
   const [filters, setFilters] = useState<ReconciliationFilters>({ page: 1, pageSize: 10 });
+  const currentFilters = useRef(filters);
+  currentFilters.current = filters;
   const [preview, setPreview] = useState<ReconciliationPreview | null>(null);
   const [requestedIssue, setRequestedIssue] = useState<ReconciliationIssue | null>(null);
   const previewVersion = useRef(0);
@@ -93,7 +94,7 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
     setLoading(true);
     setError(null);
     try {
-      const issues = await getReconciliationIssues(filters);
+      const issues = await getReconciliationIssues(currentFilters.current);
       if (version !== listVersion.current) return;
       const lastPage = Math.max(1, Math.ceil(issues.count / issues.pageSize));
       if (issues.page > lastPage) {
@@ -108,12 +109,12 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
     } finally {
       if (version === listVersion.current && !correctingPage) setLoading(false);
     }
-  }, [filters]);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 180);
     return () => { window.clearTimeout(timer); listVersion.current += 1; };
-  }, [load]);
+  }, [filters, load]);
 
   useReturnToFocusReload(() => void load(), !loading && !saving && !previewing && !requestedIssue && !reason.trim());
   const openIssue = async (issue: ReconciliationIssue, propagateError = false) => {
@@ -211,6 +212,7 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
   const confirmingRetirement = decisionMode === 'repair' && overdueRetirement;
   const changePage = (page: number) => updateFilters(current => ({ ...current, page }));
   const filterActive = Boolean(filters.search || filters.module || filters.severity || filters.repairability || filters.programme);
+  const checkedAt = !loading && !error ? data?.checkedAt : undefined;
   const rows = data?.results.map(issue => {
     const identity = reconciliationIdentity(issue);
     const summary = reconciliationListSummary(issue);
@@ -252,28 +254,28 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
       <PageHeader className="office-tool-heading" title="Workflow reconciliation"
         subtitle="Review records that have missing links or conflicting workflow information."
         backLabel={backLabel} onBack={onBack}
-        actions={<>
-          {onOpenCapacity && <PortalButton size="sm" icon={Gauge} onClick={onOpenCapacity}>Lecturer capacity</PortalButton>}
-          <PortalButton size="sm" icon={RefreshCw} onClick={() => void load()} disabled={loading}>Recheck records</PortalButton>
-        </>} />
-      <div className="space-y-3">
-        {!loading && !error && data?.checkedAt && <p className="card-description">Checked {new Date(data.checkedAt).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })} (Malaysia time)</p>}
-        <details className="reconciliation-check-help">
-          <summary className="card-value cursor-pointer">How are issues flagged?</summary>
-          <div className="reconciliation-check-copy card-description mt-3 space-y-2">
-            <p><strong>When:</strong> checks run when you load, filter or recheck this page, and when you open an issue.</p>
-            <p><strong>Meaning:</strong> warnings need review; blocking issues can hold up a workflow. Approved capacity increases are not issues.</p>
-            <p><strong>Changes:</strong> reading never changes records. Repairs and acceptance require a reason and confirmation. Accepted warnings return if evidence changes.</p>
+        actions={onOpenCapacity || checkedAt ? (
+          <div className="flex min-w-0 flex-col items-start gap-2 md:items-end md:text-right">
+            {onOpenCapacity && <PortalButton size="sm" icon={Gauge} onClick={onOpenCapacity}>Lecturer capacity</PortalButton>}
+            {checkedAt && <p className="card-description">Checked <time dateTime={checkedAt}>{new Date(checkedAt).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })}</time> (Malaysia time)</p>}
+          </div>
+        ) : undefined} />
+      {!loading && !error && data && <section aria-label="Reconciliation summary" className="space-y-3">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <AppointmentSummaryCard stackedHeading title="Open issues" icon={ClipboardList} value={data.summary.total}
+            badge={data.summary.blocking > 0 ? `${data.summary.blocking} blocking` : undefined} tone="danger" />
+          <AppointmentSummaryCard stackedHeading title="Repair available" icon={Wrench} value={data.summary.repairable} />
+          <AppointmentSummaryCard stackedHeading title="Needs separate review" icon={FileSearch} value={data.summary.reviewRequired} />
+        </div>
+        <details>
+          <summary className="card-description w-fit cursor-pointer rounded font-semibold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">About these checks</summary>
+          <div className="card-description mt-2 space-y-1">
+            <p><strong>When</strong> — Records are checked when you open this page, return to it, change filters or review an issue.</p>
+            <p><strong>Meaning</strong> — Warnings need review. Blocking issues can hold up work. Approved capacity increases are not issues.</p>
+            <p><strong>Effects</strong> — Checking leaves records unchanged. Repairs and warning acceptance require a reason and confirmation. Accepted warnings reopen if the evidence changes.</p>
+            <p><strong>Counts</strong> — Totals cover open issues across all modules. Filters narrow the list below.</p>
           </div>
         </details>
-      </div>
-      {!loading && !error && data && <section aria-label="Reconciliation summary" className="space-y-3">
-        <p className="card-description">Across all modules. Filters narrow the issue list below.</p>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <AppointmentSummaryCard title="Open issues" icon={ClipboardList} value={data.summary.total} description={`${data.summary.blocking} blocking; ${data.summary.warnings} warnings.`} />
-          <AppointmentSummaryCard title="Repair available" icon={Wrench} value={data.summary.repairable} description="A verified repair can be reviewed here." />
-          <AppointmentSummaryCard title="Source review" icon={FileSearch} value={data.summary.reviewRequired} description="Review in the owning module or with a system administrator." />
-        </div>
       </section>}
       <OfficeToolSection title={acceptedView ? 'Accepted warnings' : 'Issues to review'} icon={acceptedView ? ShieldCheck : ClipboardList} actions={<AppointmentViewSwitch
         label="Reconciliation views" currentLabel="Open issues" pastLabel="Accepted warnings" view={acceptedView ? 'past' : 'current'}
@@ -293,7 +295,7 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
               <option value="">All severities</option><option value="BLOCKING">Blocking</option><option value="WARNING">Warning</option>
             </PortalSelect></label>
             <label className="form-label">Next step<PortalSelect className="form-control form-control-md mt-1" value={filters.repairability ?? ''} onChange={event => setFilter('repairability', event.target.value)}>
-              <option value="">All next steps</option><option value="REPAIRABLE">Repair available</option><option value="REVIEW_REQUIRED">Source review</option>
+              <option value="">All next steps</option><option value="REPAIRABLE">Repair available</option><option value="REVIEW_REQUIRED">Needs separate review</option>
             </PortalSelect></label>
             <label className="form-label">Programme<PortalSelect className="form-control form-control-md mt-1" value={filters.programme ?? ''} onChange={event => setFilter('programme', event.target.value)}>
               <option value="">All programmes</option>{data?.availableProgrammes.map(item => <option key={item} value={item}>{item}</option>)}

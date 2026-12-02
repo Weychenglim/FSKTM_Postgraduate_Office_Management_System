@@ -84,6 +84,7 @@ export const PanelRecommendationRecordsTable: React.FC<PanelRecommendationRecord
             <option value="Approved">Approved</option>
             <option value="Rejected">Rejected</option>
             <option value="Cancelled">Cancelled</option>
+            <option value="Expired">Expired</option>
           </PortalSelect>
         </div>
 
@@ -126,7 +127,7 @@ export const PanelRecommendationRecordsTable: React.FC<PanelRecommendationRecord
                         {record.selectedPanelDecision === 'ACCEPTED' ? 'Accepted' : 'Rejected'}
                       </StatusBadge>
                     ) : (
-                      <span className="text-slate-400 font-bold">{record.status === 'CANCELLED_BY_SUPERVISOR' || record.status === 'CANCELLED_BY_OFFICE' ? 'Cancelled before decision' : 'Awaiting decision'}</span>
+                      <span className="text-slate-400 font-bold">{record.status === 'EXPIRED' ? 'Expired before decision' : record.status === 'CANCELLED_BY_SUPERVISOR' || record.status === 'CANCELLED_BY_OFFICE' ? 'Cancelled before decision' : 'Awaiting decision'}</span>
                     )}
                   </td>
                   <td className="data-td">

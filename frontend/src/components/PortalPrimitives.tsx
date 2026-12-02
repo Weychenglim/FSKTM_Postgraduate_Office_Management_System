@@ -520,12 +520,16 @@ interface PortalToastProps {
   eventId?: string | number;
   /** Explicit opt-in; legacy standalone feedback keeps its current lifetime. */
   durationMs?: number;
+  retryRefresh?: () => Promise<unknown>;
 }
 
-const PortalToastNotification: React.FC<PortalToastProps & { message: string }> = ({ message, tone = 'info', className = '', onClose, durationMs }) => {
+const PortalToastNotification: React.FC<PortalToastProps & { message: string }> = ({ message, tone = 'info', className = '', onClose, durationMs, retryRefresh }) => {
   const [dismissed, setDismissed] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState('');
+  const retryPending = useRef(false);
   const remaining = useRef(durationMs);
   const close = useRef(onClose); close.current = onClose;
 
@@ -587,6 +591,22 @@ const PortalToastNotification: React.FC<PortalToastProps & { message: string }> 
     setDismissed(true);
     onClose?.();
   };
+  const retry = async () => {
+    if (!retryRefresh || retryPending.current) return;
+    retryPending.current = true;
+    setRetrying(true);
+    setRetryError('');
+    try {
+      await retryRefresh();
+      handleDismiss();
+    } catch (failure) {
+      setRetryError(failure instanceof Error && failure.message
+        ? failure.message : 'The latest record still could not be loaded. Try again.');
+    } finally {
+      retryPending.current = false;
+      setRetrying(false);
+    }
+  };
 
   // Rendered through a portal into <body> so it is always anchored to the
   // viewport (never trapped by a transformed/clipping ancestor) and is placed
@@ -610,6 +630,8 @@ const PortalToastNotification: React.FC<PortalToastProps & { message: string }> 
       </div>
       <div className="min-w-0 flex-1 py-1.5 text-left">
         <p className="card-description text-slate-800 [overflow-wrap:anywhere]">{message}</p>
+        {retryError ? <p role="alert" className="mt-2 card-description text-rose-700 [overflow-wrap:anywhere]">{retryError}</p> : null}
+        {retryRefresh ? <PortalButton size="sm" className="mt-2" isLoading={retrying} onClick={() => void retry()}>Retry refresh</PortalButton> : null}
       </div>
       <button
         type="button"

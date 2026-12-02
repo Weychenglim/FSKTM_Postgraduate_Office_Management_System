@@ -47,7 +47,15 @@ export function OfficeAttentionPage({onBack,onOpen}:{onBack:()=>void;onOpen:(rou
   const categoryLabel=(key:string)=>data?.categories.find(category=>category.value===key)?.label||key;
   return <div className="space-y-6" id="office-attention-workspace">
     <PageHeader className="office-tool-heading" title="Needs attention" subtitle="Review outstanding issues and monitor records waiting on others." backLabel="Back to Dashboard" onBack={onBack}/>
-    <OfficeToolSection title="Attention records" description="Routine requests waiting on others appear after five calendar days in their current review stage, including requests from earlier semesters. Capacity uses the active semester and evaluations include active completion windows.">
+    <OfficeToolSection title="Attention records">
+      <details className="mx-4 mt-3 sm:mx-5">
+        <summary className="card-value w-fit cursor-pointer rounded py-2 focus-visible:outline-2 focus-visible:outline-blue-600">What appears here?</summary>
+        <ul className="card-description mt-1 list-disc space-y-1 pl-5">
+          <li>Routine requests waiting on others appear after five calendar days at their current stage, including requests from earlier semesters.</li>
+          <li>Lecturer capacity issues for the active semester, such as missing limits, workloads over the limit, or temporary unavailability.</li>
+          <li>Unsubmitted evaluations for the active semester or with individual extra time still open.</li>
+        </ul>
+      </details>
       <div className="office-tool-filters m-4 grid gap-3 rounded-xl border border-slate-200 sm:m-5 sm:grid-cols-2 lg:grid-cols-3">
         <label className="form-label sm:col-span-2 lg:col-span-3">Find a record<input type="search" className="form-control form-control-sm mt-1" placeholder="Name, record number or programme" value={values.get('q')||''} onChange={event=>change('q',event.target.value)}/></label>
         <label className="form-label">Responsibility<PortalSelect className="form-control form-control-sm mt-1" value={values.get('responsibility')||''} onChange={event=>change('responsibility',event.target.value)}><option value="">All responsibilities</option><option value="review">For Office review</option><option value="waiting">Waiting on others</option></PortalSelect></label>
@@ -57,14 +65,17 @@ export function OfficeAttentionPage({onBack,onOpen}:{onBack:()=>void;onOpen:(rou
       </div>
       <div className="p-4 sm:p-5 space-y-5">
         {result.loading||searchPending?<LoadingState message="Loading attention records…"/>:result.error?<ErrorState message={result.error} onRetry={result.reload}/>:!data?.results.length?<EmptyState title="No matching attention records" description="Try another category or clear the filters."/>:<>
-          <div className="office-attention-records"><CoordinatorDataTable label="Office attention records" columns={['Record','Reason for attention','Responsibility','Programme','Action']} rows={data.results.map(row=>({key:row.id,cells:[
+          <div className="office-attention-records"><CoordinatorDataTable label="Office attention records" columns={['Record','Reason for attention','Responsibility','Programme','Action']} rows={data.results.map(row=>{
+            const isWaiting = row.responsibility === 'waiting';
+            const waitingText = formatWaitingText(row);
+            return {key:row.id,cells:[
             <><p>{row.name}</p>{row.category!=='documents'&&<p className="card-caption mt-1">{row.semester||'Faculty-wide'}{row.recordId&&row.recordType!=='RECONCILIATION_ISSUE'?` · ${row.category==='capacity'?'Staff':'Record'} ${row.recordId}`:''}</p>}</>,
             row.category==='documents'
               ? <div className="space-y-2"><p>No active document requirements.</p><StatusBadge tone="warning">Setup required</StatusBadge></div>
-              : <div className="space-y-2"><p>{row.needsLateSubmissionDecision?'Decide whether to allow late submission':categoryLabel(row.category)}</p><StatusBadge tone={row.urgency==='overdue'||row.urgency==='blocking'?'danger':row.urgency==='due'?'warning':'neutral'}>{row.urgency==='overdue'?'Overdue':row.urgency==='due'?'Due today':row.urgency==='blocking'?'Blocking issue':row.responsibility==='waiting'?'Awaiting review':row.category==='calendar'?'Setup required':row.statusText||'Review required'}</StatusBadge></div>,
-            <><p>{row.responsibility==='waiting'?'Waiting on others':'For Office review'}</p>{row.waitingOn&&<p className="card-description mt-1">{formatWaitingText(row)}</p>}</>,row.programme,
+              : <div className="space-y-2"><p>{row.needsLateSubmissionDecision?'Decide whether to allow late submission':categoryLabel(row.category)}</p>{(row.urgency!=='normal'||!isWaiting)&&<StatusBadge tone={row.urgency==='overdue'||row.urgency==='blocking'?'danger':row.urgency==='due'?'warning':'neutral'}>{row.urgency==='overdue'?'Overdue':row.urgency==='due'?'Due today':row.urgency==='blocking'?'Blocking issue':row.category==='calendar'?'Setup required':row.statusText||'Review required'}</StatusBadge>}</div>,
+            isWaiting ? <p>{waitingText === 'Not waiting' ? 'Waiting on others' : waitingText}</p> : <><p>For Office review</p>{row.waitingOn&&<p className="card-description mt-1">{waitingText}</p>}</>,row.programme,
             <PortalButton size="sm" onClick={()=>onOpen(officeAttentionRecordRoute(row))}>Open</PortalButton>,
-          ]}))}/></div>
+          ]};})}/></div>
           <WorkspacePagination page={data.page} pageCount={data.pageCount} total={data.total} pageSize={data.pageSize} noun="attention records" onPage={page=>change('page',String(page))} onPageSize={size=>change('size',String(size))}/>
         </>}
       </div>

@@ -1,3 +1,4 @@
+import { DateField } from './DateFields';
 import {DecisionFeedbackProvider, useDecisionFeedback} from './DecisionFeedback';
 import { PortalSelect } from './PortalSelect';
 import { AlertMessage } from './AlertMessage';
@@ -335,7 +336,7 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
               </PortalButton>
             )}
             <PortalButton
-              variant="primary"
+              variant="secondary"
               icon={Download}
               onClick={exportWorkbook}
               isLoading={exporting}
@@ -352,24 +353,22 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
         <WorkspaceFilterCard onReset={resetFilters} fieldsClassName={`grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2 ${office ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
             <label className="form-label min-w-0">
               <span className="block mb-1">Start date</span>
-              <input
-                type="date"
+              <DateField id="workflow-start-date" clearable
                 value={filters.startDate ?? ''}
                 aria-invalid={!!validationError}
                 aria-describedby={validationError ? 'report-date-error' : undefined}
-                onChange={(event) => updateFilters({ startDate: event.target.value })}
-                className="form-control form-control-sm"
+                onChange={value => updateFilters({ startDate: value })}
+                size="sm"
               />
             </label>
             <label className="form-label min-w-0">
               <span className="block mb-1">End date</span>
-              <input
-                type="date"
+              <DateField id="workflow-end-date" clearable
                 value={filters.endDate ?? ''}
                 aria-invalid={!!validationError}
                 aria-describedby={validationError ? 'report-date-error' : undefined}
-                onChange={(event) => updateFilters({ endDate: event.target.value })}
-                className="form-control form-control-sm"
+                onChange={value => updateFilters({ endDate: value })}
+                size="sm"
               />
             </label>
             <label className="form-label min-w-0">

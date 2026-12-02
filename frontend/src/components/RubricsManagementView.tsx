@@ -385,7 +385,7 @@ const RubricsManagementContent: React.FC<RubricsManagementViewProps> = ({
       const freshEmpty = emptyComponentFor(refreshed); setComponentForm(freshEmpty); setComponentBaseline(freshEmpty);
       showToast(componentForm.id ? 'Rubric component updated.' : 'Rubric component added.');
     } catch (componentError) {
-      if(committed){setSavedReadBlocked(true);feedback?.(`${componentForm.id ? 'Rubric component updated.' : 'Rubric component added.'} The latest rubric could not be loaded. Reload it before another change.`, 'warning');return;}
+      if(committed){setSavedReadBlocked(true);return;}
       if (decisionFailure(componentError).blocked) setMutationBlock('component');
       const fieldFeedback = readFormFeedback(componentError, marksMutationErrorMessage(componentError), COMPONENT_FIELD_MAP);
       setComponentFeedback(fieldFeedback);
@@ -410,7 +410,7 @@ const RubricsManagementContent: React.FC<RubricsManagementViewProps> = ({
       replaceRubric(refreshed, true);
       return;
     } catch (componentError) {
-      if(committed){setSavedReadBlocked(true);return {refreshFailed: true};}
+      if(committed){setSavedReadBlocked(true);return {refreshFailed: true, refreshHandledInline: true};}
       setComponentActionError(marksMutationErrorMessage(componentError));
       throw componentError;
     } finally {

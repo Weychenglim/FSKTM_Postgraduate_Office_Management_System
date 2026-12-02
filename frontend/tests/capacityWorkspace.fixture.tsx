@@ -2,9 +2,6 @@ import React from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {LecturerCapacityManagement} from '../src/components/LecturerCapacityManagement';
 import {OfficeDashboardLayout} from '../src/components/OfficeDashboardLayout';
-import {RecordPageProvider} from '../src/components/RecordPage';
-import {RecordPage} from '../src/components/RecordPage';
-import {CapacityReassessments} from '../src/components/CapacityReassessments';
 import {createMemoryRouter,RouterProvider} from 'react-router';
 
 const results:{name:string;error?:string}[]=[];
@@ -36,8 +33,6 @@ const archivedSemester={...semester,id:77,label:'Archived semester',code:'2028-S
 let archiveCurrentSemester=false, upcomingSemester=false;
 const role={semesterId:9,planId:1,planVersion:1,limit:5,activeLoad:2,reservedLoad:0,availableSlots:3,state:'AVAILABLE',unavailableUntil:null};
 const roster=Array.from({length:27},(_,index)=>({id:index+1,lecturerId:index+1,staffNo:`STAFF-${String(index+1).padStart(2,'0')}`,lecturerName:`Synthetic Lecturer ${String(index+1).padStart(2,'0')}`,participantLifecycle:'ACTIVE',supervisorLimit:5,panelLimit:5,supervisor:role,panel:{...role,activeLoad:1,reservedLoad:1},activeStudentCount:3,primaryStudentCount:1,supportingStudentCount:1,panelStudentCount:1}));
-const reassessment={id:7,kind:'SUPERVISOR',status:'PENDING_OFFICE',latestEventId:3,student:{id:8,name:'Student One',matricNo:'PG001',programme:'Computing'},candidate:{id:9,name:'Dr Candidate'},originalSemester:{id:1,label:'Previous semester',lifecycleStatus:'CLOSED'},originalCapacity:null,currentCapacity:null,authorization:null,history:[],canAuthorize:true,canRevoke:false};
-function NestedReassessment(){const [busy,setBusy]=React.useState(false);return <RecordPage pageKey="office-capacity-record:SUPERVISOR:7" title="Capacity reassessment" backLabel="Back to capacity" onBack={()=>{}} busy={busy}><CapacityReassessments role="Office Staff/Admin" onBusyChange={setBusy}/></RecordPage>;}
 const makePlan=(id:number,status:string,entries:typeof roster)=>({id,semesterId:9,semesterLabel:semester.label,semesterCode:semester.code,version:id,lifecycleStatus:status,isCurrentPublished:status==='PUBLISHED',origin:'CREATED',supersedesId:id>1?1:null,isComplete:entries.length===27,readinessErrors:roster.filter(row=>!entries.some(entry=>entry.lecturerId===row.lecturerId)).map(row=>`${row.staffNo}: capacity entry is required for this Lecturer.`),contentFingerprint:`fingerprint-${id}`,entries,createdAt:'2026-10-01T10:00:00Z',createdBy:{id:99,name:'Synthetic Office'},publicationReason:null});
 let reads:URL[]=[];
 let failAvailability=false;
@@ -70,7 +65,6 @@ window.fetch=async(inputValue,init)=>{
     throw new Error(`Unexpected write ${path}`);
   }
   reads.push(url);
-  if(path==='/api/appointments/capacity-reassessments/')return Response.json({activeSemester:{id:9,label:semester.label,lifecycleStatus:'ACTIVE'},requests:[reassessment]});
   if(path==='/api/academics/semesters/')return Response.json([{...semester,...(archiveCurrentSemester?{lifecycleStatus:'ARCHIVED',isActive:false}:upcomingSemester?{lifecycleStatus:'DRAFT',isActive:false}:{})},archivedSemester]);
   if(path.endsWith('/capacity-workspace/'))return failRoster?Response.json({error:'Synthetic roster unavailable'},{status:503}):Response.json({lecturers:upcomingSemester?[{...roster[0],supervisor:{...role,reservedLoad:1,expectedRp2Releases:1},workloadStages:{supervisor:{rp1:1,rp2:1,withoutStage:0},panel:{rp1:0,rp2:0,withoutStage:1}}},...roster.slice(1)]:roster,baseline:{activeStudents:54,eligibleLecturers:27,studentsPerLecturer:2}});
   const collection=path.endsWith('/capacity-plans/')?'plans':path.endsWith('/availability/')?'availability':path.endsWith('/capacity-audits/')?'audits':null;
@@ -93,7 +87,7 @@ window.fetch=async(inputValue,init)=>{
   }
   throw new Error(`Unexpected read ${path}`);
 };
-const mount=async()=>{root?.unmount();router?.dispose();document.getElementById('root')!.innerHTML='';root=createRoot(document.getElementById('root')!);router=createMemoryRouter([{path:'/dashboard/lecturer-capacity',element:<OfficeDashboardLayout enabled><LecturerCapacityManagement onBack={()=>{}}/></OfficeDashboardLayout>},{path:'/reassessment',element:<RecordPageProvider><NestedReassessment/></RecordPageProvider>},{path:'/elsewhere',element:<p>Other workspace</p>}],{initialEntries:['/elsewhere','/dashboard/lecturer-capacity']});root.render(<RouterProvider router={router}/>);await until(()=>document.querySelector('h1'));await until(()=>!text().includes('Loading Lecturer capacity'));};
+const mount=async()=>{root?.unmount();router?.dispose();document.getElementById('root')!.innerHTML='';root=createRoot(document.getElementById('root')!);router=createMemoryRouter([{path:'/dashboard/lecturer-capacity',element:<OfficeDashboardLayout enabled><LecturerCapacityManagement onBack={()=>{}}/></OfficeDashboardLayout>},{path:'/elsewhere',element:<p>Other workspace</p>}],{initialEntries:['/elsewhere','/dashboard/lecturer-capacity']});root.render(<RouterProvider router={router}/>);await until(()=>document.querySelector('h1'));await until(()=>!text().includes('Loading Lecturer capacity'));};
 
 const preview = new URL(parent.location.href).searchParams.get('preview');
 if (!preview) {
@@ -118,6 +112,8 @@ await scenario('overview shows published workload, baseline and responsive pagin
  check(document.querySelectorAll('.back-link').length===1&&document.querySelector('.back-link')?.textContent?.includes('Back to Dashboard'),'Overview must have one Dashboard back link');
  check(!text().includes('students per lecturer'),'Planning guidance clutters overview');check(document.querySelector('.capacity-policy-published')?.textContent?.includes('Version 1'),'Published policy not separated');check(document.querySelector('.capacity-policy-draft')?.textContent?.includes('Version 2'),'Draft not separated');
  check(document.querySelectorAll('tbody tr').length===10,'Roster must be paginated');check(!text().includes('Version being viewed'),'Old version selector remains');
+ const rosterHeader=document.querySelector('.capacity-table .data-thead')!;
+ check(getComputedStyle(rosterHeader).backgroundColor==='rgba(0, 0, 0, 0)','Roster header should use the card background');
  check(!buttons().some(button=>button.textContent?.trim()==='Add availability restriction'),'Office still owns lecturer restriction creation');
  check(!document.querySelector('[aria-label="Capacity sections"]'),'Button-style tabs remain');
  const filter=document.querySelector<HTMLInputElement>('input[type="search"]')!;input(filter,'Lecturer 27');await until(()=>document.querySelectorAll('tbody tr').length===1);await click('Clear filters');await until(()=>document.querySelectorAll('tbody tr').length===10);
@@ -425,9 +421,6 @@ await scenario('lecturer availability navigation starts at top and historical co
 });
 await scenario('dirty lecturer edit protects route navigation and keeps entered limits',async()=>{
  await mount();await click('Continue draft v2');await click('Edit limits');await until(()=>document.querySelector('dialog[open] input[type="number"]'));const field=document.querySelector<HTMLInputElement>('dialog[open] input[type="number"]')!;input(field,'8');await new Promise(resolve=>setTimeout(resolve,20));await router!.navigate('/elsewhere');await until(()=>text().includes('Discard unsaved changes?'));check(field.value==='8','Navigation prompt lost edit');await click('Stay on this page');check(router!.state.location.pathname==='/dashboard/lecturer-capacity','Keep editing allowed route');check(field.value==='8','Keep editing lost input');
-});
-await scenario('nested reassessment reason is discardable instead of reported as a write',async()=>{
- await mount();await router!.navigate('/reassessment');await until(()=>buttons().some(node=>node.textContent?.trim()==='Authorize reassessment'));await click('Authorize reassessment');await until(()=>document.querySelector('dialog[open] textarea'));const field=document.querySelector<HTMLTextAreaElement>('dialog[open] textarea')!;Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(field,'Evaluate carryover');field.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,20));await router!.navigate('/elsewhere');await until(()=>text().includes('Discard unsaved changes?')||text().includes('Saving changes'));check(text().includes('Discard unsaved changes?'),'Typed reason was misclassified as a pending write');check(!buttons().find(node=>node.textContent?.trim()==='Discard changes')?.disabled,'Dirty nested reason cannot be discarded');await click('Stay on this page');check(router!.state.location.pathname==='/reassessment','Keep editing allowed route');check(field.value==='Evaluate carryover','Keep editing lost reason');
 });
 await scenario('pending draft creation continues requested route after committed save',async()=>{
  const old=plans;try{await mount();await click('Prepare limits');await until(()=>text().includes('What would you like to do?'));await newDraft('Blank draft');holdCreate=true;await click('Create draft');await until(()=>releaseCreate);void router!.navigate('/elsewhere');await until(()=>text().includes('Saving changes'));releaseCreate!();releaseCreate=null;await until(()=>router!.state.location.pathname==='/elsewhere');check(plans.length===old.length+1,'Pending route lost committed draft');}finally{holdCreate=false;releaseCreate?.();releaseCreate=null;plans=old;}

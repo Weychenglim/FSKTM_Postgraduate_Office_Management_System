@@ -20,9 +20,11 @@ async function click(text:string){const b=button(text);check(b,`Missing ${text}`
 function geometry(){
   check(document.documentElement.scrollWidth<=innerWidth+1,'Horizontal overflow');
   const cols=container.querySelector('[data-student-appointment-columns]')!;
-  const main=cols.children[0].getBoundingClientRect(),aside=cols.children[1].getBoundingClientRect();
-  if(innerWidth>=1280)check(aside.left-main.right>=27&&Math.abs(aside.top-main.top)<2,'Desktop aside spacing');
-  else check(aside.top-main.bottom>=27,'Stacked spacing');
+  const main=cols.children[0].getBoundingClientRect(),aside=cols.children[1]?.getBoundingClientRect();
+  if(aside){
+    if(innerWidth>=1280)check(aside.left-main.right>=27&&Math.abs(aside.top-main.top)<2,'Desktop aside spacing');
+    else check(aside.top-main.bottom>=27,'Stacked spacing');
+  }
   for(const dd of container.querySelectorAll('dl dd')){check(getComputedStyle(dd).fontWeight==='400','Bold answer');check(parseFloat(getComputedStyle(dd).fontSize)>=14,'Small answer');}
   for(const b of container.querySelectorAll('button'))check(b.getBoundingClientRect().height>=44,`Small action: ${b.textContent?.trim()} (${b.getBoundingClientRect().height}px)`);
   for(const region of container.querySelectorAll('[role="region"]')){const r=region.getBoundingClientRect();check(r.left>=0&&r.right<=innerWidth+1,'Card overflow');}
@@ -42,9 +44,17 @@ await scenario('All pending states preserve private Panel details and provide re
   for(const state of ['SUPERVISOR_REQUIRED','SUPERVISOR_APPROVAL_PENDING','READY_FOR_PANEL_RECOMMENDATION','FACULTY_PROCESSING'] as const){
     await mount(<StudentPanelAppointmentOverview appointment={{...appointment,status:'PENDING',readinessState:state,waitingDays:state==='FACULTY_PROCESSING'?3:null,waitingOn:state==='FACULTY_PROCESSING'?'FACULTY_PROCESSING':null,researchProfile:null}}/>);
     for(const text of ['Dr Amir Hakim','DEMO-L071','Artificial Intelligence','amir@example.test','20 Oct 2026','Old application title'])check(!container.textContent?.includes(text),`Private field released: ${text}`);
-    if(state==='SUPERVISOR_APPROVAL_PENDING')check(container.querySelector('dt')&&container.textContent?.includes('Proposed supervisor'),'Unapproved supervisor is not proposed');
+    const guidance=container.querySelector('[aria-label="Appointment guidance"]')!;
+    if(state==='SUPERVISOR_APPROVAL_PENDING'){
+      check(container.querySelector('dt')&&container.textContent?.includes('Proposed supervisor'),'Unapproved supervisor is not proposed');
+      check(guidance.querySelector('a')?.textContent==='Open Supervisor Appointments'&&!guidance.querySelector('p'),'Application guidance repeats its link or misstates its destination');
+    }
     if(state==='SUPERVISOR_REQUIRED')check(!container.textContent?.includes('Dr Nadia Hassan'),'Unappointed supervisor shown');
-    if(state==='FACULTY_PROCESSING')check(container.textContent?.includes('3 days')&&!container.textContent?.includes('Coordinator'),'Internal review disclosed');
+    if(state==='READY_FOR_PANEL_RECOMMENDATION')check(!guidance.textContent?.includes('Dr Nadia Hassan')&&guidance.textContent?.includes('They submit the nomination'),'Guidance repeats the listed supervisor or omits who submits');
+    if(state==='FACULTY_PROCESSING'){
+      check(container.textContent?.includes('Panel appointment is being processed')&&!/3 days|Coordinator/.test(container.textContent),'Public status missing or processing details disclosed');
+      check(!container.textContent?.includes('Faculty Processing')&&!guidance.textContent?.includes('Dr Nadia Hassan')&&guidance.textContent?.includes('after confirmation'),'Guidance repeats the stage or supervisor, or omits when details appear');
+    }
     geometry();
   }
 });
@@ -68,6 +78,8 @@ await scenario('Long names, addresses and research wrap without truncation',asyn
 await scenario('Service failure clears the overview and retry restores current data',async()=>{
   let fail=true;window.fetch=async(input,init)=>{check(String(input).endsWith('/appointments/panel/student/')&&(!init?.method||init.method==='GET'),'Unexpected API or academic write');if(fail)throw Error('Panel service temporarily unavailable');return new Response(JSON.stringify(appointment),{status:200,headers:{'Content-Type':'application/json'}});};
   await mount(<StudentPanelAppointment/>);await until(()=>!!container.querySelector('[role="alert"]'));check(!container.querySelector('[data-student-panel-overview]'),'Error kept stale overview');fail=false;await click('Retry');await until(()=>!!container.querySelector('[data-student-panel-overview]'));geometry();
+  const subtitle=container.querySelector('h1')?.nextElementSibling;
+  check(subtitle?.matches('.page-subtitle')&&subtitle.textContent==='See your Panel appointment and the next step for your current status.','Page-title hint is missing or misplaced');
 });
 await scenario('Return to focus reloads and replaces a former confirmed member with fresh processing data',async()=>{
   let release:((value:Response)=>void)|undefined;window.fetch=async()=>new Promise<Response>(resolve=>{release=resolve;});
@@ -90,9 +102,9 @@ function supervisorService(applications:SupervisorApplicationRecord[],team:Super
     throw Error('Unexpected API '+path);
   };
 }
-function SupervisorRoute(){
+function SupervisorRoute({onShowFAQChatbot}: {onShowFAQChatbot?: () => void} = {}){
   const[id,setId]=useState<string>();
-  return <StudentSupervisorAppointment initialApplicationId={id} backLabel="Back to My supervisors" onNavigateToApplication={setId} onNavigateToList={()=>setId(undefined)}/>;
+  return <StudentSupervisorAppointment initialApplicationId={id} backLabel="Back to My supervisors" onShowFAQChatbot={onShowFAQChatbot} onNavigateToApplication={setId} onNavigateToList={()=>setId(undefined)}/>;
 }
 await scenario('Approved application traces the active appointment despite a newer replacement and older approval',async()=>{
   const replacement={...currentApplication,id:99,status:'PENDING_COORDINATOR' as const,proposedSupervisor:'Dr Proposed Replacement',appointmentLifecycle:null,replacesAppointmentId:7};
@@ -115,10 +127,18 @@ await scenario('A missing or ended original application does not produce a misle
     check(!button('View approved application'),'Legacy appointment has a fabricated approved application');check(container.textContent?.includes('Dr Nadia Hassan'),'Legacy current supervisor hidden');geometry();
   }
 });
-await scenario('Pending supervisor application shows progress guidance instead of new-application requirements',async()=>{
+await scenario('Pending supervisor application opens directly without duplicate guidance',async()=>{
   supervisorService([{...currentApplication,id:99,status:'PENDING_COORDINATOR',appointmentLifecycle:null}],null);
-  await mount(<SupervisorRoute/>);await until(()=>!!container.querySelector('[data-student-supervision-overview]'));
-  check(container.textContent?.includes('Follow your application'),'Missing pending guidance');check(!container.textContent?.includes('Documents for a new application')&&requirementReads===0,'Pending student receives new-application guidance');check(!!button('View request'),'Pending request is not accessible');geometry();
+  await mount(<SupervisorRoute/>);await until(()=>!!button('View application'));
+  check(!container.querySelector('aside[aria-label="Appointment guidance"]')&&requirementReads===0,'Pending student receives duplicate guidance');geometry();
+  await click('View application');await until(()=>container.textContent?.includes(currentApplication.researchTitle));
+  await click('Back to My supervisors');await until(()=>!!button('View application'));
+  let faqOpened = false;
+  await mount(<SupervisorRoute onShowFAQChatbot={()=>{faqOpened = true;}}/>);
+  await until(()=>!!button('View application'));
+  const help = button('Appointment FAQ')?.closest('[role="region"]');
+  check(help?.textContent?.includes('Appointment help')&&!help.textContent.includes('Follow your application'),'FAQ should use a card without duplicate guidance');
+  await click('Appointment FAQ');check(faqOpened,'FAQ callback was lost');geometry();
 });
 await scenario('Supervisor and Panel overviews share reading order, heading scale and guidance placement',async()=>{
   supervisorService([currentApplication]);await mount(<SupervisorRoute/>);await until(()=>!!button('View approved application'));

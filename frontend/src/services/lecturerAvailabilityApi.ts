@@ -7,6 +7,8 @@ export interface LecturerAvailabilityWindow {
   id:number;
   semesterId:number;
   semesterCode:string;
+  semesterLabel?:string;
+  semesterLifecycleStatus?:AcademicSemester['lifecycleStatus'];
   lecturerId:number;
   staffNo:string;
   lecturerName:string;
@@ -38,9 +40,10 @@ export interface LecturerAvailabilityInput {
   reason:string;
   confirmed:true;
 }
-export function getLecturerAvailability({semesterId,limit=10,offset=0}:{semesterId?:number;limit?:number;offset?:number}={}):Promise<LecturerAvailabilityContext> {
+export function getLecturerAvailability({semesterId,history,limit=10,offset=0}:{semesterId?:number;history?:boolean;limit?:number;offset?:number}={}):Promise<LecturerAvailabilityContext> {
   const query=new URLSearchParams({limit:String(limit),offset:String(offset)});
-  if(semesterId!==undefined)query.set('semesterId',String(semesterId));
+  if(history)query.set('history','1');
+  else if(semesterId!==undefined)query.set('semesterId',String(semesterId));
   return request<LecturerAvailabilityContext>(`/academics/my-availability/?${query}`);
 }
 export function createLecturerAvailability(values:LecturerAvailabilityInput):Promise<LecturerAvailabilityWindow> {

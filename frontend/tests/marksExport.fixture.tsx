@@ -28,6 +28,7 @@ let calls: {recordIds: string[]; scope: string}[] = [];
 let release: (() => void) | undefined;
 let mode = '';
 let downloads = 0;
+let openedRecord = '';
 const clickAnchor = HTMLAnchorElement.prototype.click;
 HTMLAnchorElement.prototype.click = function () {
   if (this.download) downloads++;
@@ -79,9 +80,9 @@ globalThis.fetch = async (input, init) => {
   return new Response(JSON.stringify(mode === 'empty' ? [] : matchingRecords), {headers: {'Content-Type': 'application/json'}});
 };
 async function mount(nextMode = '', route = '/marks/records', listState?: Map<string, unknown>) {
-  root?.unmount(); calls = []; downloads = 0; mode = nextMode;
+  root?.unmount(); calls = []; downloads = 0; openedRecord = ''; mode = nextMode;
   root = createRoot(document.getElementById('root')!);
-  root.render(<ListState.Provider value={listState ?? null}><MemoryRouter initialEntries={[route]}><MarkEntryRecords onBack={() => {}} onViewRecordDetail={() => {}} /></MemoryRouter></ListState.Provider>);
+  root.render(<ListState.Provider value={listState ?? null}><MemoryRouter initialEntries={[route]}><MarkEntryRecords onBack={() => {}} onViewRecordDetail={id => { openedRecord = id; }} /></MemoryRouter></ListState.Provider>);
   if (nextMode === 'twenty') { await until(() => document.querySelector('tbody tr')); return; }
   if (new URL(route, location.origin).searchParams.get('view') === 'lecturers') {
     await until(() => document.querySelector('table[aria-label="Marking progress by lecturer"]'));
@@ -93,12 +94,29 @@ async function mount(nextMode = '', route = '/marks/records', listState?: Map<st
 async function scenario(name: string, run: () => Promise<void>) {
   try { await run(); results.push({name}); } catch (e) { results.push({name, error: String(e)}); }
 }
+await scenario('results fit the viewport and open the same record from the active layout', async () => {
+  await mount();
+  const table = document.querySelector<HTMLElement>('[data-mark-record-table]')!;
+  const cards = document.querySelector<HTMLElement>('.mark-record-cards');
+  if (innerWidth < 980) {
+    check(table.getClientRects().length === 0, 'Wide table remains visible on phone');
+    check(cards?.querySelectorAll('li').length === 5, 'Phone cards do not match page size');
+    const card = cards!.querySelector('li')!;
+    check(card.textContent?.includes('Student 0') && card.textContent.includes('Total mark') && card.textContent.includes('75') && card.textContent.includes('Submitted'), 'Card lost student, mark, or status');
+    check(cards!.scrollWidth <= cards!.clientWidth + 1, 'Record cards overflow horizontally');
+    card.querySelector('button')!.click();
+  } else {
+    check(table.getClientRects().length > 0 && cards?.getClientRects().length === 0, 'Desktop should only show the table');
+    table.querySelector<HTMLButtonElement>('tbody button')!.click();
+  }
+  check(openedRecord === 'MRK-00001', 'Wrong record opened');
+});
 await scenario('downloads every filtered page, not the five visible rows', async () => {
   await mount();
   const table = document.querySelector('[data-mark-record-table]')!;
   check([...table.querySelectorAll('th')].map(cell => cell.textContent).join('|') === 'Student|Assessment|Evaluator|Deadline|Mark & status|Action', 'Unexpected Marks Records columns');
   check(button().textContent?.trim() === 'Export Excel', 'Export label differs from appointment export');
-  check(button().classList.contains('bg-brand-navy') && button().classList.contains('text-[10px]'), 'Expected compact primary export button');
+  check(button().classList.contains('bg-white') && button().classList.contains('text-[10px]'), 'Expected compact white secondary export button');
   check(button().querySelector(':scope > svg') && !button().querySelector('span svg'), 'Icon must sit beside the label');
   button().click(); await until(() => downloads === 1);
   check(calls[0].recordIds.length === 12, 'Export truncated to page');

@@ -68,7 +68,7 @@ export const SubmittedMarkDetail: React.FC<SubmittedMarkDetailProps> = ({
               <div className="border-b border-slate-200 px-6 py-5">
                 <MarksHeading icon={ClipboardCheck}>Assessment results</MarksHeading>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Submitted assessment results" tabIndex={0}>
                 <table className="w-full table-fixed text-left">
                   <caption className="sr-only">Submitted marks and feedback by rubric component</caption>
                   <thead className="bg-slate-50 text-sm font-semibold text-slate-700">

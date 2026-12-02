@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { test } from 'node:test';
 import { renderToStaticMarkup as render } from 'react-dom/server';
-import { OfficeAttentionTable } from './OfficeSupervisorAttention';
-import { OfficePanelAttentionTable } from './OfficePanelAttention';
+import { MemoryRouter } from 'react-router';
+import { ListState } from './ListState';
+import { OfficeSupervisorWorkspace } from './OfficeSupervisorWorkspace';
+import { PanelAppointmentManagement } from './PanelAppointmentManagement';
+import { PanelAssignmentsWorkspace } from './PanelAssignmentsWorkspace';
+import { OfficeSupervisorAttention, OfficeAttentionTable } from './OfficeSupervisorAttention';
+import { OfficePanelAttention, OfficePanelAttentionTable } from './OfficePanelAttention';
 import { ProjectStageFilter } from './AttentionProjectStage';
 import { AppointmentAttentionOverview } from './AppointmentAttentionOverview';
 import { OfficeSupervisorStudentOverviewContent } from './OfficeSupervisorStudentOverview';
@@ -36,6 +41,41 @@ test('Without Supervisor and Without Panel rows always offer one student overvie
   const element = OfficePanelAttentionTable({ category: 'students', rows: panelRows, onRecord: id => opened.push(id), onWorkload: () => {} });
   for (const row of element.props.rows) row.cells.at(-1).props.children.props.onClick();
   assert.deepEqual(opened, ['profile-10', 'profile-11'], 'A pending recommendation does not change the overview destination');
+});
+
+test('Office appointment workspaces introduce their purpose between the title and tabs', () => {
+  const supervisor = render(<MemoryRouter initialEntries={['/supervisor-appointments']}><OfficeSupervisorWorkspace routeView="list" /></MemoryRouter>);
+  const panel = render(<MemoryRouter initialEntries={['/panel-appointments']}><PanelAppointmentManagement /></MemoryRouter>);
+  assert.match(supervisor, /Supervisor Appointments<.*Track appointment requests and review supervisory teams\.<.*Needs attention</);
+  assert.match(panel, /Panel Appointments<.*Track appointment requests and review Panel assignments\.<.*Needs attention</);
+});
+
+test('Office attention cards use Capacity concerns and omit list hints', () => {
+  const supervisor = render(<MemoryRouter><OfficeSupervisorAttention onStudent={() => {}} onRequest={() => {}} onWorkload={() => {}} /></MemoryRouter>);
+  const panel = render(<MemoryRouter><OfficePanelAttention onRecord={() => {}} onWorkload={() => {}} /></MemoryRouter>);
+  for (const html of [supervisor, panel]) {
+    for (const unit of ['students', 'requests', 'lecturers']) assert.match(html, new RegExp('>' + unit + '</span>'));
+    assert.match(html, />Capacity concerns</);
+    assert.doesNotMatch(html, /Workload concerns|Current capacity limits and missing configuration|Panel workload and current-semester capacity concerns/);
+  }
+  assert.doesNotMatch(supervisor, /Active students without a primary supervisor/);
+  assert.doesNotMatch(panel, /Students with an active primary supervisor and no active Panel/);
+});
+
+test('Office waiting lists show their filters without helper copy', () => {
+  const memory = new Map([['office-attention:category', 'waiting'], ['OfficePanelAttention:category', 'waiting']]);
+  const html = render(<MemoryRouter><ListState.Provider value={memory}>
+    <OfficeSupervisorAttention onStudent={() => {}} onRequest={() => {}} onWorkload={() => {}} />
+    <OfficePanelAttention onRecord={() => {}} onWorkload={() => {}} />
+  </ListState.Provider></MemoryRouter>);
+  assert.doesNotMatch(html, /Waiting time alone does not indicate a missed deadline/);
+  assert.match(html, /Clear filters/);
+});
+
+test('Office Panel assignments keep the table heading and view controls without helper copy', () => {
+  const html = render(<MemoryRouter><PanelAssignmentsWorkspace role="office" records={[]} onOpen={() => {}} /></MemoryRouter>);
+  assert.match(html, /Panel lecturers.*Current.*Past/);
+  assert.doesNotMatch(html, /Browse confirmed active Panel assignments|Counts reflect the selected filters/);
 });
 
 test('An overview separates current appointment status from an ongoing request', () => {

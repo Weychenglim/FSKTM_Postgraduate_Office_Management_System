@@ -1,3 +1,4 @@
+import { pickDate } from './datePickerFixture';
 import React, {useState} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {createMemoryRouter, createBrowserRouter, RouterProvider} from 'react-router';
@@ -64,7 +65,7 @@ async function mount(nested=false,browser=false){root?.unmount();router?.dispose
  root=createRoot(document.getElementById('root')!);root.render(<React.StrictMode><RouterProvider router={router}/></React.StrictMode>);await until(()=>button('Add events')&&!button('Add events')!.disabled);
 }
 async function open(){await click('Add events');await until(()=>document.querySelector(title));}
-async function fill(){await change(title,'Keep calendar draft');const ds=document.querySelectorAll<HTMLInputElement>('form input[type="date"]');for(const [i,n]of [...ds].entries()){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(n,i?'2026-10-22':'2026-10-21');n.dispatchEvent(new Event('input',{bubbles:true}));}await pause();}
+async function fill(){await change(title,'Keep calendar draft');await pickDate('add-timeline-start','2026-10-21');await pickDate('add-timeline-end','2026-10-22');await pause();}
 async function file(){if(button('Change file'))await click('Change file');await click('Import from Excel');const n=document.querySelector<HTMLInputElement>('input[type=file]')!;const data=new DataTransfer();data.items.add(new File(['fixture'],'calendar.xlsx'));n.files=data.files;n.dispatchEvent(new Event('change',{bubbles:true}));await pause();}
 async function preview(){await click('Preview import');await until(()=>button('Import 1 event'));check(button('Import 1 event')!.disabled,'Warnings did not gate import');document.querySelector<HTMLInputElement>('[aria-label="Import preview"] input')!.click();await pause();}
 const unload=()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;};
@@ -153,7 +154,14 @@ await scenario('Responsible parties are independent of audience and survive crea
 });
 await scenario('Create commit retains import; clears only create and shows completion',async()=>{await mount();await open();await fill();await file();await click('Create one event');await click('Create event');await until(()=>writes===1);await pause();check(button('Preview import')&&document.body.textContent?.includes('calendar.xlsx'),'Create commit lost import');check(document.querySelector('dialog[open] [role="status"]')?.textContent?.includes('created'),'Completion hidden behind retained import');await click('Create one event');check(document.querySelector<HTMLInputElement>(title)?.value==='','Committed create remained');});
 await scenario('Import commit retains create; clears only import and shows completion',async()=>{await mount();await open();await fill();await file();await preview();await click('Import 1 event');await until(()=>writes===1);await pause();check(document.querySelector<HTMLInputElement>(title)?.value==='Keep calendar draft'&&button('Create event'),'Import commit lost create');check(document.querySelector('dialog[open] [role="status"]')?.textContent?.includes('Import completed'),'Completion hidden behind retained create');await click('Import from Excel');check(!button('Import 1 event')&&!document.body.textContent?.includes('calendar.xlsx'),'Committed import remained');});
-await scenario('Refresh failure after create with retained import shows inline warning',async()=>{await mount();await open();await fill();await file();await click('Create one event');readFail=true;await click('Create event');await until(()=>document.querySelector('dialog[open] [role="status"]')?.textContent?.includes('could not be loaded'));check(button('Preview import')&&document.body.textContent?.includes('calendar.xlsx'),'Refresh failure lost remaining draft');check(writes===1,'Refresh failure repeated create');});
+await scenario('Refresh failure after create lets a retained import retry without losing its draft',async()=>{
+ await mount();await open();await fill();await file();await click('Create one event');readFail=true;await click('Create event');
+ await until(()=>document.querySelector('dialog[open] [role="status"]')?.textContent?.includes('could not be loaded'));
+ check(button('Preview import')&&document.body.textContent?.includes('calendar.xlsx'),'Refresh failure lost remaining draft');
+ readFail=false;await click('Retry refresh');await until(()=>document.body.textContent?.includes('Latest calendar loaded.'));
+ check(button('Preview import')&&document.body.textContent?.includes('calendar.xlsx'),'Refresh retry cleared the import draft');
+ check(writes===1,'Refresh retry repeated the create');
+});
 await scenario('Standalone route and synthetic native unload protect draft',async()=>{await mount();await open();await fill();check(unload(),'Dirty synthetic unload not cancelled');void router!.navigate('/other');await until(()=>button('Stay on this page'));check(router!.state.location.pathname==='/','Route escaped');await click('Stay on this page');check(document.querySelector<HTMLInputElement>(title)?.value==='Keep calendar draft','Stay lost draft');void router!.navigate('/other');await until(()=>button('Discard changes'));await click('Discard changes');await until(()=>router!.state.location.pathname==='/other');});
 await scenario('Actual browser Back retains pending route until discard',async()=>{await mount(false,true);await open();await fill();history.back();await until(()=>button('Stay on this page'));await click('Stay on this page');check(location.pathname==='/','Back escaped');history.back();await until(()=>button('Discard changes'));await click('Discard changes');await until(()=>location.pathname==='/other');});
 await scenario('Nested RecordPage owns exactly one blocker',async()=>{await mount(true);await open();await fill();void router!.navigate('/other');await until(()=>button('Stay on this page'));check(router!.state.blockers.size===1,'Duplicate blocker under RecordPage');await click('Stay on this page');check(unload(),'Parent lost child protection');});
@@ -167,9 +175,9 @@ await scenario('Committed refresh failure closes draft and Retry never mutates',
 await scenario('Linked event metadata remains editable and dates remain owned by window',async()=>{
  entry.operationalPeriodId=7;
  try {await mount();await click('Entries');await click('Edit event');await until(()=>document.querySelector(title));
- const dates=[...document.querySelectorAll<HTMLInputElement>('form input[type="date"]')];
- check(dates.length===2&&dates.every(n=>n.readOnly),'Linked dates are editable');
- const link=[...document.querySelectorAll<HTMLAnchorElement>('dialog a')].find(n=>n.textContent==='Manage period');
+ const dates=[...document.querySelectorAll<HTMLButtonElement>('#edit-timeline-start, #edit-timeline-end')];
+ check(dates.length===2&&dates.every(n=>n.disabled),'Linked dates are editable');
+ const link=[...document.querySelectorAll<HTMLAnchorElement>('dialog a')].find(n=>n.textContent==='Manage window');
  check(link?.getAttribute('href')==='/dashboard/periods?semester=2&manage=window#operational-period-7','Wrong direct window link');
  check(!button('Extend the deadline'),'Linked extension button remains');
  await change(title,'Updated linked title');await click('Save Changes');await until(()=>writes===1);
@@ -179,7 +187,7 @@ await scenario('Linked event metadata remains editable and dates remain owned by
 await scenario('Unlinked extension uses one save with a required reason',async()=>{
  await mount();await click('Entries');await click('Edit event');await until(()=>document.querySelector(title));
  check(!button('Extend the deadline'),'Separate extension button remains');
- await change('form .grid > div:nth-child(2) input[type="date"]','2026-11-02');
+ await pickDate('edit-timeline-end','2026-11-02');
  await until(()=>document.querySelector('textarea[maxlength="2000"]'));
  check(button('Save Changes')?.disabled,'Extension without reason is enabled');
  await change('textarea[maxlength="2000"]','Additional presentation sessions');

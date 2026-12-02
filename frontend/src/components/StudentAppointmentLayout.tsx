@@ -57,11 +57,11 @@ function AppointmentFact({label, value}: {label: string; value?: string | null})
 export function StudentAppointmentNextStep({cards, onShowFAQChatbot}: {
   cards: AppointmentGuidanceCard[]; onShowFAQChatbot?: () => void;
 }) {
-  return <SupervisionDetailSection title="What happens next" icon={CircleHelp}>
+  return <SupervisionDetailSection title={cards.length ? 'What happens next' : 'Appointment help'} icon={CircleHelp}>
     {cards.map(card => <article key={card.title} className="space-y-3">
       <h3 className="text-sm font-medium leading-6 text-slate-900">{card.title}</h3>
       <div className={`${supervisionDetailBody} space-y-3`}>{card.content}</div>
     </article>)}
-    {onShowFAQChatbot ? <div className="border-t border-slate-100 pt-5"><PortalButton size="sm" className="min-h-11" icon={CircleHelp} onClick={onShowFAQChatbot}>Appointment FAQ</PortalButton></div> : null}
+    {onShowFAQChatbot ? <div className={cards.length ? 'border-t border-slate-100 pt-5' : undefined}><PortalButton size="sm" className="min-h-11" icon={CircleHelp} onClick={onShowFAQChatbot}>Appointment FAQ</PortalButton></div> : null}
   </SupervisionDetailSection>;
 }

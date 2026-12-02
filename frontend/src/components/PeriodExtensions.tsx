@@ -92,14 +92,14 @@ export function PeriodExtensions({kind,periodId,periodName,coverage,semesterLabe
         <button type="button" aria-pressed={tab==='deadlines'} onClick={()=>setTab('deadlines')}>Deadline changes</button>
       </div>
       {state??(tab==='deadlines'?<section aria-label="Deadline changes">
-        <div className="extension-section-heading"><div><h2>Deadline changes</h2><p>Common deadline extensions for this window.</p></div><span>{changes.length} {changes.length===1?'change':'changes'}</span></div>
+        <div className="extension-section-heading"><h2>Deadline changes</h2><span>{changes.length} {changes.length===1?'change':'changes'}</span></div>
         {!changes.length?<p className="card-description py-5">No common deadline extensions recorded.</p>:<ol className="extension-history">{changes.map(event=><li key={event.id}>
           <div className="extension-history-header"><h3>Deadline extended</h3><p>Changed by {event.actorName} <span aria-hidden="true">·</span> <time dateTime={event.createdAt}>{stamp(event.createdAt)}</time></p></div>
           <dl className="extension-history-dates"><div><dt>Previous deadline</dt><dd>{stamp(String(event.before.closesAt))}</dd></div><div><dt>New deadline</dt><dd>{stamp(String(event.after.closesAt))}</dd></div></dl>
           <dl className="extension-history-details"><div><dt>Coverage</dt><dd>{event.after.programmeScope==='SELECTED'&&Array.isArray(event.after.programmes)?event.after.programmes.join(', '):event.after.programmeScope==='ALL'?'All programmes':coverage}</dd></div><div><dt>Reason</dt><dd>{event.reason||'No reason recorded.'}</dd></div></dl>
         </li>)}</ol>}
       </section>:<section aria-label="Individual extra time" className="space-y-4">
-        <div className="extension-section-heading"><div><h2>Individual extra time</h2><p>Review grants and their current status.</p></div></div>
+        <div className="extension-section-heading"><h2>Individual extra time</h2></div>
         <div className="grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
           <label className="form-label">Find a student or evaluator<input type="search" className="form-control form-control-md mt-1" placeholder="Name or student ID" value={query} onChange={event=>{setQuery(event.target.value);setPage(1);}}/></label>
           <label className="form-label">Programme<PortalSelect className="form-control form-control-md mt-1" value={programme} onChange={event=>{setProgramme(event.target.value);setPage(1);}}><option value="">All programmes</option>{options.map(option=><option key={option}>{option}</option>)}</PortalSelect></label>

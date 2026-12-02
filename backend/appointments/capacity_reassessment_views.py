@@ -16,13 +16,6 @@ class StaffReader(BasePermission):
         except service.ReassessmentForbidden:
             return False
 
-class DecisionInput(serializers.Serializer):
-    reason = serializers.CharField(max_length=4000, allow_blank=False)
-    expectedEventId = serializers.IntegerField(min_value=1, allow_null=True)
-    expectedStatus = serializers.CharField(max_length=40)
-    expectedAuthorizationId = serializers.IntegerField(min_value=1, allow_null=True)
-    expectedActiveSemesterId = serializers.IntegerField(min_value=1, required=False)
-
 class FilterInput(serializers.Serializer):
     studentId = serializers.IntegerField(min_value=1, required=False)
 
@@ -50,8 +43,6 @@ def collection(request):
 def decision(request, kind, pk, action):
     if action not in ('authorize', 'revoke'):
         return Response({'error': 'Unknown reassessment action.'}, status=404)
-    data = DecisionInput(data=request.data)
-    data.is_valid(raise_exception=True)
-    if action == 'authorize' and 'expectedActiveSemesterId' not in data.validated_data:
-        return Response({'error': 'Provide the current Active semester.'}, status=400)
-    return perform(lambda: service.decide(actor=request.user, kind=kind, pk=pk, action=action, data=data.validated_data))
+    if not service.office(request.user):
+        return Response({'error': 'Only Office Staff/Admin may manage capacity reassessments.'}, status=403)
+    return Response({'error': 'Capacity reassessment is retired. Pending requests expire at semester close.'}, status=409)

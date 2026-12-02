@@ -97,9 +97,17 @@ assert.equal(filled.match(/required=""/g)?.length, 2);
 const pickerSource = readFileSync(resolve('src/components/DateFields.tsx'), 'utf8');
 assert.doesNotMatch(pickerSource, /timeOptions|from '\.\/SelectMenu'/, 'no 15-minute list is left');
 
-for (const file of ['SubmissionsBoard', 'IssuedLetters', 'FileRepository', 'CoordinatorDelegations', 'RecordGraduations', 'StudentStatusActions', 'AnnouncementManagement']) {
+for (const file of [
+  'SubmissionsBoard', 'IssuedLetters', 'FileRepository', 'CoordinatorDelegations',
+  'RecordGraduations', 'StudentStatusActions', 'AnnouncementManagement',
+  'AcademicSemesterManagement', 'AddTimelineEntryDrawer', 'CoordinatorBrowsePrimitives',
+  'EditTimelineEntryDrawer', 'InformationalEventExtension', 'LecturerAvailabilityPage',
+  'MarkEntryPeriodConfig', 'MarksCompletionWindows', 'MarksEntryHistory',
+  'OperationalPeriodManagement', 'PanelBrowse', 'RequestWorkspacePrimitives',
+  'SubmissionScheduleField', 'SupervisorRequestHistory', 'WorkflowReports',
+]) {
   const source = readFileSync(resolve(`src/components/${file}.tsx`), 'utf8');
-  assert.doesNotMatch(source, /type="(date|time|datetime-local)"/, `${file} still uses the browser's date or time box`);
+  assert.doesNotMatch(source, /<input\b[^>]*?\btype=(?:"(?:date|time|datetime-local)"|\{[^>]*?['"](?:date|time|datetime-local)['"])/, `${file} still uses the browser's date or time box`);
 }
 for (const file of ['SubmissionScheduleField', 'MarkEntryPeriodConfig', 'MarksCompletionWindows', 'OperationalPeriodManagement']) {
   const source = readFileSync(resolve(`src/components/${file}.tsx`), 'utf8');

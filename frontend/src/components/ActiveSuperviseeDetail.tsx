@@ -51,7 +51,6 @@ export const ActiveSuperviseeDetail: React.FC<
   >
     {!hideHeader && <PageHeader
       title="Active Supervisee Detail"
-      subtitle="Persisted student, research, and supervisor appointment information."
       backLabel="Back to Supervisor Appointments"
       onBack={onBack}
       actions={(

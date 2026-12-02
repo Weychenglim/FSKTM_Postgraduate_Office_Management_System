@@ -18,7 +18,7 @@ from appointments.models import (
 )
 
 from . import test_capacity as fixtures
-from .models import LecturerAvailabilityWindow, LecturerCapacityEntry, SemesterCapacityPlan
+from .models import AcademicSemester, LecturerAvailabilityWindow, LecturerCapacityEntry, SemesterCapacityPlan
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -284,6 +284,12 @@ class CapacityWorkspaceTests(TestCase):
         self.assertEqual(row["supervisorLimit"], 2)
         self.assertEqual(row["panelLimit"], 4)
         self.assertEqual(row["supervisor"]["planId"], published.pk)
+        self.assertEqual(row["supervisor"]["state"], "AVAILABLE")
+        self.assertEqual(row["availabilitySummary"], {"current": 0, "scheduled": 1})
+        self.semester.lifecycle_status = AcademicSemester.Lifecycle.ACTIVE
+        self.semester.save(update_fields=["lifecycle_status"])
+        with patch("academics.capacity_workspace.timezone.localdate", return_value=self.today):
+            row = self.roster()[self.lecturer.pk]
         self.assertEqual(row["supervisor"]["state"], "TEMPORARILY_UNAVAILABLE")
         self.assertEqual(row["supervisor"]["unavailableUntil"], "2026-10-17")
         with patch("academics.capacity_workspace.timezone.localdate", return_value=self.today + timedelta(days=3)):

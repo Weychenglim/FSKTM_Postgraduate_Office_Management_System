@@ -37,7 +37,10 @@ test('Embedded submitted intent groups the complete research text without anothe
   const html=renderToStaticMarkup(React.createElement(fields.SupervisorResearchIntentSection, {record,loading:false,error:null,onRetry:()=>{},embedded:true} as any));
   for(const group of ['Background and purpose','Questions and objectives','Research plan'])assert.ok(html.includes(group),group);
   assert.equal((html.match(/<details/g)||[]).length,3);
-  assert.equal((html.match(/<details[^>]*open/g)||[]).length,1);
+  assert.equal((html.match(/<details[^>]*\sopen=""/g)||[]).length,1);
+  assert.equal((html.match(/<details[^>]*open:border-blue-200/g)||[]).length,3);
+  assert.equal((html.match(/<dl class="divide-y divide-slate-200">/g)||[]).length,3);
+  assert.match(html, /<dt class="text-xs font-semibold leading-5 text-slate-700">Introduction<\/dt>/);
   assert.match(html,/Expand all/);
   assert.doesNotMatch(html,/bg-white rounded-2xl border/);
   assert.match(html,/Recorded introduction/);assert.match(html,/Recorded method/);

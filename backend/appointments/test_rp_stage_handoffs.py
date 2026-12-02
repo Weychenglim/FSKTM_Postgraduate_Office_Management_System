@@ -90,8 +90,9 @@ class RPStageAppointmentHandoffTests(APITestCase):
             activate_semester(semester, actor=self.office, reason='RP semester handover',
                 preview_token=preview['previewToken'], acknowledge_unfinished=True)
         semester.refresh_from_db()
-        self.assertEqual(StudentSemester.objects.filter(student=self.student,
-            session=session, term=term, outcome='STUDIED').exists(), expect_studied)
+        registered = StudentSemester.objects.filter(student=self.student,
+            session=session, term=term, outcome=StudentSemester.Outcome.STUDIED).exists()
+        self.assertEqual(registered, expect_studied)
         if term != 'SPECIAL':
             registry = StudentRegistry.objects.get(student=self.student)
             self.assertEqual(read(registry.current_semester), from_parts(session, term))
@@ -241,6 +242,10 @@ class RPStageAppointmentHandoffTests(APITestCase):
         self.semester = self.advance(starts_on=timezone.localdate()-timezone.timedelta(days=20))
         special = self.prepare_next(term='SPECIAL', starts_on=timezone.localdate()-timezone.timedelta(days=10),
             special_registered=False)
+        StudentSemester.objects.create(
+            student=self.student, session=special.academic_session, term=special.term,
+            outcome=StudentSemester.Outcome.NOT_REGISTERED,
+        )
         self.activate_next(special, expect_studied=False)
         self.assertEqual(self.stage(special).state, 'NOT_STUDYING')
         self.assertEqual(self.workload(special), (1, 1))

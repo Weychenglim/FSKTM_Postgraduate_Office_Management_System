@@ -6,8 +6,8 @@ import { useReturnToFocusReload } from '../utils/returnToFocus';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { FileText, UsersRound } from 'lucide-react';
-import { PageHeader } from './PortalPrimitives';
+import { BookOpen, FileText, UsersRound } from 'lucide-react';
+import { PageHeader, PortalButton } from './PortalPrimitives';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { getStudentPanelAppointment } from '../services/appointmentsApi';
 import type { StudentPanelAppointmentView } from '../types';
@@ -21,28 +21,31 @@ import { RecordPage } from './RecordPage';
 import { formatMalaysiaDateTime } from '../utils/malaysiaDateTime';
 import { StudentAppointmentAcademicFields, StudentAppointmentCard, StudentAppointmentLayout, StudentAppointmentNextStep } from './StudentAppointmentLayout';
 
-interface StudentPanelAppointmentProps { onShowFAQChatbot?: () => void }
+interface StudentPanelAppointmentProps {
+  onShowFAQChatbot?: () => void;
+  onNavigateToResearchProfile?: () => void;
+}
 
 function panelGuidance(appointment: StudentPanelAppointmentView) {
   switch (appointment.readinessState) {
     case 'SUPERVISOR_REQUIRED':
-      return { title: 'Start with a supervisor application', content: <><p>Your primary supervisor submits the Panel nomination after their appointment is approved.</p><Link className="inline-block rounded text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" to={APP_ROUTES.supervisorAppointments}>Open Supervisor appointments</Link></> };
+      return { title: 'Start with a supervisor application', content: <><p>Once appointed, your primary supervisor submits the Panel nomination.</p><Link className="inline-block rounded text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" to={APP_ROUTES.supervisorAppointments}>Open Supervisor Appointments</Link></> };
     case 'SUPERVISOR_APPROVAL_PENDING':
-      return { title: 'Check your supervisor application', content: <><p>Open the application to see its progress and any decision notes.</p><Link className="inline-block rounded text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" to={APP_ROUTES.supervisorAppointments}>View Supervisor application</Link></> };
+      return { title: 'Application progress', content: <Link className="inline-block rounded text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" to={APP_ROUTES.supervisorAppointments}>Open Supervisor Appointments</Link> };
     case 'READY_FOR_PANEL_RECOMMENDATION':
-      return { title: 'Arrange your Panel nomination', content: <p>Contact your primary supervisor{appointment.supervisorName ? `, ${appointment.supervisorName},` : ''} to discuss a suitable Panel member. They submit the nomination in this portal.</p> };
+      return { title: 'Choosing a Panel member', content: <p>Discuss a suitable Panel member with your primary supervisor. They submit the nomination.</p> };
     case 'FACULTY_PROCESSING':
-      return { title: 'During faculty processing', content: <p>Panel member details are released after confirmation. For questions about the nomination, contact your primary supervisor{appointment.supervisorName ? `, ${appointment.supervisorName}` : ''}.</p> };
+      return { title: 'Questions about your nomination', content: <p>Contact your primary supervisor. Your Panel member’s details appear here after confirmation.</p> };
     case 'CONFIRMED':
       return { title: 'Requesting a Panel change', content: <p>Discuss the reason with your primary supervisor{appointment.supervisorName ? `, ${appointment.supervisorName}` : ''}. They submit the replacement nomination; your current Panel remains assigned until it is approved.</p> };
   }
 }
 
-export function StudentPanelAppointmentOverview({ appointment, onShowFAQChatbot }: StudentPanelAppointmentProps & {
+export function StudentPanelAppointmentOverview({ appointment, onShowFAQChatbot, onNavigateToResearchProfile }: StudentPanelAppointmentProps & {
   appointment: StudentPanelAppointmentView;
 }) {
   const confirmed = appointment.status === 'CONFIRMED' && appointment.readinessState === 'CONFIRMED';
-  const waiting = formatWaitingText(appointment);
+  const waiting = appointment.readinessState === 'FACULTY_PROCESSING' ? null : formatWaitingText(appointment);
   const guidance = panelGuidance(appointment);
   const supervisorPending = appointment.readinessState === 'SUPERVISOR_APPROVAL_PENDING';
   return <div data-student-panel-overview>
@@ -51,18 +54,19 @@ export function StudentPanelAppointmentOverview({ appointment, onShowFAQChatbot 
           projectStage={appointment.projectStage} projectSemester={appointment.projectSemester}
           programme={appointment.programme} semester={appointment.semester} department={appointment.panelMemberDepartment} email={appointment.panelMemberEmail} appointmentDate={appointment.appointmentDate}/>
         : <SupervisionDetailSection title="My panel" icon={UsersRound}>
-          <div className="space-y-4"><p className={body}>{getPanelReadinessCopy(appointment.readinessState).title}</p>{waiting !== 'Not waiting' ? <p className="text-xs leading-6 text-slate-500">{waiting}</p> : null}</div>
+          <div className="space-y-4"><p className={body}>{getPanelReadinessCopy(appointment.readinessState).title}</p>{waiting && waiting !== 'Not waiting' ? <p className="text-xs leading-6 text-slate-500">{waiting}</p> : null}</div>
           <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
           <StudentAppointmentAcademicFields programme={appointment.programme} stage={appointment.projectStage} projectSemester={appointment.projectSemester} displayedSemester={appointment.semester}/>
           <PanelDetailFact title="Semester" value={appointment.semester}/>
           {appointment.readinessState !== 'SUPERVISOR_REQUIRED' ? <PanelDetailFact title={supervisorPending ? 'Proposed supervisor' : 'Primary supervisor'} value={appointment.supervisorName}/> : null}</dl>
         </SupervisionDetailSection>}
-        {appointment.researchProfile ? <StudentResearchProfileSection standalone profile={appointment.researchProfile}/> : null}
+        {appointment.researchProfile ? <StudentResearchProfileSection standalone profile={appointment.researchProfile}
+          actions={onNavigateToResearchProfile && <PortalButton size="sm" variant="primary" icon={BookOpen} onClick={onNavigateToResearchProfile}>View research profile</PortalButton>}/> : null}
     </StudentAppointmentLayout>
   </div>;
 }
 
-export const StudentPanelAppointment: React.FC<StudentPanelAppointmentProps> = ({ onShowFAQChatbot }) => {
+export const StudentPanelAppointment: React.FC<StudentPanelAppointmentProps> = ({ onShowFAQChatbot, onNavigateToResearchProfile }) => {
   const [params, setParams] = useSearchParams();
   const [appointment, setAppointment] = useState<StudentPanelAppointmentView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,6 +95,6 @@ export const StudentPanelAppointment: React.FC<StudentPanelAppointmentProps> = (
   }
   return <div id="student-panel-app-workspace" className="space-y-7 text-left font-sans pb-12">
     <PageHeader title="Panel Appointment" subtitle="See your Panel appointment and the next step for your current status." />
-    {loading ? <LoadingState message="Loading your panel appointment..." /> : error || !appointment ? <ErrorState message={error || 'Panel appointment record was not available.'} onRetry={loadAppointment} /> : <StudentPanelAppointmentOverview appointment={appointment} onShowFAQChatbot={onShowFAQChatbot} />}
+    {loading ? <LoadingState message="Loading your panel appointment..." /> : error || !appointment ? <ErrorState message={error || 'Panel appointment record was not available.'} onRetry={loadAppointment} /> : <StudentPanelAppointmentOverview appointment={appointment} onShowFAQChatbot={onShowFAQChatbot} onNavigateToResearchProfile={onNavigateToResearchProfile} />}
   </div>;
 };

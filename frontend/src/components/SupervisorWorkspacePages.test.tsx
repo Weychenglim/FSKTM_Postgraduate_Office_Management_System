@@ -84,4 +84,6 @@ for (const routeView of ['list', 'supervisees', 'research'] as const) {
   assert.equal((page.match(/>Refresh</g) ?? []).length, 0, `${routeView} has no manual refresh action`);
   assert.doesNotMatch(page, /Refresh appointments|Refresh teams|Refresh research changes/, 'Lecturer cards do not duplicate the page refresh action');
   if (routeView !== 'supervisees') assert.match(page, /<header\b[^>]*>[\s\S]*?<h2[^>]*>[\s\S]*?Request views[\s\S]*?<\/header>/, 'Request views belong in the section header beside its title');
+  if (routeView === 'list') assert.doesNotMatch(page,/Appointment guidance|Taking over supervision/);
 }
+assert.doesNotMatch(historyPage,/Appointment guidance|Taking over supervision/);

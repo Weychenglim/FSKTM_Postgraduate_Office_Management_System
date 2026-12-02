@@ -329,10 +329,11 @@ def teams_page(actor, params):
 
 def carryover_bases(actor):
     result = []
-    for kind, (model, _, pending) in capacity_reassessment.KINDS.items():
+    for kind, (model, _, _) in capacity_reassessment.KINDS.items():
         student = "profile__student__student" if kind == "PANEL" else "student"
-        rows = model.objects.filter(browse_scope_q(actor, f"{student}__programme")).filter(
-            Q(academic_semester__lifecycle_status="CLOSED", status__in=pending) | Q(capacity_reassessments__isnull=False)).distinct()
+        rows = model.objects.filter(
+            browse_scope_q(actor, f"{student}__programme"), capacity_reassessments__isnull=False,
+        ).distinct()
         if kind == "PANEL":
             rows = rows.filter(profile__student__student__isnull=False)
         if kind == "SUPERVISOR":
@@ -390,10 +391,7 @@ def carryover_page(actor, params):
         grant = events.get(key["grantEventId"])
         authorization = None
         if grant:
-            state = {"REVOKED": "REVOKED", "CONSUMED": "CONSUMED"}.get(latest.action)
-            state = state or ("ACTIVE" if row.status in capacity_reassessment.KINDS[key["kind"]][2]
-                and row.academic_semester and row.academic_semester.lifecycle_status == "CLOSED"
-                and active and active.pk == grant.target_semester_id else "STALE")
+            state = {"REVOKED": "REVOKED", "CONSUMED": "CONSUMED"}.get(latest.action, "STALE")
             authorization = {"id": grant.pk, "reason": grant.reason, "createdAt": grant.created_at.isoformat(),
                              "state": state, "targetSemester": capacity_reassessment.semester_payload(grant.target_semester)}
         return {"id": row.pk, "kind": key["kind"], "student": {"id": student.pk, "name": student.user.full_name,

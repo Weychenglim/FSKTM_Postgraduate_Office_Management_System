@@ -373,6 +373,7 @@ export interface CompletionWindow {
   }
 export interface ClosureCounts { submitted: number; notStarted: number; draft: number; paused: number; activeWindows: number; unfinished: number }
 export interface ClosurePreview {
+  expiringAppointments?: { kind: string; id: number; student: string; matricNo: string; status: string; needsSupervisor?: boolean }[];
   previewToken: string;
   semesterId: number | null;
   periods: Array<ClosureCounts & { periodId: number; name: string }>;

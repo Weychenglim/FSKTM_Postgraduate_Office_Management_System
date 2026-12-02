@@ -1,3 +1,45 @@
+## Period details and staff student progress presentation
+
+`OperationalPeriodManagement` uses the selected window kind and semester in the record header. The restriction note is shown for published appointment windows, and `PeriodCalendarConnection` shows the syncing explanation once a link is present. Staff `StudentProgressDossier` places the existing lifecycle history inside the shared disclosure and keeps the existing visibility guard. The dossier uses the Malaysia datetime formatter for the staff retrieval timestamp.
+
+`WorkflowReconciliationCentre` uses the stacked `AppointmentSummaryCard` layout. Its blocking badge appears when the summary reports one or more blockers. The Needs separate review card and filter use the existing `REVIEW_REQUIRED` classification. The labeled disclosure below the cards explains the distinction between global summary totals and filtered results. The shared page header groups the check timestamp below Lecturer capacity. The list updates on entry, filter changes and return to focus through its existing load paths.
+
+## Appointment table headings
+
+Supervisor request lists across Office Staff, Lecturer and Programme Coordinator render through `WorkspaceRecordTable`. Office Staff and Programme Coordinator supply the proposed supervisor and recorded outcome date through the shared staff request browser. Lecturer requests opt into the same responsive `WorkspaceFilterCard` grid and keep their existing URL-backed filters.
+
+The Lecturer Supervisor acceptance dialog uses the request’s replaced appointment ID to show the continuity note only during replacement acceptance. Lecturer appointment guidance is used on Research changes.
+
+Lecturer research request lists use the existing scoped request collection and search across it before paginating the results. Their options read uses `selectedOnly` to omit the student roster. The Lecturer page header opens the server-paginated research profile directory using the existing record return state. The destination clears selected-student parameters while the return target keeps the original request URL.
+
+The Lecturer capacity roster uses the standard table column header. Panel assignment and recommendation details share a lifecycle history formatter that suppresses end facts already shown in the appointment summary while preserving each event and any distinct evidence.
+
+Both Office Capacity concerns lists render through `CapacityConcernsTable` in `AppointmentTableCells`. Each module supplies its own capacity data and reason text to the shared table.
+
+Appointment cards use compact spacing for shared section headings without a description. A heading at the top of the card uses 16 pixels of top padding. Before a filter panel, the heading row is at least 40 pixels tall so title-only headings use the same vertical spacing as headings with view switches. The row has 12 pixels of space below it. The shared appointment request table and research profile directory use the card background for their column headings, as Current teams does.
+
+Record pages that render `RequestMetadata` use 8 pixels between the page header and the timestamp/status row, with the standard 24 pixels between that row and the detail content.
+
+The shared read-only Research Intent and Current research plan sections reuse the panel variant of `SupervisorRequestDisclosure`. Request details use denser field spacing and smaller labels within the bordered groups. The current profile retains its existing typography and default collapsed groups.
+
+The Student Supervisor wizard groups its final review in `SupervisorApplicationReviewSection`. The wizard uses inline student particulars, courses and abstract, and reuses the profile’s Research Intent panels with all three initially collapsed. The existing wizard state owns the answers and declaration and supplies the Back action and edit navigation.
+
+The desktop wizard derives reachable progress buttons from the previous step's completion state. Forward progress jumps reuse the existing step validators and the heading focus behavior used by Continue.
+
+Student Supervisor and Panel overviews use `StudentAppointmentNextStep` for the sidebar FAQ. The shared card uses an Appointment help heading when it contains only the FAQ action.
+
+`PanelBrowse` uses `WorkspaceRecordTable` for the three role request lists and preserves the lecturer review-history classifier. Staff History dates come from the recorded transition or decision fields. `PanelLecturerWorkloadCard` renders the same metric on the request overview and My Panel students. `PanelSuperviseeDetails` renders the current member and research in the main column and nomination actions in a separate responsive aside.
+
+The current Lecturer Panel roster uses the same compact `RequestFilters` layout as current supervisees. `PanelBrowse` applies only the filters available in the selected view, including when older filter values are still in list memory.
+
+Office Panel request routes pass the current browse view into the existing record return state. Lecturer and Coordinator request details use the current view and the existing local record history entry. The Coordinator host owns the remembered view so the tab and Back label read the same state.
+
+`PanelBrowse` uses the same date for filtering and chronological sorting within each view. Ended assignments use lifecycle end timestamps and a separate remembered filter from the former start-date filter. Date filters compare Malaysia calendar days and chronological sorting places missing dates after recorded values.
+
+## Linked Programme Coordinator accounts
+
+Migration `accounts.0026` adds the optional one-to-one `Coordinator.lecturer_account` link to the lecturer's user account. Each login retains its own user and role. Registry creates coordinators from a lecturer ID and a programme. `RealInboxBackend` resolves alias recipients before passing mail to the configured transport. The stored coordinator staff ID has a `-PC` suffix, which staff-facing account views hide. Lecturer lifecycle checks include the linked coordinator's programme and delegations. General lecturer reports exclude linked coordinator rows, and Supervisor and Panel candidate queries use the lecturer role and duty eligibility.
+
 ## Timeline import stage presentation
 
 `UploadTimelineDrawer` owns upload, links and review stages and retains the unresolved link preview alongside the current signed preview. Back restores the link preview and existing choices without a write. Each final preview resets import consent. File and mode changes clear both previews. `TimelineAddEventsModal` receives the current stage to update its title and hide the method selector during review. Stage changes focus the heading and reset dialog scroll. Existing signed preview, import and draft-discard flows handle persistence and failures.
@@ -150,6 +192,10 @@ SupervisorApplicationSerializer receives request context at every API call site,
 
 StudentProgressDossier tracks request generation and the student identity resolved by the latest request. Success, error and completion callbacks update state only for that generation; effect cleanup invalidates prior reads. Starting a read clears the previous dossier, and a loaded-identity mismatch renders loading immediately during route changes. Existing services, API scope and schemas remain unchanged.
 
+The staff Supervisor and Panel tabs share the dossier lifecycle layout. Active appointment state and waiting-owner metadata determine the active and pending groups. The remaining records sort by their latest recorded lifecycle date inside the History disclosure. Research amendment buttons use the existing exact-record route resolved from the authorized amendment ID.
+
+Dossier tabs use a `tab` query parameter validated against visible sections. Opening an amendment from the dossier carries the known dossier path and browser history index to the research detail. Its Back action uses that entry when available and retains the normal research workspace fallback for other entry points.
+
 `dashboard.acceptance_fixtures` supplies guarded synthetic actors, appointments, supporting membership, submitted Marks, calendar entries and an unassigned legacy request. Nine API/persisted tests cover reports/XLSX, lifecycle privacy, supporting replacement/closure, transfers, delegation revocation, handover and reconciliation including audit-outage rollback. Six opt-in browser journeys mount production reports/dossier/reconciliation/calendar components over real isolated HTTP at 1440/390px. They delay actual responses and inject transport failures; parsed workbooks and exact stored rows independently verify outcomes. The native download save boundary is captured rather than certified. Existing timeline/reconciliation simulated-response browser suites remain separately identified. No new application dependency or migration. Evidence: `docs/REPORTING_RECONCILIATION_ACCEPTANCE_2026-10-28.md`.
 
 ## Office account conversion operation (28 October 2026)
@@ -176,7 +222,7 @@ AppointmentRecordSection wraps supplied management actions in the existing nativ
 
 ## Staff appointment details and contextual marking (28 October 2026)
 
-AppointmentRecordSection is reused by Supervisor/Panel record renderers, with distinct source-navigation, marking and management slots. PanelAssignmentDetails and noncollapsible SupervisoryStudentDetailCard place only the record in their sidebar; AppointmentHistoryCard now renders Appointment changes below the columns when real changes exist. Pending supporting nominations use a compact disclosure beside supporting members; historical supporting evidence stays below. The earlier inline SupervisorApprovalHistory component was removed because approval belongs in the linked request.
+AppointmentRecordSection is reused by Supervisor/Panel record renderers. It places the contextual marking shortcut and approved application in one record action group separated from the facts by one divider. The group is hidden while empty. Management retains its own disclosure. PanelAssignmentDetails and noncollapsible SupervisoryStudentDetailCard place only the record in their sidebar; AppointmentHistoryCard now renders Appointment changes below the columns when real changes exist. Pending supporting nominations use a compact disclosure beside supporting members; historical supporting evidence stays below. The earlier inline SupervisorApprovalHistory component was removed because approval belongs in the linked request.
 
 AppointmentMarkingAction reads the existing signed-in Lecturer assigned/submitted-task endpoints, merges task IDs and selects exact student plus SUPERVISOR/PANEL role. It cancels stale responses on identity/unmount changes, hides genuinely absent tasks, and offers a retry on read failure. It only mounts in Lecturer active-appointment hosts when marking navigation is supplied.
 
@@ -252,7 +298,7 @@ SupervisionMember renders supplied actions beside its section label. Supporting 
 
 ## Stable appointment tab layouts (27 October 2026)
 
-Lecturer Supervisor and Panel request summaries are independent of the Requests/History selection. Supervisor request/research guidance stays outside the view partition. Removed the history-only duplicate outcome count above Supervisor filters. Existing Student, Office and Coordinator list shells, research filters and separate Marks history navigation are retained. Mounted browser regressions compare filter/tab coordinates across Requests/History at desktop and phone widths.
+Lecturer Supervisor and Panel request summaries are independent of the Requests/History selection. Lecturer Panel review History uses the same WorkspaceRecordTable history layout as Lecturer Supervisor History, with Panel-specific request types and workflow statuses. Supervisor request/research guidance stays outside the view partition. Removed the history-only duplicate outcome count above Supervisor filters. Existing Student, Office and Coordinator list shells, research filters and separate Marks history navigation are retained. Mounted browser regressions compare filter/tab coordinates across Requests/History at desktop and phone widths.
 
 ## Supervisor request empty action divider (27 October 2026)
 
@@ -1223,6 +1269,7 @@ Inventory: docs/superpowers/specs/2026-10-11-global-navigation-audit.md. Existin
 ## Shared Lecturer and Student appointment presentation (2026-10-10)
 
 - AppointmentPrimitives centralizes section, member, guidance and summary components. StudentAppointmentPrimitives reexports compatible names. Lecturer Supervisor/Panel lists consume the same primitives and LecturerAppointmentGuidance supplies two source-backed module rules; existing route-controlled drawers, histories and workflow services remain in place.
+- Lecturer and Coordinator research request lists reuse the Office appointment workspace spacing. The Lecturer Supervisor summary row uses the shared summary card's stacked heading layout and metric unit styling. The workload breakdown is styled by the Lecturer request page.
 - ResearchAmendments selects compact presentation for Student and Lecturer, preserving Lecturer student selection, capability-gated decisions, actor/status/date/reason audit data and transfer team/task acknowledgement. Office/Coordinator full comparisons are retained. Initial profile cards render a recorded definition list; later compact revisions compare only changed fields.
 - Lecturer Supervisor research/team sections stay mounted during overview refresh, preserving selection, drafts and notices. Separate refresh versions update dependent scoped data after mutations and manual refresh. Team profiles and appointment history use native details, and research decision forms scroll/focus when opened.
 - Active-supervisees API eagerly joins the student's research profile and reads current research only when its supervisor matches the active appointment. Missing or unrelated profiles fall back to the original application. Historical application values, API shape and authorization are unchanged; no schema/dependency changes are required.
@@ -1666,6 +1713,7 @@ The app uses React Router clean URLs for top-level modules and high-value workfl
 - Marks periods persist the academic-semester foreign key and validate opening/closing timestamps against its date range. Semester handover closes old published periods; extension deliberately leaves their deadlines unchanged.
 - Dashboard action feeds retain unresolved carryover Supervisor and Panel items while Timeline and Marks actions are active-semester scoped. Reports resolve `active`, `all`, `unassigned`, or stable code selectors before applying role/programme authorization.
 - The React `academicSemestersApi` is the central client. `/dashboard/semesters` is lazy-loaded and Office-only, while `ActiveSemesterContext` supplies a minimal read-only band to every role dashboard. Timeline and Marks configuration use server-provided semester options rather than local labels.
+- `AcademicSemesterManagement` renders the saved record separately from the explicit details editor. Opening Edit seeds the form from the saved draft. The existing record guard protects dirty navigation, and committed saves leave edit mode before refreshing. A failed refresh still blocks edits and lifecycle actions until the read succeeds.
 
 ## Appointment Lifecycle and Reassignment Architecture
 
@@ -1852,7 +1900,7 @@ OfficeAcademicSemesterSelect composes the existing PortalSelect and StatusBadge 
 
 ### Calendar event editing consistency — 31 October 2026
 
-Timeline entry PATCH accepts extensionReason and expectedDeadlineEnd. An unlinked later end date requires a reason and passes semester/date validation; metadata and date changes commit atomically with one EXTEND audit containing before/after dates. Linked metadata PATCH omits dates and retains existing owning-period validation. Calendar Entries always opens the editor; its linked date section provides the direct window management link.
+Timeline entry PATCH accepts extensionReason and expectedDeadlineEnd. An unlinked later end date requires a reason and passes semester/date validation. Metadata and date changes commit atomically with one EXTEND audit containing before/after dates. Linked metadata PATCH omits dates and retains existing owning-period validation. The editor uses the owning-window URL for appointment and evaluation links. The desktop Entries table gives event titles the widest column and stacks the labeled dates in a single Schedule cell. The shared responsive table uses stacked cards at mobile widths.
 
 ### Calendar import review presentation — 31 October 2026
 
@@ -2078,7 +2126,7 @@ RubricsManagementView groups version selection with the read-only rubric summary
 Rubric summary uses a title/action row followed by a left-aligned selector. Assessment table uses an explicit colgroup (8/30/13/12/13/24 percent) and contained horizontal scrolling below 960px.
 
 ### Rubric family workspace — 2026-11-02
-- `RubricFamilyList.tsx` groups versions into one family row, handles local search/status filtering and pagination, and renders bounded version history. `RubricsManagementView` owns selection, detail reads, modal edits, mutation recovery and archive confirmation.
+- `RubricFamilyList.tsx` groups versions into one family row, handles local search/status filtering and pagination, and renders bounded version history. `RubricsManagementView` owns selection, detail reads, modal edits, mutation recovery and archive confirmation. The family and version history tables use screen-reader captions, column header scope and named focusable scroll regions. Submitted assessment results use a named focusable scroll region and retain row and column header scope.
 - `Rubric.is_archived` (marks migration 0012) is independent of `is_active`, which continues to identify the current version. Office-only POST `/api/marks/rubrics/<id>/archive/` accepts a boolean `archived` and updates/audits every family version transactionally. It never deletes marks or changes period rubric references.
 - Archive and clone lock family versions in stable primary-key order. Criteria changes reject archived versions. New period creation and rubric reassignment validate current, unarchived versions on the server; new-period choices exclude archives while existing assignments remain visible.
 - Rubric payloads include version-specific evaluation-period usage (name, semester, lifecycle). Marks overview shows its actual period rubric, without falling back to an arbitrary active family.
@@ -2258,7 +2306,7 @@ Marks overview loads semester-scoped period totals through the optional semester
 
 The Marks Records filter derives Unclassified availability from the full route and monitoring scope before local filters and pagination. After a successful load, the list clears a saved Unclassified selection if the scoped records have no missing assessments.
 
-The six-column Marks Records table uses roomier cells and a 980px minimum width inside its local scroll region. Removing the Research title cell leaves the existing search, detail payload, and workbook schema intact.
+The Marks Records results surface uses a container query to show its six-column table when 980px is available, and a card list at narrower widths. The desktop table uses the shared `portal-table`, `table-primary`, and `table-note` classes. Marks-specific CSS controls column widths, the card breakpoint, and the desktop cell layout with 12px row text, 18px block padding and top alignment. Both views use the same paginated records, status rendering, and detail navigation. Search, detail payloads, and the workbook schema use the existing record data.
 
 Office appointment coverage uses the shared Registry project-stage lookup for the active semester. Ordinary pages batch lookup for visible students. Stage-filtered requests batch lookup for candidates and restrict the database queryset before pagination. Supervisor summary counts reuse the same RP1 predicate. The existing paged Excel loader receives the table parameters and includes project stage and semester. Waiting queues and capacity queries retain their existing scope.
 
@@ -2340,3 +2388,47 @@ The period options response includes the configured closing timestamp. The lectu
 ## Evaluation period recipient preview views
 
 `MarkEntryRecipientPreview` uses the existing preview response for three keyboard-operable tabs. The missing-requirements count is the sum of affected supervisor and panel tasks. Tabs retain their filters when switching. Exclusions are grouped by backend reason and paginated within each group after filtering. The backend applies semester and assessment-stage eligibility before counting missing appointments.
+
+## Student research profile and submitted Research Intent
+
+The existing student profile route opts in to Research Intent on the authenticated research amendment options endpoint. The server reads from the student's unique original approved application linked to a confirmed appointment. It excludes replacements and returns no intent for missing or ambiguous sources. The response includes the original submission date and whether the saved title or abstract differs from the application. The frontend reuses the application detail disclosures and the existing profile and history components. The route records My supervisors as the return destination when opened there. No migration or copy of the submitted text is required.
+
+The shared profile uses a panel style on the native disclosure component. It retains the same open-state handling and field definitions as the submitted application. The profile style starts collapsed and uses divided fields that span the panel. The heading and expand control share a consistent gap above the disclosure rows across roles. Submission provenance remains available in the original application. Revision metadata appears in history.
+
+## Versioned research plan amendments
+
+Migration 0022 adds approved intent overrides to StudentResearchProfile. Its current intent combines the original application snapshot with approved overrides. Research area uses the existing profile field. The optional `planChanges` input is restricted to research area, aim, research questions, research objectives, methodology and timeline. New snapshots add the changed plan fields alongside the established title, abstract and programme keys. The existing locked decision checks project the live profile onto the reviewed fields, so legacy requests retain their original contract. Reconciliation carries forward the latest audited value for each field and validates the saved revision sequence. Office corrections still accept title and abstract. The student profile options expose the current plan alongside the existing submitted intent metadata. The request and revision views render comparisons from immutable snapshots.
+
+The student request route loads the same scoped current plan and uses the shared comparison for its preview. The form keeps selections and edits local, posts only changed values from selected fields and includes the reviewed profile revision. The service checks that revision under the existing lock. A conflict keeps the draft blocked until the student explicitly loads the latest profile. Older request clients can omit the revision. The staff correction form continues to use its separate attestation and permission checks.
+
+The student preview and research change request detail use the same comparison panels. Student previews and requests with three or more changed fields share a unique disclosure name so one panel can open at a time. Request details with one or two changes render open panels without a shared name, so each can close independently. Switching requests mounts a fresh comparison group.
+
+The Student request route publishes the confirmed save through the workspace toast owner, marks record navigation complete, and returns through the captured source entry. The destination loads its own data. The list is the fallback for direct entry.
+
+All research profile routes opt in to the current plan through the existing scoped options endpoint. The endpoint resolves a student within the caller's existing profile access before constructing the current plan. Student responses retain the submitted intent snapshot separately. Staff responses contain the current plan, and the original application endpoint keeps its own access rules. Profile history shares the field comparison logic with request detail and reads the saved revision snapshots. The initial snapshot remains available through its own disclosure.
+
+The student profile uses the already-loaded amendment records to find the pending research change for the displayed student. Its review notice opens the existing request detail route and uses the captured profile history entry for return navigation.
+
+The Office Research records header aligns its primary directory action with the page title using an optional RecordPage header class. The action uses the existing profile navigation callback and record busy guard.
+
+The shared appointment research summary uses a native disclosure for long abstracts. Staff summaries resolve the exact matric number through the research profile link endpoint, which returns only a student ID inside the existing current-profile scope. An unavailable link leaves the summary usable. The profile route enforces its existing access independently. Return navigation records the source path, query and history entry. Panel detail workspaces restore local request selection from the existing record history key and preserve the selected source request in the query when returning.
+
+## Read-only recovery after authenticated decisions
+
+`completeDecision` runs the write once and returns a retry of the follow-up read if that read fails. `DecisionDialog` and direct save handlers pass that retry through the session feedback queue. The retry checks that the original browser route is open, prevents overlapping reads and leaves the warning visible if the retry fails. Record views with their own persistent refresh controls handle the saved warning inline and suppress the duplicate toast. Workflow reconciliation reads the currently selected filters. Marks validation links errors to their score fields and uses the existing form focus helper.
+
+## Lecturer availability planning and history
+
+The lecturer availability endpoint uses the same semester selection rule for the planning list and self-service writes. Writes check eligibility under semester locks before calling the existing audited restriction service. An archived copy of the same term yields to its live replacement. The history query paginates only the caller's records and includes semester labels and lifecycle state. Draft restrictions remain scheduled in the Office capacity workspace. The semester date update checks uncancelled restrictions under the existing semester lock before saving date changes.
+
+## Shared action, status and schedule controls
+
+Use `PortalButton` and `StatusBadge` for action and status presentation. Panel assignment and supervision views use the same status mapping as the Panel record list. Marks Records uses the shared badge tones and retains the record's status text and pause or retirement reason.
+
+`WorkspaceFilterActions` uses the default outlined `PortalButton` for Clear filters. Record exports in the trailing slot use `secondary` and the Download icon. The shared footer keeps its existing divider and wrapping.
+
+`DateField`, `TimeField` and `DateTimeField` keep the existing date and time strings. Exact-minute fields offer quarter-hour shortcuts and search across every minute. Existing form submission and Malaysia time conversion stay with their callers. Required controls participate in form validation, and the existing field IDs let inline errors focus the visible trigger. Date pickers open inside the active dialog when present, and paired controls stack when space is limited.
+
+## Semester closure and appointment request expiry
+
+Both semester transitions expire pending requests in the closure transaction. The existing signed closure preview includes request identities, statuses and whether first-time applicants lack a supervisor. Workflow events use SEMESTER_EXPIRED and preserve the previous status. Migration 0023 expires pending requests already linked to closed or archived semesters and records equivalent history and notices. Draft capacity plans exclude reservations in the outgoing semester that would end at handover. Live capacity continues to include those reservations until closure. Activation rechecks the published plan against commitments that will continue into the next semester, including appointments approved after the plan was published. Historically consumed reassessment policies remain available for approved handoff repair. Office and Coordinator workspaces render appointment request history through the existing request screens. The reassessment audit API is read-only.

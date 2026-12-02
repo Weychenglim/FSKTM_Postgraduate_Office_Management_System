@@ -63,27 +63,38 @@
   .period-config-history-heading { flex-direction: column; }
 }
 
-/* Keep row actions and status labels readable in the scrollable results table. */
+/* Switch when the records surface can no longer fit the full table. */
+#mark-records-table-container { container: mark-records / inline-size; }
+.mark-record-cards { display: none; }
+
+@container mark-records (width < 980px) {
+  .mark-record-table-region { display: none; }
+  .mark-record-cards { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0 16px 16px; }
+  .mark-record-card { min-width: 0; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+  .mark-record-card-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .mark-record-card-heading > div { min-width: 0; }
+  .mark-record-card-details { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; margin: 12px 0; padding-block: 10px; border-block: 1px solid #f1f5f9; overflow-wrap: anywhere; }
+  .mark-record-card-details dt { color: #475569; font-size: 12px; font-weight: 600; }
+  .mark-record-card-details dd { margin: 4px 0 0; color: #0f172a; font-size: 14px; font-weight: 600; }
+  .mark-record-card button { min-height: 44px; }
+}
+
+/* Reserve space for each desktop column above the card breakpoint. */
 .marks-workspace .mark-record-results { width: 100%; min-width: 980px; table-layout: fixed; }
-.marks-workspace [data-mark-record-table] .data-th { font-size: 14px; padding: 16px 18px; white-space: nowrap; text-align: left; }
-.marks-workspace [data-mark-record-table] .data-td { padding: 22px 18px; font-size: 14px; line-height: 1.6; text-align: left; vertical-align: top; }
-.marks-workspace [data-mark-record-table] :is(.data-th, .data-td):first-child { padding-left: 32px; }
-.marks-workspace [data-mark-record-table] th:nth-child(1) { width: 21%; }
+.mark-record-results .data-td { padding-block: 18px; vertical-align: top; }
+.mark-record-results :is(.data-td, .table-primary, .table-note) { font-size: 0.75rem; }
+.marks-workspace [data-mark-record-table] th:nth-child(1) { width: 19%; }
 .marks-workspace [data-mark-record-table] th:nth-child(2) { width: 19%; }
 .marks-workspace [data-mark-record-table] th:nth-child(3) { width: 16%; }
-.marks-workspace [data-mark-record-table] th:nth-child(4) { width: 13%; }
+.marks-workspace [data-mark-record-table] th:nth-child(4) { width: 16%; }
 .marks-workspace [data-mark-record-table] th:nth-child(5) { width: 17%; }
-.marks-workspace [data-mark-record-table] th:nth-child(6) { width: 14%; }
-.mark-record-actions { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
+.marks-workspace [data-mark-record-table] th:nth-child(6) { width: 13%; }
+.mark-record-results :is(th, td):last-child { padding-inline: 12px; }
 .mark-record-student { display: block; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
 .mark-record-secondary { display: block; margin-top: 4px; color: #64748b; font-size: 12px; }
-.mark-record-score { display: block; margin-bottom: 8px; font-weight: 600; color: #0f172a; }
 
 .mark-record-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 20px 24px; border-top: 1px solid #e2e8f0; }
 .mark-record-pagination-count { margin: 0; font-size: 13px; color: #64748b; }
 .mark-record-pagination-controls { display: flex; align-items: center; gap: 16px; }
 .mark-record-page-count { white-space: nowrap; font-size: 13px; font-weight: 500; color: #475569; }
 @media (max-width: 479px) { .mark-record-pagination { justify-content: center; } .mark-record-pagination-count { width: 100%; text-align: center; } .mark-record-pagination-controls { gap: 12px; } }
-
-.marks-workspace [data-mark-record-table] .mark-record-main-line { display: block; font-size: 14px; font-weight: 500; line-height: 1.6; color: inherit; }
-.marks-workspace [data-mark-record-table] .mark-record-sub-line { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; line-height: 1.5; color: #64748b; }

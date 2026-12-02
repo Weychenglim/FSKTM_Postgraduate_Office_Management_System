@@ -50,7 +50,7 @@ test('mounted decision dialog dismissal, saving and responsive presentation', {t
       assert.ok(result && result !== 'RUNNING', `Browser scenarios did not finish: ${stdout.slice(-2000)}`);
       const output = JSON.parse(result.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'));
       assert.equal(output.width, width, 'Check the actual child viewport');
-      assert.equal(output.results.length, 7, 'Every scenario must finish');
+      assert.equal(output.results.length, 8, 'Every scenario must finish');
       console.log(output.results.map(row => `${row.error ? 'FAIL' : 'PASS'} ${width}px ${row.name}${row.error ? `: ${row.error}` : ''}`).join('\n'));
       assert.deepEqual(output.results.filter(row => row.error), [], 'Mounted dialog regressions');
       assert.ok((await readFile(screenshot)).length > 0, 'Screenshot not captured');

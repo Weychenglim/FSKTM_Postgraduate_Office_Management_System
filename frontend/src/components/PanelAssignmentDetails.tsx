@@ -3,19 +3,19 @@ import React from 'react';
 import {ClipboardList,UsersRound,FileText} from 'lucide-react';
 import {formatRequestDisplayDate} from './ApprovalProcess';
 import {RequestAuditHistory,RequestDetailActions,ViewStudentRecordAction} from './RequestDetailPrimitives';
-import {PanelAppointmentRecordCard} from './PanelRecordDetails';
+import {PanelAppointmentRecordCard,panelAppointmentHistory} from './PanelRecordDetails';
 import {PanelDetailFact,PanelStudentOverview,PanelResearchDetails,PanelMemberDetails} from './PanelDetailLayout';
 import {SupervisionDetailSection,SupervisionPerson,supervisionDetailBody as body} from './SupervisionDetailLayout';
 import {PortalButton,StatusBadge} from './PortalPrimitives';
-import {panelRequestPending,panelStatusLabel,type PanelPresentation} from '../utils/panelPresentation';
+import {panelRequestPending,panelStatusLabel, panelStatusTone,type PanelPresentation} from '../utils/panelPresentation';
 
 import type {PanelAcademicTeam} from '../types/appointment';
 
 /** Authorised appointment data only; caller owns lifecycle and navigation capabilities. */
 export function PanelAssignmentDetails({record,contextAction,actions,academicTeam,onViewRequest,busy=false,markingAction}:{record:PanelPresentation;academicTeam?:PanelAcademicTeam|null;busy?:boolean;markingAction?:React.ReactNode;onViewRequest?:(id:string)=>void;contextAction?:React.ReactNode;actions?:React.ReactNode}) {
   const lifecycle=record.appointmentLifecycle;
-  const sourceAction=record.status==='APPROVED'&&record.id != null&&onViewRequest?<PortalButton variant="primary" icon={FileText} size="sm" disabled={busy} onClick={()=>onViewRequest(String(record.id))}>View approved application</PortalButton>:null;
-  const changes=(lifecycle?.lifecycle??[]).filter(event=>event.action!=='ACTIVATED');
+  const sourceAction=record.status==='APPROVED'&&record.id != null&&onViewRequest?<PortalButton icon={FileText} size="sm" disabled={busy} onClick={()=>onViewRequest(String(record.id))}>View approved application</PortalButton>:null;
+  const changes=panelAppointmentHistory(lifecycle);
   return <div data-panel-assignment-detail className="space-y-7">
     <PanelStudentOverview record={record} actions={contextAction} assignment={academicTeam !== undefined} appointmentDetails/>
     <div data-panel-assignment-columns className="grid min-w-0 items-start gap-7 xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -30,14 +30,14 @@ export function PanelAssignmentDetails({record,contextAction,actions,academicTea
         <div className="mt-6 border-t border-slate-200 pt-6"><SupervisionPerson name={record.recommendedMember?.trim() || 'Panel member not recorded'} role="Panel member for this assignment" email={record.panelMemberEmail} department={record.panelMemberDepartment} appointedOn={record.appointmentDate ? formatRequestDisplayDate(record.appointmentDate) : null} status={record.appointmentLifecycle?.status === 'ACTIVE' ? 'Active' : record.appointmentLifecycle ? panelStatusLabel(record.appointmentLifecycle.status) : 'Status not recorded'}/></div>
       </SupervisionDetailSection> : <PanelMemberDetails record={record}/>}
         {record.unavailableUntil?<p className="text-sm leading-6 text-amber-800">Unavailable for new appointments until {formatRequestDisplayDate(record.unavailableUntil)}. This recorded appointment remains available.</p>:null}
-        <PanelResearchDetails record={record}/>
+        <PanelResearchDetails record={record} returnLabel="Panel assignment"/>
       </div>
       <aside aria-label="Appointment information" className="min-w-0 space-y-7">
         {lifecycle?<PanelAppointmentRecordCard markingAction={markingAction} compact showHistory={false} record={record} appointmentSemester={record.semester} sourceAction={sourceAction} actions={actions}/>:<SupervisionDetailSection title="Appointment record" icon={ClipboardList}><p className={body}>No appointment lifecycle record is available.</p>{sourceAction?<RequestDetailActions>{sourceAction}</RequestDetailActions>:null}</SupervisionDetailSection>}
 
       </aside>
     </div>
-    {changes.length?<AppointmentHistoryCard><RequestAuditHistory sidebar title="View changes" events={changes.map(event=>({...event,reason:event.reason??undefined}))}/></AppointmentHistoryCard>:null}
+    {changes.length?<AppointmentHistoryCard><RequestAuditHistory sidebar title="View changes" events={changes}/></AppointmentHistoryCard>:null}
   </div>;
 }
 
@@ -49,12 +49,12 @@ export function PanelAppointmentOverview({record,onOpenStudent,onViewRequest,onV
     <div data-panel-assignment-columns className="grid min-w-0 items-start gap-7 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-7">
         {active?<PanelMemberDetails record={record}/>:null}
-        <PanelResearchDetails record={record}/>
+        <PanelResearchDetails record={record} returnLabel="Panel appointment overview"/>
       </div>
       <aside className="min-w-0" aria-label="Panel appointment status"><SupervisionDetailSection title="Appointment status" icon={ClipboardList}>
         <StatusBadge tone={active?'success':'neutral'}>{active?'Active Panel appointment':'No active Panel appointment'}</StatusBadge>
         {active&&onViewAppointment?<PortalButton size="sm" onClick={()=>onViewAppointment(record.appointmentLifecycle!.appointmentId)}>View appointment</PortalButton>:null}
-        {pending?<div className="space-y-5 border-t border-slate-100 pt-6"><h3 className="text-sm font-semibold text-brand-navy">Pending request</h3><StatusBadge tone="info">{panelStatusLabel(record.status)}</StatusBadge><dl><PanelDetailFact title="Proposed Panel member" value={record.recommendedMember}/></dl>{record.id!=null&&onViewRequest?<RequestDetailActions><PortalButton size="sm" onClick={()=>onViewRequest(String(record.id))}>View request</PortalButton></RequestDetailActions>:null}</div>:!active?<p className={body}>No pending request.</p>:null}
+        {pending?<div className="space-y-5 border-t border-slate-100 pt-6"><h3 className="text-sm font-semibold text-brand-navy">Pending request</h3><StatusBadge tone={panelStatusTone(record.status)}>{panelStatusLabel(record.status)}</StatusBadge><dl><PanelDetailFact title="Proposed Panel member" value={record.recommendedMember}/></dl>{record.id!=null&&onViewRequest?<RequestDetailActions><PortalButton size="sm" onClick={()=>onViewRequest(String(record.id))}>View request</PortalButton></RequestDetailActions>:null}</div>:!active?<p className={body}>No pending request.</p>:null}
       </SupervisionDetailSection></aside>
     </div>
   </div>;

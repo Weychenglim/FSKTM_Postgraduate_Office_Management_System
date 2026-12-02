@@ -17,11 +17,12 @@ type Props = {
   semesterLabel: string;
   busy: boolean;
   error: string | null;
-  completion?: {message: string; tone: 'success' | 'warning'} | null;
+  completion?: {message: string; tone: 'success' | 'warning'; retryRefresh?: () => Promise<unknown>} | null;
+  onCompletionRefreshed?: () => void;
 };
 
 /** One entry point; both methods retain their draft while switching. */
-export function TimelineAddEventsModal({isOpen = true, onClose, onSave, onImportSuccess, semesterId, semesterLabel, busy, error, completion}: Props) {
+export function TimelineAddEventsModal({isOpen = true, onClose, onSave, onImportSuccess, semesterId, semesterLabel, busy, error, completion, onCompletionRefreshed}: Props) {
   const titleId = useModalTitle();
   const discardTitle = useModalTitle();
   const [method, setMethod] = useState<'create' | 'import'>('create');
@@ -32,17 +33,32 @@ export function TimelineAddEventsModal({isOpen = true, onClose, onSave, onImport
   const [discard, setDiscard] = useState(false);
   const [createVersion, setCreateVersion] = useState(0);
   const [importVersion, setImportVersion] = useState(0);
-  const pending = busy || importBusy;
-  const close = () => {setCreateDirty(false); setImportDirty(false); setImportBusy(false); setDiscard(false); setMethod('create'); setCreateVersion(value => value + 1); setImportVersion(value => value + 1); onClose();};
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState('');
+  const pending = busy || importBusy || retrying;
+  const retryRefresh = async () => {
+    if (!completion?.retryRefresh || pending) return;
+    setRetrying(true);
+    setRetryError('');
+    try {
+      await completion.retryRefresh();
+      onCompletionRefreshed?.();
+    } catch (failure) {
+      setRetryError(failure instanceof Error ? failure.message : 'The latest calendar still could not be loaded.');
+    } finally {
+      setRetrying(false);
+    }
+  };
+  const close = () => {setCreateDirty(false); setImportDirty(false); setImportBusy(false); setDiscard(false); setMethod('create'); setCreateVersion(value => value + 1); setImportVersion(value => value + 1); setRetryError(''); onClose();};
   const created = async (entry: Parameters<Props['onSave']>[0]) => {
     const committed = await onSave(entry);
     if (!committed) return false;
-    setCreateDirty(false); setCreateVersion(value => value + 1);
+    setCreateDirty(false); setCreateVersion(value => value + 1); setRetryError('');
     if (importDirty) setMethod('import'); else close();
     return true;
   };
   const imported = () => {
-    setImportDirty(false); setImportBusy(false); setImportVersion(value => value + 1);
+    setImportDirty(false); setImportBusy(false); setImportVersion(value => value + 1); setRetryError('');
     if (createDirty) setMethod('create'); else close();
   };
   const requestClose = () => {
@@ -57,7 +73,10 @@ export function TimelineAddEventsModal({isOpen = true, onClose, onSave, onImport
         <PortalButton variant="ghost" icon={X} aria-label="Close add events" disabled={pending} onClick={requestClose} />
       </header>
       <div className="space-y-6 p-5 sm:p-6">
-        {completion && <AlertMessage type={completion.tone} message={completion.message} />}
+        {completion && <AlertMessage type={completion.tone} message={completion.message}
+          actions={completion.retryRefresh ? <PortalButton size="sm" isLoading={retrying} disabled={pending} onClick={() => void retryRefresh()}>Retry refresh</PortalButton> : undefined}>
+          {completion.retryRefresh && retryError ? <p role="alert">{retryError}</p> : null}
+        </AlertMessage>}
         <fieldset disabled={pending} hidden={method === 'import' && importStage !== 'upload'}>
           <OfficeToolViews<'create' | 'import'> label="How to add events" appearance="workspace" value={method} onChange={setMethod} options={[{value:'create',label:'Create one event'},{value:'import',label:'Import from Excel'}]} />
         </fieldset>

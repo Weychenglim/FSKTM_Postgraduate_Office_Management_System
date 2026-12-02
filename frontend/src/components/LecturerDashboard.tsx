@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Award, BarChart3, CheckSquare, ChevronRight, UsersRound } from 'lucide-react';
 import { DashboardTimeline } from './DashboardTimeline';
 import { MonitoringTasksCard } from './MonitoringTasksCard';
-import { PortalButton, PortalToast, StatusBadge } from './PortalPrimitives';
+import { PortalButton, StatusBadge } from './PortalPrimitives';
 import { getDashboardSummary, getOwnPanelWorkload, getOwnSupervisorWorkload } from '../services';
 import { DashboardSummary, DashboardTask, PanelWorkloadSummary, SupervisorWorkloadSummary } from '../types';
 import { APP_ROUTES, sidebarItemForPath } from '../constants/routes';
@@ -108,7 +108,6 @@ export const LecturerDashboard: React.FC<LecturerDashboardProps> = ({
   onNavigateToTab,
   onNavigateToRoute,
 }) => {
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -140,11 +139,6 @@ export const LecturerDashboard: React.FC<LecturerDashboardProps> = ({
     getOwnPanelWorkload().then(setPanelCapacity).catch(() => setPanelCapacity(null));
   }, []);
 
-  const triggerToast = (message: string) => {
-    setToastMessage(message);
-    window.setTimeout(() => setToastMessage(null), 3500);
-  };
-
   const navigateToAction = (task: DashboardTask) => {
     const route = resolveDashboardTaskRoute(task);
     if (onNavigateToRoute) {
@@ -156,7 +150,6 @@ export const LecturerDashboard: React.FC<LecturerDashboardProps> = ({
 
   return (
     <div id="lecturer-dashboard-container" className="space-y-8 animate-fade-in text-left font-sans text-xs pb-16">
-      <PortalToast message={toastMessage} />
 
       <DashboardHeader context={<ActiveSemesterContext />}
           actions={(
@@ -215,7 +208,6 @@ export const LecturerDashboard: React.FC<LecturerDashboardProps> = ({
 
       <DashboardTimeline
         showManageTimeline={false}
-        onTimelineUpdate={triggerToast}
         visibleRoles={['LECTURER']}
       />
 

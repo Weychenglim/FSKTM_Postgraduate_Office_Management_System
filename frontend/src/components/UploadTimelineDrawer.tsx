@@ -1,6 +1,6 @@
 import {useDecisionFeedback} from './DecisionFeedback';
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Download, FileSpreadsheet, UploadCloud } from 'lucide-react';
+import { ArrowLeftRight, Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { RecordPage } from './RecordPage';
 import { PortalButton } from './PortalPrimitives';
 import { PortalSelect } from './PortalSelect';
@@ -210,7 +210,7 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
         <div className="rounded-xl border-2 border-dashed border-slate-300 p-6 text-center space-y-3"
           onDragOver={event => event.preventDefault()}
           onDrop={event => { event.preventDefault(); chooseFile(event.dataTransfer.files[0] || null); }}>
-          <UploadCloud className="mx-auto h-6 w-6 text-slate-500" />
+          <Upload className="mx-auto h-6 w-6 text-slate-500" />
           <input ref={input} type="file" aria-label="Timeline workbook" accept=".xlsx" disabled={busy} className="hidden"
             onChange={event => chooseFile(event.target.files?.[0] || null)} />
           <p className="card-description">{file ? file.name : 'Drop an Excel .xlsx workbook here (maximum 10 MB).'}</p>
@@ -219,7 +219,7 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
           {file && <PortalButton variant="ghost" disabled={busy} onClick={() => { chooseFile(null); if (input.current) input.current.value = ''; }}>Clear Selected File</PortalButton>}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="card-description">Need the required format?</span><PortalButton variant="ghost" size="sm" icon={Download} onClick={download} disabled={busy}>Download template</PortalButton></div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="card-description">Need the required format?</span><PortalButton variant="secondary" size="sm" icon={Download} onClick={download} disabled={busy}>Download template</PortalButton></div>
         {templateFeedback && <AlertMessage type={templateFeedback.type} title={templateFeedback.type === 'error' ? 'Template download needs attention' : 'Template ready'} message={templateFeedback.message} />}
       </> : <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
@@ -229,7 +229,7 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
           <p className="text-sm font-semibold leading-5 text-slate-900 [overflow-wrap:anywhere]">{file?.name}</p>
           <p className="text-xs leading-5 text-slate-500">{mode === 'REPLACE' ? 'Replace calendar draft' : 'Add to calendar draft'}</p>
         </div>
-        <button type="button" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 transition-colors hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => { setImportReviewed(false); setMessage(null); setStage('upload'); }}>
+        <button type="button" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-blue-700 transition-colors hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => { setImportReviewed(false); setMessage(null); setStage('upload'); }}>
           <ArrowLeftRight aria-hidden="true" className="size-4" />
           Change file
         </button>
@@ -278,7 +278,7 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
         <PortalButton variant="secondary" disabled={busy} onClick={stage === 'upload' ? requestBack : back}>{stage === 'upload' ? 'Cancel' : 'Back'}</PortalButton>
         {stage === 'upload' && <PortalButton variant="primary" disabled={!file || busy} isLoading={busy} onClick={() => void handlePreview()}>Preview import</PortalButton>}
         {stage === 'links' && <PortalButton variant="primary" disabled={busy || !reviewedLinks} isLoading={busy} onClick={() => void handlePreview(true)}>Review replacement</PortalButton>}
-        {stage === 'review' && preview?.previewToken && <PortalButton variant="primary" icon={UploadCloud} disabled={busy || (requiresImportReview && !importReviewed)} isLoading={busy} onClick={handleConfirm}>{`Import ${preview.importedCount} ${preview.importedCount === 1 ? 'event' : 'events'}`}</PortalButton>}
+        {stage === 'review' && preview?.previewToken && <PortalButton variant="primary" icon={Upload} disabled={busy || (requiresImportReview && !importReviewed)} isLoading={busy} onClick={handleConfirm}>{`Import ${preview.importedCount} ${preview.importedCount === 1 ? 'event' : 'events'}`}</PortalButton>}
       </div>
     </section>
   ;

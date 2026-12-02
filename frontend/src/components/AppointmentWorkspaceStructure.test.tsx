@@ -6,6 +6,7 @@ import {ListState} from './ListState';
 import {PanelAssignmentsWorkspace} from './PanelAssignmentsWorkspace';
 import {PanelBrowse} from './PanelBrowse';
 import {CoordinatorTeamViewSwitch} from './CoordinatorSupervisorWorkspace';
+import {WorkspaceFilterActions} from './RequestWorkspacePrimitives';
 import type {PanelPresentation} from '../utils/panelPresentation';
 
 const record: PanelPresentation = {studentId:'PG001',studentName:'Student One',programme:'Cyber Security',recommendedMember:'Dr Panel',
@@ -20,11 +21,15 @@ for (const role of ['office','coordinator'] as const) {
   assert.match(html,/Panel lecturers and their students/,'Obsolete student-mode memory must not bypass lecturer grouping');
   assert.doesNotMatch(html,/Panel student assignments/,'Student rows belong inside a selected lecturer');
   for (const text of ['Current','Past','View students','Find a student or Panel lecturer','Export Excel']) assert.ok(html.includes(text),text);
+  assert.match(html, /<button[^>]*class="[^"]*bg-white[^"]*"[^>]*><span>Clear filters<\/span><\/button>/);
+  assert.match(html, /<button[^>]*class="[^"]*bg-white[^"]*"[^>]*><svg[^>]*lucide-download[\s\S]*?<span>Export Excel<\/span><\/button>/);
   assert.match(html,/aria-label="Appointment views"/);
   assert.match(html,/aria-pressed="true"/);
   assert.doesNotMatch(html,/aria-label="Appointments"|<option value="past">/);
 
 }
+const resetOnly = renderToStaticMarkup(<WorkspaceFilterActions onReset={() => {}} />);
+assert.match(resetOnly, /<button[^>]*class="[^"]*bg-white[^"]*"[^>]*><span>Clear filters<\/span><\/button>/);
 const stageRecords: PanelPresentation[] = [
   {...record, projectStage:'P1', projectSemester:'Semester I'},
   {...record, studentId:'PG002', studentName:'Student Two', projectStage:'P2', projectSemester:'Semester I',
@@ -40,17 +45,30 @@ for (const role of ['office','coordinator'] as const) {
   assert.match(html,/Student Two/);
   assert.doesNotMatch(html,/Student One/);
 }
-const lecturer = (view: string, rows: PanelPresentation[]) => renderToStaticMarkup(
-  <ListState.Provider value={new Map<string, unknown>([['PanelBrowse:lecturer:view',view],['PanelBrowse:lecturer:projectStage','P1']])}>
-    <PanelBrowse scope="lecturer" title="My Panel students" appointments records={rows} onOpen={()=>{}}/>
+const lecturer = (view: string, rows: PanelPresentation[]) => {
+  const scope = 'PanelBrowse:lecturer-appointments';
+  const memory = new Map<string, unknown>([[`${scope}:view`,view],[`${scope}:projectStage`,'P1']]);
+  if(view==='requests') {
+    memory.set(`${scope}:programme`,'Old programme');
+    memory.set(`${scope}:semester`,'Old semester');
+    memory.set(`${scope}:from`,'2100-01-01');
+  }
+  return renderToStaticMarkup(<ListState.Provider value={memory}>
+    <PanelBrowse scope="lecturer-appointments" title="My Panel students" appointments records={rows} onOpen={()=>{}}/>
   </ListState.Provider>);
+};
 const current = lecturer('requests',stageRecords);
 assert.match(current,/aria-label="Project stage"/);
+assert.match(current,/Find a student/);
+assert.doesNotMatch(current,/All programmes|All semesters|Ended on or after|Sort by/);
 assert.match(current,/Student One/);
 assert.doesNotMatch(current,/Student Two/);
+assert.match(lecturer('requests',[]),/aria-label="Project stage"/,'Empty lists keep the same filter controls');
 const past = lecturer('history', [{...stageRecords[1],appointmentLifecycle:{...stageRecords[1].appointmentLifecycle!,status:'ENDED'}}]);
 assert.match(past,/Student Two/);
 assert.doesNotMatch(past,/Project stage|RP2/);
+assert.match(past,/All programmes/);
+assert.match(past,/Ended on or after/);
 
 const supervisor = renderToStaticMarkup(<CoordinatorTeamViewSwitch view="requests" onChange={()=>{}}/>);
 assert.match(supervisor,/>Current</);assert.match(supervisor,/>Past</);

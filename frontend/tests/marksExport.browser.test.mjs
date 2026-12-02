@@ -20,8 +20,10 @@ test('mounted marks export', {timeout: 120000}, async () => {
   const server = createServer(async (req, res) => {
     if (req.url === '/fixture.js') {
       res.setHeader('Content-Type', 'application/javascript'); res.end(await readFile(join(dir, 'fixture.js')));
+    } else if (req.url === '/marks.css') {
+      res.setHeader('Content-Type', 'text/css'); res.end(await readFile(new URL('../src/components/marksWorkspace.css', import.meta.url)));
     } else if (req.url === '/frame') {
-      res.end('<html><body><div id="root"></div><script type="module" src="/fixture.js"></script></body></html>');
+      res.end('<html><head><link rel="stylesheet" href="/marks.css"></head><body><div id="root"></div><script type="module" src="/fixture.js"></script></body></html>');
     } else {
       const width = Number(new URL(req.url, 'http://localhost').searchParams.get('width'));
       res.end(`<html><body><iframe style="width:${width}px;height:1000px" src="/frame"></iframe><pre id="results">RUNNING</pre><script>addEventListener('message',e=>{if(e.origin===location.origin&&e.data.type==='marks-export-results')document.getElementById('results').textContent=JSON.stringify(e.data.results)})</script></body></html>`);
@@ -32,7 +34,7 @@ test('mounted marks export', {timeout: 120000}, async () => {
       outfile: join(dir, 'fixture.js'), bundle: true, platform: 'browser', format: 'esm', jsx: 'automatic',
       define: {'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}'}});
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    for (const width of [1440, 390]) {
+    for (const width of [1440, 820, 390, 320]) {
       const {stdout} = await promisify(execFile)(browser, ['--headless=new', '--disable-gpu', '--no-first-run',
         '--no-default-browser-check', `--user-data-dir=${join(dir, `profile-${width}`)}`, '--dump-dom',
         '--virtual-time-budget=15000', `http://127.0.0.1:${server.address().port}/?width=${width}`],
@@ -41,7 +43,7 @@ test('mounted marks export', {timeout: 120000}, async () => {
       assert.ok(value && value !== 'RUNNING', stdout.slice(-2500));
       const results = JSON.parse(value.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'));
       console.log(width, results);
-      assert.equal(results.length, 13);
+      assert.equal(results.length, 14);
       assert.deepEqual(results.filter(r => r.error), []);
     }
   } finally {

@@ -122,7 +122,11 @@ def capacity_workspace_view(request, pk):
         cancelled_at__isnull=True,
         ends_on__gte=today,
     ).values("lecturer_id", "role", "starts_on", "ends_on"):
-        key_name = "current" if window["starts_on"] <= today else "scheduled"
+        key_name = (
+            "scheduled"
+            if semester.lifecycle_status == AcademicSemester.Lifecycle.DRAFT or window["starts_on"] > today
+            else "current"
+        )
         restriction_counts[window["lecturer_id"]][key_name] += 1
         if key_name == "scheduled":
             continue

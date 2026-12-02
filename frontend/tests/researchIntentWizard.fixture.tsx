@@ -70,12 +70,17 @@ async function mount(options:{noDocuments?:boolean;requiredProposal?:boolean;sta
 }
 async function resume(){if(!activeId('research-title-input'))await click('Resume saved draft');await until(()=>activeId('research-title-input'));}
 async function review(){await resume();await click('Continue');await until(()=>activeId('supervisor-selection'));await click('Continue');await until(()=>activeId('supervisor-declaration'));}
+async function verifySubmissionFeedback(){
+ const notifications=()=>[...document.querySelectorAll('[aria-label="Dismiss notification"]')];
+ await until(()=>notifications().some(button=>button.closest('[role="status"]')?.querySelector('p')?.textContent==='Supervisor application submitted.'));
+ check(notifications().length===1,'Submission should show exactly one confirmation');
+}
 async function scenario(name:string,run:()=>Promise<void>){try{await run();results.push({name});}catch(error){results.push({name,error:error instanceof Error?error.message:String(error)});}}
 const preview=new URL(parent.location.href).searchParams.get('preview');
 if(!preview){ await scenario('standalone student workspace retains the outcome when its application editor closes',async()=>{
-  await mount({saved:true,standaloneHost:true});await review();container.querySelector<HTMLInputElement>('#supervisor-declaration')!.click();await new Promise(resolve=>setTimeout(resolve,20));await click('Submit application');await until(()=>text().includes('Returned to applications'));check(document.body.textContent?.includes('Supervisor application submitted successfully!'),'Standalone student host lost submitted feedback');check(document.querySelectorAll('[aria-label="Dismiss notification"]').length===1,'Standalone completion duplicated');check(writes.filter(row=>row.method==='POST').length===1,'Standalone submission duplicated');
+  await mount({saved:true,standaloneHost:true});await review();container.querySelector<HTMLInputElement>('#supervisor-declaration')!.click();await new Promise(resolve=>setTimeout(resolve,20));await click('Submit application');await until(()=>text().includes('Returned to applications'));await verifySubmissionFeedback();check(writes.filter(row=>row.method==='POST').length===1,'Standalone submission duplicated');
  }); await scenario('confirmed submission delivers one outcome after editor navigation',async()=>{
-  await mount({saved:true,navigateOnSuccess:true});await review();container.querySelector<HTMLInputElement>('#supervisor-declaration')!.click();await new Promise(resolve=>setTimeout(resolve,20));await click('Submit application');await until(()=>text().includes('Returned to applications'));check(!document.querySelector('#submission-supervisor-form'),'Submitted editor still mounted');check(document.body.textContent?.includes('Supervisor application submitted successfully!'),'Confirmed outcome disappeared with editor');check(document.querySelectorAll('[aria-label="Dismiss notification"]').length===1,'Duplicate completion outcome');check(submissions===1&&writes.filter(row=>row.method==='POST').length===1,'Submission duplicated');check(!document.querySelector('dialog[open]'),'Completed draft caused exit warning');
+  await mount({saved:true,navigateOnSuccess:true});await review();container.querySelector<HTMLInputElement>('#supervisor-declaration')!.click();await new Promise(resolve=>setTimeout(resolve,20));await click('Submit application');await until(()=>text().includes('Returned to applications'));check(!document.querySelector('#submission-supervisor-form'),'Submitted editor still mounted');await verifySubmissionFeedback();check(submissions===1&&writes.filter(row=>row.method==='POST').length===1,'Submission duplicated');check(!document.querySelector('dialog[open]'),'Completed draft caused exit warning');
  });
  await scenario('resuming restores valid earlier steps without completing unfinished answers or uploads',async()=>{
   const completed=()=>[...container.querySelectorAll('[aria-label="Application progress"] button')].map(node=>node.textContent||'');
@@ -83,9 +88,24 @@ if(!preview){ await scenario('standalone student workspace retains the outcome w
   await mount({draftContent:{...saved,step:4}});await until(()=>activeId('supervisor-selection'));check(!activeSubmit(),'Review bypassed the fresh supervisor/document check');check(completed().some(label=>label.includes('Your details'))&&completed().some(label=>label.includes('Research intent')),'Later resume lost valid earlier writing steps');check(!completed().some(label=>label.includes('Supervisor and documents')),'Resume incorrectly completed current availability and uploads');
   await mount({draftContent:{...saved,step:3,noCoursesTaken:false,researchArea:''}});await until(()=>activeId('completed-courses-no'));check(!activeId('supervisor-selection'),'Incomplete answers were bypassed');check(completed().length===0,'Incomplete saved answers were marked complete');
  });
- await scenario('draft controls share the step heading and progress only permits returning to completed steps',async()=>{
+ await scenario('progress revisits reached steps and validates edits before moving forward',async()=>{
   await mount();const toolbar=container.querySelector('[aria-label="Application draft"]')!;check(toolbar.contains(button('Save draft')!),'Save must be in the top draft toolbar');check(toolbar.parentElement?.contains(document.getElementById('application-step-title')),'Draft controls must share the step-heading row');check(!container.querySelector('#application-navigation')?.contains(button('Save draft')!),'Save remains in the footer');check(toolbar.querySelector('details summary'),'Draft explanation must be a disclosure');
   check(!container.querySelector('[aria-label="Application progress"] button'),'Unvisited steps must not be jump links');container.querySelector<HTMLInputElement>('#completed-courses-no')!.click();await new Promise(resolve=>setTimeout(resolve,20));await click('Continue');await until(()=>activeId('research-title-input'));const completed=container.querySelector<HTMLButtonElement>('[aria-label="Application progress"] button');check(completed,'Completed step must be reachable');completed!.click();await until(()=>activeId('completed-courses-no'));check(!activeId('research-title-input'),'Completed-step navigation failed');
+  await mount({saved:true,noDocuments:true});await review();
+  const progressButton=(label:string)=>[...container.querySelectorAll<HTMLButtonElement>('[aria-label="Application progress"] button')].find(node=>node.textContent?.includes(label));
+  const researchStep=progressButton('Research intent')!;
+  researchStep.click();await until(()=>activeId('research-title-input'));
+  const supervisorStep=progressButton('Supervisor and documents');
+  check(supervisorStep,'Previously reached Step 3 must be clickable from Step 2');
+  if(innerWidth>=640)check(getComputedStyle(supervisorStep!).cursor==='pointer','Clickable progress step must show a pointer cursor');
+  await input('research-title-input','');supervisorStep!.click();await until(()=>!!document.getElementById('research-title-input-error'));
+  check(activeId('research-title-input'),'Progress navigation bypassed the Step 2 validation error');
+  await input('research-title-input',saved.researchTitle);
+  supervisorStep!.click();await until(()=>activeId('supervisor-selection'));
+  const reviewStep=progressButton('Review and submit');
+  check(reviewStep,'Previously reached review must be clickable');
+  reviewStep!.click();await until(()=>activeId('supervisor-declaration'));
+  check(writes.length===0,'Step navigation saved or submitted the application');
  });
  await scenario('research writing has ordered separate cards and a summary at the end',async()=>{
   await mount({saved:true});await resume();const step=container.querySelector('[data-application-step="2"]')!;const cards=[...step.children];check(cards.length===5,'Research step must have five separate cards');const overview=document.getElementById('project-details')!;const controls=[...overview.querySelectorAll('input,textarea')].map(node=>node.id);check(controls.indexOf('project-course-codes-input')<controls.indexOf('research-area-input'),'Course codes must come first');check(controls.indexOf('research-area-input')<controls.indexOf('research-title-input'),'Research area must precede title');check(!overview.querySelector('textarea[id^="research-intent-"]'),'Writing still inside project details');check(cards.at(-1)?.contains(document.getElementById('research-abstract-input')),'Abstract must follow the research plan');
@@ -165,7 +185,7 @@ if(!preview){ await scenario('standalone student workspace retains the outcome w
  await scenario('discarding saved draft requires confirmation and preserves current writing',async()=>{
   await mount({saved:true});await resume();await input('research-intent-introduction','Current writing survives server-draft deletion');await click('Discard saved draft');await until(()=>document.querySelector('dialog[open],[role="dialog"]'));await click('Keep editing');check(writes.length===0&&draft!==null,'Cancellation deleted the draft');await click('Discard saved draft');await until(()=>document.querySelector('dialog[open],[role="dialog"]'));await click('Discard saved draft');await until(()=>writes.some(row=>row.method==='DELETE')&&!document.querySelector('dialog[open],[role="dialog"]'));check((document.getElementById('research-intent-introduction') as HTMLTextAreaElement).value==='Current writing survives server-draft deletion','Discarding saved draft lost current writing');check(draft===null,'Server draft was not deleted');check(!button('Resume saved draft'),'Deleted draft can still be resumed');
  });
- await scenario('continuing from the bottom of Step 3 places the review heading at the top',async()=>{
+ await scenario('continuing from the bottom of Step 3 brings the review heading into view and focuses it',async()=>{
   await mount({saved:true});await resume();await click('Continue');await until(()=>activeId('supervisor-selection'));
   const heading=document.getElementById('application-step-title')!;heading.focus({preventScroll:true});
   document.getElementById('application-navigation')!.scrollIntoView({block:'end',behavior:'instant'});
@@ -176,12 +196,46 @@ if(!preview){ await scenario('standalone student workspace retains the outcome w
   await new Promise(resolve=>setTimeout(resolve,100));
   check(!document.getElementById('supervisor-declaration')!.getAttribute('aria-describedby'),'Continue unexpectedly validated the declaration');
   check(submissions===0,'Continue submitted the application');
-  const top=heading.getBoundingClientRect().top;
-  check(top>=-1&&top<100,`Review heading was not scrolled to the top: ${top}`);
+  const {top, bottom}=heading.getBoundingClientRect();
+  const scroller=document.scrollingElement!;
+  const atScrollLimit=scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop<=2;
+  check(top>=-1&&bottom<=innerHeight&&(top<100||atScrollLimit),`Review heading was not brought into view: ${top}`);
   check(document.activeElement===heading,'Review heading did not receive keyboard focus');
  });
- await scenario('review displays full intent and declaration is reset by editing',async()=>{
-  await mount({saved:true});await review();const reviewText=activeId('supervisor-declaration')!.closest('[data-application-step]')!.textContent||'';for(const field of fields)check(reviewText.includes(String(intent[field as keyof typeof intent])),`Review missing ${field}`);check(reviewText.includes(saved.researchAbstract),'Review missing actual abstract');const declaration=document.getElementById('supervisor-declaration') as HTMLInputElement;declaration.click();await new Promise(resolve=>setTimeout(resolve,20));await click('Back');await click('Back');await input('research-intent-aim','A revised synthetic aim');await click('Continue');await click('Continue');await until(()=>activeId('supervisor-declaration'));check(!(document.getElementById('supervisor-declaration') as HTMLInputElement).checked,'Editing retained declaration');check(document.documentElement.scrollWidth<=innerWidth+1,'Review overflows');
+ await scenario('review shows student details and abstract inline, groups intent and retains edit and Back navigation',async()=>{
+  await mount({saved:true});await review();
+  const declaration = activeId('supervisor-declaration') as HTMLInputElement;
+  const declarationText = document.getElementById('supervisor-declaration-text')!;
+  const checkbox = declaration.getBoundingClientRect();
+  const firstLineCenter = declarationText.getBoundingClientRect().top + parseFloat(getComputedStyle(declarationText).lineHeight) / 2;
+  check(Math.abs(checkbox.top + checkbox.height / 2 - firstLineCenter) < 0.5, 'Declaration checkbox is off-center from the first line');
+  const currentStep = declaration.closest('[data-application-step]')!;
+  const headings = [...currentStep.querySelectorAll('h3')].map(heading => heading.textContent);
+  check(headings.join('|') === 'Student details and courses|Research|Supervisor and documents|Declaration', 'Review does not follow the form order');
+  const research = () => currentStep.querySelector('section[aria-labelledby="review-research-title"]')!;
+  const panels = () => [...research().querySelectorAll<HTMLDetailsElement>('details')];
+  const student = currentStep.querySelector('section[aria-labelledby="review-student-title"]')!;
+  check(student.querySelector('[data-student-particulars]')?.getClientRects().length && !student.querySelector('details'),'Student particulars are hidden');
+  const abstract = [...research().querySelectorAll('dd')].find(answer=>answer.textContent===saved.researchAbstract)!;
+  check(abstract?.getClientRects().length&&!abstract.closest('details'),'Research abstract is hidden');
+  check(panels().map(panel=>panel.querySelector('summary')?.textContent).join('|')==='Background and purpose|Questions and objectives|Research plan','Review lost the profile group structure');
+  check(panels().every(panel=>!panel.open&&!panel.parentElement?.closest('details')), 'Intent panels start open or are nested');
+  for(const panel of panels()) panel.querySelector('summary')!.click();
+  check(panels().every(panel=>panel.open),'Intent panels do not open independently');
+  for (const field of fields) check(panels().some(panel=>panel.textContent?.includes(String(intent[field as keyof typeof intent]))), `Review missing ${field}`);
+  for (const field of [student.querySelector('dt')!, abstract.previousElementSibling!, panels()[0].querySelector('dt')!, currentStep.querySelector('[aria-labelledby="review-supervisor-title"] dt')!]) {
+    const fieldStyle = getComputedStyle(field), answerStyle = getComputedStyle(field.nextElementSibling!);
+    check(parseFloat(answerStyle.fontSize) > parseFloat(fieldStyle.fontSize) && Number(fieldStyle.fontWeight) > Number(answerStyle.fontWeight), 'Review field labels and answers have the same typography');
+  }
+  declaration.click();await new Promise(resolve=>setTimeout(resolve,20));
+  currentStep.querySelector<HTMLAnchorElement>('a[href="#project-details"]')!.click();await until(()=>activeId('research-intent-aim'));
+  await input('research-intent-aim','A revised synthetic aim');await click('Continue');await click('Continue');
+  await until(()=>activeId('supervisor-declaration'));
+  check(!(document.getElementById('supervisor-declaration') as HTMLInputElement).checked,'Editing retained declaration');
+  check(panels().every(panel=>!panel.open), 'Returning to review left the answers expanded');
+  check(document.documentElement.scrollWidth<=innerWidth+1,'Review overflows');
+  check(document.getElementById('application-navigation')?.contains(button('Back')!),'Back moved away from the current navigation');
+  await click('Back');await until(()=>activeId('supporting-documents'));
  });
  await scenario('final submission sends one structured intent with shared fields once',async()=>{
   await mount({saved:true});await review();(document.getElementById('supervisor-declaration') as HTMLInputElement).click();await new Promise(resolve=>setTimeout(resolve,20));await click('Submit application');await until(()=>submissions===1);const final=writes.find(row=>row.method==='POST')!.body as FormData;const sent=JSON.parse(String(final.get('researchIntent')));for(const field of fields)check(sent[field]===intent[field as keyof typeof intent],`Submission lost ${field}`);check(final.getAll('researchTitle').length===1&&final.get('proposedSupervisorId')==='SV1','Duplicate/missing shared fields');check(writes.filter(row=>row.method==='POST').length===1,'Repeated submission');
@@ -190,7 +244,19 @@ if(!preview){ await scenario('standalone student workspace retains the outcome w
   await mount({saved:true});await review();failSubmit=true;(document.getElementById('supervisor-declaration') as HTMLInputElement).click();await new Promise(resolve=>setTimeout(resolve,20));await click('Submit application');await until(()=>text().includes('Synthetic intent validation failure.'));await until(()=>activeId('research-intent-introduction'));check((document.getElementById('research-intent-introduction') as HTMLTextAreaElement).value===intent.introduction,'Server error lost intent');check(submissions===0&&draft!==null,'Failed submit cleared saved draft');
  });
  await scenario('authorised detail reads full intent and legacy record is explicit',async()=>{
-  await mount({detail:42});await until(()=>text().includes(intent.introduction));for(const field of fields)check(text().includes(String(intent[field as keyof typeof intent])),`Detail missing ${field}`);check(document.documentElement.scrollWidth<=innerWidth+1,'Submitted detail overflows');await mount({detail:43});await until(()=>/not recorded/i.test(text())&&/Research Intent|Research intent/.test(text()));check(!text().includes(intent.introduction),'Legacy displays fabricated intent');
+  await mount({detail:42});await until(()=>text().includes(intent.introduction));
+  const groups=[...container.querySelectorAll<HTMLDetailsElement>('[aria-label="Submitted Research Intent"] details')];
+  check(groups.length===3&&groups[0].open&&!groups[1].open&&!groups[2].open,'Unexpected intent groups or default expansion');
+  const groupHeader=getComputedStyle(groups[0].querySelector('summary')!);
+  const fieldLabel=getComputedStyle(groups[0].querySelector('dt')!);
+  check(parseFloat(getComputedStyle(groups[0]).borderLeftWidth)>0,'Intent panel has no visible border');
+  check(groupHeader.backgroundColor!=='rgba(0, 0, 0, 0)','Open group header has no tint');
+  check(parseFloat(fieldLabel.fontSize)<parseFloat(groupHeader.fontSize)&&fieldLabel.fontWeight==='600','Field label does not sit below the group header in the type hierarchy');
+  const fieldRows=[...groups[0].querySelector('dl')!.children];
+  check(parseFloat(getComputedStyle(fieldRows[0]).borderBottomWidth)>0||parseFloat(getComputedStyle(fieldRows[1]).borderTopWidth)>0,'No visible divider between answers');
+  for(const field of fields)check(text().includes(String(intent[field as keyof typeof intent])),`Detail missing ${field}`);
+  check(document.documentElement.scrollWidth<=innerWidth+1,'Submitted detail overflows');
+  await mount({detail:43});await until(()=>/not recorded/i.test(text())&&/Research Intent|Research intent/.test(text()));check(!text().includes(intent.introduction),'Legacy displays fabricated intent');
  });
  root?.unmount();router?.dispose();
 }else{

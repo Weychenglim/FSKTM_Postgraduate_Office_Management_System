@@ -50,10 +50,16 @@ async function scenario(name:string,run:()=>Promise<void>){try{await run();resul
 await scenario('request capacity drives last-place confirmation despite full dashboard',async()=>{
  record={...base};await lecturer();check(!button('Accept request')!.disabled,'Dashboard capacity incorrectly blocks effective request policy');button('Accept request')!.click();await until(()=>document.querySelector('dialog[open]'));
  const dialog=document.querySelector<HTMLDialogElement>('dialog[open]')!;check(dialog.textContent?.toLowerCase().includes('last available place'),'Final place warning missing');check(dialog.textContent?.includes('reserve')&&dialog.textContent?.includes('Coordinator'),'Reservation and final approval explanation missing');check(dialog.textContent?.includes('1 other pending request may close'),'Other waiting request count or singular wording is incorrect');
+ check(!dialog.textContent?.includes('current supervisor stays appointed'),'An initial application shows replacement guidance');
  const warning=dialog.querySelector<HTMLElement>('[role="status"]');check(warning?.textContent?.includes('Last available place'),'Last-place warning is not visually separated from ordinary dialog copy');
  check(getComputedStyle(warning!).backgroundColor!==getComputedStyle(dialog).backgroundColor,'Last-place warning has no distinct background');check((warning!.textContent??'').trim().split(/\s+/).length<=36,'Last-place warning is too wordy');
  check(dialog.scrollWidth<=dialog.clientWidth+1,'Decision dialog overflows');check(dialog.contains(document.activeElement),'Decision dialog has no keyboard focus');
  dialog.dispatchEvent(new Event('cancel',{cancelable:true}));await until(()=>!document.querySelector('dialog[open]'));check(mutations===0,'Opening or dismissing confirmation mutated data');
+ record={...base,replacesAppointmentId:10};await lecturer();
+ check(!text().includes('current supervisor stays appointed'),'Replacement guidance appears before the decision');
+ button('Accept request')!.click();await until(()=>document.querySelector('dialog[open]'));
+ const replacement=document.querySelector('dialog[open]')?.textContent;
+ check(replacement?.includes('current supervisor stays appointed until Coordinator approval')&&replacement.includes('confirmed Panel appointments stay in place'),'Replacement confirmation omits appointment continuity');
 });
 await scenario('direct request URL confirms the fetched Student identity',async()=>{
  record={...base};await mount(<LecturerAppointmentRequests primaryRequests={[]} primaryLoading={false} primaryError={null} refreshVersion={0} onChanged={async()=>{}} initialApplicationId="701"/>);await until(()=>button('Accept request'));button('Accept request')!.click();await until(()=>document.querySelector('dialog[open]'));const content=document.querySelector('dialog[open]')?.textContent;check(content?.includes('Synthetic Student')&&content.includes('TEST-001')&&content.includes('Computing'),'Confirmation loses fetched Student identity on a direct URL');
