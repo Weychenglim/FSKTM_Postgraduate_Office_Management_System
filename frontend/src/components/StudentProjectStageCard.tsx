@@ -37,7 +37,7 @@ export const StudentProjectStageCard: React.FC<{ matric: string }> = ({ matric }
 
   if (failed) {
     return (
-      <p className="rounded-xl border border-slate-200 bg-white p-4 text-[13px] font-semibold text-slate-500">
+      <p className="app-card p-5 text-[13px] font-semibold text-slate-500">
         Could not load the RP registration.{' '}
         <button type="button" className="text-blue-700 hover:text-blue-900 cursor-pointer text-[11px] font-extrabold uppercase tracking-wider" onClick={() => setReload(value => value + 1)}>Try again</button>
       </p>
@@ -54,8 +54,8 @@ export const StudentProjectStageCard: React.FC<{ matric: string }> = ({ matric }
   };
 
   return (
-    <section aria-label="RP Registration" className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-      <h4 className="section-label">RP Registration</h4>
+    <section aria-label="RP Registration" className="app-card space-y-3 p-5">
+      <h2 className="section-label">RP Registration</h2>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
         <div className="min-w-0">
           <p className="card-label">{shortSemester(data.semester.label)}</p>

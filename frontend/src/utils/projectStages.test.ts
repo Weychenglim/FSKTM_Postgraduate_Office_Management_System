@@ -30,9 +30,9 @@ assert.equal(firstChip([row({ shown: 'P2' })]), 'P1');
 assert.deepEqual(rowsFor(rows, 'P1').map(item => item.matric), ['A', 'B']);
 assert.deepEqual(rowsFor(rows, 'needsLook').map(item => item.matric), ['E']);
 assert.equal(STAGE_LABEL.P1, 'RP1');
-assert.equal(STAGE_LABEL.NOT_CONFIRMED, 'Needs a look');
+assert.equal(STAGE_LABEL.NOT_CONFIRMED, 'Needs review');
 
-assert.equal(rowNote(row({ shown: 'NOT_CONFIRMED', reason: 'BREAK_AFTER_P1' })), 'Not studying right after RP1');
+assert.equal(rowNote(row({ shown: 'NOT_CONFIRMED', reason: 'BREAK_AFTER_P1' })), 'Break after RP1');
 assert.equal(rowNote(row({ shown: 'NOT_CONFIRMED', reason: 'NO_SEMESTER_ROW' })), 'No semester on record');
 assert.equal(rowNote(row({ shown: 'P1', noSupervisor: true })), 'No supervisor request');
 assert.equal(rowNote(row({ shown: 'P1', noSupervisor: true, requestWaiting: true })), 'Supervisor request waiting');
@@ -47,10 +47,10 @@ assert.deepEqual(stageChoices([]).map(choice => choice.value), ['P1', 'P2', 'NON
 assert.equal(touchesMarks(null), false);
 assert.equal(touchesMarks({ notStarted: 0, draft: 0, submitted: 0, token: '' }), false);
 assert.equal(touchesMarks({ notStarted: 0, draft: 1, submitted: 0, token: 't' }), true);
-assert.equal(marksLine({ notStarted: 1, draft: 2, submitted: 0, token: 't' }), 'In Marks: 1 not started, 2 draft, 0 submitted.');
+assert.equal(marksLine({ notStarted: 1, draft: 2, submitted: 0, token: 't' }), 'Marks records: 1 not started, 2 in draft, 0 submitted.');
 assert.equal(changeSummary({ changed: ['A', 'B'], leftOut: [] }), '2 students changed.');
 assert.equal(changeSummary({ changed: [], leftOut: [{ matric: 'A', name: 'A', why: 'x' }] }), 'Nothing changed.');
-assert.equal(changeSummary({ changed: ['A'], leftOut: [] }, true), 'Answer kept for 1 student.');
+assert.equal(changeSummary({ changed: ['A'], leftOut: [] }, true), "Student's answer kept for 1 student.");
 
 // Correction requests
 const asked = row({ matric: 'G', shown: 'P1', correctionRequested: true, correctionNote: 'Clicked the wrong one' });
@@ -113,6 +113,7 @@ assert.ok(!validCourseCode('WQD70251'));
 
 const app = readFileSync(resolve('src/App.tsx'), 'utf8');
 const registry = readFileSync(resolve('src/components/StudentRegistry.tsx'), 'utf8');
+const record = readFileSync(resolve('src/components/StudentRecordPage.tsx'), 'utf8');
 const dashboard = readFileSync(resolve('src/components/StudentDashboard.tsx'), 'utf8');
 const api = readFileSync(resolve('src/services/registrySemestersApi.ts'), 'utf8');
 const page = readFileSync(resolve('src/components/ProjectStages.tsx'), 'utf8');
@@ -134,15 +135,16 @@ assert.match(page, /<ProjectStageChangeDialog/);
 assert.match(card, /<ProjectStageChangeDialog/);
 assert.match(card, /getProjectStages\(null, matric\)/);
 assert.match(card, /data\.canChange && <PortalButton size="sm" onClick=\{\(\) => setChanging\(true\)\}>Change<\/PortalButton>/);
-assert.match(card, /<h4 className="section-label">RP Registration<\/h4>/);
+assert.match(card, /<h2 className="section-label">RP Registration<\/h2>/);
 assert.match(page, /<RecordPage title="RP Registration"/);
 assert.match(registry, /RP Registration\r?\n/);
 assert.match(registry, /\{ label: 'RP Registration', onSelect: \(\) => navigate\(APP_ROUTES\.registryProjectStages\) \}/);
 assert.match(dialog, /`Change \$\{single\.name\}'s RP registration`/);
-for (const source of [page, card, dialog, registry]) {
+for (const source of [page, card, dialog, registry, record]) {
   assert.ok(!/['">]Project stages/.test(source), 'the old "Project stages" name is still shown');
 }
-assert.match(registry, /\{showProjectStages && <StudentProjectStageCard key=\{`stage:\$\{viewingStudent\.id\}`\} matric=\{viewingStudent\.id\} \/>\}/);
+assert.match(record, /\{showProjectStages && <StudentProjectStageCard key=\{`stage:\$\{student\.id\}`\} matric=\{student\.id\} \/>\}/);
+assert.match(registry, /<StudentRecordPage[\s\S]{0,300}showProjectStages=\{showProjectStages\}/);
 assert.match(registry, /\{projectStageAlerts > 0 && \(/);
 assert.match(dialog, /keepProjectStageAnswers\(semesterId/);
 assert.match(api, /\/project-stages\/waiting\//);

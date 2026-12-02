@@ -34,7 +34,7 @@ type Dialog = { kind: 'add' } | { kind: 'change'; row: StudentSemesterRow } | { 
 const OUTCOMES = OUTCOME_OPTIONS.map(option => ({ value: option.value, label: option.label, description: option.description }));
 
 /** How far along a student is. The office corrects a semester here; the record's current semester follows. */
-export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean; onChanged: () => void }> = ({ matric, readOnly, onChanged }) => {
+export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean; onChanged: () => void; summary?: boolean; onViewAll?: () => void }> = ({ matric, readOnly, onChanged, summary = false, onViewAll }) => {
   const titleId = useId();
   const [progress, setProgress] = useState<StudentSemesters | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -89,7 +89,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
   const save = () => {
     if (dialog?.kind === 'add') {
       if (!validSession(session)) {
-        setProblem('Write the session like 2026/2027.');
+        setProblem('Enter the session in the format 2026/2027.');
         return;
       }
       void run(() => addStudentSemester(matric, { session: session.trim(), term, outcome }));
@@ -101,21 +101,26 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
     if (dialog?.kind === 'extension') {
       const semesters = Number(extension);
       if (semesters > 0 && !reason.trim()) {
-        setProblem('Say why the extension was given.');
+        setProblem('Enter the reason for the extension.');
         return;
       }
       void run(() => saveStudentExtension(matric, { semesters, reason: reason.trim() }));
     }
   };
 
-  if (loadError) return <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-[12px] font-bold text-rose-700">{loadError}</p>;
-  if (!progress) return <p className="rounded-xl border border-slate-200 bg-white p-4 text-[12px] font-semibold text-slate-500">Loading the semesters...</p>;
+  if (loadError) return <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-[13px] font-bold text-rose-700">{loadError}</p>;
+  if (!progress) return <p className="app-card p-5 text-[13px] font-semibold text-slate-500">Loading the semesters...</p>;
 
   const warnings: SemesterNotice[] = (progress.warnings ?? []).map(warning => ({ tone: warning.level === 'stop' ? 'rose' : 'amber', text: warning.text }));
   const notices = [maximumNotice(progress), intakeNotice(progress), ...warnings].filter(Boolean) as SemesterNotice[];
   return (
-    <section aria-label="Semesters" className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-      <h4 className="section-label">Semesters</h4>
+    <section aria-label="Semesters" className="app-card space-y-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="section-label">Semesters</h2>
+        {summary && onViewAll && (
+          <button type="button" className="text-[13px] font-bold text-blue-700 hover:text-blue-900" onClick={onViewAll}>View all semesters</button>
+        )}
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
           <p className="card-label">Studied</p>
@@ -147,7 +152,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
           {notice.text}
         </p>
       ))}
-      {progress.rows.length === 0 ? (
+      {!summary && (progress.rows.length === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-[12.5px] font-semibold text-slate-600">
           No semesters on record.
         </p>
@@ -167,8 +172,8 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
             </li>
           ))}
         </ul>
-      )}
-      {!readOnly && (
+      ))}
+      {!summary && !readOnly && (
         <div className="flex flex-wrap justify-end gap-2">
           {progress.hasRule && <PortalButton size="sm" onClick={() => open({ kind: 'extension' })}>{progress.extensionSemesters ? 'Change extension' : 'Add extension'}</PortalButton>}
           <PortalButton size="sm" onClick={() => open({ kind: 'add' })}>Add semester</PortalButton>

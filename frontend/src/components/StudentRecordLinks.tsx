@@ -31,13 +31,13 @@ export const StudentRecordLinks: React.FC<{ matric: string }> = ({ matric }) => 
     return () => { live = false; };
   }, [matric]);
 
-  if (failed) return <p className="text-[12.5px] font-semibold text-rose-700">Linked records could not be loaded.</p>;
-  if (!links) return null;
+  if (failed) return <p className="app-card p-5 text-[13px] font-semibold text-rose-700">Linked records could not be loaded.</p>;
+  if (!links) return <p className="app-card p-5 text-[13px] font-semibold text-slate-500">Loading the linked records...</p>;
 
   const submittedMarks = links.marks?.filter(row => row.status === 'Submitted').length ?? 0;
   return (
-    <section aria-labelledby="record-links-heading" className="border-t border-slate-100 pt-4">
-      <h4 id="record-links-heading" className="section-label">Linked records</h4>
+    <section aria-labelledby="record-links-heading" className="app-card space-y-2 p-5">
+      <h2 id="record-links-heading" className="section-label">Linked records</h2>
       <ul className="divide-y divide-slate-100">
         <Row label="Panel" to={APP_ROUTES.panelAppointmentRecords} linkLabel="Panel records">{names(links.panel)}</Row>
         {links.marks && (
