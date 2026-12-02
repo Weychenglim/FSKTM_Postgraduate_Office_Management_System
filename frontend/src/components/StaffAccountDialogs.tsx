@@ -14,7 +14,7 @@ import {
   setStaffSignIn,
   updateStaffAccount,
 } from '../services/staffAccountsApi';
-import { programmeName, waitingLine, workLabel } from '../utils/staffAccounts';
+import { programmeName, programmeReleaseLine, waitingLine, workLabel } from '../utils/staffAccounts';
 import { PROGRAMME_OPTIONS } from '../constants/programmes';
 import { PortalButton } from './PortalPrimitives';
 import { DialogShell } from './DocumentDialogs';
@@ -85,7 +85,7 @@ export const EditDetailsDialog: React.FC<DialogProps> = ({ account, isOpen, onCl
         : oldAddressTold === null
           ? 'Saved. The earlier activation link no longer works, so send the activation email to the new address.'
           : oldAddressTold
-            ? 'Saved. The old address was told about the change.'
+            ? 'Saved. A notice was sent to the old email address.'
             : 'Saved, but the email to the old address could not be sent.';
       onDone(updated, message);
     } catch (err) {
@@ -116,7 +116,7 @@ export const EditDetailsDialog: React.FC<DialogProps> = ({ account, isOpen, onCl
       </>}
     >
       {field('name', 'Full name', { maxLength: 255 })}
-      {field('email', 'Email (used to sign in)', { type: 'email', maxLength: 254 }, account.status === 'ACTIVE' ? 'If you change it, the old address is told.' : undefined)}
+      {field('email', 'Email (used to sign in)', { type: 'email', maxLength: 254 }, account.status === 'ACTIVE' ? 'If it is changed, a notice is sent to the old address.' : undefined)}
       {field('staffId', 'Staff ID', { maxLength: 64 })}
       {office ? field('position', 'Position (optional)', { maxLength: 128 }) : field('title', 'Title (optional)', { maxLength: 64 })}
       {field('department', office ? 'Department (optional)' : 'Department', { maxLength: 255 })}
@@ -191,7 +191,7 @@ export const ProgrammeDialog: React.FC<DialogProps> = ({ account, isOpen, onClos
         disabled: taken,
       };
     }),
-    ...(account.programme ? [{ value: NONE, label: 'No programme', description: coordinator ? 'Needed before their sign-in can be turned off.' : undefined }] : []),
+    ...(account.programme ? [{ value: NONE, label: 'No programme' }] : []),
   ];
 
   return (
@@ -224,14 +224,14 @@ export const ProgrammeDialog: React.FC<DialogProps> = ({ account, isOpen, onClos
         <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-[13px] text-slate-700">
           {preview.from.programme && (
             <p>
-              Waiting in {programmeName(preview.from.programme)}: <strong>{waitingLine(preview.from.waiting)}</strong>.
-              {preview.from.waiting.total > 0 && ' These will wait for that programme\'s next coordinator.'}
+              Pending in {programmeName(preview.from.programme)}: <strong>{waitingLine(preview.from.waiting)}</strong>.
+              {preview.from.waiting.total > 0 && ' These will stay pending until the programme has a new coordinator.'}
             </p>
           )}
           {preview.to.programme && (
             <p>
-              Waiting in {programmeName(preview.to.programme)}: <strong>{waitingLine(preview.to.waiting)}</strong>.
-              {preview.to.waiting.total > 0 && ` These will come to ${account.name}.`}
+              Pending in {programmeName(preview.to.programme)}: <strong>{waitingLine(preview.to.waiting)}</strong>.
+              {preview.to.waiting.total > 0 && ` These will be passed to ${account.name}.`}
             </p>
           )}
         </div>
@@ -267,16 +267,16 @@ export const SignInDialog: React.FC<DialogProps> = ({ account, isOpen, onClose, 
 
   const save = async () => {
     if (!turningOn && !reason.trim()) {
-      setProblem('Give a reason. It is kept in the account history.');
+      setProblem('Enter a reason. It is kept in the account history.');
       return;
     }
     setBusy(true);
     try {
       const updated = await setStaffSignIn(account.id, turningOn, reason.trim());
-      onDone(updated, turningOn ? `${account.name} can sign in again.` : `Sign-in turned off. ${account.name} was signed out everywhere.`);
+      onDone(updated, turningOn ? `Account reactivated. ${account.name} can sign in again.` : `Account deactivated. ${account.name} can no longer sign in.`);
     } catch (err) {
       setBlockers(errorBody(err).blockers ?? []);
-      setProblem(errorText(err, 'Could not change sign-in.'));
+      setProblem(errorText(err, 'Could not update the account.'));
     } finally {
       setBusy(false);
     }
@@ -285,22 +285,18 @@ export const SignInDialog: React.FC<DialogProps> = ({ account, isOpen, onClose, 
   if (!turningOn && work.length) {
     return (
       <DialogShell
-        title="Sign-in can't be turned off yet"
+        title="This account can't be deactivated yet"
         titleId={titleId}
         isOpen={isOpen}
         busy={false}
         onClose={onClose}
         footer={<PortalButton variant="primary" onClick={onClose}>Close</PortalButton>}
       >
-        <p className="text-[13px] text-slate-700">{account.name} still has open work:</p>
+        <p className="text-[13px] text-slate-700">{account.name} still has work in progress:</p>
         <WorkList items={work} />
         <p className="text-[13px] text-slate-700">
-          {work.some(item => item.key === 'managedProgrammes')
-            ? account.coordinatorAccount
-              ? 'Move their coordinator account to "No programme" first. '
-              : account.role === 'Programme Coordinator' ? 'Move them to "No programme" with Change programme first. ' : ''
-            : ''}
-          Hand the rest over first, or use Employment on this page.
+          Reassign or finish this work first.
+          {account.role === 'Lecturer' && ` If ${account.name} is leaving the faculty, use Employment status on this page instead.`}
         </p>
       </DialogShell>
     );
@@ -308,7 +304,7 @@ export const SignInDialog: React.FC<DialogProps> = ({ account, isOpen, onClose, 
 
   return (
     <DialogShell
-      title={turningOn ? 'Turn sign-in back on?' : 'Turn off sign-in?'}
+      title={turningOn ? 'Reactivate this account?' : 'Deactivate this account?'}
       titleId={titleId}
       isOpen={isOpen}
       busy={busy}
@@ -316,15 +312,18 @@ export const SignInDialog: React.FC<DialogProps> = ({ account, isOpen, onClose, 
       footer={<>
         <PortalButton onClick={onClose} disabled={busy}>Cancel</PortalButton>
         <PortalButton variant={turningOn ? 'primary' : 'dangerSolid'} isLoading={busy} onClick={() => void save()}>
-          {turningOn ? 'Turn sign-in back on' : 'Turn off sign-in'}
+          {turningOn ? 'Reactivate account' : 'Deactivate account'}
         </PortalButton>
       </>}
     >
       <p className="text-[13px] text-slate-700">
         {turningOn
-          ? `${account.name} can sign in again with their own password.`
-          : `${account.name} is signed out everywhere and can't sign in until it is turned back on. Their records stay as they are.${account.coordinatorAccount && account.coordinatorAccount.status !== 'SIGN_IN_OFF' ? ' Their coordinator account is turned off too.' : ''}`}
+          ? `${account.name} can sign in again with their own password.${account.role === 'Programme Coordinator' && !account.programme ? ' It has no programme. Use Change programme to give it one.' : ''}`
+          : `${account.name} is signed out and can't sign in until the account is reactivated. Their records are kept.${account.coordinatorAccount && account.coordinatorAccount.status !== 'SIGN_IN_OFF' ? ' Their coordinator account is deactivated too.' : ''}`}
       </p>
+      {!turningOn && account.programmeRelease && (
+        <p className="text-[13px] font-semibold text-amber-800">{programmeReleaseLine(account.programmeRelease)}</p>
+      )}
       {!turningOn && (
         <div className="space-y-1.5">
           <label htmlFor={reasonId} className="block form-label mb-0">Reason</label>
@@ -387,11 +386,11 @@ export const DeleteDialog: React.FC<Omit<DialogProps, 'onDone'> & { onDeleted: (
         footer={<>
           <PortalButton onClick={onClose}>Close</PortalButton>
           {account.status !== 'SIGN_IN_OFF' && !account.isYou && (
-            <PortalButton variant="primary" onClick={onTurnOff}>Turn off sign-in instead</PortalButton>
+            <PortalButton variant="primary" onClick={onTurnOff}>Deactivate instead</PortalButton>
           )}
         </>}
       >
-        <p className="text-[13px] text-slate-700">Only an account added by mistake, never used and linked to nothing, can be deleted.</p>
+        <p className="text-[13px] text-slate-700">Only an account that was added by mistake and has never been used can be deleted.</p>
         <ul className="list-disc space-y-1 pl-5 text-[13px] text-slate-700">
           {blocked.map(reason => <li key={reason}>{reason}</li>)}
         </ul>

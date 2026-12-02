@@ -36,7 +36,7 @@ const STATUS_OPTIONS: SelectMenuOption<StaffStatusFilter>[] = [
   { value: '', label: 'All statuses', triggerLabel: 'All' },
   { value: 'ACTIVE', label: 'Active' },
   { value: 'NOT_ACTIVATED', label: 'Not activated yet' },
-  { value: 'SIGN_IN_OFF', label: 'Sign-in off' },
+  { value: 'SIGN_IN_OFF', label: 'Deactivated' },
 ];
 
 const STATUS_CHIP: Record<string, string> = {

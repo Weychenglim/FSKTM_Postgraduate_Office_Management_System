@@ -285,7 +285,7 @@ class SignInTests(StaffRulesBase):
     def test_a_reason_is_needed(self):
         response = self.switch(self.make_lecturer("rules.why", "Why Lecturer"), False, reason="  ")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(response.data["reason"], ["Give a reason."])
+        self.assertEqual(response.data["reason"], ["Enter a reason."])
 
     def test_your_own_account_stays_on(self):
         response = self.switch(self.office, False)
@@ -299,30 +299,64 @@ class SignInTests(StaffRulesBase):
         User.objects.filter(pk=self.office.pk).update(is_active=False)
         response = self.switch(other, False)
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertIn("last office account", response.data["error"])
+        self.assertIn("only active office account", response.data["error"])
 
     def test_active_work_blocks_and_is_listed(self):
         self.application(self.lecturer, SupervisorApplication.Status.SUBMITTED_TO_SUPERVISOR)
         response = self.switch(self.lecturer, False)
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertIn("Participant lifecycle", response.data["error"])
+        self.assertIn("work in progress", response.data["error"])
         self.assertEqual(response.data["blockers"], [{"key": "pendingSupervisorApplications", "count": 1}])
         self.lecturer.refresh_from_db()
         self.assertTrue(self.lecturer.is_active)
 
-    def test_a_coordinator_hands_over_the_programme_first(self):
+    def test_deactivating_a_coordinator_hands_back_the_programme(self):
+        self.application(self.lecturer, SupervisorApplication.Status.PENDING_COORDINATOR)
+        page = self.client.get(url(self.coordinator)).data
+        self.assertEqual(page["programmeRelease"], {"programme": DS, "waiting": 1})
+        self.assertEqual(page["activeWork"], [])
+
+        response = self.switch(self.coordinator, False)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data["status"], "SIGN_IN_OFF")
+        self.assertEqual(response.data["programme"], "")
+        self.assertIsNone(response.data["programmeRelease"])
+        change = AccountChange.objects.filter(account=self.coordinator).order_by("-id").first()
+        self.assertEqual((change.action, change.details), (AccountChange.Action.PROGRAMME_CHANGED, {"from": DS, "to": ""}))
+
+        successor = self.make_lecturer("rules.next", "Next Coordinator", role=User.Role.COORDINATOR)
+        Coordinator.objects.create(lecturer=successor.lecturer, programme_managed="")
+        moved = self.client.post(url(successor, "programme/"), {"programme": DS}, format="json")
+        self.assertEqual(moved.status_code, status.HTTP_200_OK, moved.data)
+
+        refused = self.client.post(url(self.coordinator, "programme/"), {"programme": AI}, format="json")
+        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(refused.data["error"], "Reactivate the account before giving it a programme.")
+
+        back = self.switch(self.coordinator, True)
+        self.assertEqual(back.status_code, status.HTTP_200_OK, back.data)
+        self.assertEqual(back.data["programme"], "")
+        taken = self.client.post(url(self.coordinator, "programme/"), {"programme": DS}, format="json")
+        self.assertEqual(taken.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_a_coordinator_with_other_work_is_still_blocked_and_keeps_the_programme(self):
+        self.application(self.coordinator, SupervisorApplication.Status.SUBMITTED_TO_SUPERVISOR)
         response = self.switch(self.coordinator, False)
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(response.data["blockers"], [{"key": "managedProgrammes", "count": 1}])
-        self.client.post(url(self.coordinator, "programme/"), {"programme": ""}, format="json")
-        self.assertEqual(self.switch(self.coordinator, False).status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["blockers"], [{"key": "pendingSupervisorApplications", "count": 1}])
+        self.assertEqual(Coordinator.objects.get(lecturer__user=self.coordinator).programme_managed, DS)
+        self.coordinator.refresh_from_db()
+        self.assertTrue(self.coordinator.is_active)
+
+    def test_a_lecturer_without_a_programme_has_nothing_to_hand_back(self):
+        self.assertIsNone(self.client.get(url(self.lecturer)).data["programmeRelease"])
 
     def test_two_quick_changes_do_not_both_apply(self):
         user = self.make_lecturer("rules.twice", "Twice Lecturer")
         self.assertEqual(self.switch(user, False).status_code, status.HTTP_200_OK)
         second = self.switch(user, False)
         self.assertEqual(second.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(second.data["error"], "Sign-in is already off.")
+        self.assertEqual(second.data["error"], "This account is already deactivated.")
         self.assertEqual(self.actions(user), [AccountChange.Action.SIGN_IN_OFF])
 
     def test_turning_sign_in_back_on(self):
@@ -388,7 +422,7 @@ class DeleteTests(StaffRulesBase):
         self.application(user, SupervisorApplication.Status.SUBMITTED_TO_SUPERVISOR)
         response = self.client.delete(url(user))
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertIn("Turn off sign-in instead", response.data["error"])
+        self.assertIn("Deactivate it instead", response.data["error"])
         texts = [item["text"] for item in response.data["blockers"]]
         self.assertEqual(texts[0], "It has been used to sign in.")
         self.assertIn("supervisor applications", texts[1])
