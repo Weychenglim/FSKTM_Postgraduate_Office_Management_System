@@ -31,8 +31,6 @@ const errorText = (err: unknown, fallback: string) => (err instanceof Error && e
 
 type Dialog = { kind: 'list' } | { kind: 'add' } | { kind: 'change'; row: StudentSemesterRow } | { kind: 'extension' } | null;
 
-const OUTCOMES = OUTCOME_OPTIONS.map(option => ({ value: option.value, label: option.label, description: option.description }));
-
 /** How far along a student is. Every semester opens in a pop-up, where the office corrects one; the record's current semester follows. */
 export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean; onChanged: () => void }> = ({ matric, readOnly, onChanged }) => {
   const titleId = useId();
@@ -152,7 +150,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
       ))}
 
       <DialogShell
-        title={dialog?.kind === 'list' ? 'Semesters' : dialog?.kind === 'add' ? 'Add a semester' : dialog?.kind === 'change' ? displaySemester(dialog.row.label) : 'Extension past the maximum'}
+        title={dialog?.kind === 'list' ? 'Semesters' : dialog?.kind === 'add' ? 'Add semester' : dialog?.kind === 'change' ? displaySemester(dialog.row.label) : 'Semester extension'}
         titleId={titleId}
         isOpen={dialog !== null}
         busy={busy}
@@ -210,19 +208,19 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
         )}
         {(dialog?.kind === 'add' || dialog?.kind === 'change') && (
           <label className="flex flex-col gap-1.5 form-label mb-0">
-            What happened that semester
-            <SelectMenu<SemesterOutcome> value={outcome} options={OUTCOMES} onChange={setOutcome} disabled={busy} aria-label="What happened that semester" />
+            Semester status
+            <SelectMenu<SemesterOutcome> value={outcome} options={OUTCOME_OPTIONS} onChange={setOutcome} disabled={busy} aria-label="Semester status" />
           </label>
         )}
         {dialog?.kind === 'extension' && (
           <>
             <label className="flex flex-col gap-1.5 form-label mb-0">
-              Extra semesters
+              Number of semesters
               <input className="form-control form-control-md" type="number" min={0} max={3} value={extension} disabled={busy} onChange={event => setExtension(event.target.value)} />
             </label>
             <label className="flex flex-col gap-1.5 form-label mb-0">
               Reason
-              <input className="form-control form-control-md" value={reason} disabled={busy} maxLength={255} placeholder="Dean's approval, 12 March 2027" onChange={event => setReason(event.target.value)} />
+              <input className="form-control form-control-md" value={reason} disabled={busy} maxLength={255} onChange={event => setReason(event.target.value)} />
             </label>
           </>
         )}
