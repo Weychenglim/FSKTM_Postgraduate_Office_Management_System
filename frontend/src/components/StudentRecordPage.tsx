@@ -34,11 +34,10 @@ import { StudentSemestersCard } from './StudentSemestersCard';
 import { StudentStatusActions } from './StudentStatusActions';
 import { StudentSupervisionTab } from './StudentSupervisionTab';
 
-type Tab = 'overview' | 'semesters' | 'supervision' | 'marks' | 'documents';
-const TABS: readonly Tab[] = ['overview', 'semesters', 'supervision', 'marks', 'documents'];
+type Tab = 'overview' | 'supervision' | 'marks' | 'documents';
+const TABS: readonly Tab[] = ['overview', 'supervision', 'marks', 'documents'];
 const TAB_LABELS: Record<Tab, string> = {
   overview: 'Overview',
-  semesters: 'Semesters',
   supervision: 'Supervisor & Panel',
   marks: 'Marks',
   documents: 'Documents',
@@ -410,14 +409,8 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
                   </dl>
                 </section>
                 {showProjectStages && <StudentProjectStageCard key={`stage:${student.id}`} matric={student.id} />}
-                <StudentSemestersCard
-                  key={`semester-summary:${student.id}:${status}`}
-                  matric={student.id}
-                  readOnly={readOnly}
-                  onChanged={refresh}
-                  summary
-                  onViewAll={() => selectTab('semesters')}
-                />
+                <StudentSemestersCard key={`semesters:${student.id}:${status}`} matric={student.id} readOnly={readOnly} onChanged={refresh} />
+                {dossier?.timeline && dossier.timeline.entries.length > 0 && <StudentMilestones timeline={dossier.timeline} office={office} />}
               </div>
 
               <aside aria-label="Status and access" className="space-y-5">
@@ -473,12 +466,6 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
                 )}
               </aside>
             </div>
-          )}
-          {tab === 'semesters' && (
-            <>
-              <StudentSemestersCard key={`semesters:${student.id}:${status}`} matric={student.id} readOnly={readOnly} onChanged={refresh} />
-              {dossier?.timeline && <StudentMilestones timeline={dossier.timeline} office={office} />}
-            </>
           )}
           {tab === 'supervision' && (dossier ? <StudentSupervisionTab dossier={dossier} office={office} onNavigate={openRoute} /> : progressMessage)}
           {tab === 'marks' && (dossier?.marks ? <StudentMarksTab marks={dossier.marks} office={office} onNavigate={openRoute} /> : progressMessage)}

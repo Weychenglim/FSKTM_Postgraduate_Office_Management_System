@@ -29,12 +29,12 @@ import { SelectMenu } from './SelectMenu';
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
-type Dialog = { kind: 'add' } | { kind: 'change'; row: StudentSemesterRow } | { kind: 'extension' } | null;
+type Dialog = { kind: 'list' } | { kind: 'add' } | { kind: 'change'; row: StudentSemesterRow } | { kind: 'extension' } | null;
 
 const OUTCOMES = OUTCOME_OPTIONS.map(option => ({ value: option.value, label: option.label, description: option.description }));
 
-/** How far along a student is. The office corrects a semester here; the record's current semester follows. */
-export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean; onChanged: () => void; summary?: boolean; onViewAll?: () => void }> = ({ matric, readOnly, onChanged, summary = false, onViewAll }) => {
+/** How far along a student is. Every semester opens in a pop-up, where the office corrects one; the record's current semester follows. */
+export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean; onChanged: () => void }> = ({ matric, readOnly, onChanged }) => {
   const titleId = useId();
   const [progress, setProgress] = useState<StudentSemesters | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -77,7 +77,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
     setProblem(null);
     try {
       setProgress(await action());
-      setDialog(null);
+      setDialog({ kind: 'list' });
       onChanged();
     } catch (err) {
       setProblem(errorText(err, 'Could not save this.'));
@@ -117,9 +117,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
     <section aria-label="Semesters" className="app-card space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="section-label">Semesters</h2>
-        {summary && onViewAll && (
-          <button type="button" className="text-[13px] font-bold text-blue-700 hover:text-blue-900" onClick={onViewAll}>View all semesters</button>
-        )}
+        <button type="button" className="text-[13px] font-bold text-blue-700 hover:text-blue-900" onClick={() => open({ kind: 'list' })}>View all semesters</button>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
@@ -152,50 +150,52 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
           {notice.text}
         </p>
       ))}
-      {!summary && (progress.rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-[12.5px] font-semibold text-slate-600">
-          No semesters on record.
-        </p>
-      ) : (
-        <ul className="divide-y divide-slate-100">
-          {progress.rows.map(row => (
-            <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
-              <span className="text-[13px] font-semibold text-slate-800">{displaySemester(row.label)}</span>
-              <span className="flex items-center gap-3">
-                <StatusBadge tone={OUTCOME_TONE[row.outcome]}>{row.outcomeLabel}</StatusBadge>
-                {!readOnly && (
-                  <button type="button" className="text-blue-700 hover:text-blue-900 text-[11px] font-extrabold uppercase tracking-wider" aria-label={`Change ${row.label}`} onClick={() => open({ kind: 'change', row })}>
-                    Change
-                  </button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ))}
-      {!summary && !readOnly && (
-        <div className="flex flex-wrap justify-end gap-2">
-          {progress.hasRule && <PortalButton size="sm" onClick={() => open({ kind: 'extension' })}>{progress.extensionSemesters ? 'Change extension' : 'Add extension'}</PortalButton>}
-          <PortalButton size="sm" onClick={() => open({ kind: 'add' })}>Add semester</PortalButton>
-        </div>
-      )}
 
       <DialogShell
-        title={dialog?.kind === 'add' ? 'Add a semester' : dialog?.kind === 'change' ? displaySemester(dialog.row.label) : 'Extension past the maximum'}
+        title={dialog?.kind === 'list' ? 'Semesters' : dialog?.kind === 'add' ? 'Add a semester' : dialog?.kind === 'change' ? displaySemester(dialog.row.label) : 'Extension past the maximum'}
         titleId={titleId}
         isOpen={dialog !== null}
         busy={busy}
         onClose={() => setDialog(null)}
-        footer={<>
+        footer={dialog?.kind === 'list' ? (
+          <PortalButton onClick={() => setDialog(null)}>Close</PortalButton>
+        ) : <>
           {dialog?.kind === 'change' && (
             <PortalButton variant="danger" className="mr-auto" disabled={busy} onClick={() => { const { row } = dialog; void run(() => removeStudentSemester(matric, row.id)); }}>
               Remove
             </PortalButton>
           )}
-          <PortalButton onClick={() => setDialog(null)} disabled={busy}>Cancel</PortalButton>
+          <PortalButton onClick={() => open({ kind: 'list' })} disabled={busy}>Cancel</PortalButton>
           <PortalButton variant="primary" isLoading={busy} onClick={save}>Save</PortalButton>
         </>}
       >
+        {dialog?.kind === 'list' && (progress.rows.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-[12.5px] font-semibold text-slate-600">
+            No semesters on record.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {progress.rows.map(row => (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
+                <span className="text-[13px] font-semibold text-slate-800">{displaySemester(row.label)}</span>
+                <span className="flex items-center gap-3">
+                  <StatusBadge tone={OUTCOME_TONE[row.outcome]}>{row.outcomeLabel}</StatusBadge>
+                  {!readOnly && (
+                    <button type="button" className="text-blue-700 hover:text-blue-900 text-[11px] font-extrabold uppercase tracking-wider" aria-label={`Change ${row.label}`} onClick={() => open({ kind: 'change', row })}>
+                      Change
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ))}
+        {dialog?.kind === 'list' && !readOnly && (
+          <div className="flex flex-wrap justify-end gap-2">
+            {progress.hasRule && <PortalButton size="sm" onClick={() => open({ kind: 'extension' })}>{progress.extensionSemesters ? 'Change extension' : 'Add extension'}</PortalButton>}
+            <PortalButton size="sm" onClick={() => open({ kind: 'add' })}>Add semester</PortalButton>
+          </div>
+        )}
         {dialog?.kind === 'add' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5 form-label mb-0">
@@ -208,7 +208,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
             </label>
           </div>
         )}
-        {dialog?.kind !== 'extension' && dialog !== null && (
+        {(dialog?.kind === 'add' || dialog?.kind === 'change') && (
           <label className="flex flex-col gap-1.5 form-label mb-0">
             What happened that semester
             <SelectMenu<SemesterOutcome> value={outcome} options={OUTCOMES} onChange={setOutcome} disabled={busy} aria-label="What happened that semester" />

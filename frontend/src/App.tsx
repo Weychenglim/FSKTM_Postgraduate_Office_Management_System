@@ -367,7 +367,7 @@ export default function App() {
     const steps = recordBackSteps(window.history.state?.idx, studentRecordSource);
     if (steps) navigate(-steps); else navigate(studentRecordSource.path, { replace: true, state: {recordReturn: location.state?.recordReturn} });
   };
-  const progressTabs: Record<string, string> = { supervisor: 'supervision', panel: 'supervision', marks: 'marks', timeline: 'semesters' };
+  const progressTabs: Record<string, string> = { supervisor: 'supervision', panel: 'supervision', marks: 'marks' };
   const progressRedirect = (() => {
     const studentId = dashboardProgressMatch?.params.studentId;
     if (isStudentWorkspace) return APP_ROUTES.myProfile;
