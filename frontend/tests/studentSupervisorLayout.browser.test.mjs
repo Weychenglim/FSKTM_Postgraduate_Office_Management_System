@@ -6,7 +6,7 @@ export async function assertStudentSupervisorOverview(tab) {
   for (const name of ['My supervisors', 'Research change requests', 'Previous applications']) {
     assert.equal(await tab.playwright.getByRole('heading', { name, exact: true }).isVisible(), true, `${name} section is visible`);
   }
-  assert.equal(await tab.playwright.getByText('Timeline and progress', { exact: true }).count(), 0, 'Academic milestones belong on the Dashboard and Academic Record');
+  assert.equal(await tab.playwright.getByText('Timeline and progress', { exact: true }).count(), 0, 'Academic milestones belong on the Dashboard');
   const requests = tab.playwright.getByRole('region', { name: 'Research change requests', exact: true });
   for (const name of ['Abstract change', 'Title change']) {
     assert.equal(await requests.getByRole('heading', { name, exact: true }).isVisible(), true);

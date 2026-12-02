@@ -140,12 +140,14 @@ interface StudentRegistryProps {
   readOnly?: boolean;
   showProjectStages?: boolean;
   projectStageAlerts?: number;
+  recordReturn?: { label: string; onBack: () => void };
 }
 
 export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   readOnly = false,
   showProjectStages = false,
   projectStageAlerts = 0,
+  recordReturn,
 }) => {
   // Master Student Registry State: loaded from studentsApi (mock-backed today).
   const [students, setStudents] = useState<StudentRecord[]>([]);
@@ -1964,7 +1966,8 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
           student={viewingStudent}
           readOnly={readOnly}
           showProjectStages={showProjectStages}
-          onBack={closeRecord}
+          backLabel={recordReturn ? `Back to ${recordReturn.label}` : undefined}
+          onBack={recordReturn?.onBack ?? closeRecord}
           setStudent={setViewingStudent}
           onListChanged={loadStudents}
           notify={triggerToast}

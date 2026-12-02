@@ -207,7 +207,7 @@ await scenario('RP2 shows its next deadline and both timeline tabs stay availabl
   check([...stage!.children].every(child => parseFloat(getComputedStyle(child).fontSize) >= 14), 'Project stage label or value is too small');
   const stageBounds = stage!.getBoundingClientRect();
   const semesterBounds = semester!.getBoundingClientRect();
-  const recordBounds = button('View My Academic Record').getBoundingClientRect();
+  const recordBounds = button('View my profile').getBoundingClientRect();
   if (innerWidth >= 768) {
     check(stageBounds.left >= semesterBounds.right && stageBounds.top < semesterBounds.bottom, 'Stage does not share the semester row');
     check(Math.abs(stageBounds.right - recordBounds.right) < 2 && stageBounds.top >= recordBounds.bottom, 'Stage is not aligned below the academic record button');

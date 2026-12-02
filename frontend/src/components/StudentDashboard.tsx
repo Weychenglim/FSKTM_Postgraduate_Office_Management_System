@@ -5,12 +5,12 @@ import {DashboardHeader} from './DashboardHeader';
  */
 
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Files } from 'lucide-react';
+import { AlertTriangle, UserRound } from 'lucide-react';
 import { DashboardTimeline } from './DashboardTimeline';
 import { MonitoringTasksCard } from './MonitoringTasksCard';
 import { PortalButton } from './PortalPrimitives';
 import type { DashboardTask } from '../types';
-import { routeForStudentProgress, sidebarItemForPath } from '../constants/routes';
+import { APP_ROUTES, sidebarItemForPath } from '../constants/routes';
 import { resolveDashboardTaskRoute } from '../utils/workflowAgeing';
 import { ActiveSemesterContext } from './ActiveSemesterContext';
 import { StudentAppointmentStatusCards } from './StudentAppointmentStatusCards';
@@ -95,10 +95,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           actions={studentId && onNavigateToRoute ? (
             <PortalButton
               variant="primary"
-              icon={Files}
-              onClick={() => onNavigateToRoute(routeForStudentProgress())}
+              icon={UserRound}
+              onClick={() => onNavigateToRoute(APP_ROUTES.myProfile)}
             >
-              View My Academic Record
+              View my profile
             </PortalButton>
           ) : undefined}
       />

@@ -1,3 +1,11 @@
+## Student Record replaces the Student Progress Dossier (2 December 2026)
+
+The Dossier page is merged into the Registry Student Record (tabs Overview, Semesters, Supervisor & Panel, Marks, Documents) and students keep My Profile only. Lecturers related to a student through an application, supervision, panel nomination or appointment, or evaluation can now open that Student Record; previously a panel nominee from another programme reached the dossier but not the Registry. The dossier API is unchanged.
+
+Verified: TypeScript, the production build, all frontend unit tests (the five that already fail on main are unchanged), `accounts`, `dashboard` and `appointments` backend tests including six new access tests, the office dashboard browser suite at four widths, the reporting race, privacy and reconciliation journeys at 1440px and 390px, and a real-browser check on a database copy as Office, Coordinator, a supervising Lecturer, a panel-nominee Lecturer from another programme, an unrelated Lecturer and a Student at desktop and 390px. The reporting `reports` journey stops at its Academic semester filter before reaching the Student Record, the same way on main.
+
+A former supervisor can now open a former supervisee's record by link, as the dossier allowed; `test_registry_scope` records this.
+
 ## UX cleanup readiness review (29 November 2026)
 
 Reviewed Dashboard and Timeline, Supervisor Appointments, Panel Appointments, and Workflow and Approval Tracking. TypeScript and the production build passed. All 16 targeted browser suites passed across 786 scenario executions. Office Dashboard, Appointment History, Research Intent Wizard and Periods passed on serial reruns after initial browser or suite timing failures. All 124 Periods interaction checks had already passed before its initial screenshot-stage timeout. The build retains the ExcelJS chunk-size warning.

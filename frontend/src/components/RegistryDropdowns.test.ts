@@ -18,7 +18,7 @@ assert.match(
   'the registration form must use SelectMenu for the programme',
 );
 assert.equal((registry.match(/<SelectMenu\b/g) ?? []).length, 7, 'four filters and three in the form');
-assert.equal((record.match(/<SelectMenu\b/g) ?? []).length, 3, 'three record fields in Edit details');
+assert.equal((record.match(/<SelectMenu\b/g) ?? []).length, 4, 'three record fields in Edit details and the phone section menu');
 assert.match(registry, /programme: '',/, 'the programme field starts empty so the placeholder shows');
 
 // WAI-ARIA select-only combobox: focus stays on the button.

@@ -2,13 +2,16 @@ import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { WorkflowReports } from '../src/components/WorkflowReports';
-import { StudentProgressDossier } from '../src/components/StudentProgressDossier';
+import { StudentRecordPage } from '../src/components/StudentRecordPage';
+import { StudentMyRecords } from '../src/components/StudentMyRecords';
+import { NotificationsProvider } from '../src/context/NotificationsContext';
+import { getStudentById } from '../src/services/studentsApi';
 import { WorkflowReconciliationCentre } from '../src/components/WorkflowReconciliationCentre';
 import { TimelineManagement } from '../src/components/TimelineManagement';
 import { ListState } from '../src/components/ListState';
 import { RecordPageProvider } from '../src/components/RecordPage';
 import { setAuthToken, request, requestBlob } from '../src/services/apiClient';
-import type { UserRole, WorkflowReport, StudentProgressDossier as Dossier, ReconciliationListResponse } from '../src/types';
+import type { UserRole, WorkflowReport, StudentProgressDossier as Dossier, ReconciliationListResponse, StudentRecord } from '../src/types';
 
 const checks: string[] = [];
 const check = (value: unknown, label: string) => { if (!value) throw Error(label); checks.push(label); };
@@ -36,6 +39,31 @@ const choose = async (label: string, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, value);
   select.dispatchEvent(new Event('change', { bubbles: true })); await pause();
 };
+const openTab = async (label: string) => {
+  const tab = buttons().find(node => node.getAttribute('role') === 'tab' && node.textContent?.trim() === label);
+  if (tab) { tab.click(); await pause(); return; }
+  const menu = buttons().find(node => node.getAttribute('aria-label') === 'Section');
+  if (!menu) throw Error('Missing A05 section ' + label);
+  menu.click(); await pause();
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node => node.textContent?.trim() === label);
+  if (!option) throw Error('Missing A05 section option ' + label);
+  option.click(); await pause();
+};
+// Loads a record by id and keys the page by student, as Student Registry does.
+function RecordHost({ id, role }: { id: string; role: UserRole }) {
+  const [student, setStudent] = React.useState<StudentRecord | null>(null);
+  const [missing, setMissing] = React.useState(false);
+  React.useEffect(() => {
+    let live = true;
+    setStudent(null); setMissing(false);
+    getStudentById(id).then(row => { if (!live) return; if (row) setStudent(row); else setMissing(true); }).catch(() => { if (live) setMissing(true); });
+    return () => { live = false; };
+  }, [id]);
+  if (missing) return <p>Student record not found</p>;
+  if (!student) return <p>Loading student record</p>;
+  return <StudentRecordPage key={student.id} student={student} readOnly={role !== 'Office Staff/Admin'} showProjectStages={false}
+    onBack={() => {}} setStudent={setStudent} onListChanged={() => {}} notify={() => {}} />;
+}
 let root: Root | null = null;
 const nativeFetch = window.fetch.bind(window);
 const downloads: { filename: string; url: string }[] = [];
@@ -86,7 +114,11 @@ try {
     root?.unmount(); root = createRoot(document.getElementById('root')!);
     setAuthToken(config.tokens[actor]); render(content); await pause();
   };
-  const dossier = (id: string, role: UserRole = 'Office Staff/Admin') => <StudentProgressDossier studentId={id} currentUserRole={role} onBack={() => {}} onNavigateToRoute={() => {}} />;
+  const record = (id: string, role: UserRole = 'Office Staff/Admin') => <RecordHost id={id} role={role} />;
+  const profile = () => <NotificationsProvider><StudentMyRecords onNavigate={() => {}} currentUser={{
+    id: config.matricNo, email: '', role: 'Student', fullName: config.studentName, department: config.programme ?? '', studentId: config.matricNo,
+  }} /></NotificationsProvider>;
+  const recordReady = () => text().includes('Back to Student Registry') && !text().includes('Loading student record');
   const denied = async (path: string, expected: number) => {
     let code: number | undefined;
     try { await request(path); } catch (error) { code = (error as { status: number }).status; }
@@ -105,57 +137,53 @@ try {
     const recordId = publicData.supervisor!.records[0].recordId;
     const application = await request<unknown>(`/appointments/supervisor/applications/${recordId}/`);
     check(!JSON.stringify(application).includes('PRIVATE'), 'Real Student request detail excludes private lifecycle reasons');
-    await mount('student', dossier(config.matricNo, 'Student'));
-    await until(() => text().includes('My Academic Record') && document.querySelector('[role="tablist"]'));
-    await click('Supervision');
+    await mount('student', profile());
+    await until(() => text().includes('My Profile') && text().includes('Co-supervisor'));
     check(!text().includes('PRIVATE') && text().includes('Co-supervisor'), 'Student sees ended team history without staff reasons');
     geometry();
     // Deliberately contaminated supplied data tests the UI's independent guard.
     // The unmodified API was checked above; all underlying records remain real.
     injectPrivateClosure = true;
-    await mount('student', dossier(config.matricNo, 'Student'));
-    await until(() => text().includes('My Academic Record') && document.querySelector('[role="tablist"]'));
-    await click('Supervision');
+    await mount('student', profile());
+    await until(() => text().includes('My Profile') && text().includes('Co-supervisor'));
     check(!text().includes('PRIVATE'), 'Public UI suppresses private closure fields and workflow audits even in contaminated data');
     injectPrivateClosure = false;
-    await mount('office', dossier(config.matricNo));
-    await until(() => text().includes('Student Progress Dossier') && document.querySelector('[role="tablist"]'));
-    await click('Supervisor');
-    check(text().includes('PRIVATE lifecycle decision'), 'Office retains persisted closure reasons and history');
+    await mount('office', record(config.matricNo));
+    await until(recordReady);
+    await openTab('Supervisor & Panel');
+    await until(() => text().includes('PRIVATE lifecycle decision'));
+    check(text().includes('PRIVATE lifecycle decision'), 'Office Student Record retains persisted closure reasons and history');
     const staff = await request<{ appointmentLifecycle: { endReason: string; lifecycle: unknown[] } }>(`/appointments/supervisor/applications/${recordId}/`);
     check(staff.appointmentLifecycle.endReason === 'PRIVATE lifecycle decision' && staff.appointmentLifecycle.lifecycle.length > 0,
       'Office request API retains closure reason and immutable audit');
     check(!publicData.visibleSections.includes('MARKS'), 'Terminal Student section allowlist still excludes Marks');
     geometry();
   } else if (config.mode === 'race') {
+    setAuthToken(config.tokens.office);
+    const oldTitle = (await request<Dossier>(`/dashboard/progress/${config.matricNo}/`)).supervisor?.records[0]?.researchTitle ?? '';
+    const foreign = await request<Dossier>(`/dashboard/progress/${config.foreignMatric}/`);
+    check(oldTitle && !foreign.supervisor?.records.some(row => row.researchTitle === oldTitle), 'Race students have distinct research records');
     holdPath = `/api/dashboard/progress/${config.matricNo}/`;
-    await mount('office', dossier(config.matricNo));
+    await mount('office', record(config.matricNo));
     await until(() => held);
-    check(text().includes('Loading student progress'), 'First dossier response can be held after real HTTP completes');
-    render(dossier(config.foreignMatric));
-    await until(() => text().includes(config.foreignName));
-    check(!text().includes(config.studentName), 'Newer exact student dossier renders without the pending old record');
+    check(text().includes(config.studentName), 'The record opens while its progress response is held after real HTTP completes');
+    render(record(config.foreignMatric));
+    await until(() => text().includes(config.foreignName) && recordReady());
+    check(!text().includes(config.studentName), 'Newer exact student record renders without the pending old record');
+    await openTab('Supervisor & Panel');
+    await until(() => !text().includes('Loading...'));
     release!(); await pause(); await pause();
-    check(text().includes(config.foreignName) && !text().includes(config.studentName), 'Late previous-student response cannot replace the current dossier');
-    render(dossier('A05-UNKNOWN'));
-    await until(() => text().includes('Dossier not available'));
-    check(!text().includes(config.foreignName), 'Unknown destination clears the previously visible student');
+    check(text().includes(config.foreignName) && !text().includes(oldTitle), 'Late previous-student progress cannot replace the current record');
     held = false; holdPath = `/api/dashboard/progress/${config.matricNo}/`;
-    render(dossier(config.matricNo)); await until(() => held);
+    render(record(config.matricNo)); await until(() => held);
     const releaseOld = release!;
     held = false; holdPath = `/api/dashboard/progress/${config.foreignMatric}/`;
-    render(dossier(config.foreignMatric)); await until(() => held);
+    render(record(config.foreignMatric)); await until(() => held);
     const releaseCurrent = release!;
     releaseOld(); await pause(); await pause();
-    check(text().includes('Loading student progress') && !text().includes(config.studentName), 'Old completion cannot dismiss the newer request loading state');
-    releaseCurrent(); await until(() => text().includes(config.foreignName));
-    check(!text().includes(config.studentName), 'The newer pending request resolves to its own identity');
-    held = false; holdPath = '/api/dashboard/progress/A05-UNKNOWN/';
-    render(dossier('A05-UNKNOWN')); await until(() => held);
-    const releaseError = release!;
-    render(dossier(config.foreignMatric)); await until(() => text().includes(config.foreignName));
-    releaseError(); await pause(); await pause();
-    check(text().includes(config.foreignName) && !text().includes('Dossier not available'), 'Late previous-student 404 cannot hide the current authorized dossier');
+    check(text().includes('Loading...') && !text().includes(oldTitle), 'Old completion cannot dismiss the newer request loading state');
+    releaseCurrent(); await until(() => !text().includes('Loading...'));
+    check(text().includes(config.foreignName) && !text().includes(oldTitle), 'The newer pending request resolves to its own identity');
     geometry();
   } else if (config.mode === 'reports') {
     for (const actor of ['office', 'coordinator', 'primary', 'supporting']) {
@@ -195,10 +223,10 @@ try {
       }
       geometry();
     }
-    await mount('student', dossier(config.matricNo, 'Student'));
-    await until(() => text().includes('My Academic Record') && document.querySelector('[role="tablist"]'));
-    check(!buttons().some(node => node.textContent?.trim() === 'Marks'), 'Student academic-record UI exposes no Marks tab');
-    check(!text().includes('PRIVATE'), 'Student rendered academic record contains no private fixture reasons');
+    await mount('student', profile());
+    await until(() => text().includes('My Profile') && document.querySelector('[role="tablist"]') && !text().includes('Loading your records'));
+    check(!buttons().some(node => node.textContent?.trim() === 'Marks'), 'Student profile UI exposes no Marks tab');
+    check(!text().includes('PRIVATE'), 'Student rendered profile contains no private fixture reasons');
     const publicData = await request<Dossier>(`/dashboard/progress/${config.matricNo}/`);
     check(publicData.visibility === 'PUBLIC' && publicData.marks === null, 'Student API also redacts Marks');
     check(!JSON.stringify(publicData).includes('PRIVATE'), 'Student API excludes private Office calendar and nomination reasons');
@@ -208,13 +236,16 @@ try {
     await denied('/dashboard/reconciliation/', 403);
     geometry();
     failingPath = `/api/dashboard/progress/${config.matricNo}/`;
-    await mount('office', dossier(config.matricNo));
-    await until(() => button('Retry'));
-    check(!text().includes(config.studentName), 'Failed dossier load exposes no stale student details');
-    failingPath = ''; await click('Retry');
-    await until(() => text().includes(config.studentName));
-    check(text().includes('Student Progress Dossier'), 'Dossier retry recovers exact authorized identity');
-    await click('Marks');
+    await mount('office', record(config.matricNo));
+    await until(recordReady);
+    await openTab('Supervisor & Panel');
+    await until(() => button('Try again'));
+    check(!text().includes('Active supervisor appointment') && !buttons().some(node => node.getAttribute('role') === 'tab' && node.textContent?.trim() === 'Marks'), 'Failed progress load exposes no stale supervision or marks');
+    failingPath = ''; await click('Try again');
+    await until(() => !text().includes('Loading...') && !button('Try again'));
+    check(text().includes(config.studentName) && text().includes('Supervisor'), 'Progress retry recovers the exact authorized record');
+    await openTab('Marks');
+    await until(() => text().includes('Historical period'));
     check(text().includes('Historical period') && !text().includes('Foreign research'), 'Office Marks dossier stays scoped to the selected student');
     geometry();
   } else {

@@ -126,11 +126,6 @@ export const routeForWorkflowReconciliation = (): string => APP_ROUTES.dashboard
 
 export const routeForLecturerCapacity = (): string => APP_ROUTES.dashboardLecturerCapacity;
 
-export const routeForStudentProgress = (studentId?: string): string =>
-  studentId
-    ? `${APP_ROUTES.dashboardProgress}/${encodeURIComponent(studentId)}`
-    : APP_ROUTES.dashboardProgress;
-
 export const routeForMarkRecord = (recordId: string): string =>
   `${APP_ROUTES.marksRecords}/${encodeURIComponent(recordId)}`;
 

@@ -71,14 +71,13 @@ class RecordFixTests(APITestCase):
         self.assertEqual(links["letters"]["total"], 1)
         self.assertEqual(links["letters"]["latest"][0]["name"], "Student Confirmation Letter")
         self.assertEqual(links["announcements"]["latest"][0]["title"], "Registration week")
-        self.assertEqual((links["supervisors"], links["panel"], links["marks"], links["files"]), ([], [], [], 0))
+        self.assertEqual(links["files"], 0)
 
-    def test_marks_and_letters_are_for_the_office_only(self):
+    def test_letters_are_for_the_office_only(self):
         self.client.force_authenticate(self.coordinator)
         links = self.client.get(f"/api/registry/students/{self.student.matric_no}/links/")
         self.assertEqual(links.status_code, 200, links.data)
         self.assertIsNone(links.data["letters"])
-        self.assertIsNone(links.data["marks"])
 
     def test_students_cannot_read_links(self):
         self.client.force_authenticate(self.student.user)

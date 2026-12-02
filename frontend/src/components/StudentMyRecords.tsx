@@ -4,17 +4,19 @@
  */
 
 // Student "My Profile" (UC06): the profile plus every record linked to it.
-// Supervisor, Panel and Marks come from the progress dossier, letters from
+// Supervisor, Panel and research changes come from the progress dossier, letters from
 // the issued-letter register, announcements from the notification feed, files
 // from File Management.
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ClipboardCheck, FolderOpen, MailOpen, Megaphone, Users } from 'lucide-react';
+import { FolderOpen, MailOpen, Megaphone, Users } from 'lucide-react';
 import { PageHeader, SegmentedControl, StatusBadge } from './PortalPrimitives';
 import { useDecisionFeedback, type FeedbackTone } from './DecisionFeedback';
 import { StatCard } from './StatCard';
 import { LoadingState, ErrorState } from './StateViews';
 import { StudentLetterRequests } from './IssuedLetters';
+import { projectStageLabel } from './AttentionProjectStage';
+import { ResearchChanges } from './StudentSupervisionTab';
 import { DemoUser, GeneratedLetter, PortalDocument, StudentProgressDossier } from '../types';
 import { getMyLetterRequests, getStudentProgressDossier, inactiveStudentReason } from '../services';
 import { getDocuments } from '../services/filesApi';
@@ -28,7 +30,6 @@ import {
   RecordCategory,
   announcementItems,
   appointmentRows,
-  marksRows,
   recordCounts,
 } from '../utils/myRecords';
 
@@ -39,7 +40,6 @@ interface StudentMyRecordsProps {
 
 const TAB_LABELS: Record<RecordCategory, string> = {
   appointments: 'Supervisor & Panel',
-  marks: 'Marks',
   letters: 'Letters',
   announcements: 'Announcements',
   files: 'Files',
@@ -116,7 +116,6 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
 
   const counts = recordCounts({ dossier, letters, notifications });
   const appointments = appointmentRows(dossier);
-  const marks = marksRows(dossier);
   const announcements = announcementItems(notifications);
   const profile = dossier?.student;
 
@@ -151,6 +150,8 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
           />
           <ProfileField label="Programme" value={profile?.programme || currentUser.department} />
           <ProfileField label="Intake" value={displaySemester(profile?.intakeSemester)} />
+          <ProfileField label="Current semester" value={profile?.projectSemester} />
+          <ProfileField label="RP stage" value={profile?.projectStage ? projectStageLabel(profile.projectStage) : undefined} />
           <ProfileField label="Research title" value={profile?.research?.title} />
           <ProfileField label="Supervisor" value={profile?.research?.supervisor} />
         </div>
@@ -159,9 +160,8 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Supervisor & Panel" value={counts.appointments} caption="Applications and appointments" icon={Users} tone="blue" />
-        <StatCard label="Marks" value={counts.marks} caption="Evaluation tasks" icon={ClipboardCheck} tone="green" />
         <StatCard label="Letters" value={counts.letters} caption="Issued to you" icon={MailOpen} tone="purple" />
         <StatCard label="Announcements" value={counts.announcements} caption="Received" icon={Megaphone} tone="amber" />
         <StatCard label="Files" value={filesLoading || filesError ? '-' : files.length} caption="Uploaded by you" icon={FolderOpen} tone="slate" />
@@ -263,7 +263,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
               <LoadingState message="Loading your records…" />
             ) : dossierError ? (
               <ErrorState message={dossierError} onRetry={loadDossier} />
-            ) : tab === 'appointments' ? (
+            ) : (
               <table className="data-table text-xs">
                 <thead>
                   <tr className="data-thead bg-[#f8fafc]">
@@ -287,7 +287,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                         <td className="data-td text-right">
                           <button
                             type="button"
-                            onClick={() => onNavigate(row.kind === 'Supervisor' ? APP_ROUTES.supervisorAppointments : APP_ROUTES.panelAppointments)}
+                            onClick={() => onNavigate(row.kind === 'Panel' ? APP_ROUTES.panelAppointments : APP_ROUTES.supervisorAppointments)}
                             className="back-link"
                           >
                             View
@@ -298,36 +298,13 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                   )}
                 </tbody>
               </table>
-            ) : (
-              <table className="data-table text-xs">
-                <thead>
-                  <tr className="data-thead bg-[#f8fafc]">
-                    <th className="data-th">Evaluation Period</th>
-                    <th className="data-th">Semester</th>
-                    <th className="data-th">Evaluator</th>
-                    <th className="data-th">Status</th>
-                    <th className="data-th">Due</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {marks.length === 0 ? (
-                    <NoRecords colSpan={5} />
-                  ) : (
-                    marks.map((row) => (
-                      <tr key={row.key} className="hover:bg-slate-50/50 transition">
-                        <td className="data-td-strong">{row.period}</td>
-                        <td className="data-td">{row.semester}</td>
-                        <td className="data-td">{row.role}</td>
-                        <td className="data-td">{row.status}</td>
-                        <td className="data-td whitespace-nowrap">{shownDate(row.dueAt)}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
             )}
           </div>
         </div>
+      )}
+
+      {tab === 'appointments' && dossier && (
+        <ResearchChanges amendments={dossier.researchAmendments ?? []} onNavigate={(route) => onNavigate(route)} />
       )}
     </div>
   );

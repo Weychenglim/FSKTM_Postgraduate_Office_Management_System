@@ -20,11 +20,11 @@ from .programmes import APPROVED_PROGRAMMES
 from .registry_programmes import programme_key
 from .registry_views import (
     _avatar_bg,
+    _find_readable_student,
     _find_student,
     _initials,
     _registry_or_none,
     _require_office_admin,
-    _require_registry_reader,
 )
 from .participant_lifecycle import ParticipantLifecycleConflict
 from .semester_rules import (
@@ -233,7 +233,7 @@ class ChangeSemesterSerializer(serializers.Serializer):
 def student_semesters_view(request, matric_no):
     """A student's semesters and how far along they are. Only the office adds to them."""
     if request.method == "GET":
-        student, error = _find_student(matric_no, _require_registry_reader(request))
+        student, error = _find_readable_student(request, matric_no)
         if error:
             return error
         return Response(serialize_progress(student))

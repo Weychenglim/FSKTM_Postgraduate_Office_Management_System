@@ -1,3 +1,11 @@
+## Student Record merge (2 December 2026)
+
+`StudentProgressDossier.tsx` and `StudentLifecycleSummary.tsx` are removed. `StudentRecordPage` loads `GET /api/dashboard/progress/<id>/` once per student, guarded against late responses, and renders the moved staff parts: `StudentSupervisionTab` (supervisory team, `ResearchChanges`, `StaffAppointmentLifecycle` for supervisor and panel records), `StudentMarksTab` and `StudentMilestones`. Shared helpers (`dateText`, `statusTone`, `AuditTrail`, `RecordAction`, `RecordDisclosure`) live in `StudentProgressParts`. Tabs come from the dossier's `visibleSections`; a 403 or 404 hides them and any other failure shows a retry. Phones get one Section dropdown instead of the tab row.
+
+`dashboard/dossiers.py` is unchanged and remains the single aggregation and authorisation boundary for supervisor, panel, marks and milestones. `accounts/student_links.py` now returns files, letters and announcements only. `accounts/registry_views._find_readable_student` serves the record, semesters and links reads: the registry scope, plus for Lecturers any student `dossiers._lecturer_relationships` relates them to. The list query keeps `_registry_scope`.
+
+`App.tsx` `openStudentRecord` replaces `openDossier` for every `onNavigateToDossier`/`onOpenDossier` caller and passes `studentRecordReturn` state; `StudentRegistry` turns it into the record's Back action. Research amendment details opened from the record return to it through `supervisorResearchRecordReturn`, which now accepts `/registry/students/`. `/dashboard/progress/:id` redirects with `supervisor`/`panel` mapped to `supervision` and `timeline` to `semesters`. My Profile adds co-supervisor rows and `ResearchChanges`, and drops the Marks tab.
+
 ## Period details and staff student progress presentation
 
 `OperationalPeriodManagement` uses the selected window kind and semester in the record header. The restriction note is shown for published appointment windows, and `PeriodCalendarConnection` shows the syncing explanation once a link is present. Staff `StudentProgressDossier` places the existing lifecycle history inside the shared disclosure and keeps the existing visibility guard. The dossier uses the Malaysia datetime formatter for the staff retrieval timestamp.

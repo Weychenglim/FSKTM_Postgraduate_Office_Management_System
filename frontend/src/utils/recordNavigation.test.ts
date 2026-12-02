@@ -18,10 +18,11 @@ for (const value of [null, {}, { path: 'https://evil.test', label: 'Requests' },
 assert.deepEqual(recordReturn({ path:'/supervisor-appointments/research-changes?view=history&q=M123&page=3&size=25', label:'Research changes' }, fallback, '/supervisor-appointments'), {path:'/supervisor-appointments/research-changes?view=history&q=M123&page=3&size=25', label:'Research changes'});
 assert.deepEqual(recordNavigationState('/supervisor-appointments?type=supporting&page=2', 'Appointment requests'), {recordReturn:{path:'/supervisor-appointments?type=supporting&page=2',label:'Appointment requests'}});
 const researchFallback = { path: '/supervisor-appointments/research-changes', label: 'Research changes' };
-const dossierSource = { path: '/dashboard/progress/PG1?tab=supervisor', label: 'Student Progress Dossier', historyIndex: 4 };
-assert.deepEqual(supervisorResearchRecordReturn(dossierSource, researchFallback), dossierSource);
-assert.equal(recordBackSteps(5, supervisorResearchRecordReturn(dossierSource, researchFallback)), 1);
-assert.deepEqual(supervisorResearchRecordReturn({ ...dossierSource, path: '/dashboard/reports' }, researchFallback), researchFallback);
+const recordSource = { path: '/registry/students/PG1?tab=supervision', label: 'Student Record', historyIndex: 4 };
+assert.deepEqual(supervisorResearchRecordReturn(recordSource, researchFallback), recordSource);
+assert.equal(recordBackSteps(5, supervisorResearchRecordReturn(recordSource, researchFallback)), 1);
+assert.deepEqual(supervisorResearchRecordReturn({ ...recordSource, path: '/dashboard/progress/PG1' }, researchFallback), researchFallback);
+assert.deepEqual(supervisorResearchRecordReturn({ ...recordSource, path: '/dashboard/reports' }, researchFallback), researchFallback);
 assert.deepEqual(supervisorResearchRecordReturn(undefined, researchFallback), researchFallback);
 console.log('Record return targets reject external/unknown/other-module paths and retain list context');
 assert.equal(recordBackSteps(5, {path:'/supervisor-appointments?view=history',label:'Appointment requests',historyIndex:2}), 3, 'Nested detail/profile navigation returns to the actual originating entry');
