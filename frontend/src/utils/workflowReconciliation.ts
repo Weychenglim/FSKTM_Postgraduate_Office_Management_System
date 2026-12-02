@@ -12,7 +12,7 @@ import {
   routeForMarkRecord,
   routeForPanelRecord,
   routeForStaffAccount,
-  routeForStudentProgress,
+  routeForStudentRecord,
   routeForSupervisorApplication,
   routeForSupervisorResearchRequest,
   routeForSupervisorSupervisee,
@@ -104,7 +104,7 @@ export function reconciliationOwningRoute(issue: ReconciliationIssue) {
     return marksConfigurationRoute(state.semesterId, Number(issue.recordId));
   }
   if (issue.recordType === 'RESEARCH_PROFILE' && issue.studentId && state.studentUserId !== null
-    && issue.issueType !== 'RESEARCH_PROFILE_IDENTITY_MISMATCH') return routeForStudentProgress(issue.studentId);
+    && issue.issueType !== 'RESEARCH_PROFILE_IDENTITY_MISMATCH') return routeForStudentRecord(issue.studentId);
   if (issue.recordType === 'CO_SUPERVISOR_NOMINATION') return routeForSupportingSupervisorRequest(issue.recordId);
   if (issue.recordType === 'CO_SUPERVISOR_APPOINTMENT' && typeof state.sourceId === 'number') return routeForSupportingSupervisorRequest(String(state.sourceId));
   if (['CO_SUPERVISOR_APPOINTMENT', 'CO_SUPERVISOR_TEAM'].includes(issue.recordType) && issue.studentId) return routeForSupervisorSupervisee(issue.studentId);

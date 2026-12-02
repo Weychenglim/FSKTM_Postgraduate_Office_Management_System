@@ -20,17 +20,17 @@ export const TERM_OPTIONS: Array<{ value: SemesterTerm; label: string }> = [
   { value: 'SPECIAL', label: 'Special Semester' },
 ];
 
-export const OUTCOME_OPTIONS: Array<{ value: SemesterOutcome; label: string; description: string }> = [
-  { value: 'STUDIED', label: 'Registered', description: 'Counts toward the minimum.' },
-  { value: 'LEAVE', label: 'Personal leave', description: 'Does not count toward the minimum. The maximum stays the same.' },
-  { value: 'LEAVE_MEDICAL', label: 'Medical leave', description: 'Does not count, and pushes the maximum back one semester.' },
-  { value: 'LEAVE_MOBILITY', label: 'Mobility leave', description: 'Does not count, and pushes the maximum back one semester.' },
-  { value: 'NOT_REGISTERED', label: 'Not registered', description: 'Does not count toward the minimum. The maximum stays the same.' },
+export const OUTCOME_OPTIONS: Array<{ value: SemesterOutcome; label: string }> = [
+  { value: 'STUDIED', label: 'Registered' },
+  { value: 'LEAVE', label: 'Personal leave' },
+  { value: 'LEAVE_MEDICAL', label: 'Medical leave' },
+  { value: 'LEAVE_MOBILITY', label: 'Mobility leave' },
+  { value: 'NOT_REGISTERED', label: 'Not registered' },
 ];
 
 export const OUTCOME_TONE: Record<SemesterOutcome, BadgeTone> = { STUDIED: 'success', LEAVE: 'warning', LEAVE_MEDICAL: 'info', LEAVE_MOBILITY: 'info', NOT_REGISTERED: 'danger' };
 
-export const LEAVE_OPTIONS: Array<{ value: LeaveOutcome; label: string; description: string }> = OUTCOME_OPTIONS.filter((option): option is { value: LeaveOutcome; label: string; description: string } => option.value.startsWith('LEAVE'));
+export const LEAVE_OPTIONS: Array<{ value: LeaveOutcome; label: string }> = OUTCOME_OPTIONS.filter((option): option is { value: LeaveOutcome; label: string } => option.value.startsWith('LEAVE'));
 
 export const EXIT_REASON_OPTIONS = [
   { value: 'NOT_REGISTERED', label: 'Did not register' },

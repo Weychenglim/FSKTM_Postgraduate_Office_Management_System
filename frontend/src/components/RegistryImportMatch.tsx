@@ -314,7 +314,7 @@ export const RegistryImportMatch: React.FC<RegistryImportMatchProps> = ({
       <div className="rounded-xl border border-slate-150 bg-slate-50/50 px-4 py-4 space-y-3">
         <div className="flex items-center gap-2">
           <AtSign aria-hidden="true" className="w-4 h-4 text-slate-400 shrink-0" />
-          <h4 className="text-[10px] uppercase font-black tracking-wider text-slate-500">Student Emails And IDs</h4>
+          <h4 className="text-[10px] uppercase font-black tracking-wider text-slate-500">Student emails and IDs</h4>
         </div>
         <label className="flex items-start gap-3 cursor-pointer">
           <input
@@ -357,7 +357,7 @@ export const RegistryImportMatch: React.FC<RegistryImportMatchProps> = ({
       {unused.length > 0 && (
         <p className="flex items-start gap-2 text-[11px] font-semibold text-slate-500">
           <Info className="w-4 h-4 shrink-0 text-slate-400" />
-          <span>Not used, and not saved: {unused.join(', ')}.</span>
+          <span>Columns not imported: {unused.join(', ')}.</span>
         </p>
       )}
 

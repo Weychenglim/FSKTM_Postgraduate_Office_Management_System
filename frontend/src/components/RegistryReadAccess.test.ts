@@ -5,6 +5,7 @@ import { canAccessModule } from '../auth/permissions';
 import { SIDEBAR_ITEMS } from '../constants/navigation';
 
 const registry = readFileSync(resolve('src/components/StudentRegistry.tsx'), 'utf8');
+const record = readFileSync(resolve('src/components/StudentRecordPage.tsx'), 'utf8');
 const app = readFileSync(resolve('src/App.tsx'), 'utf8');
 
 assert.equal(canAccessModule('Lecturer', SIDEBAR_ITEMS.REGISTRY), true);
@@ -14,13 +15,19 @@ assert.match(app, /readOnly=\{currentUser\.role !== 'Office Staff\/Admin'\}/);
 
 for (const guarded of [
   /\{!readOnly && \(\s*<PortalButton[\s\S]{0,600}Register New Students/,
-  /\{!readOnly && \(\s*<StudentStatusActions/,
-  /\{!readOnly && viewingStudent\.accountStatus === 'Verified' && \(/,
-  /\{!readOnly && viewingStudent\.accountStatus === 'Suspended' && \(/,
   /currentView === 'register' && !readOnly/,
 ]) {
   assert.match(registry, guarded, `write action is not hidden from read-only users: ${guarded}`);
 }
+for (const guarded of [
+  /actions=\{readOnly \? undefined : \(\s*<div className="flex items-center gap-2">\s*<PortalButton icon=\{Pencil\} onClick=\{openEditor\}>Edit details/,
+  /const menu = !readOnly && student\.accountStatus === 'Verified'/,
+  /\{readOnly \? \(((?:(?!PortalButton)[\s\S]){0,700})\) : \(\s*<>\s*<StudentStatusCards[\s\S]{0,700}<StudentStatusActions[\s\S]{0,1600}Send password reset link[\s\S]{0,800}Reactivate account/,
+  /\{!readOnly && \(\s*<>\s*<DialogShell\s+title="Edit details"/,
+]) {
+  assert.match(record, guarded, `write action is not hidden from read-only users: ${guarded}`);
+}
+assert.match(registry, /<StudentRecordPage[\s\S]{0,200}readOnly=\{readOnly\}/, 'the record page gets the read-only flag');
 
 assert.match(registry, /if \(e\.target\.value\.trim\(\) && statusView !== 'All'\) setStatusView\('All'\);/, 'a search looks across every tab');
 

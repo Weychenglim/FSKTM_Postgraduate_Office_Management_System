@@ -163,7 +163,7 @@ export const skipNotice = (summary: ImportSummary): string => {
   const parts = [];
   if (summary.alreadyRegistered) parts.push(plural(summary.alreadyRegistered, 'already-registered student'));
   if (summary.repeated) parts.push(plural(summary.repeated, 'repeated row'));
-  if (summary.programmeSkipped) parts.push(`${plural(summary.programmeSkipped, 'row')} of a skipped programme`);
+  if (summary.programmeSkipped) parts.push(`${plural(summary.programmeSkipped, 'row')} from a skipped programme`);
   return parts.length ? `${listText(parts)} will be skipped.` : '';
 };
 
@@ -191,7 +191,7 @@ export const differenceWarning = (row: Pick<ImportPreviewRow, 'differences' | 'm
   if (differences.length === 0) return '';
   const fields = differences.map((field) => DIFFERENCE_LABELS[field]).join(' and ');
   const check = row.matchedBy === 'email' ? 'this email' : 'this Student ID';
-  return `${fields} ${differences.length === 1 ? 'differs' : 'differ'} from the registry: check ${check}.`;
+  return `${fields} ${differences.length === 1 ? 'differs' : 'differ'} from the registry record. Check ${check}.`;
 };
 
 /** Why a repeated row is skipped. */
@@ -211,7 +211,7 @@ export const rowExplanation = (row: ImportPreviewRow): string => {
 
 export const importOutcome = (row: ImportPreviewRow): string => {
   if (row.result === 'created') {
-    if (row.invitationHeld) return 'Created, activation email on hold';
+    if (row.invitationHeld) return 'Created, activation email not sent yet';
     return row.invitationSent === false ? 'Created, activation email not sent' : 'Created';
   }
   if (row.status === 'Already Registered') return 'Skipped: already registered';

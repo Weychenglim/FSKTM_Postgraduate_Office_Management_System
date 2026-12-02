@@ -272,14 +272,14 @@ const SubmissionStudents: React.FC<{ id: number; refreshKey: number; onChanged: 
         </div>
       </div>
       {!rows.length ? (
-        <p className="py-4 text-center text-[13px] font-semibold text-slate-400">Nobody here.</p>
+        <p className="py-4 text-center text-[13px] font-semibold text-slate-400">No students.</p>
       ) : (
         <ul aria-label="Students" className="divide-y divide-slate-100">
           {rows.map(row => (
             <li key={row.matric} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
               <div className="min-w-0 flex-[1_1_14rem]">
                 <p className="text-[14px] font-bold text-slate-900 [overflow-wrap:anywhere]">{row.name}</p>
-                <p className="text-[12.5px] text-slate-500">{row.matric} · {shortProgramme(row.programme)}{row.expected ? '' : ' · No longer expected'}</p>
+                <p className="text-[12.5px] text-slate-500">{row.matric} · {shortProgramme(row.programme)}{row.expected ? '' : ' · No longer required to submit'}</p>
                 <p className={`text-[12.5px] font-semibold ${row.state === 'LATE' ? 'text-amber-800' : 'text-slate-600'}`}>{sentText(row.sentAt, row.lateBySeconds)}{row.fileArchived ? ' · File archived' : ''}</p>
                 {row.extension && <p className="text-[12.5px] font-semibold text-blue-800">Extension to {historyTime(row.extension.dueAt)} · {row.extension.reason}</p>}
               </div>

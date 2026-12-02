@@ -49,7 +49,7 @@ export const ProjectStageChangeDialog: React.FC<{
     let cancelled = false;
     getProjectStageImpact(semesterId, single.matric, choice)
       .then(found => { if (!cancelled) setImpact(found); })
-      .catch(err => { if (!cancelled) setProblem(errorText(err, 'Could not check Marks.')); });
+      .catch(err => { if (!cancelled) setProblem(errorText(err, 'Could not load the marks records.')); });
     return () => { cancelled = true; };
   }, [isOpen, single, choice, semesterId, previewAttempt]);
 
@@ -128,7 +128,7 @@ export const ProjectStageChangeDialog: React.FC<{
           <p>{marksLine(impact)}</p>
           <label className="flex items-center gap-2 font-bold">
             <input type="checkbox" className="h-4 w-4" checked={checked} onChange={event => setChecked(event.target.checked)} />
-            I've checked this
+            The marks records have been checked
           </label>
         </div>
       )}
@@ -137,7 +137,7 @@ export const ProjectStageChangeDialog: React.FC<{
         <PortalButton disabled={busy} onClick={() => {
           setProblem(null);
           setPreviewAttempt(attempt => attempt + 1);
-        }}>Retry preview</PortalButton>
+        }}>Try again</PortalButton>
       )}
     </DialogShell>
   );

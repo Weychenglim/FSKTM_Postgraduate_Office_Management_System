@@ -13,7 +13,7 @@ from announcements.emails import ANNOUNCEMENT, email_users
 
 from .account_emails import ACTIVATION_SUBJECT, EMAIL_CHANGED_SUBJECT
 from .coordinator_alias import alias_email, real_address
-from .models import AccountChange, Lecturer, OfficeStaff, User
+from .models import AccountChange, Coordinator, Lecturer, OfficeStaff, User
 from .participant_lifecycle import ParticipantLifecycleConflict, transition_lecturer
 from .programmes import APPROVED_PROGRAMMES
 
@@ -158,22 +158,38 @@ class CoordinatorAccountTests(APITestCase):
         duties = self.client.post(detail(alias, "duties/"), {"duties": ["Supervisor"]}, format="json")
         self.assertEqual(duties.status_code, status.HTTP_409_CONFLICT)
 
-    def test_turning_off_the_lecturer_waits_for_the_programme_then_closes_both(self):
+    def test_turning_off_the_lecturer_closes_both_and_hands_back_the_programme(self):
         alias = self.make_coordinator()
-        blocked = self.client.post(detail(self.owner, "sign-in/"), {"on": False, "reason": "On leave."}, format="json")
-        self.assertEqual(blocked.status_code, status.HTTP_409_CONFLICT)
-        self.assertIn("managedProgrammes", [item["key"] for item in blocked.data["blockers"]])
+        page = self.client.get(detail(self.owner)).data
+        self.assertEqual(page["programmeRelease"], {"programme": DS, "waiting": 0})
+        self.assertEqual(page["activeWork"], [])
 
-        self.client.post(detail(alias, "programme/"), {"programme": ""}, format="json")
         done = self.client.post(detail(self.owner, "sign-in/"), {"on": False, "reason": "On leave."}, format="json")
         self.assertEqual(done.status_code, status.HTTP_200_OK, done.data)
         alias.refresh_from_db()
         self.assertFalse(alias.is_active)
-        self.assertEqual(self.actions(alias)[-1].details["reason"], "The lecturer account was turned off: On leave.")
+        self.assertEqual(Coordinator.objects.get(lecturer__user=alias).programme_managed, "")
+        off, handed_back = self.actions(alias)[-2:]
+        self.assertEqual(off.details["reason"], "The lecturer account was deactivated: On leave.")
+        self.assertEqual((handed_back.action, handed_back.details), (AccountChange.Action.PROGRAMME_CHANGED, {"from": DS, "to": ""}))
 
         again = self.client.post(detail(alias, "sign-in/"), {"on": True}, format="json")
         self.assertEqual(again.status_code, status.HTTP_409_CONFLICT)
         self.assertIn("lecturer account first", again.data["error"])
+
+    def test_deactivating_the_coordinator_account_leaves_the_lecturer_alone(self):
+        alias = self.make_coordinator()
+        done = self.client.post(detail(alias, "sign-in/"), {"on": False, "reason": "Role ended."}, format="json")
+        self.assertEqual(done.status_code, status.HTTP_200_OK, done.data)
+        self.owner.refresh_from_db()
+        self.assertTrue(self.owner.is_active)
+        self.assertFalse(AccountChange.objects.filter(account=self.owner, action=AccountChange.Action.SIGN_IN_OFF).exists())
+        self.assertEqual(Coordinator.objects.get(lecturer__user=alias).programme_managed, "")
+
+        reopened = self.make_coordinator(CS)
+        self.assertEqual(reopened.pk, alias.pk)
+        self.assertTrue(reopened.is_active)
+        self.assertEqual(Coordinator.objects.get(lecturer__user=alias).programme_managed, CS)
 
     def test_retirement_waits_for_the_programme_then_closes_the_coordinator_account(self):
         alias = self.make_coordinator()

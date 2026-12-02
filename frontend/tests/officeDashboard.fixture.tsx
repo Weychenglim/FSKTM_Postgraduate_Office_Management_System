@@ -8,16 +8,17 @@ import {OfficeAttentionPage} from '../src/components/OfficeAttentionPage';
 import {OfficeDashboardLayout,isOfficeDashboardPresentation} from '../src/components/OfficeDashboardLayout';
 import {OfficePeriodsManagement} from '../src/components/OfficePeriodsManagement';
 import {WorkflowReports} from '../src/components/WorkflowReports';
-import {StudentLifecycleHistory} from '../src/components/StudentLifecycleSummary';
-import {StudentProgressDossier} from '../src/components/StudentProgressDossier';
+import {StudentSupervisionTab} from '../src/components/StudentSupervisionTab';
+import {StudentMilestones} from '../src/components/StudentMilestones';
+import {getStudentProgressDossier} from '../src/services';
 import {ListState} from '../src/components/ListState';
 import {RecordPageProvider} from '../src/components/RecordPage';
 import {TimelineManagement} from '../src/components/TimelineManagement';
 import {AppLayout} from '../src/components/AppLayout';
 import {NotificationsProvider} from '../src/context/NotificationsContext';
 import {SIDEBAR_ITEMS} from '../src/constants/navigation';
-import {routeForStudentProgress} from '../src/constants/routes';
-import type {UserRole} from '../src/types';
+import {routeForStudentRecord} from '../src/constants/routes';
+import type {StudentProgressDossier} from '../src/types';
 
 const results:{name:string;error?:string}[]=[];
 const check=(value:unknown,message:string)=>{if(!value)throw new Error(message);};
@@ -106,8 +107,9 @@ window.fetch=async(input,init)=>{
   });
   throw new Error(`Unexpected read ${path}`);
 };
+function ProgressHost({onNavigate}:{onNavigate:(path:string)=>void}){const [dossier,setDossier]=React.useState<StudentProgressDossier|null>(null);React.useEffect(()=>{getStudentProgressDossier('UAT-UX').then(setDossier);},[]);const office=role==='Office Staff/Admin';return dossier?<div id="student-record-progress" className="space-y-5"><StudentSupervisionTab dossier={dossier} office={office} onNavigate={onNavigate}/>{dossier.timeline&&<StudentMilestones timeline={dossier.timeline} office={office}/>}</div>:<p>Loading progress</p>;}
 function Host(){const location=useLocation(),navigate=useNavigate();const route=(path:string)=>{opened=path;navigate(path);};const content=<OfficeDashboardLayout enabled={isOfficeDashboardPresentation(location.pathname,role)}>
-  {mode==='overview'?<AdministrationDashboard onNavigateToTab={()=>{}} onNavigateToRoute={route}/>:mode==='attention'?<OfficeAttentionPage onBack={()=>route('/dashboard')} onOpen={route}/>:mode==='periods'?<OfficePeriodsManagement onBack={()=>{}} onManageSemesters={()=>{}}/>:mode==='calendar'?<TimelineManagement onBack={()=>{}} onManageSemesters={()=>{}}/>:mode==='reports'?<WorkflowReports currentUserRole={role as any} onBack={()=>{}} onNavigateToRoute={route} onOpenDossier={id=>{opened=id;}}/>:mode==='progress'?<StudentProgressDossier studentId="UAT-UX" currentUserRole={role as UserRole} onBack={()=>route('/dashboard')} onNavigateToRoute={route}/>:<div>Protected content</div>}
+  {mode==='overview'?<AdministrationDashboard onNavigateToTab={()=>{}} onNavigateToRoute={route}/>:mode==='attention'?<OfficeAttentionPage onBack={()=>route('/dashboard')} onOpen={route}/>:mode==='periods'?<OfficePeriodsManagement onBack={()=>{}} onManageSemesters={()=>{}}/>:mode==='calendar'?<TimelineManagement onBack={()=>{}} onManageSemesters={()=>{}}/>:mode==='reports'?<WorkflowReports currentUserRole={role as any} onBack={()=>{}} onNavigateToRoute={route} onOpenDossier={id=>{opened=id;}}/>:mode==='progress'?<ProgressHost onNavigate={route}/>:<div>Protected content</div>}
 </OfficeDashboardLayout>;return mode==='overview'?<NotificationsProvider><AppLayout activeItem={SIDEBAR_ITEMS.DASHBOARD} onNavigate={()=>{}} onLogout={()=>{}} onNotificationsTrigger={()=>{}} userName="Demo Office Administrator" userRole="Office Staff/Admin" activeModal={null} setActiveModal={()=>{}}>{content}</AppLayout></NotificationsProvider>:content;}
 async function mount(nextMode:string,path='/dashboard',nextRole='Office Staff/Admin'){root?.unmount();router?.dispose();root=createRoot(document.getElementById('root')!);mode=nextMode;role=nextRole;document.body.style.padding=mode==='overview'?'0':'16px';calls=[];opened='';router=createMemoryRouter([{path:'*',element:<ListState.Provider value={memory}><RecordPageProvider><Host/></RecordPageProvider></ListState.Provider>}],{initialEntries:[path]});root.render(<RouterProvider router={router}/>);await until(()=>document.getElementById('root')?.firstElementChild);await until(()=>!text().includes('Loading ')&&!text().includes('Scanning '));await new Promise(resolve=>setTimeout(resolve,30));}
 
@@ -123,63 +125,50 @@ await scenario('period anchor selects and focuses Marks; changing activity remai
 await scenario('calendar read failure does not disable periods; invalid semester never falls back',async()=>{failCalendar=true;await mount('periods','/dashboard/periods?semester=9');check(text().includes('Synthetic calendar read failed'),'Calendar error not surfaced');check(text().includes('Applications fixture'),'Calendar failure blocked periods');await mount('periods','/dashboard/periods?semester=999');check(text().includes('requested semester is unavailable'),'Invalid semester silently fell back');check(!text().includes('Applications fixture'),'Wrong semester period controls rendered');failCalendar=false;});
 await scenario('ordinary draft form has usable fields, no decision label and guarded cancel',async()=>{await mount('periods','/dashboard/periods?semester=9');await click('Add submission window');await until(()=>visible('form').length);check(!text().includes('Review decision'),'Draft form wrongly labelled decision');const input=visible<HTMLInputElement>('input').find(node=>node.closest('label')?.textContent?.includes('Window name'))!;check(input&&input.getBoundingClientRect().height>=40,'Unpadded period field');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'Unsaved fixture');input.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,10));await click('Cancel');await until(()=>text().includes('Discard unsaved changes'));check(input.value==='Unsaved fixture','Cancel discarded without confirmation');await click('Keep editing');check(input.value==='Unsaved fixture','Keep editing lost draft');await click('Cancel');await click('Discard changes');});
 await scenario('reports page all 23 records, preserve list state and never call capacity overdue',async()=>{memory.clear();await mount('reports','/dashboard/reports');check(!text().includes('Overdue - No date'),'Capacity falsely overdue');check(visible('tbody tr').length===10,'Attention unbounded');await click('Next');await until(()=>text().includes('Attention record 10'));await mount('reports','/dashboard/reports');check(text().includes('Attention record 10'),'Remount lost attention page');await click('Next');await until(()=>text().includes('Attention record 22'));check(visible('tbody tr').length===3,'Final page wrong');await click('Office capacity');check(text().includes('Programme and report date filters do not narrow'),'Faculty capacity scope missing');});
-await scenario('preserved lifecycle typography matches original even inside Office style boundary',async()=>{root?.unmount();router?.dispose();root=createRoot(document.getElementById('root')!);const lifecycle={status:'ACTIVE',effectiveAt:null,audits:[]};root.render(<><div id="original"><StudentLifecycleHistory lifecycle={lifecycle}/></div><div data-office-dashboard><div id="preserved" data-office-preserve><StudentLifecycleHistory lifecycle={lifecycle}/></div></div></>);await until(()=>document.querySelector('#preserved h2'));const original=document.querySelector('#original h2')!,preserved=document.querySelector('#preserved h2')!;for(const prop of ['fontSize','fontWeight','lineHeight','fontFamily','textTransform','letterSpacing'] as const)check(getComputedStyle(original)[prop]===getComputedStyle(preserved)[prop],`Protected ${prop} changed`);});
-await scenario('staff student progress keeps enrolment history available without expanding it above the tabs',async()=>{
-  await mount('progress',routeForStudentProgress('UAT-UX'));
-  await until(()=>text().includes('Progress fixture student'));
-  const history=document.querySelector<HTMLDetailsElement>('#student-progress-dossier details');
-  check(history?.querySelector('summary')?.textContent==='Enrolment history'&&!history?.open,'Staff history should begin collapsed');
-  check(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent==='Timeline','Timeline tab unavailable');
-  check(text().includes('No active timeline')&&!text().includes('No active milestones'),'Missing timeline has a competing empty message');
-  check(document.querySelector('time[datetime="2026-10-20T18:00:00Z"]')?.textContent?.includes('21 Oct 2026'),'Retrieval timestamp is not shown in Malaysia time');
-  history!.querySelector('summary')!.click();
-  await until(()=>history!.open);
-  check(history!.innerText.includes('Resumed after deferment')&&history!.innerText.includes('UAT Office'),'Opened history lost audit evidence');
+await scenario('staff student record shows one empty message when no timeline is active',async()=>{
+  await mount('progress',routeForStudentRecord('UAT-UX'));
+  await until(()=>document.querySelector('#student-record-progress'));
+  check(text().includes('No active timeline.')&&!text().includes('No milestones for this student.'),'Missing timeline has a competing empty message');
   check(document.documentElement.scrollWidth<=innerWidth+1,'Student progress overflows');
-  await mount('progress',routeForStudentProgress('UAT-UX'),'Student');
-  await until(()=>text().includes('Progress fixture student'));
-  check(!document.querySelector('#student-progress-dossier details')&&!text().includes('Resumed after deferment'),'Staff audit appeared on the student record');
 });
-await scenario('Supervisor dossier shows research changes and omits programme transfer records',async()=>{
+await scenario('Supervisor tab shows research changes and omits programme transfer records',async()=>{
   try {
     progressAmendments='mixed';
-    await mount('progress',routeForStudentProgress('UAT-UX'));
-    await until(()=>text().includes('Progress fixture student'));
+    await mount('progress',routeForStudentRecord('UAT-UX'));
+    await until(()=>document.querySelector('#student-record-progress'));
     const card=[...document.querySelectorAll('h2')].find(heading=>heading.textContent==='Research amendments')?.parentElement;
     check(card,'Research amendments card is missing');
     check(card!.textContent?.includes('Abstract change')&&card!.textContent.includes('Clarifies the research scope'),'Abstract amendment lost its change type or reason');
     check(card!.textContent?.split('Awaiting primary supervisor').length===2&&card!.querySelectorAll('time').length===1,'Amendment status or date is repeated');
-    check(!text().includes('Transfer fixture reason')&&!text().includes('Transfer fixture programme'),'Transfer details appeared in the dossier');
+    check(!text().includes('Transfer fixture reason')&&!text().includes('Transfer fixture programme'),'Transfer details appeared on the record');
     check(document.documentElement.scrollWidth<=innerWidth+1,'Research amendments overflow the viewport');
     check(!button('Open Supervisor Appointments')&&getComputedStyle(button('Open amendment record')).borderTopColor!=='rgba(0, 0, 0, 0)','Amendment did not replace the generic action as a visible button');
     await click('Open amendment record');
     check(opened==='/supervisor-appointments/research-changes/41','Amendment action did not open the exact record');
     progressAmendments='transfers';
-    await mount('progress',routeForStudentProgress('UAT-UX'));
-    await until(()=>text().includes('Progress fixture student'));
+    await mount('progress',routeForStudentRecord('UAT-UX'));
+    await until(()=>document.querySelector('#student-record-progress'));
     check(!text().includes('Research amendments')&&!text().includes('Transfer fixture reason'),'Transfer-only data created a card');
   } finally {
     progressAmendments='none';
   }
 });
-await scenario('staff dossier puts real appointments before pending requests and groups history',async()=>{
+await scenario('staff record puts real appointments before pending requests and groups history',async()=>{
   progressAppointments=true;
   try {
     for(const staffRole of ['Office Staff/Admin','Programme Coordinator','Lecturer']) {
-      await mount('progress',routeForStudentProgress('UAT-UX')+'?tab=panel',staffRole);
-      check(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent==='Panel', 'The dossier did not restore the tab from its return URL');
-      for(const tab of ['Supervisor','Panel']) {
-        await click(tab);
-        check(new URLSearchParams(router!.state.location.search).get('tab')===tab.toLowerCase(),'The selected tab is missing from the dossier history entry');
-        const dossier=document.querySelector<HTMLElement>('#student-progress-dossier')!;
-        const visibleText=dossier.innerText;
-        check(visibleText.includes('Appointed lecturer')&&visibleText.indexOf('Appointed lecturer')<visibleText.indexOf('Pending lecturer'),`${staffRole} ${tab}: active appointment did not precede pending work`);
-        check(!visibleText.includes('Former lecturer')&&!visibleText.includes('Cancelled lecturer'),`${staffRole} ${tab}: earlier records are visible before opening History`);
-        const summary=[...dossier.querySelectorAll('summary')].find(node=>node.textContent?.includes('History (2)'));
-        check(summary&&!summary!.parentElement!.hasAttribute('open'),`${staffRole} ${tab}: grouped History is missing or open`);
+      await mount('progress',routeForStudentRecord('UAT-UX'),staffRole);
+      await until(()=>document.querySelector('#student-record-progress'));
+      for(const heading of ['record-supervisor-heading','record-panel-heading']) {
+        const section=document.getElementById(heading)!.closest('section')!;
+        const visibleText=section.innerText;
+        check(visibleText.includes('Appointed lecturer')&&visibleText.indexOf('Appointed lecturer')<visibleText.indexOf('Pending lecturer'),`${staffRole} ${heading}: active appointment did not precede pending work`);
+        check(!visibleText.includes('Former lecturer')&&!visibleText.includes('Cancelled lecturer'),`${staffRole} ${heading}: earlier records are visible before opening History`);
+        const summary=[...section.querySelectorAll('summary')].find(node=>node.textContent?.includes('History (2)'));
+        check(summary&&!summary!.parentElement!.hasAttribute('open'),`${staffRole} ${heading}: grouped History is missing or open`);
         summary!.click();
         const history=summary!.parentElement!.innerText;
-        check(history.includes('Former lecturer')&&history.includes('Cancelled lecturer')&&history.indexOf('Cancelled lecturer')<history.indexOf('Former lecturer'),`${staffRole} ${tab}: history is incomplete or out of order`);
+        check(history.includes('Former lecturer')&&history.includes('Cancelled lecturer')&&history.indexOf('Cancelled lecturer')<history.indexOf('Former lecturer'),`${staffRole} ${heading}: history is incomplete or out of order`);
       }
     }
   } finally {

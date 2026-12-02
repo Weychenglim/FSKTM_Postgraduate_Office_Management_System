@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as reports from './WorkflowReports';
-import * as dossier from './StudentProgressDossier';
+import { MilestoneStatus } from './StudentMilestones';
 import type { WorkflowReportAttentionItem } from '../types';
 
 const capacity: WorkflowReportAttentionItem = {
@@ -20,11 +20,9 @@ assert.match(state({...capacity, kind:'DEADLINE', dueAt:'2026-10-01', deadlineSt
 assert.doesNotMatch(state({...capacity, kind:'DEADLINE'}), /Overdue/i, 'Missing deadline metadata cannot invent overdue work');
 assert.match(state({...capacity, kind:'WAITING', waitingDays:12, waitingOn:'COORDINATOR'}), /12 days.*Coordinator/);
 
-assert.equal(typeof dossier.DossierCalendarStatus, 'function', 'Office calendar expiry uses a calendar-specific label');
-const calendar = (role: 'Office Staff/Admin'|'Lecturer'|'Student', status: string) => renderToStaticMarkup(<dossier.DossierCalendarStatus currentUserRole={role} status={status} />);
-assert.match(calendar('Office Staff/Admin','COMPLETED'), />Ended</);
-assert.doesNotMatch(calendar('Office Staff/Admin','COMPLETED'), /Completed/);
-assert.match(calendar('Lecturer','COMPLETED'), />Completed</);
-assert.match(calendar('Student','COMPLETED'), />Completed</);
-assert.match(calendar('Office Staff/Admin','ACTIVE'), />Active</);
+const calendar = (office: boolean, status: string) => renderToStaticMarkup(<MilestoneStatus office={office} status={status} />);
+assert.match(calendar(true,'COMPLETED'), />Ended</, 'Office calendar expiry uses a calendar-specific label');
+assert.doesNotMatch(calendar(true,'COMPLETED'), /Completed/);
+assert.match(calendar(false,'COMPLETED'), />Completed</);
+assert.match(calendar(true,'ACTIVE'), />Active</);
 console.log('Office capacity attention and calendar expiry presentation regressions pass');

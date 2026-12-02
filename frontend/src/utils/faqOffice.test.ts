@@ -58,9 +58,9 @@ for (const file of ['AcademicFAQEditor', 'FaqEntryPage', 'FaqDocumentsTab']) {
 }
 
 // reference documents and their passages
-assert.deepEqual(documentState({ status: 'READY', passages: 42, archived: false }).label, 'Ready, 42 passages');
-assert.deepEqual(documentState({ status: 'READY', passages: 1, archived: false }).label, 'Ready, 1 passage');
-assert.deepEqual(documentState({ status: 'NO_TEXT', passages: 0, archived: false }).label, 'No text found (scanned PDF?)');
+assert.deepEqual(documentState({ status: 'READY', passages: 42, archived: false }).label, 'Ready, 42 sections');
+assert.deepEqual(documentState({ status: 'READY', passages: 1, archived: false }).label, 'Ready, 1 section');
+assert.deepEqual(documentState({ status: 'NO_TEXT', passages: 0, archived: false }).label, 'No text found. It may be a scanned PDF.');
 assert.deepEqual(documentState({ status: 'READY', passages: 3, archived: true }).label, 'Archived');
 assert.equal(passageSource({ title: 'Postgraduate Handbook 2026', page: 12 }), 'From Postgraduate Handbook 2026, page 12');
 assert.equal(passageSource({ title: 'Thesis guide', page: null }), 'From Thesis guide');

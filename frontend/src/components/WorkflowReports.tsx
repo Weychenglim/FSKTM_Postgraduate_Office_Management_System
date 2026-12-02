@@ -27,7 +27,7 @@ import {
   reportLabel,
   resolveWorkflowReportRecordRoute,
 } from '../utils/workflowReports';
-import { APP_ROUTES, routeForStudentProgress } from '../constants/routes';
+import { APP_ROUTES, routeForStudentRecord } from '../constants/routes';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { useListState } from './ListState';
 import { WorkspaceFilterCard } from './RequestWorkspacePrimitives';
@@ -464,7 +464,7 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
                             {canOpenReportDossier(item) && (
                               <PortalButton variant="primary" icon={UserRound}
                                 size="sm"
-                                onClick={() => office && onOpenDossier && item.studentId ? onOpenDossier(item.studentId) : onNavigateToRoute(routeForStudentProgress(item.studentId ?? undefined))}
+                                onClick={() => item.studentId && (onOpenDossier ? onOpenDossier(item.studentId) : onNavigateToRoute(routeForStudentRecord(item.studentId)))}
                               >View student record</PortalButton>
                             )}
                             <PortalButton

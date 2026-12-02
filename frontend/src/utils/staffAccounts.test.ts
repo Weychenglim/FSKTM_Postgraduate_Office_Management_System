@@ -16,6 +16,7 @@ import {
   initials,
   leftoverLimits,
   programmeName,
+  programmeReleaseLine,
   roleLine,
   waitingLine,
   workLabel,
@@ -32,12 +33,12 @@ assert.equal(roleLine({ role: 'Office Staff/Admin', duties: [], programme: '', d
 assert.equal(programmeName(DS), 'Master of Data Science (Coursework)');
 assert.equal(programmeName(''), '');
 
-// open work reads as plain words, one and many
+// work in progress reads as plain words, one and many
 assert.equal(workLabel({ key: 'activeSupervisorAppointments', count: 1 }), '1 active supervisee');
 assert.equal(workLabel({ key: 'activeSupervisorAppointments', count: 3 }), '3 active supervisees');
 assert.equal(workLabel({ key: 'unfinishedMarksTasks', count: 2 }), '2 marks tasks not submitted');
-assert.equal(workLabel({ key: 'managedProgrammes', count: 1 }), 'The programme they coordinate');
-assert.equal(workLabel({ key: 'somethingNew', count: 2 }), '2 open items');
+assert.equal(workLabel({ key: 'managedProgrammes', count: 1 }), 'Still coordinates a programme');
+assert.equal(workLabel({ key: 'somethingNew', count: 2 }), '2 items in progress');
 
 // every count the backend can send has its own words
 const backend = (path: string) => readFileSync(resolve('..', 'backend', path), 'utf8');
@@ -48,7 +49,7 @@ const dutyBody = service.slice(service.indexOf('def duty_work'), service.indexOf
 const keys = new Set([...`${blockerBody}${dutyBody}`.matchAll(/"([a-zA-Z]+)":/g)].map(match => match[1]));
 assert.ok(keys.size >= 9, `found ${keys.size} work keys`);
 for (const key of keys) {
-  assert.doesNotMatch(workLabel({ key, count: 2 }), /open items$/, `${key} needs words in utils/staffAccounts.ts`);
+  assert.doesNotMatch(workLabel({ key, count: 2 }), /items in progress$/, `${key} needs words in utils/staffAccounts.ts`);
 }
 for (const status of ['ACTIVE', 'NOT_ACTIVATED', 'SIGN_IN_OFF']) assert.match(service, new RegExp(`${status} = "${status}"`));
 
@@ -59,7 +60,7 @@ const work: StaffWorkItem[] = [
   { key: 'unfinishedMarksTasks', count: 2 },
 ];
 assert.equal(dutyWorkLine('Supervisor', work), '3 active supervisees, 1 supervisor request waiting');
-assert.equal(dutyWorkLine('Panel', work), 'No open work');
+assert.equal(dutyWorkLine('Panel', work), 'No work in progress');
 assert.equal(dutyHasWork('Supervisor', work), true);
 assert.equal(dutyHasWork('Panel', work), false);
 
@@ -89,8 +90,8 @@ assert.deepEqual(historyLine(change('EMAIL_CHANGED', { from: 'a@x.my', to: 'b@x.
 assert.deepEqual(historyLine(change('DUTIES_CHANGED', { from: ['Supervisor'], to: [] })), { title: 'Duties changed', detail: 'now none' });
 assert.deepEqual(historyLine(change('DUTIES_CHANGED', { to: ['Supervisor', 'Panel'] })), { title: 'Duties changed', detail: 'now Supervisor, Panel member' });
 assert.deepEqual(historyLine(change('PROGRAMME_CHANGED', { from: DS, to: '' })), { title: 'Programme changed', detail: 'now no programme' });
-assert.deepEqual(historyLine(change('SIGN_IN_OFF', { reason: 'Study leave' })), { title: 'Sign-in turned off', detail: '"Study leave"' });
-assert.deepEqual(historyLine(change('SIGN_IN_ON')), { title: 'Sign-in turned back on', detail: '' });
+assert.deepEqual(historyLine(change('SIGN_IN_OFF', { reason: 'Study leave' })), { title: 'Account deactivated', detail: '"Study leave"' });
+assert.deepEqual(historyLine(change('SIGN_IN_ON')), { title: 'Account reactivated', detail: '' });
 assert.deepEqual(historyLine(change('LINK_SENT', { kind: 'activation', sent: true })), { title: 'Activation email sent', detail: '' });
 assert.deepEqual(historyLine(change('LINK_SENT', { kind: 'reset', sent: false })), { title: 'Password reset link could not be sent', detail: '' });
 assert.deepEqual(historyLine(change('LINK_COPIED')), { title: 'Activation link copied', detail: '' });
@@ -142,3 +143,11 @@ for (const file of ['StaffLecturersRegistry', 'StaffAccountForm', 'StaffAccountP
 assert.match(readFileSync(resolve('src/components/SelectMenu.tsx'), 'utf8'), /triggerRef\.current\?\.closest\('dialog(?:\[open\])?'\) \?\? document\.body/);
 
 console.log('staffAccounts.test.ts passed');
+
+// deactivating a coordinator hands the programme back, with the waiting approvals named
+assert.equal(
+  programmeReleaseLine({ programme: 'MASTER OF DATA SCIENCE (COURSEWORK)', waiting: 0 }),
+  `${programmeName('MASTER OF DATA SCIENCE (COURSEWORK)')} will have no coordinator until a new one is appointed.`,
+);
+assert.match(programmeReleaseLine({ programme: 'MASTER OF DATA SCIENCE (COURSEWORK)', waiting: 1 }), / 1 approval is waiting\.$/);
+assert.match(programmeReleaseLine({ programme: 'MASTER OF DATA SCIENCE (COURSEWORK)', waiting: 3 }), / 3 approvals are waiting\.$/);

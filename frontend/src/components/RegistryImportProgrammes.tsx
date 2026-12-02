@@ -59,7 +59,7 @@ export const RegistryImportProgrammes: React.FC<RegistryImportProgrammesProps> =
       aria-labelledby="registry-import-programmes-title"
       className="mb-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 text-left space-y-3"
     >
-      <IconHeading as="h4" titleId="registry-import-programmes-title" title="Programme Names In This File"
+      <IconHeading as="h4" titleId="registry-import-programmes-title" title="Programme names in this file"
         titleClassName="text-[10px] uppercase font-black tracking-wider text-indigo-700"
         description="Not on the approved list. Choose the programme each one means, or skip it."
         descriptionClassName="text-[11px] font-semibold text-slate-600 mt-0.5"
@@ -99,8 +99,8 @@ export const RegistryImportProgrammes: React.FC<RegistryImportProgrammesProps> =
         <p className="flex items-start gap-2 text-[11px] font-semibold text-slate-500">
           <Info className="w-3.5 h-3.5 mt-px shrink-0 text-slate-400" />
           <span>
-            Showing the first {values.length} of {total} names. So many usually means the Programme column is the wrong
-            one: check it under Change column matches.
+            Showing the first {values.length} of {total} names. This many names usually means the wrong column was chosen for
+            Programme. Check it under Change column matches.
           </span>
         </p>
       )}

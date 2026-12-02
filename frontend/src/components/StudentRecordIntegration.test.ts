@@ -3,7 +3,9 @@ import fs from 'node:fs';
 
 const app = fs.readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const routes = fs.readFileSync(new URL('../constants/routes.ts', import.meta.url), 'utf8');
-const dossier = fs.readFileSync(new URL('./StudentProgressDossier.tsx', import.meta.url), 'utf8');
+const record = fs.readFileSync(new URL('./StudentRecordPage.tsx', import.meta.url), 'utf8');
+const movedTabs = ['./StudentSupervisionTab.tsx', './StudentMarksTab.tsx', './StudentMilestones.tsx', './StudentProgressParts.tsx']
+  .map((file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8'));
 const studentDashboard = fs.readFileSync(new URL('./StudentDashboard.tsx', import.meta.url), 'utf8');
 const reports = fs.readFileSync(new URL('./WorkflowReports.tsx', import.meta.url), 'utf8');
 const supervisor = fs.readFileSync(
@@ -32,11 +34,19 @@ const lecturerMarks = fs.readFileSync(
   'utf8',
 );
 
+// The Dossier page is merged into the Registry Student Record; its old links redirect.
+assert.equal(fs.existsSync(new URL('./StudentProgressDossier.tsx', import.meta.url)), false);
 assert.match(routes, /dashboardProgress:\s*'\/dashboard\/progress'/);
-assert.match(routes, /routeForStudentProgress/);
-assert.match(app, /StudentProgressDossier/);
-assert.match(app, /dashboardProgressMatch/);
-assert.match(studentDashboard, /View My Academic Record/);
+assert.doesNotMatch(routes, /routeForStudentProgress/);
+assert.doesNotMatch(app, /StudentProgressDossier/);
+assert.match(app, /isDashboardProgressRoute \? \(\s*<Navigate to=\{progressRedirect\} replace \/>/);
+assert.match(app, /if \(isStudentWorkspace\) return APP_ROUTES\.myProfile;/);
+assert.equal((app.match(/onNavigateToDossier=\{openStudentRecord\}/g) ?? []).length, 7, 'Every View student record button opens the Student Record');
+assert.match(app, /onOpenDossier=\{openStudentRecord\}/);
+assert.match(app, /recordReturn=\{hasStudentRecordSource \?/, 'The Student Record returns to where it was opened from');
+assert.match(studentDashboard, /View my profile/);
+assert.doesNotMatch(studentDashboard, /View My Academic Record/);
+assert.match(reports, /routeForStudentRecord/);
 assert.match(reports, /View student record/);
 assert.match(supervisor, /View student record/);
 assert.match(panel, /onOpenStudent=\{onNavigateToDossier\}/);
@@ -47,12 +57,12 @@ assert.match(lecturerSupervisor, /View student record/);
 assert.match(lecturerPanel, /onOpenStudent=\{onNavigateToDossier\}/);
 assert.doesNotMatch(lecturerMarks, /View student record/, 'Lecturer marking lists keep only the marking action');
 
-assert.match(dossier, /Student Progress Dossier/);
-assert.doesNotMatch(dossier, /OVERVIEW:|Attention and next milestones/);
-assert.match(dossier, /Supervisor/);
-assert.match(dossier, /Panel/);
-assert.match(dossier, /Marks/);
-assert.match(dossier, /Timeline/);
-assert.doesNotMatch(dossier, />\s*(Approve|Reject|Cancel|Submit)\s*</);
+assert.match(record, /supervision: 'Supervisor & Panel'/);
+assert.match(record, /marks: 'Marks'/);
+assert.match(record, /documents: 'Documents'/);
+assert.match(record, /getStudentProgressDossier\(student\.id\)/, 'Supervisor, panel and marks come from the progress dossier API');
+for (const source of movedTabs) {
+  assert.doesNotMatch(source, />\s*(Approve|Reject|Cancel|Submit)\s*</, 'Moved progress tabs stay read-only');
+}
 
-console.log('Student Progress Dossier integration tests passed');
+console.log('Student Record integration tests passed');

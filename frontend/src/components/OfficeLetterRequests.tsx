@@ -422,7 +422,7 @@ const LetterRequestReview: React.FC<{
       await rejectLetterRequest(request.id, text);
       decided.current = true;
       setRejecting(false);
-      onMessage(`Rejected. ${request.studentName} has been told why.`);
+      onMessage(`Rejected. ${request.studentName} has been notified of the reason.`);
       onDecided();
     } catch (err) {
       const problem = fieldErrors(err).reason;
@@ -491,7 +491,7 @@ const LetterRequestReview: React.FC<{
               </div>
             ) : (
               <p className="rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-[13px] font-semibold text-slate-400">
-                No letter was made, because the request was {request.status === 'Withdrawn' ? 'withdrawn by the student' : 'rejected'}.
+                No letter was issued, because the request was {request.status === 'Withdrawn' ? 'withdrawn by the student' : 'rejected'}.
               </p>
             )}
           </section>
@@ -503,11 +503,11 @@ const LetterRequestReview: React.FC<{
 
             <section aria-labelledby="request-values-heading" className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-3xs space-y-4">
               <div>
-                <h2 id="request-values-heading" className="section-label">Values in This Letter</h2>
+                <h2 id="request-values-heading" className="section-label">Values in this letter</h2>
                 <p className="card-description mt-1">
                   {needed.length === 0
                     ? `Everything comes from the ${automatic ? 'appointment and the ' : ''}student record. Check the preview, then approve.`
-                    : `Type in the ${needed.length} value${needed.length === 1 ? '' : 's'} the portal does not hold. Record values come from the ${automatic ? 'appointment and the ' : ''}student registry.`}
+                    : `Fill in the ${needed.length} value${needed.length === 1 ? '' : 's'} that the student record does not have. The other values come from the ${automatic ? 'appointment and the ' : ''}student record.`}
                 </p>
               </div>
 
@@ -601,7 +601,7 @@ const LetterRequestReview: React.FC<{
         title="Reject this request?"
         message={
           <div className="space-y-3 text-left">
-            <p>{request ? `${request.studentName} is told the reason and can request the letter again.` : ''}</p>
+            <p>{request ? `${request.studentName} is notified of the reason and can request the letter again.` : ''}</p>
             <label className="block">
               <span className="form-label block">Reason (shown to the student)</span>
               <textarea
@@ -673,7 +673,7 @@ const RequestSummary: React.FC<{ request: GeneratedLetter; automatic: boolean; s
     </dl>
     {request.templateStatus && request.templateStatus !== 'Active' && (
       <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-500">
-        This template is now {request.templateStatus}. Approving still uses its current wording.
+        This letter type is now {request.templateStatus}. Approving still uses its current wording.
       </p>
     )}
     {!automatic && (

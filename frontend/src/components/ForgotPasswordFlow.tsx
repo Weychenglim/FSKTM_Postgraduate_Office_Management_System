@@ -105,12 +105,12 @@ export const ForgotPasswordFlow: React.FC<ForgotPasswordFlowProps> = ({ onBackTo
     setErrorText('');
 
     if (!email) {
-      setErrorText('Please enter your institutional email address.');
+      setErrorText('Enter your UM email address.');
       return;
     }
 
     if (!email.includes('@') || !email.includes('.')) {
-      setErrorText('Please enter a valid official email format (e.g. name@um.edu.my).');
+      setErrorText('Enter a valid email address, for example name@um.edu.my.');
       return;
     }
 

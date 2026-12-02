@@ -35,7 +35,7 @@ export function researchProfileRecordReturn(value: unknown, fallback: RecordRetu
 }
 
 export function supervisorResearchRecordReturn(value: unknown, fallback: RecordReturn): RecordReturn {
-  return recordReturn(value, fallback, APP_ROUTES.dashboardProgress);
+  return recordReturn(value, fallback, APP_ROUTES.registryStudents);
 }
 
 /** Student requests can be opened from the supervisory overview or the Applications list. */

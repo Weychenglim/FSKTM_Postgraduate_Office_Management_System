@@ -41,7 +41,7 @@ assert.deepEqual(missingLettersSummary([missing(noTemplate)]), {
 });
 assert.equal(
   missingLettersSummary([missing(null), missing(noTemplate, '2'), missing(noTemplate, '3')])?.detail,
-  `1 can be made now. 2 cannot yet: ${noTemplate}`,
+  `1 can be created now. 2 cannot yet: ${noTemplate}`,
 );
 
 // appointment letters say how they were made and who they went to

@@ -61,18 +61,18 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onForgotPasswordClick, onL
     }
     if (Object.keys(currentErrors).length > 0) {
       setErrors(currentErrors);
-      setAlert({ type: 'error', message: 'Credentials verification failed. Please correct the fields.' });
+      setAlert({ type: 'error', message: 'Check the sign-in details entered.' });
       return;
     }
 
     setIsLoading(true);
     try {
       const { user } = await authApi.login(identifier.trim(), password, rememberMe);
-      setAlert({ type: 'success', message: `Authorization approved. Welcome, ${user.fullName}.` });
+      setAlert({ type: 'success', message: `Signed in. Welcome, ${user.fullName}.` });
       onLoginSuccess?.(user);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setAlert({ type: 'error', message: 'Invalid credentials. Please check your Email / Staff / Student ID and password.' });
+        setAlert({ type: 'error', message: 'The email, ID or password is incorrect.' });
       } else {
         setAlert({
           type: 'error',
@@ -240,9 +240,9 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onForgotPasswordClick, onL
                   </div>
                   <h4 id={helpTitle} className="section-heading">IT Helpdesk Contact</h4>
                   <div className="mt-5 text-left w-full space-y-2 bg-slate-50 p-3.5 rounded-xl border border-slate-100 text-[11px]">
-                    <div className="flex justify-between"><span className="card-label">Operation:</span><span className="card-value">Mon to Fri (8AM to 5PM)</span></div>
-                    <div className="flex justify-between"><span className="card-label">Service Counter:</span><span className="card-value">Block A, Level 2 Lab Office</span></div>
-                    <div className="flex justify-between"><span className="card-label">IP Ext:</span><span className="card-value font-mono text-blue-600">ext-4902</span></div>
+                    <div className="flex justify-between"><span className="card-label">Hours:</span><span className="card-value">Mon to Fri (8AM to 5PM)</span></div>
+                    <div className="flex justify-between"><span className="card-label">Location:</span><span className="card-value">Block A, Level 2 Lab Office</span></div>
+                    <div className="flex justify-between"><span className="card-label">Extension:</span><span className="card-value font-mono text-blue-600">ext-4902</span></div>
                   </div>
                 </div>
               )}
@@ -268,7 +268,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onForgotPasswordClick, onL
                 onClick={() => setActiveModal(null)}
                 className="mt-6 text-slate-500 hover:text-slate-800 transition cursor-pointer text-[11px] font-extrabold uppercase tracking-wider"
               >
-                Close Guidance Window
+                Close
               </button>
         </PortalModal>
       </motion.div>

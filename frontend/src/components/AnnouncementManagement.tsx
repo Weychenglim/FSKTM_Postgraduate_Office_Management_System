@@ -118,9 +118,9 @@ type StatusFilter = AnnouncementItem['status'] | 'any';
 type AudienceFilter = AnnouncementItem['target'] | 'any';
 type PriorityFilter = AnnouncementItem['priority'] | 'any';
 
-// How each status reads in the list. Recipients can see Active ones, so they show as Live.
+// How each status reads in the list. Recipients can see Active ones, so they show as Published.
 const STATUS_LOOK: Record<AnnouncementItem['status'], { label: string; tone: BadgeTone }> = {
-  Active: { label: 'Live', tone: 'success' },
+  Active: { label: 'Published', tone: 'success' },
   Scheduled: { label: 'Scheduled', tone: 'info' },
   Draft: { label: 'Draft', tone: 'warning' },
   Expired: { label: 'Expired', tone: 'neutral' },
@@ -143,7 +143,7 @@ const AUDIENCE_LABEL: Record<AnnouncementItem['target'], string> = {
 
 const LIST_HEADING: Record<StatusFilter, string> = {
   any: 'All announcements',
-  Active: 'Live announcements',
+  Active: 'Published announcements',
   Scheduled: 'Scheduled announcements',
   Draft: 'Drafts',
   Expired: 'Expired announcements',
@@ -990,7 +990,7 @@ export const AnnouncementManagement: React.FC = () => {
                   : recipientCount === null
                   ? 'Recipient count unavailable.'
                   : `${willSchedule ? 'Would reach' : 'Reaches'} ${recipientCount} ${recipientCount === 1 ? 'person' : 'people'} right now${
-                      priorityLevel === 'Urgent' ? '.' : ', skipping anyone who turned alerts off.'
+                      priorityLevel === 'Urgent' ? '.' : ', excluding anyone who has turned off these alerts.'
                     }`}
               </p>
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
@@ -1128,7 +1128,7 @@ export const AnnouncementManagement: React.FC = () => {
 
         <div className="grid grid-cols-3 gap-3 md:gap-4">
           <StatusTile
-            label="Live"
+            label="Published"
             count={activeCount}
             caption={urgentCount > 0 ? `${urgentCount} urgent` : 'Visible to recipients'}
             icon={Radio}

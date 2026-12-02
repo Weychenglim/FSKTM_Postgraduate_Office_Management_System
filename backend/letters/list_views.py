@@ -35,7 +35,7 @@ def _refused(problem):
 
 def _clash():
     return Response(
-        {"detail": "Someone changed this list at the same time. Refresh and try again."}, status=status.HTTP_409_CONFLICT
+        {"detail": "Someone changed this list at the same time. Reload the page and try again."}, status=status.HTTP_409_CONFLICT
     )
 
 

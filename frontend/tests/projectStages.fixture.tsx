@@ -93,9 +93,9 @@ window.fetch = async (input, init) => {
     const body = JSON.parse(String(init?.body));
     writes.push(body);
     if (body.students.length > 1) {
-      return json({ changed: ['S002'], leftOut: [{ matric: 'S001', name: person.name, why: 'Has Marks tasks. Change this student on their own.' }] });
+      return json({ changed: ['S002'], leftOut: [{ matric: 'S001', name: person.name, why: 'This student has marking tasks. Change this student separately.' }] });
     }
-    return staleSave ? json({ error: 'Marks has changed since you checked. Look again.' }, 409)
+    return staleSave ? json({ error: 'The marks records changed after they were checked. Check them again.' }, 409)
       : json({ changed: ['S001'], leftOut: [] });
   }
   if (url.pathname.endsWith('/project-stages/')) {
@@ -207,7 +207,7 @@ await scenario('RP2 shows its next deadline and both timeline tabs stay availabl
   check([...stage!.children].every(child => parseFloat(getComputedStyle(child).fontSize) >= 14), 'Project stage label or value is too small');
   const stageBounds = stage!.getBoundingClientRect();
   const semesterBounds = semester!.getBoundingClientRect();
-  const recordBounds = button('View My Academic Record').getBoundingClientRect();
+  const recordBounds = button('View my profile').getBoundingClientRect();
   if (innerWidth >= 768) {
     check(stageBounds.left >= semesterBounds.right && stageBounds.top < semesterBounds.bottom, 'Stage does not share the semester row');
     check(Math.abs(stageBounds.right - recordBounds.right) < 2 && stageBounds.top >= recordBounds.bottom, 'Stage is not aligned below the academic record button');

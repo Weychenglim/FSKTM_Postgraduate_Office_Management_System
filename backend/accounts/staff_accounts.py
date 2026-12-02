@@ -99,7 +99,7 @@ FIELD_LABELS = {
 EMAIL_TAKEN = "Another account already uses this email."
 STAFF_ID_TAKEN = "Another account already uses this Staff ID."
 STAFF_ID_IS_MATRIC = (
-    "This is already a student's matric number. Sign-in accepts both, so they must differ."
+    "This is already a student's matric number. Choose a different Staff ID."
 )
 ALIAS_EMAIL_TYPED = "Email addresses containing +coordinator are reserved for coordinator accounts."
 FROM_LECTURER = "These details come from the lecturer account. Change them there."
@@ -415,7 +415,7 @@ def create_coordinator_account(*, actor, lecturer_id, programme):
         raise StaffAccountError({"lecturerId": CHOOSE_LECTURER})
     if not owner.is_active or lecturer.lifecycle_status != Lecturer.Lifecycle.ACTIVE:
         raise StaffAccountError(
-            {"lecturerId": "Only an active lecturer who can sign in can be made a coordinator."}
+            {"lecturerId": "Only an active lecturer account can be made a coordinator."}
         )
     earlier = coordinator_account_of(owner)
     if earlier is not None:
@@ -588,7 +588,7 @@ def link_kind(user):
     """Which link fits: activation until a password is set, then reset."""
     if not user.is_active:
         raise StaffAccountError(
-            {"error": "Turn sign-in back on before sending a link."}, status=409
+            {"error": "Reactivate the account before sending a link."}, status=409
         )
     return RESET if user.has_usable_password() else ACTIVATION
 
@@ -670,11 +670,30 @@ def _work(counts):
     return [{"key": key, "count": count} for key, count in counts.items() if count]
 
 
+def _person_work(lecturer):
+    if lecturer is None:
+        return []
+    return [item for item in _work(lecturer_blockers(lecturer)) if item["key"] != "managedProgrammes"]
+
+
 def active_work(user):
     """What a lecturer or coordinator still has open, from the participant
-    lifecycle's own count, so both screens agree."""
-    lecturer = user._related_or_none("lecturer")
-    return _work(lecturer_blockers(lecturer)) if lecturer is not None else []
+    lifecycle's own count, so both screens agree. A programme is not work:
+    deactivating the account hands it back."""
+    return _person_work(user._related_or_none("lecturer"))
+
+
+def programme_release(user):
+    """The programme that deactivating ``user`` hands back, and the
+    approvals waiting in it."""
+    if not user.is_active:
+        return None
+    account = coordinator_account_of(user) if user.role == LECTURER else user
+    coordinator = Coordinator.objects.filter(lecturer__user=account).first() if account else None
+    programme = coordinator.programme_managed.strip() if coordinator else ""
+    if not programme:
+        return None
+    return {"programme": programme, "waiting": waiting_approvals(programme)["total"]}
 
 
 def duty_work(user, duty):
@@ -776,7 +795,7 @@ def set_duties(*, actor, account_id, duties):
     removed = [duty for duty in before if duty not in duties]
     if added and (not user.is_active or lecturer.lifecycle_status != Lecturer.Lifecycle.ACTIVE):
         raise StaffAccountError(
-            {"error": "Duties can only be added while the lecturer is active and can sign in."},
+            {"error": "Duties can be added only while the lecturer account is active."},
             status=409,
         )
     blockers = [item for duty in removed for item in duty_work(user, duty)]
@@ -866,7 +885,9 @@ def change_programme(*, actor, account_id, programme, check=False):
     if user.role != COORDINATOR or coordinator is None:
         raise StaffAccountError({"error": "Only lecturer and coordinator accounts have a programme."}, status=409)
     before = coordinator.programme_managed.strip()
-    if programme and user.is_active:
+    if programme and not user.is_active:
+        raise StaffAccountError({"error": "Reactivate the account before giving it a programme."}, status=409)
+    if programme:
         _check_unique(programme=programme, account=user)
     if check:
         return {
@@ -889,17 +910,17 @@ def set_sign_in(*, actor, account_id, on, reason=""):
     lecturer = Lecturer.objects.select_for_update().filter(user=user).first()
     if on:
         if user.is_active:
-            raise StaffAccountError({"error": "Sign-in is already on."}, status=409)
+            raise StaffAccountError({"error": "This account is already active."}, status=409)
         if lecturer is not None and lecturer.lifecycle_status in (Lecturer.Lifecycle.RETIRED, Lecturer.Lifecycle.RESIGNED):
             raise StaffAccountError(
-                {"error": "This lecturer has left. Use Returned to work to turn sign-in back on."}, status=409
+                {"error": "This lecturer has retired or resigned. Use Returned to work under Employment status to reactivate the account."}, status=409
             )
         owner = lecturer_account_of(user)
         if owner is not None and (
             not owner.is_active or owner.lecturer.lifecycle_status != Lecturer.Lifecycle.ACTIVE
         ):
             raise StaffAccountError(
-                {"error": "Turn sign-in back on for the lecturer account first."}, status=409
+                {"error": "Reactivate the lecturer account first."}, status=409
             )
         coordinator = _part(lecturer, "coordinator")
         if user.role == COORDINATOR and coordinator and coordinator.programme_managed.strip():
@@ -919,20 +940,20 @@ def set_sign_in(*, actor, account_id, on, reason=""):
         return staff_accounts().get(pk=user.pk)
 
     if not reason:
-        raise StaffAccountError({"reason": "Give a reason."})
+        raise StaffAccountError({"reason": "Enter a reason."})
     if user.pk == actor.pk:
-        raise StaffAccountError({"error": "You cannot turn off your own sign-in."}, status=409)
+        raise StaffAccountError({"error": "You cannot deactivate your own account."}, status=409)
     if not user.is_active:
-        raise StaffAccountError({"error": "Sign-in is already off."}, status=409)
+        raise StaffAccountError({"error": "This account is already deactivated."}, status=409)
     others = User.objects.filter(role=OFFICE, is_active=True).exclude(pk=user.pk)
     if user.role == OFFICE and not others.exists():
         raise StaffAccountError(
-            {"error": "This is the last office account that can sign in."}, status=409
+            {"error": "This is the only active office account, so it cannot be deactivated."}, status=409
         )
-    blockers = _work(lecturer_blockers(lecturer)) if lecturer is not None else []
+    blockers = _person_work(lecturer)
     if blockers:
         raise StaffAccountError(
-            {"error": f"{user.full_name} still has active work. Resolve it in Participant lifecycle first."},
+            {"error": f"{user.full_name} still has work in progress. Finish or reassign it first."},
             status=409,
             blockers=blockers,
         )
@@ -940,9 +961,20 @@ def set_sign_in(*, actor, account_id, on, reason=""):
     user.save(update_fields=["is_active"])
     blacklist_user_refresh_tokens(user)
     record(user, actor, AccountChange.Action.SIGN_IN_OFF, {"reason": reason})
+    _release_programme(account=user, actor=actor)
     if user.role == LECTURER:
-        close_coordinator_account(owner=user, actor=actor, reason=f"The lecturer account was turned off: {reason}")
+        close_coordinator_account(owner=user, actor=actor, reason=f"The lecturer account was deactivated: {reason}")
     return staff_accounts().get(pk=user.pk)
+
+
+def _release_programme(*, account, actor):
+    coordinator = Coordinator.objects.select_for_update().filter(lecturer__user=account).first()
+    if coordinator is None or not coordinator.programme_managed.strip():
+        return
+    before = coordinator.programme_managed.strip()
+    coordinator.programme_managed = ""
+    coordinator.save(update_fields=["programme_managed"])
+    record(account, actor, AccountChange.Action.PROGRAMME_CHANGED, {"from": before, "to": ""})
 
 
 def close_coordinator_account(*, owner, actor, reason):
@@ -951,12 +983,12 @@ def close_coordinator_account(*, owner, actor, reason):
     if linked is None:
         return
     account = User.objects.select_for_update().get(pk=linked.pk)
-    if not account.is_active:
-        return
-    account.is_active = False
-    account.save(update_fields=["is_active"])
-    blacklist_user_refresh_tokens(account)
-    record(account, actor, AccountChange.Action.SIGN_IN_OFF, {"reason": reason})
+    if account.is_active:
+        account.is_active = False
+        account.save(update_fields=["is_active"])
+        blacklist_user_refresh_tokens(account)
+        record(account, actor, AccountChange.Action.SIGN_IN_OFF, {"reason": reason})
+    _release_programme(account=account, actor=actor)
 
 
 # Rows that belong to the account itself, or only tell it things, so they do
@@ -1008,7 +1040,7 @@ def deletion_check(user, actor):
     if lecturer is not None:
         linked += [name for name in _linked_records(lecturer) if name not in linked]
     if linked:
-        reasons.append(f"Records point to it: {', '.join(linked)}.")
+        reasons.append(f"Other records are linked to it: {', '.join(linked)}.")
     return reasons
 
 
@@ -1021,7 +1053,7 @@ def delete_account(*, actor, account_id):
     reasons = deletion_check(user, actor)
     if reasons:
         raise StaffAccountError(
-            {"error": "This account cannot be deleted. Turn off sign-in instead."},
+            {"error": "This account cannot be deleted. Deactivate it instead."},
             status=409,
             blockers=[{"key": "reason", "text": reason} for reason in reasons],
         )

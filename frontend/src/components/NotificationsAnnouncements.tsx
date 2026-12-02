@@ -244,7 +244,7 @@ const NotificationsContent: React.FC<NotificationsAnnouncementsProps> = ({
     if (!notif.announcementId || !notif.attachmentName) return;
     try {
       await downloadAnnouncementAttachment(notif.announcementId, notif.attachmentName);
-      publish(`Attachment prepared: ${notif.attachmentName}. Your browser will handle the download.`, 'success');
+      publish(`Downloading ${notif.attachmentName}.`, 'success');
     } catch (err) {
       publish(err instanceof Error ? err.message : 'Could not prepare the attachment.', 'danger');
     }

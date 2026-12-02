@@ -78,10 +78,10 @@ assert.equal(
 );
 assert.equal(skipNotice(summariseImportRows([row({})])), '');
 assert.equal(registryMatchText(registered), 'In the registry as Existing Student (WGA250001), Data Science.');
-assert.equal(differenceWarning(registered), 'Name differs from the registry: check this Student ID.');
+assert.equal(differenceWarning(registered), 'Name differs from the registry record. Check this Student ID.');
 assert.equal(
   differenceWarning({ differences: ['name', 'id'], matchedBy: 'email' }),
-  'Name and Student ID differ from the registry: check this email.',
+  'Name and Student ID differ from the registry record. Check this email.',
 );
 assert.equal(differenceWarning(row({})), '');
 assert.equal(
@@ -110,7 +110,7 @@ assert.equal(importOutcome({ ...repeated, result: 'skipped' }), 'Skipped: repeat
 assert.equal(importOutcome({ ...badProgramme, result: 'failed' }), 'Not imported');
 assert.equal(
   importOutcome({ ...row({}), result: 'created', invitationSent: false, invitationHeld: true }),
-  'Created, activation email on hold',
+  'Created, activation email not sent yet',
 );
 const report = buildCsv([{ ...registered, result: 'skipped' as const }], IMPORT_REPORT_COLUMNS).split('\r\n');
 assert.equal(report[0], 'Line,Student ID,Full name,Email,Programme,Outcome,Details');
@@ -211,7 +211,7 @@ assert.equal(withSkipped.skipped, 3);
 assert.equal(withSkipped.fix, 1, 'a skipped programme is not a row to fix');
 assert.equal(
   skipNotice(withSkipped),
-  '1 already-registered student, 1 repeated row and 1 row of a skipped programme will be skipped.',
+  '1 already-registered student, 1 repeated row and 1 row from a skipped programme will be skipped.',
 );
 assert.deepEqual(filterImportRows([...rows, skippedProgramme], 'skipped').map((r) => r.line), [3, 4, 7]);
 assert.equal(rowExplanation(skippedProgramme), 'you chose to skip the programme "PhD"');

@@ -26,10 +26,10 @@ interface DialogProps {
   onDone: (document: DocumentDetail, message: string) => void;
 }
 
-export const DialogShell: React.FC<{ title: string; titleId: string; isOpen: boolean; busy: boolean; onClose: () => void; children: React.ReactNode; footer: React.ReactNode }> = ({
-  title, titleId, isOpen, busy, onClose, children, footer,
+export const DialogShell: React.FC<{ title: string; titleId: string; isOpen: boolean; busy: boolean; onClose: () => void; children: React.ReactNode; footer: React.ReactNode; wide?: boolean }> = ({
+  title, titleId, isOpen, busy, onClose, children, footer, wide = false,
 }) => (
-  <PortalModal isOpen={isOpen} onClose={onClose} busy={busy} labelledBy={titleId} className="max-w-lg p-0">
+  <PortalModal isOpen={isOpen} onClose={onClose} busy={busy} labelledBy={titleId} className={`${wide ? 'max-w-2xl' : 'max-w-lg'} p-0`}>
     <div className="space-y-4 px-6 pb-2 pt-6">
       <h2 id={titleId} className="text-[18px] font-extrabold text-brand-navy">{title}</h2>
       {children}
@@ -278,7 +278,7 @@ export const ArchiveDialog: React.FC<DialogProps> = ({ document, isOpen, onClose
 
   const send = async () => {
     if (!reason.trim()) {
-      setProblem('Say why it is archived.');
+      setProblem('Enter the reason for archiving.');
       return;
     }
     setBusy(true);

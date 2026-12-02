@@ -261,7 +261,7 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         self.assertFalse(GeneratedLetter.objects.exists())
         notices = Notification.objects.filter(recipient=self.office, record_type=MISSING_RECORD)
         self.assertEqual(notices.count(), 1)
-        self.assertIn("no active supervisor appointment letter template", notices.get().message)
+        self.assertIn("no active supervisor appointment letter type", notices.get().message)
 
         self.as_user(self.office)
         missing = self.client.get(MISSING)
@@ -269,7 +269,7 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         self.assertEqual(len(missing.data), 1)
         self.assertEqual(missing.data[0]["kind"], "supervisor")
         self.assertEqual(missing.data[0]["studentName"], "Ali Hassan")
-        self.assertIn("There is no active supervisor appointment letter template", missing.data[0]["problem"])
+        self.assertIn("There is no active supervisor appointment letter type", missing.data[0]["problem"])
 
         self.make_template()
         self.assertIsNone(self.client.get(MISSING).data[0]["problem"])

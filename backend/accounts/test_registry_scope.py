@@ -122,18 +122,20 @@ class RegistryScopeTests(APITestCase):
         self.assertEqual(self._ids(self.office, "?supervisor=SCOPE-L2"), set())
         self.assertEqual(self._ids(self.office, "?supervisor=nobody"), set())
 
-    def test_lecturers_read_only_their_current_supervisees(self):
+    def test_lecturers_list_only_their_current_supervisees(self):
         self.assertEqual(self._ids(self.supervisor), {"SCOPE-S1", "SCOPE-S2"})
         self.assertEqual(self._ids(self.co_supervisor), {"SCOPE-S2"})
         self.client.force_authenticate(self.supervisor)
         self.assertEqual(
             self.client.get("/api/registry/students/SCOPE-S1/").status_code, status.HTTP_200_OK
         )
-        for outside in ("SCOPE-S4", "SCOPE-S5"):
-            self.assertEqual(
-                self.client.get(f"/api/registry/students/{outside}/").status_code,
-                status.HTTP_404_NOT_FOUND,
-            )
+        # A former supervisee is not listed, but the record still opens, as the progress dossier did.
+        self.assertEqual(
+            self.client.get("/api/registry/students/SCOPE-S5/").status_code, status.HTTP_200_OK
+        )
+        self.assertEqual(
+            self.client.get("/api/registry/students/SCOPE-S4/").status_code, status.HTTP_404_NOT_FOUND
+        )
 
     def test_a_lecturer_reads_every_student_of_their_programme(self):
         Lecturer.objects.filter(user=self.co_supervisor).update(programme=f" {DS.lower()} ")

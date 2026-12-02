@@ -148,7 +148,7 @@ export const UpdateCurrentSemester: React.FC = () => {
       {state.notStarted > 0 && (
         <p className="flex items-start gap-2 text-[13px] text-slate-500">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          {studentCount(state.notStarted)} on a later intake.
+          {studentCount(state.notStarted)} not started yet (later intake).
         </p>
       )}
     </>
@@ -171,7 +171,7 @@ export const UpdateCurrentSemester: React.FC = () => {
         </p>
         {waiting.length > 0 && !choosing && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13.5px] font-semibold text-amber-900">
-            <span>{studentCount(waiting.length)} not on this semester yet.</span>
+            <span>{studentCount(waiting.length)} not yet moved to this semester.</span>
             <PortalButton variant="primary" size="sm" isLoading={busy} onClick={() => void updateWaiting()}>Update {studentCount(waiting.length)}</PortalButton>
           </div>
         )}
@@ -257,7 +257,7 @@ export const UpdateCurrentSemester: React.FC = () => {
                     <PersonRow key={row.rowId} person={row} action={<PortalButton size="sm" disabled={busy} onClick={() => void setOutcome(row, 'NOT_REGISTERED')}>Mark not registered</PortalButton>} />
                   ))}
                 </ul>
-              ) : <p className="text-[13px] text-slate-500">Nobody found.</p>
+              ) : <p className="text-[13px] text-slate-500">No students found.</p>
             )}
             {notRegistered.length > 0 && (
               <ul aria-label="Marked not registered" className="flex flex-wrap gap-2">
@@ -292,7 +292,7 @@ export const UpdateCurrentSemester: React.FC = () => {
               ))}
             </ul>
           ) : (
-            <p className="px-6 py-10 text-center text-[13px] font-semibold text-slate-400">Nobody found.</p>
+            <p className="px-6 py-10 text-center text-[13px] font-semibold text-slate-400">No students found.</p>
           )}
         </section>
       )}

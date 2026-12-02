@@ -150,7 +150,7 @@ export const ProjectStages: React.FC = () => {
               );
             })}
           </ul>
-        ) : <p className="border-t border-slate-200 px-6 py-10 text-center text-[13px] font-semibold text-slate-400">Nobody here.</p>}
+        ) : <p className="border-t border-slate-200 px-6 py-10 text-center text-[13px] font-semibold text-slate-400">No students.</p>}
         {data.notStudying > 0 && <p className="border-t border-slate-200 px-5 py-3 text-[13px] text-slate-500 sm:px-6">{studentCount(data.notStudying)} not studying this semester.</p>}
       </section>
 

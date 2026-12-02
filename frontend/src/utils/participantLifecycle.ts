@@ -31,7 +31,7 @@ export const lifecycleLabel = (status: string): string =>
   STUDENT_WORDS[status] ?? status.charAt(0) + status.slice(1).toLowerCase();
 
 export const participantConflictMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : 'The lifecycle request could not be completed.';
+  error instanceof Error ? error.message : 'The status could not be changed.';
 
 export const blockerTotal = (blockers: Record<string, number>): number =>
   Object.values(blockers).reduce((total, value) => total + value, 0);
@@ -55,7 +55,7 @@ export function lecturerAction(from: ParticipantLifecycleStatus, to: Participant
 
 export function lecturerActionDone(name: string, from: ParticipantLifecycleStatus, to: ParticipantLifecycleStatus): string {
   if (to !== 'ACTIVE') return `${name} marked as ${lecturerStatusLabel(to).toLowerCase()}.`;
-  return from === 'RETIRING' ? `${name} is back to active.` : `${name} returned to work.`;
+  return from === 'RETIRING' ? `${name} is active again.` : `${name} returned to work.`;
 }
 
 export function lecturerActionPrompt(
@@ -63,11 +63,11 @@ export function lecturerActionPrompt(
   from: ParticipantLifecycleStatus,
   to: ParticipantLifecycleStatus,
 ): { title: string; note?: string } {
-  if (to === 'RETIRING') return { title: `Mark ${name} as leaving?`, note: 'No new supervisor, panel or marks work will come to them.' };
+  if (to === 'RETIRING') return { title: `Mark ${name} as leaving?`, note: 'They will not be given new supervision, panel or marking work.' };
   if (to === 'RETIRED' || to === 'RESIGNED') {
-    return { title: `Mark ${name} as ${to === 'RETIRED' ? 'retired' : 'resigned'}?`, note: 'Sign-in turns off. Their profile is kept.' };
+    return { title: `Mark ${name} as ${to === 'RETIRED' ? 'retired' : 'resigned'}?`, note: 'Their account will be deactivated. Their records are kept.' };
   }
-  return from === 'RETIRING' ? { title: `Keep ${name} active?` } : { title: `${name} returned to work?`, note: 'Sign-in turns back on.' };
+  return from === 'RETIRING' ? { title: `Keep ${name} active?` } : { title: `Mark ${name} as returned to work?`, note: 'Their account will be reactivated.' };
 }
 
 const PENDING_WORK: Record<string, string> = {

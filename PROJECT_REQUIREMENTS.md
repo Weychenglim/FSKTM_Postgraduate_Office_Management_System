@@ -1,3 +1,12 @@
+## Student Record replaces the Student Progress Dossier (2 December 2026)
+
+FR-12 and UC05 place a student's linked records in the Student Registry, and FR-14 and UC06 give students their own profile. The separate Student Progress Dossier page is removed so each student has one staff record and one student page.
+
+- **Staff.** The Registry Student Record has four tabs: Overview, Supervisor & Panel, Marks and Documents. Overview adds the research title, the RP stage and the panel member or pending nominee. Overview also shows the semester summary, whose View all semesters opens every semester in a pop-up (the office corrects semesters and extensions there), and this semester's milestones when there are any. Supervisor & Panel shows the supervisory team, research amendments, and each supervisor and panel record grouped into active, pending and History. Marks shows period, status, evaluator and deadline. Documents shows files, and letters for the office. Tabs follow the dossier's visible sections: Coordinators and Lecturers never see Marks unless they evaluate the student, and a Lecturer sees only the parts they are related to. The selected tab is kept in the link (`?tab=`).
+- **Who can open a record.** Office Staff/Admin, the Programme Coordinators of the student's programme, Lecturers of that programme, and any Lecturer related to the student through an application, a supervision, a panel nomination or appointment, or an evaluation. The Registry list for a Lecturer still shows only their programme and the students they supervise.
+- **Students.** My Profile is the only student page. It shows the current semester, RP stage, supervisor, co-supervisor and panel records, and research amendments. It has no Marks tab, because students view results in the university's central system.
+- **Links.** Every View student record action opens the Student Record and its Back action returns to the page it came from. `/dashboard/progress/<id>` redirects to the Student Record (staff) or My Profile (students).
+
 ## Period details and staff student progress
 
 Period details lead with opening and closing times, programme coverage and any restrictions that affect new submissions. Timeline sync guidance appears with linked events or in the relevant edit or confirmation. Staff Student Progress keeps enrolment history available on demand and shows the record retrieval time in Malaysia time.

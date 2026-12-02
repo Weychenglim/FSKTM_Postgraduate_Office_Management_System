@@ -95,7 +95,7 @@ def _require_can_manage(request, announcement):
     if _is_office_admin(request.user):
         return
     if announcement.created_by_id != request.user.pk:
-        raise PermissionDenied("You can only modify announcements you created.")
+        raise PermissionDenied("You can only edit announcements that you created.")
 
 
 def _supervisee_ids(user):
@@ -436,7 +436,7 @@ def _publishable(announcement):
         announcement.status in LIVE_STATUSES
         and not (announcement.content or "").strip()
     ):
-        return {"content": "Announcement content is required to publish."}
+        return {"content": "Enter the message before publishing."}
     return None
 
 
@@ -444,7 +444,7 @@ def _targeting_errors(announcement):
     if (announcement.target_programmes or announcement.target_intakes) and (
         Announcement.Audience.STUDENTS not in announcement.audiences
     ):
-        return {"target": "Programme and intake targeting needs students in the audience."}
+        return {"target": "Add Students to the audience to choose programmes or intakes."}
     return None
 
 

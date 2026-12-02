@@ -22,7 +22,6 @@ import {
   ShieldAlert, 
   ChevronDown,
   Mail,
-  Calendar,
   FileSpreadsheet,
   UploadCloud,
   AlertTriangle,
@@ -35,27 +34,23 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PageHeader, PortalButton, PortalConfirmModal, SegmentedControl, StatusBadge } from './PortalPrimitives';
+import { PageHeader, PortalButton, SegmentedControl, StatusBadge } from './PortalPrimitives';
 import { useDecisionFeedback, type FeedbackTone } from './DecisionFeedback';
-import { SelectMenu, type SelectMenuOption } from './SelectMenu';
+import { SelectMenu } from './SelectMenu';
 import { RegistryImportResult } from './RegistryImportResult';
 import { ImportSteps, RegistryImportMatch } from './RegistryImportMatch';
 import { NOT_CHOSEN, RegistryImportProgrammes } from './RegistryImportProgrammes';
 import { OverflowMenu } from './DocumentParts';
 import { describeProgramme } from '../utils/programmeLabel';
 import { THIN_SCROLLBAR } from '../utils/scrollbar';
-import { historyTime } from '../utils/documentDisplay';
 import { matchPath, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { APP_ROUTES, routeForStudentRecord } from '../constants/routes';
 import { getSemesterMoveSummary, type MoveSummary } from '../services/registrySemestersApi';
-import { StudentStatusActions } from './StudentStatusActions';
-import { canonicalSemester, displaySemester, intakeFilterOptions, matchesIntake, semesterChoices, semesterMovedNotice, semesterMoveWaiting, shortSemester, studentCount } from '../utils/registrySemesters';
+import { displaySemester, intakeFilterOptions, matchesIntake, semesterChoices, semesterMovedNotice, semesterMoveWaiting, shortSemester, studentCount } from '../utils/registrySemesters';
 import { LoadingState, ErrorState } from './StateViews';
 import { RegistryModuleTabs } from './RegistryModuleTabs';
-import { StudentStatusCards } from './ParticipantStatusCards';
-import { StudentRecordLinks } from './StudentRecordLinks';
-import { StudentSemestersCard } from './StudentSemestersCard';
-import { StudentProjectStageCard } from './StudentProjectStageCard';
+import { StudentRecordLoading, StudentRecordPage } from './StudentRecordPage';
+import { ProgrammeChip, StatusChip, programmeOption } from './StudentChips';
 import { correctionLabel } from '../context/stageCorrections';
 import {
   ImportCommitResponse,
@@ -66,22 +61,16 @@ import {
   ImportPreviewResponse,
   ImportPreviewRow,
   ImportProgrammeValue,
-  StudentAccountStatus,
-  StudentDisplayStatus,
   StudentRecord,
 } from '../types';
-import type { StudentRecordUpdate } from '../services';
 import {
   commitStudentImport,
   createStudent,
   downloadImportTemplate,
-  fieldErrors,
   getStudentById,
   getStudents,
   inspectStudentImport,
   previewStudentImport,
-  sendAccessLink,
-  updateStudent,
 } from '../services';
 import {
   distinctValues,
@@ -116,7 +105,7 @@ const IMPORT_COLUMN_RULES: Record<typeof CSV_HEADERS[number], { rule: string; re
   student_id: { rule: 'Student ID (matric number), unique', required: true },
   full_name: { rule: "Student's full name", required: true },
   programme: { rule: 'One of the approved programmes', required: true },
-  email: { rule: "Unique. Left blank, the student's SiswaMail address is used", required: false },
+  email: { rule: "Must be unique. If left blank, the student's SiswaMail address is used", required: false },
   phone: { rule: 'Contact number', required: false },
   intake: { rule: 'e.g. 2026/2027 Semester I', required: false },
   current_semester: { rule: 'e.g. Semester I, 2026/2027 Session', required: false },
@@ -126,79 +115,6 @@ const IMPORT_COLUMN_RULES: Record<typeof CSV_HEADERS[number], { rule: string; re
 
 const REGISTER_TABS = ['bulk', 'single'] as const;
 type RegisterTab = (typeof REGISTER_TABS)[number];
-
-// Reusable Status Chip for Academic Status
-interface StatusChipProps {
-  status: StudentDisplayStatus;
-}
-
-const ACADEMIC_TONE = {
-  'Not started': 'neutral',
-  Active: 'success',
-  'On semester leave': 'warning',
-  'Waiting for Senate': 'info',
-  Graduated: 'info',
-  Withdrawn: 'danger',
-  Terminated: 'danger',
-  'Passed away': 'neutral',
-} as const;
-
-export const StatusChip: React.FC<StatusChipProps> = ({ status }) => {
-  const tone = ACADEMIC_TONE[status] ?? 'neutral';
-  return <StatusBadge tone={tone} dot pulse={status === 'Active'}>{status}</StatusBadge>;
-};
-
-// Reusable Programme Chip
-interface ProgrammeChipProps {
-  label: string;
-}
-
-// Each programme keeps its own colour wherever it appears.
-const PROGRAMME_TONES: Array<[RegExp, string]> = [
-  [/data science/i, 'bg-amber-50 text-amber-600 border-amber-100'],
-  [/cyber/i, 'bg-emerald-50 text-emerald-600 border-emerald-100'],
-  [/artificial intelligence/i, 'bg-violet-50 text-violet-600 border-violet-100'],
-  [/computer science/i, 'bg-blue-50 text-blue-600 border-blue-100'],
-  [/software/i, 'bg-indigo-50 text-indigo-600 border-indigo-100'],
-  [/information systems?/i, 'bg-purple-50 text-purple-600 border-purple-100'],
-];
-
-const programmeTone = (label: string) =>
-  PROGRAMME_TONES.find(([pattern]) => pattern.test(label))?.[1] ?? 'bg-slate-50 text-slate-500 border-slate-200';
-
-const ProgrammeIcon: React.FC<{ label: string; small?: boolean }> = ({ label, small = false }) => (
-  <span
-    className={`${small ? 'w-6 h-6 rounded-md' : 'w-8 h-8 rounded-lg'} border flex items-center justify-center shrink-0 ${programmeTone(label)}`}
-  >
-    <GraduationCap className={small ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
-  </span>
-);
-
-// Dropdown entries read "Data Science / Master · Coursework" instead of the
-// upper-case official name, the same way the table shows programmes.
-const programmeOption = (programme: string, note?: string): SelectMenuOption => {
-  const { field, detail } = describeProgramme(programme);
-  return {
-    value: programme,
-    label: field,
-    description: [detail, note].filter(Boolean).join(' · '),
-    leading: <ProgrammeIcon label={programme} small />,
-  };
-};
-
-export const ProgrammeChip: React.FC<ProgrammeChipProps> = ({ label }) => {
-  const { field, detail } = describeProgramme(label);
-
-  return (
-    <div className="flex items-center gap-2.5 text-left select-none" title={label}>
-      <ProgrammeIcon label={label} />
-      <div className="min-w-0">
-        <p className="text-[13px] font-bold text-brand-navy leading-snug">{field}</p>
-        {detail && <p className="text-[12px] font-semibold text-slate-500 mt-0.5">{detail}</p>}
-      </div>
-    </div>
-  );
-};
 
 // Reusable Action Button
 interface ActionButtonProps {
@@ -224,12 +140,14 @@ interface StudentRegistryProps {
   readOnly?: boolean;
   showProjectStages?: boolean;
   projectStageAlerts?: number;
+  recordReturn?: { label: string; onBack: () => void };
 }
 
 export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   readOnly = false,
   showProjectStages = false,
   projectStageAlerts = 0,
+  recordReturn,
 }) => {
   // Master Student Registry State: loaded from studentsApi (mock-backed today).
   const [students, setStudents] = useState<StudentRecord[]>([]);
@@ -291,13 +209,16 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     if (legacyStudent && !openStudent) navigate(routeForStudentRecord(legacyStudent), { replace: true });
   }, [legacyStudent, openStudent, navigate]);
 
+  // A record opened by link loads on its own, without waiting for the whole list.
+  const loadedStudents = useRef(students);
+  loadedStudents.current = students;
   useEffect(() => {
     if (!openStudent) {
       setViewingStudent(null);
       return;
     }
-    if (loading || viewingStudent?.id.toLowerCase() === openStudent.toLowerCase()) return;
-    const found = students.find((row) => row.id.toLowerCase() === openStudent.toLowerCase());
+    if (viewingStudent?.id.toLowerCase() === openStudent.toLowerCase()) return;
+    const found = loadedStudents.current.find((row) => row.id.toLowerCase() === openStudent.toLowerCase());
     if (found) {
       setViewingStudent(found);
       return;
@@ -316,7 +237,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [openStudent, students, loading, viewingStudent?.id, navigate]);
+  }, [openStudent, viewingStudent?.id, navigate]);
 
   const openRecord = (student: StudentRecord) => {
     setViewingStudent(student);
@@ -391,153 +312,6 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   // Actions trigger helper
   const triggerToast = (msg: string, tone: FeedbackTone = 'success') => feedback?.(msg, tone);
 
-
-  const [detailsDraft, setDetailsDraft] = useState({ name: '', email: '', phone: '', programme: '', programmeReason: '', intakeDate: '', expectedCompletion: '' });
-  const [detailsSaving, setDetailsSaving] = useState(false);
-  const [detailsError, setDetailsError] = useState<string | null>(null);
-  // An edit clears the last save problem, so a fixed field no longer shows it.
-  const editDetails = (change: Partial<typeof detailsDraft>) => {
-    setDetailsDraft((draft) => ({ ...draft, ...change }));
-    setDetailsError(null);
-  };
-  // Sign-in changes are confirmed first; this holds the pending one.
-  const [accessChange, setAccessChange] = useState<StudentAccountStatus | null>(null);
-
-  useEffect(() => {
-    setDetailsError(null);
-    setDetailsDraft({
-      name: viewingStudent?.name ?? '',
-      email: viewingStudent?.email ?? '',
-      phone: viewingStudent?.phone ?? '',
-      programme: viewingStudent?.programme ?? '',
-      programmeReason: '',
-      intakeDate: canonicalSemester(viewingStudent?.intakeDate ?? ''),
-      expectedCompletion: canonicalSemester(viewingStudent?.expectedCompletion ?? ''),
-    });
-  }, [viewingStudent?.id]);
-
-  // A record opened from the list lacks Expected completion, which only the full record carries.
-  useEffect(() => {
-    const matric = viewingStudent?.id;
-    if (!matric || viewingStudent?.expectedCompletionEstimate !== undefined) return;
-    let live = true;
-    getStudentById(matric)
-      .then((row) => {
-        if (!live || !row) return;
-        const expectedCompletion = row.expectedCompletion ?? '';
-        setViewingStudent((current) => (current?.id === matric
-          ? { ...current, expectedCompletion, expectedCompletionEstimate: row.expectedCompletionEstimate ?? '' }
-          : current));
-        setDetailsDraft((draft) => ({ ...draft, expectedCompletion: canonicalSemester(expectedCompletion) }));
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [viewingStudent?.id, viewingStudent?.expectedCompletionEstimate]);
-
-  // Semesters decide the current semester, so the record is read again after a change.
-  const refreshViewingStudent = () => {
-    if (!viewingStudent) return;
-    const matric = viewingStudent.id;
-    getStudentById(matric)
-      .then((updated) => setViewingStudent((current) => (current?.id === matric ? updated : current)))
-      .catch(() => undefined);
-    loadStudents();
-  };
-
-  // Only fields that actually changed are sent, so an untouched value (for
-  // example a semester shown from the intake) is never written back.
-  const handleSaveDetails = async () => {
-    if (!viewingStudent) return;
-    const student = viewingStudent;
-    const changes: StudentRecordUpdate = {};
-    if (detailsDraft.name.trim() !== student.name) changes.name = detailsDraft.name.trim();
-    if (detailsDraft.email.trim().toLowerCase() !== student.email.toLowerCase()) changes.email = detailsDraft.email.trim();
-    if (detailsDraft.phone.trim() !== student.phone) changes.phone = detailsDraft.phone.trim();
-    if (detailsDraft.programme !== student.programme) {
-      changes.programme = detailsDraft.programme;
-      if (student.hasResearchProfile) {
-        if (!detailsDraft.programmeReason.trim()) {
-          setDetailsError('Give a reason for the correction.');
-          return;
-        }
-        changes.programmeReason = detailsDraft.programmeReason.trim();
-      }
-    }
-    if (detailsDraft.intakeDate !== canonicalSemester(student.intakeDate)) changes.intakeDate = detailsDraft.intakeDate;
-    if (detailsDraft.expectedCompletion !== canonicalSemester(student.expectedCompletion ?? '')) changes.expectedCompletion = detailsDraft.expectedCompletion;
-    if (Object.keys(changes).length === 0) {
-      setDetailsError('Nothing has changed yet.');
-      return;
-    }
-    setDetailsSaving(true);
-    setDetailsError(null);
-    try {
-      const { oldAddressTold, ...updated } = await updateStudent(student.id, changes);
-      setViewingStudent(updated);
-      setDetailsDraft((draft) => ({ ...draft, programmeReason: '' }));
-      loadStudents();
-      triggerToast(
-        !changes.email
-          ? `Saved ${updated.name}'s details.`
-          : oldAddressTold === null
-            ? 'Saved. The earlier activation link no longer works, so send the activation link to the new address.'
-            : oldAddressTold
-              ? 'Saved. The old address was told about the change.'
-              : 'Saved, but the email to the old address could not be sent.',
-      );
-    } catch (err) {
-      const fields = fieldErrors(err);
-      setDetailsError(fields.name ?? fields.email ?? fields.phone ?? fields.programmeReason ?? fields.intakeDate ?? fields.expectedCompletion ?? (err instanceof Error ? err.message : 'Could not save the details.'));
-    } finally {
-      setDetailsSaving(false);
-    }
-  };
-
-  const handleAccessChange = async () => {
-    if (!viewingStudent || !accessChange) return;
-    const student = viewingStudent;
-    const target = accessChange;
-    setSaving(true);
-    try {
-      const updated = await updateStudent(student.id, { accountStatus: target });
-      setViewingStudent(updated);
-      loadStudents();
-      triggerToast(
-        target === 'Suspended'
-          ? `${student.name} can no longer sign in, and their open sessions were ended.`
-          : `${student.name} can sign in again.`,
-      );
-    } catch (err) {
-      triggerToast(err instanceof Error ? err.message : 'Could not update this account.', 'danger');
-    } finally {
-      setSaving(false);
-      setAccessChange(null);
-    }
-  };
-
-  const [sendingAccessLink, setSendingAccessLink] = useState(false);
-
-  const handleSendAccessLink = async () => {
-    if (!viewingStudent) return;
-    const student = viewingStudent;
-    setSendingAccessLink(true);
-    try {
-      const result = await sendAccessLink(student.id);
-      const link = result.kind === 'activation' ? 'Activation link' : 'Password reset link';
-      triggerToast(
-        result.sent
-          ? `${link} emailed to ${student.email}.`
-          : `${link} could not be sent. Check the mail settings and try again.`,
-        result.sent ? 'success' : 'danger',
-      );
-    } catch (err) {
-      triggerToast(err instanceof Error ? err.message : 'Could not send the access link.', 'danger');
-    } finally {
-      setSendingAccessLink(false);
-    }
-  };
 
   // Exports exactly what the filters show. Cells go through downloadCsv, which
   // quotes them and neutralises spreadsheet formulas typed into free-text
@@ -1021,16 +795,6 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   const skipText = skipNotice(importSummary);
   const filledEmailCount = csvPreviewRecords.filter((row) => row.emailFilled).length;
 
-  // Unsaved edits on an open record, so leaving it asks before they are lost.
-  const recordDirty = viewingStudent !== null && !readOnly && (
-    detailsDraft.name.trim() !== viewingStudent.name
-    || detailsDraft.email.trim().toLowerCase() !== viewingStudent.email.toLowerCase()
-    || detailsDraft.phone.trim() !== viewingStudent.phone
-    || detailsDraft.programme !== viewingStudent.programme
-    || detailsDraft.intakeDate !== canonicalSemester(viewingStudent.intakeDate)
-    || detailsDraft.expectedCompletion !== canonicalSemester(viewingStudent.expectedCompletion ?? '')
-  );
-
   return (
     <div id="student-registry-workspace" className="font-sans text-brand-navy text-xs pb-16 animate-fade-in relative">
       
@@ -1099,7 +863,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
               <span>
                 {!semesterMoveWaiting(moveSummary)
                   ? semesterMovedNotice(moveSummary)
-                  : `${shortSemester(moveSummary.semester.label)} has started. ${studentCount(moveSummary.waiting)} still ${moveSummary.waiting === 1 ? 'needs' : 'need'} updating.`}
+                  : `${shortSemester(moveSummary.semester.label)} has started. ${studentCount(moveSummary.waiting)} still ${moveSummary.waiting === 1 ? 'needs' : 'need'} their current semester updated.`}
               </span>
               <PortalButton size="sm" onClick={() => navigate(APP_ROUTES.registryUpdateSemester)}>{semesterMoveWaiting(moveSummary) ? 'Update current semester' : 'See who'}</PortalButton>
             </div>
@@ -1270,7 +1034,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                 ) : (
                   displayedStudents.map((student) => {
                     const accountNote = student.accountStatus === 'Suspended'
-                      ? 'Suspended'
+                      ? 'Deactivated'
                       : student.activated === false ? 'Awaiting activation' : null;
                     return (
                       <tr
@@ -1324,7 +1088,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                             </span>
                           )}
                           {accountNote && (
-                            <span className={`table-note mt-1 font-semibold ${accountNote === 'Suspended' ? 'text-rose-700' : 'text-purple-700'}`}>
+                            <span className={`table-note mt-1 font-semibold ${accountNote === 'Deactivated' ? 'text-rose-700' : 'text-purple-700'}`}>
                               {accountNote}
                             </span>
                           )}
@@ -2199,371 +1963,25 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
       )}
         </>
 
-      {/* ========================================================== */}
-      {/* MODAL DETAILED OVERLAY: VIEW PROFILE DETAILS (EYE TRIGGER) */}
-      {/* ========================================================== */}
-      {viewingStudent && openStudent ? <RecordPage title="Student Record" backLabel="Back to Student Registry" onBack={closeRecord} dirty={recordDirty} busy={saving || detailsSaving}>{requestBack => <section className="space-y-5 rounded-2xl border border-slate-200 bg-white text-left">
-
-              {/* Core student details body; only this part scrolls */}
-              <div className={`flex-1 min-h-0 overflow-y-auto p-6 md:p-8 space-y-6 mr-1 mb-3 ${THIN_SCROLLBAR}`}>
-                
-                {/* Header Profile element with initials */}
-                <div className="flex items-center gap-4 py-3 border-b border-slate-100">
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-sm font-extrabold shadow-3xs select-none ${viewingStudent.avatarBg}`}>
-                    {viewingStudent.avatarText}
-                  </div>
-                  <div className="text-left">
-                    <h3 className="section-label">{viewingStudent.name}</h3>
-                    <p className="text-[12px] text-slate-500 font-mono mt-0.5">{viewingStudent.id}</p>
-                  </div>
-                </div>
-
-                {/* Information Attributes Grid */}
-                <div className="grid grid-cols-2 gap-y-4 gap-x-6 text-xs font-sans font-bold">
-                  
-                  {/* Programe Mapped */}
-                  <div>
-                    <span className="card-label block mb-1">
-                      Programme
-                    </span>
-                    <ProgrammeChip label={viewingStudent.programme} />
-                  </div>
-
-                  {/* Academic Status checks */}
-                  <div>
-                    <span className="card-label block mb-1">
-                      Status
-                    </span>
-                    <StatusChip status={shownStatus(viewingStudent)} />
-                  </div>
-
-                  {/* Semester details */}
-                  <div>
-                    <span className="card-label block mb-1">
-                      Current Semester
-                    </span>
-                    <span className="text-slate-800 font-bold flex items-center gap-1.5 pt-0.5">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                      <span className="card-description">{displaySemester(viewingStudent.semester)}</span>
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="card-label block mb-1">
-                      Intake
-                    </span>
-                    <span className="text-slate-800 font-bold block pt-0.5">{displaySemester(viewingStudent.intakeDate) || '-'}</span>
-                  </div>
-
-                  <div>
-                    <span className="card-label block mb-1">
-                      Expected completion
-                    </span>
-                    <span className="text-slate-800 font-bold block pt-0.5">
-                      {viewingStudent.expectedCompletion
-                        ? displaySemester(viewingStudent.expectedCompletion)
-                        : viewingStudent.expectedCompletionEstimate
-                          ? <>{displaySemester(viewingStudent.expectedCompletionEstimate)} <span className="text-[11px] font-semibold text-slate-500">(estimated)</span></>
-                          : '-'}
-                    </span>
-                  </div>
-
-                  {/* Academic supervisorassigned */}
-                  <div>
-                    <span className="card-label block mb-1">
-                      Supervisor
-                    </span>
-                    <span className="card-value block pt-0.5">
-                      {viewingStudent.supervisor || 'Not assigned'}
-                      {viewingStudent.supervisorStaffNo && (
-                        <span className="font-mono font-semibold text-slate-500 text-[12px] ml-1.5">{viewingStudent.supervisorStaffNo}</span>
-                      )}
-                    </span>
-                  </div>
-
-                  {/* Contact Email */}
-                  <div>
-                    <span className="card-label block mb-1">
-                      Email
-                    </span>
-                    <span className="text-blue-600 font-bold hover:underline select-all flex items-center gap-1.5 break-all pt-0.5">
-                      <Mail className="w-3.5 h-3.5 text-slate-400" />
-                      <span className="card-description text-blue-600">{viewingStudent.email}</span>
-                    </span>
-                  </div>
-
-                  {/* Mobile phone Contact */}
-                  <div>
-                    <span className="card-label block mb-1">
-                      Phone
-                    </span>
-                    <span className="text-slate-700 font-mono font-bold select-all block pt-0.5">{viewingStudent.phone || '-'}</span>
-                  </div>
-
-                </div>
-
-                <StudentRecordLinks matric={viewingStudent.id} />
-
-                {showProjectStages && <StudentProjectStageCard key={`stage:${viewingStudent.id}`} matric={viewingStudent.id} />}
-
-                <StudentSemestersCard
-                  key={`semesters:${viewingStudent.id}:${shownStatus(viewingStudent)}`}
-                  matric={viewingStudent.id}
-                  readOnly={readOnly}
-                  onChanged={refreshViewingStudent}
-                />
-
-                {!readOnly && (
-                <div className="p-4 bg-white rounded-xl border border-slate-200 space-y-3">
-                  <h4 className="text-[10px] uppercase font-black tracking-wider text-slate-450 block">
-                    Edit Details
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="flex flex-col gap-1 form-label">
-                      Full name
-                      <input
-                        type="text"
-                        value={detailsDraft.name}
-                        onChange={(e) => editDetails({ name: e.target.value })}
-                        disabled={detailsSaving}
-                        maxLength={255}
-                        className="form-control form-control-sm normal-case tracking-normal"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1 form-label">
-                      Email (used to sign in)
-                      <input
-                        type="email"
-                        value={detailsDraft.email}
-                        onChange={(e) => editDetails({ email: e.target.value })}
-                        disabled={detailsSaving}
-                        maxLength={254}
-                        className="form-control form-control-sm normal-case tracking-normal"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1 form-label">
-                      Phone
-                      <input
-                        type="tel"
-                        value={detailsDraft.phone}
-                        onChange={(e) => editDetails({ phone: e.target.value })}
-                        disabled={detailsSaving}
-                        maxLength={32}
-                        placeholder="e.g. 012-3456789"
-                        className="form-control form-control-sm normal-case tracking-normal"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1 form-label">
-                      Programme
-                      <SelectMenu
-                        size="sm"
-                        value={detailsDraft.programme}
-                        options={[
-                          // A record can still hold a programme from before the approved list.
-                          ...((PROGRAMME_OPTIONS as readonly string[]).includes(detailsDraft.programme)
-                            ? []
-                            : [programmeOption(detailsDraft.programme, detailsDraft.programme ? 'Not on the approved list' : undefined)]),
-                          ...PROGRAMME_OPTIONS.map((programme) => programmeOption(programme)),
-                        ]}
-                        onChange={(programme) => editDetails({ programme })}
-                        disabled={detailsSaving}
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1 form-label">
-                      Intake
-                      <SelectMenu
-                        size="sm"
-                        aria-label="Intake"
-                        placeholder="Not recorded"
-                        value={detailsDraft.intakeDate}
-                        options={[{ value: '', label: 'Not recorded' }, ...semesterChoices({ keep: detailsDraft.intakeDate })]}
-                        onChange={(intakeDate) => editDetails({ intakeDate })}
-                        disabled={detailsSaving}
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1 form-label">
-                      Expected completion
-                      <SelectMenu
-                        size="sm"
-                        aria-label="Expected completion"
-                        placeholder="Estimated"
-                        value={detailsDraft.expectedCompletion}
-                        options={[
-                          { value: '', label: viewingStudent.expectedCompletionEstimate ? `Estimated: ${displaySemester(viewingStudent.expectedCompletionEstimate)}` : 'Not recorded' },
-                          ...semesterChoices({ keep: detailsDraft.expectedCompletion, now: new Date(new Date().getFullYear() + 4, 0, 1) }),
-                        ]}
-                        onChange={(expectedCompletion) => editDetails({ expectedCompletion })}
-                        disabled={detailsSaving}
-                      />
-                    </label>
-                  </div>
-                  {detailsDraft.programme !== viewingStudent.programme && (
-                    <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                      <p className="text-[11.5px] font-semibold text-amber-900">
-                        Only fix a programme entered by mistake. A student who wants to change programme must withdraw and apply again.
-                      </p>
-                      {viewingStudent.hasResearchProfile && (
-                        <textarea
-                          aria-label="Reason for the correction"
-                          value={detailsDraft.programmeReason}
-                          onChange={(e) => editDetails({ programmeReason: e.target.value })}
-                          disabled={detailsSaving}
-                          rows={2}
-                          maxLength={1000}
-                          placeholder="Reason for the correction (required)"
-                          className="form-control form-control-sm resize-none"
-                        />
-                      )}
-                    </div>
-                  )}
-                  {detailsError && (
-                    <p role="alert" className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-[12px] text-rose-700 font-bold">
-                      {detailsError}
-                    </p>
-                  )}
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={handleSaveDetails}
-                      disabled={detailsSaving}
-                      className="px-4 py-2 bg-slate-900 shadow-3xs text-white uppercase text-[10px] font-black tracking-wide rounded-xl hover:bg-slate-800 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {detailsSaving ? 'Saving…' : 'Save Details'}
-                    </button>
-                  </div>
-                </div>
-                )}
-
-                {!readOnly && (
-                  <StudentStatusActions
-                    key={`actions:${viewingStudent.id}`}
-                    student={viewingStudent}
-                    onChanged={(updated, message) => {
-                      setViewingStudent(updated);
-                      loadStudents();
-                      triggerToast(message);
-                    }}
-                  />
-                )}
-
-                {!readOnly && (
-                  <StudentStatusCards
-                    key={viewingStudent.id}
-                    matric={viewingStudent.id}
-                    version={`${viewingStudent.academicStatus}:${shownStatus(viewingStudent)}`}
-                    onChanged={triggerToast}
-                  />
-                )}
-
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-150 space-y-3">
-                  <h4 className="section-label block">
-                    Account
-                  </h4>
-
-                  <div className="space-y-2 text-[12px]">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-4.5 h-4.5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                        viewingStudent.activated === false ? 'bg-amber-100 text-[#ea580c]' : 'bg-emerald-100 text-[#00a15c]'
-                      }`}>
-                        {viewingStudent.activated === false ? '!' : '✓'}
-                      </div>
-                      <span className="text-slate-700 font-bold">
-                        {viewingStudent.activated === false
-                          ? 'Not activated: the student has not set a password yet'
-                          : 'Activated'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <div className={`w-4.5 h-4.5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                        viewingStudent.accountStatus === 'Verified' ? 'bg-emerald-100 text-[#00a15c]' : 'bg-amber-100 text-[#ea580c]'
-                      }`}>
-                        {viewingStudent.accountStatus === 'Verified' ? '✓' : '!'}
-                      </div>
-                      <span className="text-slate-700 font-bold">
-                        {viewingStudent.accountStatus === 'Verified' ? 'Sign-in allowed' : 'Suspended: sign-in blocked'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <div className="w-4.5 h-4.5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px] font-bold">•</div>
-                      <span className="text-slate-500 font-semibold">
-                        Last sign-in: {viewingStudent.lastLogin ? historyTime(viewingStudent.lastLogin) : 'Never'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* footer buttons modal (sign-in state is shown in the Account box above) */}
-              <div className="px-6 py-4 border-t border-slate-100 bg-white flex flex-wrap items-center justify-end gap-2 shrink-0 select-none">
-                <div className="flex flex-wrap justify-end gap-2">
-
-                  {!readOnly && viewingStudent.accountStatus === 'Verified' && (
-                    <PortalButton
-                      variant="secondary"
-                      size="sm"
-                      icon={Mail}
-                      disabled={sendingAccessLink}
-                      onClick={handleSendAccessLink}
-                      className="whitespace-nowrap"
-                    >
-                      {sendingAccessLink
-                        ? 'Sending…'
-                        : viewingStudent.activated === false
-                          ? 'Send Activation Link'
-                          : 'Send Reset Link'}
-                    </PortalButton>
-                  )}
-
-                  {/* Suspend or reinstate sign-in, always confirmed first */}
-                  {!readOnly && viewingStudent.accountStatus === 'Verified' && (
-                    <PortalButton
-                      variant="danger"
-                      size="sm"
-                      disabled={saving}
-                      onClick={() => setAccessChange('Suspended')}
-                      className="whitespace-nowrap"
-                    >
-                      Suspend Sign-in
-                    </PortalButton>
-                  )}
-                  {!readOnly && viewingStudent.accountStatus === 'Suspended' && (
-                    <PortalButton
-                      variant="primary"
-                      size="sm"
-                      disabled={saving}
-                      onClick={() => setAccessChange('Verified')}
-                      className="whitespace-nowrap"
-                    >
-                      Reinstate Sign-in
-                    </PortalButton>
-                  )}
-
-                  <PortalButton variant="secondary" size="sm" onClick={requestBack} className="whitespace-nowrap">
-                    Back
-                  </PortalButton>
-
-                </div>
-              </div>
-
-              <PortalConfirmModal
-                isOpen={accessChange !== null}
-                title={accessChange === 'Suspended' ? 'Suspend sign-in?' : 'Reinstate sign-in?'}
-                message={
-                  accessChange === 'Suspended'
-                    ? `${viewingStudent.name} will be signed out everywhere and cannot sign in until reinstated.`
-                    : `${viewingStudent.name} will be able to sign in again.`
-                }
-                confirmLabel={accessChange === 'Suspended' ? 'Suspend' : 'Reinstate'}
-                tone={accessChange === 'Suspended' ? 'danger' : 'info'}
-                isLoading={saving}
-                onConfirm={handleAccessChange}
-                onCancel={() => setAccessChange(null)}
-              />
-
-            </section>}</RecordPage> : null}
+      {openStudent && !(viewingStudent && viewingStudent.id.toLowerCase() === openStudent.toLowerCase()) ? (
+        <StudentRecordLoading
+          backLabel={recordReturn ? `Back to ${recordReturn.label}` : 'Back to Student Registry'}
+          onBack={recordReturn?.onBack ?? closeRecord}
+        />
+      ) : null}
+      {viewingStudent && openStudent && viewingStudent.id.toLowerCase() === openStudent.toLowerCase() ? (
+        <StudentRecordPage
+          key={viewingStudent.id}
+          student={viewingStudent}
+          readOnly={readOnly}
+          showProjectStages={showProjectStages}
+          backLabel={recordReturn ? `Back to ${recordReturn.label}` : undefined}
+          onBack={recordReturn?.onBack ?? closeRecord}
+          setStudent={setViewingStudent}
+          onListChanged={loadStudents}
+          notify={triggerToast}
+        />
+      ) : null}
 
     </div>
   );

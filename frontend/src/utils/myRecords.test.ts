@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import type { GeneratedLetter, NotificationItem, StudentProgressDossier } from '../types';
 import { SIDEBAR_ITEMS, SIDEBAR_MENU_ORDER } from '../constants/navigation';
 import { APP_ROUTES, isKnownAppPath, sidebarItemForPath } from '../constants/routes';
-import { announcementItems, appointmentRows, humanStatus, marksRows, recordCounts } from './myRecords';
+import { RECORD_CATEGORIES, announcementItems, appointmentRows, humanStatus, recordCounts } from './myRecords';
 
 assert.equal(humanStatus('PENDING_SUPERVISOR'), 'Pending Supervisor');
 assert.equal(humanStatus('Active'), 'Active');
@@ -26,23 +26,20 @@ const dossier = {
       { recordId: '7', status: 'APPROVED', recommendedMember: 'Dr Panel', waitingSince: null, waitingDays: null, appointment: { appointmentDate: '2026-09-15', status: 'ACTIVE', panelMember: 'Dr Panel' } },
     ],
   },
-  marks: {
-    summaryStatus: null,
-    completionRate: null,
-    tasks: [
-      { taskId: '31', status: 'IN_PROGRESS', period: 'P1 Evaluation', semester: 'Semester 1 2026/2027', evaluatorRole: 'SUPERVISOR', dueAt: '2026-10-20T17:00:00+08:00' },
-    ],
+  supervisoryTeam: {
+    appointments: [{ id: 5, supervisor: { name: 'Dr Co' }, status: 'ACTIVE', appointmentDate: '2026-09-20' }],
   },
+  marks: null,
 } as unknown as StudentProgressDossier;
 
 assert.deepEqual(appointmentRows(dossier), [
   { key: 'supervisor-1', kind: 'Supervisor', person: 'Dr Aminah', status: 'Active', date: '2026-08-10' },
   { key: 'supervisor-2', kind: 'Supervisor', person: 'Dr Second', status: 'Pending Supervisor', date: '2026-09-01T09:00:00+08:00' },
+  { key: 'co-supervisor-5', kind: 'Co-supervisor', person: 'Dr Co', status: 'Active', date: '2026-09-20' },
   { key: 'panel-7', kind: 'Panel', person: 'Dr Panel', status: 'Active', date: '2026-09-15' },
 ]);
-assert.deepEqual(marksRows(dossier), [
-  { key: '31', period: 'P1 Evaluation', semester: 'Semester 1 2026/2027', role: 'Supervisor', status: 'In Progress', dueAt: '2026-10-20T17:00:00+08:00' },
-]);
+// Students see results in the university's central system, so My Profile has no Marks tab.
+assert.deepEqual(RECORD_CATEGORIES, ['appointments', 'letters', 'announcements', 'files']);
 
 const notifications = [
   { id: 'a', isAnnouncement: true },
@@ -57,13 +54,12 @@ const letters = [
   { id: 'l4', status: 'Rejected' },
 ] as GeneratedLetter[];
 assert.deepEqual(announcementItems(notifications).map((n) => n.id), ['a', 'c']);
-assert.deepEqual(recordCounts({ dossier, letters, notifications }), { appointments: 3, marks: 1, letters: 2, announcements: 2 });
+assert.deepEqual(recordCounts({ dossier, letters, notifications }), { appointments: 4, letters: 2, announcements: 2 });
 
 // nothing loaded yet, or nothing shared: every category is empty, not broken
-assert.deepEqual(recordCounts({ dossier: null, letters: [], notifications: [] }), { appointments: 0, marks: 0, letters: 0, announcements: 0 });
+assert.deepEqual(recordCounts({ dossier: null, letters: [], notifications: [] }), { appointments: 0, letters: 0, announcements: 0 });
 const hidden = { supervisor: null, panel: null, marks: null } as unknown as StudentProgressDossier;
 assert.deepEqual(appointmentRows(hidden), []);
-assert.deepEqual(marksRows(hidden), []);
 
 // /my-profile is a real page under the Dashboard entry, for students only
 assert.equal(APP_ROUTES.myProfile, '/my-profile');

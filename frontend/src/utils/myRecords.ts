@@ -8,32 +8,22 @@
 
 import type { GeneratedLetter, NotificationItem, StudentProgressDossier } from '../types';
 
-export type RecordCategory = 'appointments' | 'marks' | 'letters' | 'announcements' | 'files';
+export type RecordCategory = 'appointments' | 'letters' | 'announcements' | 'files';
 
-export const RECORD_CATEGORIES: readonly RecordCategory[] = ['appointments', 'marks', 'letters', 'announcements', 'files'];
+export const RECORD_CATEGORIES: readonly RecordCategory[] = ['appointments', 'letters', 'announcements', 'files'];
 
 export interface RecordCounts {
   appointments: number;
-  marks: number;
   letters: number;
   announcements: number;
 }
 
 export interface AppointmentRow {
   key: string;
-  kind: 'Supervisor' | 'Panel';
+  kind: 'Supervisor' | 'Co-supervisor' | 'Panel';
   person: string;
   status: string;
   date: string | null;
-}
-
-export interface MarksRow {
-  key: string;
-  period: string;
-  semester: string;
-  role: string;
-  status: string;
-  dueAt: string | null;
 }
 
 /** "PENDING_SUPERVISOR" -> "Pending Supervisor". */
@@ -62,18 +52,14 @@ export function appointmentRows(dossier: StudentProgressDossier | null): Appoint
     status: humanStatus(record.appointment?.status ?? record.status),
     date: record.appointment?.appointmentDate ?? record.submittedAt ?? null,
   }));
-  return [...supervisor, ...panel];
-}
-
-export function marksRows(dossier: StudentProgressDossier | null): MarksRow[] {
-  return (dossier?.marks?.tasks ?? []).map((task, index) => ({
-    key: task.taskId ?? `task-${index}`,
-    period: task.period,
-    semester: task.semester,
-    role: humanStatus(task.evaluatorRole),
-    status: humanStatus(task.status),
-    dueAt: task.dueAt,
+  const coSupervisors = (dossier?.supervisoryTeam?.appointments ?? []).map((appointment) => ({
+    key: `co-supervisor-${appointment.id}`,
+    kind: 'Co-supervisor' as const,
+    person: appointment.supervisor.name,
+    status: humanStatus(appointment.status),
+    date: appointment.appointmentDate,
   }));
+  return [...supervisor, ...coSupervisors, ...panel];
 }
 
 /** The student's announcements, newest first as the feed sends them. */
@@ -88,7 +74,6 @@ export function recordCounts(input: {
 }): RecordCounts {
   return {
     appointments: appointmentRows(input.dossier).length,
-    marks: marksRows(input.dossier).length,
     // Requests still waiting, or turned down, are not letters yet.
     letters: input.letters.filter((letter) => letter.status === 'Issued').length,
     announcements: announcementItems(input.notifications).length,

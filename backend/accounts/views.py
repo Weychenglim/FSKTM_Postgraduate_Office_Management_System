@@ -287,7 +287,7 @@ def settings_password_view(request):
     with transaction.atomic():
         user = User.objects.select_for_update().get(pk=request.user.pk)
         if not user.is_active:
-            raise PermissionDenied("This account is disabled.")
+            raise PermissionDenied("This account is deactivated.")
         serializer = SettingsPasswordSerializer(data=request.data, context={"user": user})
         serializer.is_valid(raise_exception=True)
         if not user.check_password(serializer.validated_data["currentPassword"]):

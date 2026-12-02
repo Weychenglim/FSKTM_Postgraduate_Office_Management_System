@@ -298,7 +298,7 @@ export const StudentFileSubmission: React.FC = () => {
       ) : view === 'documents' ? (
         !groups.length ? (
           <section className="app-card">
-            <EmptyState icon={FolderOpen} title="Nothing to hand in right now" />
+            <EmptyState icon={FolderOpen} title="Nothing to submit right now" />
           </section>
         ) : (
           <div className="space-y-7">

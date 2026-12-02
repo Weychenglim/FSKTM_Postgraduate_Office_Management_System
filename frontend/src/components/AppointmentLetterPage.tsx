@@ -61,7 +61,7 @@ const LetterContent: React.FC<AppointmentLetterPageProps> = ({ letterId, isStude
     setDownloading(true);
     try {
       await downloadLetterPdf(letter);
-      publish('Appointment letter prepared. Your browser will handle the download.', 'success');
+      publish('The appointment letter is downloading.', 'success');
     } catch (err) {
       publish(err instanceof Error ? err.message : 'Could not prepare the PDF.', 'danger');
     } finally {
