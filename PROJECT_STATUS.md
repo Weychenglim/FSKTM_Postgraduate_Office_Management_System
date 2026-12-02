@@ -6,6 +6,8 @@ Verified: TypeScript, the production build, all frontend unit tests (the five th
 
 A former supervisor can now open a former supervisee's record by link, as the dossier allowed; `test_registry_scope` records this.
 
+Layout: the tabs run across the full width. Status and Access appear on Overview only, start level with Details and use the same label-above-value style; read-only viewers get one Status card with the account facts. The other tabs use the full width. Checked in a real browser as Office, Coordinator and a panel-nominee Lecturer at 1440px and 390px.
+
 ## UX cleanup readiness review (29 November 2026)
 
 Reviewed Dashboard and Timeline, Supervisor Appointments, Panel Appointments, and Workflow and Approval Tracking. TypeScript and the production build passed. All 16 targeted browser suites passed across 786 scenario executions. Office Dashboard, Appointment History, Research Intent Wizard and Periods passed on serial reruns after initial browser or suite timing failures. All 124 Periods interaction checks had already passed before its initial screenshot-stage timeout. The build retains the ExcelJS chunk-size warning.

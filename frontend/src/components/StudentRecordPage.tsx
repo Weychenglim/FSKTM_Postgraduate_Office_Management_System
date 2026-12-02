@@ -86,13 +86,6 @@ const Fact: React.FC<{ label: string; empty?: string; wide?: boolean; children: 
   </div>
 );
 
-const Line: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="flex justify-between gap-3">
-    <dt className="text-slate-500">{label}</dt>
-    <dd className="text-right font-bold text-slate-800">{children}</dd>
-  </div>
-);
-
 const field = 'flex flex-col gap-1.5 form-label mb-0';
 
 const Pending = () => <span aria-hidden="true" className="inline-block h-4 w-44 max-w-full animate-pulse rounded bg-slate-200 align-middle" />;
@@ -346,6 +339,16 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
     </>
   );
 
+  const statusChip = <span className="-my-[3px]"><StatusChip status={status} /></span>;
+
+  const accessFacts = (
+    <dl className="space-y-4">
+      <Fact label="Account">{student.accountStatus === 'Verified' ? 'Active' : 'Deactivated'}</Fact>
+      <Fact label="Activated">{student.activated === false ? 'Not yet' : 'Yes'}</Fact>
+      <Fact label="Last signed in">{student.lastLogin ? historyTime(student.lastLogin) : 'Never'}</Fact>
+    </dl>
+  );
+
   // What a lecturer may see depends on how they relate to the student, so their first view waits for it.
   if (!progressSettled && !office && !showProjectStages) {
     return <StudentRecordLoading backLabel={backLabel} onBack={onBack} />;
@@ -366,22 +369,22 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
         </div>
       )}
     >
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-5">
-          <div className="hidden sm:block">
-            <SegmentedControl<Tab> variant="tabs" options={tabs} value={tab} onChange={selectTab} labels={TAB_LABELS} />
-          </div>
-          <div className="sm:hidden">
-            <SelectMenu<Tab>
-              aria-label="Section"
-              value={tab}
-              options={tabs.map((option) => ({ value: option, label: TAB_LABELS[option] }))}
-              onChange={selectTab}
-            />
-          </div>
-          <div role="tabpanel" aria-label={TAB_LABELS[tab]} className="space-y-5">
-            {tab === 'overview' && (
-              <>
+      <div className="space-y-5">
+        <div className="hidden sm:block">
+          <SegmentedControl<Tab> variant="tabs" options={tabs} value={tab} onChange={selectTab} labels={TAB_LABELS} />
+        </div>
+        <div className="sm:hidden">
+          <SelectMenu<Tab>
+            aria-label="Section"
+            value={tab}
+            options={tabs.map((option) => ({ value: option, label: TAB_LABELS[option] }))}
+            onChange={selectTab}
+          />
+        </div>
+        <div role="tabpanel" aria-label={TAB_LABELS[tab]} className="space-y-5">
+          {tab === 'overview' && (
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <div className="min-w-0 space-y-5">
                 <section aria-label="Details" className="app-card space-y-4 p-5">
                   <h2 className="section-label">Details</h2>
                   <dl className="grid gap-4 sm:grid-cols-2">
@@ -415,73 +418,72 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
                   summary
                   onViewAll={() => selectTab('semesters')}
                 />
-              </>
-            )}
-            {tab === 'semesters' && (
-              <>
-                <StudentSemestersCard key={`semesters:${student.id}:${status}`} matric={student.id} readOnly={readOnly} onChanged={refresh} />
-                {dossier?.timeline && <StudentMilestones timeline={dossier.timeline} office={office} />}
-              </>
-            )}
-            {tab === 'supervision' && (dossier ? <StudentSupervisionTab dossier={dossier} office={office} onNavigate={openRoute} /> : progressMessage)}
-            {tab === 'marks' && (dossier?.marks ? <StudentMarksTab marks={dossier.marks} office={office} onNavigate={openRoute} /> : progressMessage)}
-            {tab === 'documents' && <StudentRecordLinks matric={student.id} />}
-          </div>
-        </div>
-
-        <aside aria-label="Status and access" className="space-y-5">
-          {readOnly ? (
-            <section aria-label="Status" className="app-card space-y-3 p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="section-label">Status</h2>
-                <StatusChip status={status} />
               </div>
-              {statusNotes}
-            </section>
-          ) : (
-            <StudentStatusCards
-              key={`status:${student.id}`}
-              matric={student.id}
-              version={`${student.academicStatus}:${status}`}
-              badge={<StatusChip status={status} />}
-              notes={statusNotes}
-              onChanged={message => notify(message)}
-            >
-              <StudentStatusActions
-                key={`actions:${student.id}`}
-                student={student}
-                onChanged={(updated, message) => {
-                  setStudent(updated);
-                  onListChanged();
-                  notify(message);
-                }}
-              />
-            </StudentStatusCards>
-          )}
 
-          <section aria-label="Access" className="app-card space-y-4 p-5">
-            <h2 className="section-label">Access</h2>
-            <dl className="space-y-2 text-[13px]">
-              <Line label="Account">{student.accountStatus === 'Verified' ? 'Active' : 'Deactivated'}</Line>
-              <Line label="Activated">{student.activated === false ? 'Not yet' : 'Yes'}</Line>
-              <Line label="Last signed in">{student.lastLogin ? historyTime(student.lastLogin) : 'Never'}</Line>
-            </dl>
-            {!readOnly && student.accountStatus === 'Verified' && (
-              <>
-                <PortalButton variant="primary" icon={Mail} fullWidth isLoading={sendingLink} onClick={() => void sendLink()}>
-                  {student.activated === false ? 'Send activation email' : 'Send password reset link'}
-                </PortalButton>
-                {student.activated !== false && <p className="text-[12px] leading-relaxed text-slate-500">The link lasts 30 minutes.</p>}
-              </>
-            )}
-            {!readOnly && student.accountStatus === 'Suspended' && (
-              <>
-                <p className="text-[13px] text-slate-700">This account is deactivated. {student.name} can't sign in.</p>
-                <PortalButton variant="primary" fullWidth onClick={() => setAccessChange('Verified')}>Reactivate account</PortalButton>
-              </>
-            )}
-          </section>
-        </aside>
+              <aside aria-label="Status and access" className="space-y-5">
+                {readOnly ? (
+                  <section aria-label="Status" className="app-card space-y-4 p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="section-label">Status</h2>
+                      {statusChip}
+                    </div>
+                    {statusNotes}
+                    {accessFacts}
+                  </section>
+                ) : (
+                  <>
+                    <StudentStatusCards
+                      key={`status:${student.id}`}
+                      matric={student.id}
+                      version={`${student.academicStatus}:${status}`}
+                      badge={statusChip}
+                      notes={statusNotes}
+                      onChanged={message => notify(message)}
+                    >
+                      <StudentStatusActions
+                        key={`actions:${student.id}`}
+                        student={student}
+                        onChanged={(updated, message) => {
+                          setStudent(updated);
+                          onListChanged();
+                          notify(message);
+                        }}
+                      />
+                    </StudentStatusCards>
+
+                    <section aria-label="Access" className="app-card space-y-4 p-5">
+                      <h2 className="section-label">Access</h2>
+                      {accessFacts}
+                      {student.accountStatus === 'Verified' && (
+                        <>
+                          <PortalButton variant="primary" icon={Mail} fullWidth isLoading={sendingLink} onClick={() => void sendLink()}>
+                            {student.activated === false ? 'Send activation email' : 'Send password reset link'}
+                          </PortalButton>
+                          {student.activated !== false && <p className="text-[12px] leading-relaxed text-slate-500">The link lasts 30 minutes.</p>}
+                        </>
+                      )}
+                      {student.accountStatus === 'Suspended' && (
+                        <>
+                          <p className="text-[13px] text-slate-700">This account is deactivated. {student.name} can't sign in.</p>
+                          <PortalButton variant="primary" fullWidth onClick={() => setAccessChange('Verified')}>Reactivate account</PortalButton>
+                        </>
+                      )}
+                    </section>
+                  </>
+                )}
+              </aside>
+            </div>
+          )}
+          {tab === 'semesters' && (
+            <>
+              <StudentSemestersCard key={`semesters:${student.id}:${status}`} matric={student.id} readOnly={readOnly} onChanged={refresh} />
+              {dossier?.timeline && <StudentMilestones timeline={dossier.timeline} office={office} />}
+            </>
+          )}
+          {tab === 'supervision' && (dossier ? <StudentSupervisionTab dossier={dossier} office={office} onNavigate={openRoute} /> : progressMessage)}
+          {tab === 'marks' && (dossier?.marks ? <StudentMarksTab marks={dossier.marks} office={office} onNavigate={openRoute} /> : progressMessage)}
+          {tab === 'documents' && <StudentRecordLinks matric={student.id} />}
+        </div>
       </div>
 
       {!readOnly && (
