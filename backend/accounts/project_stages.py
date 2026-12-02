@@ -427,7 +427,7 @@ def _change_one(student, academic_semester, before, expected, choice, actor):
     if before.state == NOT_STUDYING:
         raise _LeftOut("Not studying this semester.")
     if expected is not None and shown(before) != expected:
-        raise _LeftOut("This has changed since the page opened. Reload it.")
+        raise _LeftOut("This record was changed by someone else. Reload the page.")
     record = ProjectRegistration.objects.select_for_update().filter(student=student, academic_semester=academic_semester).first()
     set_by_staff = record is not None and record.status == CONFIRMED and record.source in STAFF_SOURCES
     if choice == AUTOMATIC:
@@ -436,7 +436,7 @@ def _change_one(student, academic_semester, before, expected, choice, actor):
         record, previous = _save(record, student, academic_semester, stage=None, status=VOIDED, source=record.source, actor=actor)
     else:
         if set_by_staff and record.stage == choice:
-            raise _LeftOut("Already set to this.")
+            raise _LeftOut("It is already set to this.")
         record, previous = _save(record, student, academic_semester, stage=choice, status=CONFIRMED, source=Source.COORDINATOR, actor=actor)
     after = project_stages(academic_semester, [student.pk])[student.pk]
     return record, previous, after
@@ -488,16 +488,16 @@ def change_stages(academic_semester, items, *, choice, reason, actor, checked=Fa
                 impact = preview_marks(student, academic_semester, before[student.pk].stage, after.stage)
                 if touches_marks(impact):
                     if not single:
-                        raise _LeftOut("Has Marks tasks. Change this student on their own.")
+                        raise _LeftOut("This student has marking tasks. Change this student separately.")
                     if not checked or not token:
-                        raise StageConflict("Check what this changes in Marks first.")
+                        raise StageConflict("Check the effect on the marks records first.")
                 if single and token and token != impact.get("token"):
-                    raise StageConflict("Marks has changed since you checked. Look again.")
+                    raise StageConflict("The marks records changed after they were checked. Check them again.")
                 _write_change(record, actor, *previous, label, {key: impact.get(key, 0) for key in COUNTS})
                 try:
                     apply_marks(student, academic_semester, before[student.pk].stage, after.stage, token=impact.get("token", ""), actor=actor, reason=label)
                 except MarksChanged as exc:
-                    raise StageConflict("Marks has changed since you checked. Look again.") from exc
+                    raise StageConflict("The marks records changed after they were checked. Check them again.") from exc
                 if record.correction_open:
                     _close_correction(record, kept=False)
                     _notify(

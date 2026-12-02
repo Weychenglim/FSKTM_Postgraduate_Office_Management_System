@@ -23,8 +23,8 @@ export const TERM_OPTIONS: Array<{ value: SemesterTerm; label: string }> = [
 export const OUTCOME_OPTIONS: Array<{ value: SemesterOutcome; label: string; description: string }> = [
   { value: 'STUDIED', label: 'Registered', description: 'Counts toward the minimum.' },
   { value: 'LEAVE', label: 'Personal leave', description: 'Does not count toward the minimum. The maximum stays the same.' },
-  { value: 'LEAVE_MEDICAL', label: 'Medical leave', description: 'Does not count, and pushes the maximum back one semester.' },
-  { value: 'LEAVE_MOBILITY', label: 'Mobility leave', description: 'Does not count, and pushes the maximum back one semester.' },
+  { value: 'LEAVE_MEDICAL', label: 'Medical leave', description: 'Does not count toward the minimum, and extends the maximum by one semester.' },
+  { value: 'LEAVE_MOBILITY', label: 'Mobility leave', description: 'Does not count toward the minimum, and extends the maximum by one semester.' },
   { value: 'NOT_REGISTERED', label: 'Not registered', description: 'Does not count toward the minimum. The maximum stays the same.' },
 ];
 

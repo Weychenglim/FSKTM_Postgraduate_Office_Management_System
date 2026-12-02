@@ -999,16 +999,16 @@ export default function App() {
                   <Briefcase className="w-8 h-8" />
                 </div>
                 <h3 className="text-xl font-bold text-slate-800">
-                  {activeSidebarItem} Overview Desk
+                  {activeSidebarItem}
                 </h3>
                 <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                  You have routed to the <strong>{activeSidebarItem}</strong> workflow module inside the FSKTM administrative center. To fulfill layout reference checks, please toggle back to the <strong>Marks Entry</strong> tab.
+                  This page is not available.
                 </p>
                 <button
-                  onClick={() => navigate(APP_ROUTES.marks)}
+                  onClick={() => navigate(APP_ROUTES.dashboard)}
                   className="mt-6 px-5 py-2.5 bg-brand-navy text-white text-xs font-bold uppercase tracking-wider rounded-xl hover:bg-slate-850 transition"
                 >
-                  Return to Marks Entry
+                  Back to Dashboard
                 </button>
               </div>
             )}

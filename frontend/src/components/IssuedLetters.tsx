@@ -334,7 +334,7 @@ export const StudentLetterRequests: React.FC<StudentLetterRequestsProps> = ({
         <p className="rounded-xl bg-slate-50 px-4 py-6 card-description">
           {view === 'current'
             ? letters.length
-              ? 'Nothing waiting or valid right now. Past requests are under History.'
+              ? 'You have no pending requests or valid letters. Past requests are under History.'
               : 'You have not asked for any letters yet. Choose one under Request a letter.'
             : 'No past requests yet.'}
         </p>
@@ -500,7 +500,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
     setReissueSaving(true);
     try {
       const fresh = await reissueAppointmentLetter(reissuing.id);
-      onMessage(`Reissued as ${fresh.referenceNumber}. ${reissuing.referenceNumber} is revoked as replaced, and everyone on the letter has been told.`);
+      onMessage(`Reissued as ${fresh.referenceNumber}. ${reissuing.referenceNumber} has been revoked and replaced, and everyone named on the letter has been notified.`);
       setReissuing(null);
       closeView();
       load();
@@ -529,7 +529,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
     setRevokeSaving(true);
     try {
       const revoked = await revokeLetter(revoking.id, reason);
-      onMessage(`Revoked ${revoked.referenceNumber}. ${revoked.studentName || 'The student'} has been told why.`);
+      onMessage(`Revoked ${revoked.referenceNumber}. ${revoked.studentName || 'The student'} has been notified of the reason.`);
       setRevoking(null);
       closeView();
       load();
@@ -709,7 +709,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
           <div className="space-y-3 text-left">
             <p>
               {revoking
-                ? `${revoking.referenceNumber} will no longer be valid. ${revoking.studentName || 'The student'} is told the reason and can no longer print or download it.`
+                ? `${revoking.referenceNumber} will no longer be valid. ${revoking.studentName || 'The student'} is notified of the reason and can no longer print or download it.`
                 : ''}
             </p>
             <label className="block">
@@ -741,7 +741,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
         title="Reissue this letter?"
         message={
           reissuing
-            ? `A new ${reissuing.templateName} is issued with the current details and a new reference number. ${reissuing.referenceNumber} is revoked as replaced, and everyone on the letter is told.`
+            ? `A new ${reissuing.templateName} is issued with the current details and a new reference number. ${reissuing.referenceNumber} is revoked and replaced, and everyone named on the letter is notified.`
             : ''
         }
         confirmLabel="Reissue letter"

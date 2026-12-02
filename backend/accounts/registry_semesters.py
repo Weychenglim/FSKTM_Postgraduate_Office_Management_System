@@ -309,7 +309,7 @@ class ExtensionSerializer(serializers.Serializer):
     def validate(self, attrs):
         attrs["reason"] = attrs["reason"].strip()
         if attrs["semesters"] and not attrs["reason"]:
-            raise serializers.ValidationError({"reason": ["Say why the extension was given."]})
+            raise serializers.ValidationError({"reason": ["Enter the reason for the extension."]})
         return attrs
 
 

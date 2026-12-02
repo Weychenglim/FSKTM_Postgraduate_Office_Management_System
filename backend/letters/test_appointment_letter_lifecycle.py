@@ -78,7 +78,7 @@ class SupportingSupervisorLetterTests(LifecycleFixtures):
         self.as_user(self.office)
         missing = [row for row in self.client.get(MISSING).data if row["kind"] == SUPPORTING]
         self.assertEqual([(row["appointmentId"], row["lecturerName"]) for row in missing], [(str(appointment.pk), "Dr Helper")])
-        self.assertIn("no active supporting supervisor appointment letter template", missing[0]["problem"])
+        self.assertIn("no active supporting supervisor appointment letter type", missing[0]["problem"])
         notice = Notification.objects.get(event_key=f"letters:appointment-letter-missing:{SUPPORTING}:{appointment.pk}", recipient=self.office)
         self.assertIn("supporting supervisor appointment was approved", notice.message)
         self.make_template(purpose=LetterPurpose.CO_SUPERVISOR_APPOINTMENT, content="{{CO_SUPERVISOR_NAME}} for {{STUDENT_NAME}}", reference_prefix="UMF/PG/CSV")

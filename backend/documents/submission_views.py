@@ -45,7 +45,7 @@ def _staff_scope(request):
     if refused:
         return scope, refused
     if not (scope.office or scope.coordinated):
-        return scope, _refuse("Only programme coordinators and the PG office follow submissions.", "submissions_role")
+        return scope, _refuse("Only programme coordinators and the PG office can view submissions.", "submissions_role")
     return scope, None
 
 
@@ -400,7 +400,7 @@ def submission_send_view(request, pk):
     if refused:
         return refused
     if student.status != Student.Status.ACTIVE:
-        return _refuse("You can send files while your status is Active.", INACTIVE_STUDENT_CODE)
+        return _refuse("Files can be sent only while your status is Active.", INACTIVE_STUDENT_CODE)
     submission = Submission.objects.select_related("doc_type", "academic_semester").filter(pk=pk).first()
     if submission is None:
         return Response({"detail": "This submission isn't available to you."}, status=status.HTTP_404_NOT_FOUND)

@@ -56,9 +56,9 @@ const TAB_ROUTES: Record<Tab, string> = {
   settings: APP_ROUTES.faqSettings,
 };
 const VIEWS: readonly FaqStatus[] = ['PUBLISHED', 'NEEDS_CHECKING', 'DRAFT', 'ARCHIVED'];
-const VIEW_LABEL: Record<FaqStatus, string> = { PUBLISHED: 'Live', NEEDS_CHECKING: 'To check', DRAFT: 'Drafts', ARCHIVED: 'Archived' };
+const VIEW_LABEL: Record<FaqStatus, string> = { PUBLISHED: 'Published', NEEDS_CHECKING: 'To check', DRAFT: 'Drafts', ARCHIVED: 'Archived' };
 const VIEW_HEADING: Record<FaqStatus, { title: string; empty: string }> = {
-  PUBLISHED: { title: 'Live answers', empty: 'No live answers yet.' },
+  PUBLISHED: { title: 'Published answers', empty: 'No published answers yet.' },
   NEEDS_CHECKING: { title: 'Imported answers to check', empty: 'Nothing left to check.' },
   DRAFT: { title: 'Drafts', empty: 'No drafts.' },
   ARCHIVED: { title: 'Archived', empty: 'Nothing archived.' },
@@ -122,7 +122,7 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
   const open = (entry: FaqEntrySummary) => navigate(routeForFaqEntry(entry.id));
   const usage = (entry: FaqEntrySummary) =>
     entry.status !== 'PUBLISHED'
-      ? 'Not live'
+      ? 'Not published'
       : entry.notHelpfulThisMonth > 0
         ? `${entry.askedThisMonth} · ${entry.notHelpfulThisMonth} didn't help`
         : String(entry.askedThisMonth);
@@ -329,7 +329,7 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
     setBusy(group.key);
     try {
       await reviewFaqQuestions({ ids: group.ids, action: 'dismiss' });
-      settled('Dismissed. It no longer shows here.');
+      settled('Dismissed. It is removed from this list.');
     } catch (err) {
       setToast({ message: errorText(err, 'Could not dismiss it.'), tone: 'danger' });
     } finally {
@@ -348,7 +348,7 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
       ) : !groups ? (
         <LoadingState message="Loading student questions..." />
       ) : groups.length === 0 ? (
-        <EmptyState title="Nothing to look at right now." description="New questions the chatbot can't answer will appear here." />
+        <EmptyState title="No questions to review." description="New questions the chatbot can't answer will appear here." />
       ) : (
         <>
         <ul className="space-y-3">
@@ -444,7 +444,7 @@ const SettingsTab: React.FC = () => {
 
   const questionOptions = (current: string): SelectMenuOption<string>[] => [
     { value: NO_QUESTION, label: 'None' },
-    ...(current && !live.includes(current) ? [{ value: current, label: current, description: 'Not a live answer, so students do not see it. Choose another.' }] : []),
+    ...(current && !live.includes(current) ? [{ value: current, label: current, description: 'This answer is not published, so students cannot see it. Choose another.' }] : []),
     ...live.filter(question => question === current || !common.includes(question)).map(question => ({ value: question, label: question })),
   ];
 
@@ -488,28 +488,28 @@ const SettingsTab: React.FC = () => {
                 aria-labelledby={`${ids}-common-${index}`}
                 value={value}
                 placeholder="None"
-                searchPlaceholder="Search the live answers"
+                searchPlaceholder="Search published answers"
                 options={questionOptions(value)}
                 onChange={chosen => setCommon(current => current.map((item, at) => (at === index ? chosen : item)))}
               />
               {value && !live.includes(value) && (
-                <p className="text-[12px] font-semibold text-amber-700">Not a live answer, so students do not see it. Choose another.</p>
+                <p className="text-[12px] font-semibold text-amber-700">This answer is not published, so students cannot see it. Choose another.</p>
               )}
             </div>
           ))}
         </div>
       </AppointmentSection>
 
-      <AppointmentSection title="AI replies" description="Short replies written only from the live answers." icon={Sparkles}>
+      <AppointmentSection title="AI replies" description="Short replies written by AI, using only the published answers." icon={Sparkles}>
         {settings.aiConfigured ? (
           <div className="flex items-center justify-between gap-4">
             <div>
               <p id={`${ids}-ai`} className="text-[14px] font-bold text-slate-800">Reply with AI</p>
               <p id={`${ids}-ai-use`} className="text-[12px] text-slate-500">Used today: {settings.aiUsedToday} of {settings.aiDailyLimit}</p>
               {aiOn && settings.aiUsedToday >= settings.aiDailyLimit ? (
-                <p className="text-[12px] font-semibold text-amber-700">Today's AI replies are used up. Students get the search answers until tomorrow.</p>
+                <p className="text-[12px] font-semibold text-amber-700">The daily limit for AI replies has been reached. Students receive the standard FAQ answers until tomorrow.</p>
               ) : aiOn && settings.aiPaused ? (
-                <p className="text-[12px] font-semibold text-amber-700">Paused for a few minutes because the AI service limited requests. Students get the search answers meanwhile.</p>
+                <p className="text-[12px] font-semibold text-amber-700">AI replies are paused for a few minutes because the AI service is limiting requests. Students receive the standard FAQ answers in the meantime.</p>
               ) : null}
             </div>
             <ToggleSwitch id={`${ids}-ai-switch`} checked={aiOn} onChange={setAiOn} labelledBy={`${ids}-ai`} describedBy={`${ids}-ai-use`} className="shrink-0 py-0" />
@@ -568,7 +568,7 @@ export const AcademicFAQEditor: React.FC<{ view?: Tab | 'entry' | 'new' | 'test'
 
       {searchStatus?.mode === 'keywords' && (
         <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-[13px] font-semibold text-amber-900">
-          Meaning search isn't available, so the chatbot is matching keywords only.
+          Search by meaning is unavailable, so the chatbot is matching by keywords only.
         </p>
       )}
 

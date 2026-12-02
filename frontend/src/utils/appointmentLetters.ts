@@ -21,7 +21,7 @@ export function missingLettersSummary(rows: readonly MissingAppointmentLetter[])
       ? 'The templates are ready. Create the letters to send them to the students and lecturers.'
       : ready === 0
         ? reasons.join(' ')
-        : `${ready} can be made now. ${blocked} cannot yet: ${reasons.join(' ')}`;
+        : `${ready} can be created now. ${blocked} cannot yet: ${reasons.join(' ')}`;
   return { title, detail, ready, blocked };
 }
 

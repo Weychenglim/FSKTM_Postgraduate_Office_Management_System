@@ -26,9 +26,9 @@ type NewItem = TestItem extends infer Item ? (Item extends TestItem ? Omit<Item,
 const MATCH_WORDS: Record<FaqTryReply['match'], string> = { Strong: 'close match', Possible: 'possible match', None: 'no close match' };
 
 const AI_FELL_BACK: Partial<Record<FaqTryReply['aiStatus'], string>> = {
-  NOT_COVERED: 'The AI said the FAQ does not cover this, so the usual reply was shown',
-  REJECTED: 'The AI reply failed a check, so the usual reply was shown',
-  UNAVAILABLE: 'The AI could not reply, so the usual reply was shown',
+  NOT_COVERED: 'The AI said the FAQ does not cover this, so the standard reply was shown',
+  REJECTED: 'The AI reply failed a check, so the standard reply was shown',
+  UNAVAILABLE: 'The AI could not reply, so the standard reply was shown',
 };
 
 const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : 'Could not test this question.');
@@ -129,7 +129,7 @@ export const FaqTestChat: React.FC = () => {
   return (
     <RecordPage
       title="Test the chatbot"
-      subtitle="Nothing is saved. With AI replies on, each test uses one of the daily AI replies that students share."
+      subtitle="Test questions are not saved. While AI replies are on, each test counts towards the daily AI reply limit shared with students."
       backLabel="Back to FAQ Chatbot"
       onBack={() => navigate(APP_ROUTES.faq)}
       pageKey="faq-test"

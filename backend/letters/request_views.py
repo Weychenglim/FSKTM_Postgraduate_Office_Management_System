@@ -410,11 +410,11 @@ def _review(letter):
         f"{content}\n{content_ms}", known_fields(template) if template else [], template.purpose if template else LetterPurpose.REQUEST
     )
     if template is None:
-        problem = "The letter template was deleted."
+        problem = "This letter type was deleted."
     elif template.purpose != letter.purpose:
-        problem = "The template is no longer used for this kind of letter. Choose it again in the template."
+        problem = "This letter type is now used for a different purpose. Change it back in the letter type, or reject this request."
     elif unknown or malformed or not content.strip():
-        problem = "The template has placeholder problems. Fix the template first."
+        problem = "This letter type has details in square brackets that cannot be filled in. Fix the letter type first."
     elif letter.is_automatic and letter.appointment is None:
         problem = "The appointment for this letter no longer exists."
     elif letter.student is None:

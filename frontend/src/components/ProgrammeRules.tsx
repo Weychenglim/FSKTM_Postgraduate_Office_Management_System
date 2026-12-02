@@ -165,7 +165,7 @@ export const ProgrammeRules: React.FC = () => {
                 {rule.hasRule ? (
                   <Durations minimum={rule.minSemesters} maximum={rule.maxSemesters} specialCounts={rule.specialCounts} />
                 ) : (
-                  <p className="text-[13px] font-semibold text-amber-800 md:col-span-2">The portal can't check how long this programme takes.</p>
+                  <p className="text-[13px] font-semibold text-amber-800 md:col-span-2">No study duration is set for this programme, so study progress cannot be checked.</p>
                 )}
                 <PortalButton size="sm" onClick={() => open(rule, null)} aria-label={`Edit ${rule.programme}`}>Edit</PortalButton>
               </div>
@@ -241,7 +241,7 @@ export const ProgrammeRules: React.FC = () => {
       <PortalConfirmModal
         isOpen={removing !== null}
         title="Remove this rule?"
-        message={`${studentCount(removing?.later.activeStudents ?? 0)} go back to the rule before it.`}
+        message={`${studentCount(removing?.later.activeStudents ?? 0)} will follow the previous rule again.`}
         confirmLabel="Remove"
         tone="danger"
         isLoading={busy}

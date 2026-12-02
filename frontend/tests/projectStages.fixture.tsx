@@ -93,9 +93,9 @@ window.fetch = async (input, init) => {
     const body = JSON.parse(String(init?.body));
     writes.push(body);
     if (body.students.length > 1) {
-      return json({ changed: ['S002'], leftOut: [{ matric: 'S001', name: person.name, why: 'Has Marks tasks. Change this student on their own.' }] });
+      return json({ changed: ['S002'], leftOut: [{ matric: 'S001', name: person.name, why: 'This student has marking tasks. Change this student separately.' }] });
     }
-    return staleSave ? json({ error: 'Marks has changed since you checked. Look again.' }, 409)
+    return staleSave ? json({ error: 'The marks records changed after they were checked. Check them again.' }, 409)
       : json({ changed: ['S001'], leftOut: [] });
   }
   if (url.pathname.endsWith('/project-stages/')) {

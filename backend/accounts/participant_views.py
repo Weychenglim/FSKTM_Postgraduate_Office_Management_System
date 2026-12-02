@@ -105,7 +105,7 @@ def student_participant_detail_view(request, matric_no):
             matric_no__iexact=matric_no
         )
     except Student.DoesNotExist:
-        return Response({"error": "Participant was not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"error": "This person was not found."}, status=status.HTTP_404_NOT_FOUND)
     return Response(serialize_student(student))
 
 
@@ -123,7 +123,7 @@ def student_transition_view(request, matric_no):
             reason=request.data.get("reason", ""),
         )
     except Student.DoesNotExist:
-        return Response({"error": "Participant was not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"error": "This person was not found."}, status=status.HTTP_404_NOT_FOUND)
     except (ValueError, ParticipantLifecycleConflict) as exc:
         return _error_response(exc)
     return Response(serialize_student(student))
@@ -140,7 +140,7 @@ def lecturer_participant_detail_view(request, staff_no):
             staff_no__iexact=staff_no
         )
     except Lecturer.DoesNotExist:
-        return Response({"error": "Participant was not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"error": "This person was not found."}, status=status.HTTP_404_NOT_FOUND)
     return Response(serialize_lecturer(lecturer))
 
 
@@ -158,7 +158,7 @@ def lecturer_transition_view(request, staff_no):
             reason=request.data.get("reason", ""),
         )
     except Lecturer.DoesNotExist:
-        return Response({"error": "Participant was not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"error": "This person was not found."}, status=status.HTTP_404_NOT_FOUND)
     except (ValueError, ParticipantLifecycleConflict) as exc:
         return _error_response(exc)
     return Response(serialize_lecturer(lecturer))
@@ -175,7 +175,7 @@ def _pending_cancel(request, participant):
         )
     except (PanelRecommendation.DoesNotExist, SupervisorApplication.DoesNotExist):
         return Response(
-            {"error": "Pending workflow was not found."},
+            {"error": "This request was not found."},
             status=status.HTTP_404_NOT_FOUND,
         )
     except (ValueError, ParticipantLifecycleConflict) as exc:
@@ -192,7 +192,7 @@ def student_pending_cancel_view(request, matric_no):
     try:
         student = Student.objects.get(matric_no__iexact=matric_no)
     except Student.DoesNotExist:
-        return Response({"error": "Participant was not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"error": "This person was not found."}, status=status.HTTP_404_NOT_FOUND)
     return _pending_cancel(request, student)
 
 
@@ -205,5 +205,5 @@ def lecturer_pending_cancel_view(request, staff_no):
     try:
         lecturer = Lecturer.objects.select_related("user").get(staff_no__iexact=staff_no)
     except Lecturer.DoesNotExist:
-        return Response({"error": "Participant was not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"error": "This person was not found."}, status=status.HTTP_404_NOT_FOUND)
     return _pending_cancel(request, lecturer)

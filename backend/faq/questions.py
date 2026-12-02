@@ -119,7 +119,7 @@ def review_questions(*, actor, ids, action, entry_id=None, text=""):
         FaqQuestion.objects.select_for_update().filter(pk__in=[pk for pk in ids if str(pk).isdigit()], review=Review.WAITING)
     )
     if not questions:
-        raise FaqRefused({"error": "These questions were already looked at. Reload the list."}, status=409)
+        raise FaqRefused({"error": "These questions have already been handled. Reload the list."}, status=409)
     if action in ("add", "create"):
         entry = FaqEntry.objects.filter(pk=entry_id).first() if str(entry_id or "").isdigit() else None
         if entry is None:

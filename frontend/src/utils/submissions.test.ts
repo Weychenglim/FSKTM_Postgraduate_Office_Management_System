@@ -26,8 +26,8 @@ assert.deepEqual(malaysiaParts(null), { date: '', time: '23:59' });
 assert.equal(defaultDueDate(now), '2027-01-15');
 
 assert.equal(afterDueText({ afterDue: 'CLOSE', lateUntil: null }), 'Closes at the due date');
-assert.equal(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: null }), 'Late work accepted');
-assert.match(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: '2027-01-11T23:59:00+08:00' }), /^Late work until 11 Jan 2027/);
+assert.equal(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: null }), 'Late submissions accepted');
+assert.match(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: '2027-01-11T23:59:00+08:00' }), /^Late submissions accepted until 11 Jan 2027/);
 
 assert.equal(sentText(null, null), 'Not sent');
 assert.match(sentText('2027-01-08T22:42:00+08:00', null), /^Sent 8 Jan 2027, 22:42, on time$/);

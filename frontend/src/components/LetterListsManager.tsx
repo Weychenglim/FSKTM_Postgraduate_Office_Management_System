@@ -208,7 +208,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
   };
 
   const toggleHidden = (item: ChoiceItem) =>
-    void run(() => updateChoiceItem(item.id, { hidden: !item.hidden }), item.hidden ? `"${item.name}" is offered again.` : `"${item.name}" is hidden from new requests.`).then(
+    void run(() => updateChoiceItem(item.id, { hidden: !item.hidden }), item.hidden ? `"${item.name}" is available again.` : `"${item.name}" is hidden from new requests.`).then(
       (ok) => ok && refresh(),
     );
 
@@ -340,7 +340,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
                 {isRecipients && group ? (
                   <>
                     <PortalButton size="sm" icon={Pencil} onClick={() => setGroupForm({ id: group.id, name: group.name, nameMs: group.nameMs, itemNoun: group.itemNoun, allowOther: group.allowOther })}>Edit</PortalButton>
-                    <PortalButton size="sm" icon={group.hidden ? Eye : EyeOff} disabled={busy} onClick={() => void run(() => updateChoiceGroup(group.id, { hidden: !group.hidden }), group.hidden ? `"${group.name}" is offered again.` : `"${group.name}" is hidden from new requests.`).then((ok) => ok && refresh())}>
+                    <PortalButton size="sm" icon={group.hidden ? Eye : EyeOff} disabled={busy} onClick={() => void run(() => updateChoiceGroup(group.id, { hidden: !group.hidden }), group.hidden ? `"${group.name}" is available again.` : `"${group.name}" is hidden from new requests.`).then((ok) => ok && refresh())}>
                       {group.hidden ? 'Show to students' : 'Hide from students'}
                     </PortalButton>
                     <PortalButton size="sm" variant="ghost" icon={Trash2} disabled={busy || entries.length > 0 || group.usedCount > 0} title={entries.length || group.usedCount ? 'Only a purpose with no entries and no letters can be deleted. Hide it instead.' : undefined} onClick={() => setDeleting({ kind: 'group', id: group.id, name: group.name })}>
@@ -592,7 +592,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
       <PortalConfirmModal
         isOpen={deleting !== null}
         title={`Delete "${deleting?.name ?? ''}"?`}
-        message={deleting?.kind === 'list' ? 'The list and all its entries are deleted for good.' : 'It is deleted for good. To keep it on record instead, hide it.'}
+        message={deleting?.kind === 'list' ? 'The list and all its entries will be deleted permanently.' : 'It will be deleted permanently. To keep it on record, hide it instead.'}
         confirmLabel="Delete"
         tone="danger"
         isLoading={busy}

@@ -161,7 +161,7 @@ export const UploadNewDocument: React.FC<UploadNewDocumentProps> = ({
     const found: Record<string, string> = {};
     const problem = fileProblem(file, type, true, maxBytes);
     if (!types.length) found.what = 'You cannot upload a file for these students.';
-    else if (!what.trim()) found.what = 'Say what this file is.';
+    else if (!what.trim()) found.what = 'Enter what this file is.';
     else if (!type) found.what = `Choose one of: ${types.map(item => item.label).join(', ')}.`;
     if (problem) found.file = problem;
     if (!staffFile && !students.length) found.students = 'Add at least one student.';

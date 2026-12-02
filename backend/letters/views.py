@@ -70,11 +70,11 @@ def _placeholder_errors(content, custom_fields=(), purpose=LetterPurpose.REQUEST
         return None
     problems = []
     if unknown:
-        problems.append(f"Unknown placeholder(s): {', '.join(unknown)}.")
+        problems.append(f"Unknown details: {', '.join(unknown)}. Add details with Insert detail.")
         problems += [hint for hint in map(purpose_hint, unknown) if hint]
     if malformed:
         problems.append(
-            f"Malformed placeholder(s): {', '.join(malformed)}. Write them as {{{{NAME}}}}."
+            f"Broken details: {', '.join(malformed)}. Delete them and add them again with Insert detail."
         )
     return {
         "content": " ".join(problems),
@@ -122,7 +122,7 @@ def _template_errors(template):
     if not template.asks_recipient and "{{RECIPIENT}}" in both:
         return {"asksRecipient": "This letter shows who it is for. Add \"Who is the letter for?\" to the student form."}
     if template.asks_recipient and "{{RECIPIENT}}" not in (template.content or ""):
-        return {"asksRecipient": "Students say who this letter is for, but the letter does not show it. Add Recipient from Student info."}
+        return {"asksRecipient": "Students say who this letter is for, but the letter does not show it. Add Recipient from Insert detail."}
     if template.asks_recipient and (template.content_ms or "").strip() and "{{RECIPIENT}}" not in template.content_ms:
         return {"contentMs": "The Malay page does not show who the letter is for. Add Recipient to it too."}
     if "{{VALID_UNTIL}}" in both and not template.valid_months:
@@ -161,7 +161,7 @@ def _save(template):
             template.save()
     except IntegrityError:
         return _active_clash(template) or {
-            "detail": "Another template was made active at the same time. Refresh and try again.",
+            "detail": "Another letter type was made active at the same time. Reload the page and try again.",
             "code": ACTIVE_CLASH_CODE,
         }
     return None

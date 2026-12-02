@@ -374,7 +374,7 @@ def _type_for(values, actor):
     found = DocumentType.objects.select_for_update().filter(label__iexact=name).first()
     if found is not None:
         if not found.custom and not found.is_active:
-            raise SubmissionRefused("That file type is switched off.")
+            raise SubmissionRefused("That file type is no longer in use.")
         if not found.is_active:
             found.is_active = True
             found.save(update_fields=["is_active", "updated_at"])
@@ -540,7 +540,7 @@ def remind(submission, *, actor):
             if row.expected and row.state == NOT_SENT and window(submission, row.extension, at)[0] and row.student.user.is_active
         ]
         if not recipients:
-            raise SubmissionRefused("Nobody who can still send it is missing.")
+            raise SubmissionRefused("Every student who can still send it has already sent it.")
         _record(submission, SubmissionChange.Action.REMINDED, actor, {"students": len(recipients)})
         transaction.on_commit(lambda: tell_students(submission, recipients, reminder=True))
     return len(recipients)

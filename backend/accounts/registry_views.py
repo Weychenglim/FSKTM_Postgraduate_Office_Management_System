@@ -85,7 +85,7 @@ AVATAR_PALETTE = [
 def _require_office_admin(request):
     if getattr(request.user, "role", None) == User.Role.OFFICE_ADMIN:
         return
-    raise PermissionDenied("Only Office Staff/Admin may manage the student registry.")
+    raise PermissionDenied("Only the PG office can manage the student registry.")
 
 
 def _initials(full_name: str) -> str:
@@ -988,7 +988,7 @@ def student_access_link_view(request, matric_no):
     user = student.user
     if not user.is_active:
         return Response(
-            {"error": "Reinstate this account before sending an access link."},
+            {"error": "Reactivate this account before sending a link."},
             status=status.HTTP_409_CONFLICT,
         )
 

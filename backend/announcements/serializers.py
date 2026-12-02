@@ -63,7 +63,7 @@ class AnnouncementSerializer(serializers.Serializer):
 
     def validate_title(self, value):
         if not value.strip():
-            raise serializers.ValidationError("A headline title is required.")
+            raise serializers.ValidationError("Enter a title.")
         return value.strip()
 
     def validate_audiences(self, value):

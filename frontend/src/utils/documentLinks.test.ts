@@ -12,8 +12,8 @@ assert.equal(submissionDueLine(closed), ', due 20 Nov 2026, 23:59 (closed)');
 assert.deepEqual(archiveWarnings(undefined), []);
 assert.deepEqual(archiveWarnings([]), []);
 assert.deepEqual(archiveWarnings([open, closed]), [
-  'This file was sent for "RP2 final report", due 20 Nov 2026, 23:59. Bella Tan keeps the sent time and can send a new file before the due date.',
-  'This file was sent for "P1 report", which is closed. Bella Tan keeps the sent time.',
+  'This file was sent for "RP2 final report", due 20 Nov 2026, 23:59. The submission record for Bella Tan is kept, and Bella Tan can send a new file before the due date.',
+  'This file was sent for "P1 report", which is closed. The submission record for Bella Tan is kept.',
 ]);
 
 const dialogs = readFileSync(resolve(import.meta.dirname, '../components/DocumentDialogs.tsx'), 'utf8');
