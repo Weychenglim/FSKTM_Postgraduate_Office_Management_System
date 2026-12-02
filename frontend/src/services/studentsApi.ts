@@ -183,7 +183,6 @@ export async function downloadImportTemplate(): Promise<Blob> {
 
 export interface StudentLinks {
   files: number;
-  announcements: { total: number; latest: Array<{ title: string; date: string | null }> };
   letters: { total: number; latest: Array<{ id: number; name: string; reference: string; status: string; date: string | null }> } | null;
 }
 

@@ -14,7 +14,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode; to?: string; lin
   </li>
 );
 
-/** The student's documents: files, letters and announcements (FR-12). */
+/** The student's documents: files and letters (FR-12). */
 export const StudentRecordLinks: React.FC<{ matric: string }> = ({ matric }) => {
   const [links, setLinks] = useState<StudentLinks | null>(null);
   const [failed, setFailed] = useState(false);
@@ -54,14 +54,6 @@ export const StudentRecordLinks: React.FC<{ matric: string }> = ({ matric }) => 
             )}
           </Row>
         )}
-        <Row label="Announcements">
-          {links.announcements.total ? `${links.announcements.total} received` : 'None'}
-          {links.announcements.latest.length > 0 && (
-            <ul className="mt-1 space-y-0.5 text-[12.5px] font-medium text-slate-600">
-              {links.announcements.latest.map((row, index) => <li key={index}>{row.title}{row.date ? ` · ${shortDocumentDate(row.date)}` : ''}</li>)}
-            </ul>
-          )}
-        </Row>
       </ul>
     </section>
   );

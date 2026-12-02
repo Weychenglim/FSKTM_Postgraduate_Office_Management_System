@@ -86,5 +86,5 @@ class RecordAccessTests(APITestCase):
     def test_links_carry_documents_only(self):
         self.client.force_authenticate(self.nominee)
         links = self.client.get(f"/api/registry/students/{self.student.matric_no}/links/").data
-        self.assertEqual(set(links), {"files", "announcements", "letters"})
+        self.assertEqual(set(links), {"files", "letters"})
         self.assertIsNone(links["letters"])

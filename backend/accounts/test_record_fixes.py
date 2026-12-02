@@ -1,7 +1,6 @@
 from django.core.cache import cache
 from rest_framework.test import APITestCase
 
-from announcements.models import Notification
 from letters.models import GeneratedLetter
 
 from .models import Coordinator, Lecturer, ProgrammeRule, Student, StudentRegistry, User
@@ -64,13 +63,12 @@ class RecordFixTests(APITestCase):
         self.assertTrue(detail["expectedCompletionEstimate"])
         self.assertTrue(letter_details(self.student)["expectedCompletion"])
 
-    def test_the_record_links_to_letters_and_announcements(self):
+    def test_the_record_links_to_files_and_letters(self):
         GeneratedLetter.objects.create(student=self.student, template_name="Student Confirmation Letter", status=GeneratedLetter.Status.ISSUED)
-        Notification.objects.create(recipient=self.student.user, title="Registration week", is_announcement=True, event_key="ANN-fix-1")
         links = self.client.get(f"/api/registry/students/{self.student.matric_no}/links/").data
+        self.assertEqual(set(links), {"files", "letters"})
         self.assertEqual(links["letters"]["total"], 1)
         self.assertEqual(links["letters"]["latest"][0]["name"], "Student Confirmation Letter")
-        self.assertEqual(links["announcements"]["latest"][0]["title"], "Registration week")
         self.assertEqual(links["files"], 0)
 
     def test_letters_are_for_the_office_only(self):
