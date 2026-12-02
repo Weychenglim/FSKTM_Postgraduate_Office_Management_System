@@ -49,7 +49,7 @@ import { getSemesterMoveSummary, type MoveSummary } from '../services/registrySe
 import { displaySemester, intakeFilterOptions, matchesIntake, semesterChoices, semesterMovedNotice, semesterMoveWaiting, shortSemester, studentCount } from '../utils/registrySemesters';
 import { LoadingState, ErrorState } from './StateViews';
 import { RegistryModuleTabs } from './RegistryModuleTabs';
-import { StudentRecordPage } from './StudentRecordPage';
+import { StudentRecordLoading, StudentRecordPage } from './StudentRecordPage';
 import { ProgrammeChip, StatusChip, programmeOption } from './StudentChips';
 import { correctionLabel } from '../context/stageCorrections';
 import {
@@ -209,13 +209,16 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     if (legacyStudent && !openStudent) navigate(routeForStudentRecord(legacyStudent), { replace: true });
   }, [legacyStudent, openStudent, navigate]);
 
+  // A record opened by link loads on its own, without waiting for the whole list.
+  const loadedStudents = useRef(students);
+  loadedStudents.current = students;
   useEffect(() => {
     if (!openStudent) {
       setViewingStudent(null);
       return;
     }
-    if (loading || viewingStudent?.id.toLowerCase() === openStudent.toLowerCase()) return;
-    const found = students.find((row) => row.id.toLowerCase() === openStudent.toLowerCase());
+    if (viewingStudent?.id.toLowerCase() === openStudent.toLowerCase()) return;
+    const found = loadedStudents.current.find((row) => row.id.toLowerCase() === openStudent.toLowerCase());
     if (found) {
       setViewingStudent(found);
       return;
@@ -234,7 +237,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [openStudent, students, loading, viewingStudent?.id, navigate]);
+  }, [openStudent, viewingStudent?.id, navigate]);
 
   const openRecord = (student: StudentRecord) => {
     setViewingStudent(student);
@@ -1960,7 +1963,13 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
       )}
         </>
 
-      {viewingStudent && openStudent ? (
+      {openStudent && !(viewingStudent && viewingStudent.id.toLowerCase() === openStudent.toLowerCase()) ? (
+        <StudentRecordLoading
+          backLabel={recordReturn ? `Back to ${recordReturn.label}` : 'Back to Student Registry'}
+          onBack={recordReturn?.onBack ?? closeRecord}
+        />
+      ) : null}
+      {viewingStudent && openStudent && viewingStudent.id.toLowerCase() === openStudent.toLowerCase() ? (
         <StudentRecordPage
           key={viewingStudent.id}
           student={viewingStudent}

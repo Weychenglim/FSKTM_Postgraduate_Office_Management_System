@@ -24,6 +24,7 @@ import { StudentStatusCards } from './ParticipantStatusCards';
 import { PortalButton, PortalConfirmModal, SegmentedControl } from './PortalPrimitives';
 import { RecordPage } from './RecordPage';
 import { SelectMenu } from './SelectMenu';
+import { LoadingState } from './StateViews';
 import { StatusChip, programmeOption } from './StudentChips';
 import { StudentMarksTab } from './StudentMarksTab';
 import { StudentMilestones } from './StudentMilestones';
@@ -94,6 +95,22 @@ const Line: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
 
 const field = 'flex flex-col gap-1.5 form-label mb-0';
 
+const Pending = () => <span aria-hidden="true" className="inline-block h-4 w-44 max-w-full animate-pulse rounded bg-slate-200 align-middle" />;
+
+/** Shown while a record opened by link loads: the back link only, and a spinner if it takes a while. */
+export const StudentRecordLoading: React.FC<{ backLabel: string; onBack: () => void }> = ({ backLabel, onBack }) => {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 800);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <RecordPage title="Student Record" headerClassName="[&_h1]:sr-only" backLabel={backLabel} onBack={onBack}>
+      {slow ? <LoadingState message="Loading the student record…" /> : null}
+    </RecordPage>
+  );
+};
+
 interface StudentRecordPageProps {
   student: StudentRecord;
   readOnly: boolean;
@@ -112,6 +129,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
   const [searchParams, setSearchParams] = useSearchParams();
   const [progress, setProgress] = useState<Progress>({ state: 'loading' });
   const [progressAttempt, setProgressAttempt] = useState(0);
+  const [progressSettled, setProgressSettled] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => draftOf(student));
   const [saving, setSaving] = useState(false);
@@ -124,19 +142,25 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
 
   useEffect(() => {
     let live = true;
-    setProgress({ state: 'loading' });
+    setProgress((current) => (current.state === 'ready' ? current : { state: 'loading' }));
     getStudentProgressDossier(student.id)
       .then((dossier) => { if (live) setProgress({ state: 'ready', dossier }); })
       .catch((reason) => {
         if (live) setProgress(reason instanceof ApiError && (reason.status === 404 || reason.status === 403) ? { state: 'none' } : { state: 'failed' });
-      });
+      })
+      .finally(() => { if (live) setProgressSettled(true); });
     return () => {
       live = false;
     };
   }, [student.id, status, progressAttempt]);
 
   const dossier = progress.state === 'ready' ? progress.dossier : null;
-  const stage = showProjectStages ? null : dossier?.student.projectStage ?? null;
+  const pending = progress.state === 'loading';
+  // Rows filled from the progress data keep their place while it loads, so nothing jumps.
+  const showStage = !showProjectStages && (pending || dossier !== null);
+  const showResearch = pending || dossier !== null;
+  const showPanel = pending ? office || showProjectStages : Boolean(dossier?.panel);
+  const stage = dossier?.student.projectStage ?? null;
   const sections = dossier?.visibleSections ?? [];
   const tabs = TABS.filter((option) => {
     if (option === 'supervision') {
@@ -322,6 +346,11 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
     </>
   );
 
+  // What a lecturer may see depends on how they relate to the student, so their first view waits for it.
+  if (!progressSettled && !office && !showProjectStages) {
+    return <StudentRecordLoading backLabel={backLabel} onBack={onBack} />;
+  }
+
   return (
     <RecordPage
       title={student.name}
@@ -358,10 +387,12 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
                   <dl className="grid gap-4 sm:grid-cols-2">
                     <Fact label="Programme" wide>{programmeName(student.programme)}</Fact>
                     <Fact label="Intake" empty="Not recorded">{displaySemester(student.intakeDate)}</Fact>
-                    <Fact label="Expected completion" empty="Not recorded">{expected}</Fact>
-                    <Fact label="Current semester" empty="Not recorded" wide={!stage}>{displaySemester(student.semester)}</Fact>
-                    {stage && <Fact label="RP stage">{projectStageLabel(stage)}</Fact>}
-                    {dossier && <Fact label="Research title" empty="Not recorded" wide>{dossier.student.research?.title}</Fact>}
+                    <Fact label="Expected completion" empty="Not recorded">
+                      {expected ?? (student.expectedCompletionEstimate === undefined ? <Pending /> : null)}
+                    </Fact>
+                    <Fact label="Current semester" empty="Not recorded" wide={!showStage}>{displaySemester(student.semester)}</Fact>
+                    {showStage && <Fact label="RP stage" empty="Not recorded">{pending ? <Pending /> : stage && projectStageLabel(stage)}</Fact>}
+                    {showResearch && <Fact label="Research title" empty="Not recorded" wide>{pending ? <Pending /> : dossier?.student.research?.title}</Fact>}
                     <Fact label="Supervisor" empty="Not assigned">
                       {student.supervisor && (
                         <>
@@ -370,7 +401,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
                         </>
                       )}
                     </Fact>
-                    {dossier?.panel && <Fact label="Panel" empty="Not assigned">{panelNames(dossier)}</Fact>}
+                    {showPanel && <Fact label="Panel" empty="Not assigned">{pending ? <Pending /> : panelNames(dossier)}</Fact>}
                     <Fact label="Phone">{student.phone}</Fact>
                     <Fact label="Email"><span className="break-all">{student.email}</span></Fact>
                   </dl>
