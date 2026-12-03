@@ -318,6 +318,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
           {table.total > 0 && (
             <div className="border-t border-slate-100 px-5 pb-5 pt-4 leading-normal">
               <WorkspacePagination
+                showButtons
                 page={currentPage}
                 pageCount={pageCount}
                 total={table.total}

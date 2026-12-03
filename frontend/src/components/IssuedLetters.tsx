@@ -607,7 +607,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
           <>
             <table aria-label="Issued letters" className="data-table block table-fixed lg:table">
               <colgroup className="hidden lg:table-column-group">
-                {[20, 20, 24, 14, 12, 10].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
+                {[19, 18, 24, 13, 16, 10].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
               </colgroup>
               <thead className="hidden lg:table-header-group">
                 <tr className="data-thead bg-slate-50">
@@ -637,8 +637,10 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
                       <span className="card-label mb-1 block lg:hidden">Status</span>
                       <LetterStatusBadge status={letter.status} replaced={Boolean(letter.replacedById)} issued />
                       {letter.status === 'Revoked' && letter.revokeReason && (
-                        <p className={`card-caption mt-1 line-clamp-2 ${letter.replacedById ? '' : 'text-rose-700'}`}>
-                          {letter.replacedById ? letter.revokeReason : `Reason: ${letter.revokeReason}`}
+                        <p className={`card-caption mt-1 [overflow-wrap:anywhere] ${letter.replacedById ? '' : 'line-clamp-3 text-rose-700'}`}>
+                          {letter.replacedById
+                            ? letter.revokeReason.split('/').map((part, index) => <React.Fragment key={index}>{index > 0 && <>/<wbr /></>}{part}</React.Fragment>)
+                            : `Reason: ${letter.revokeReason}`}
                         </p>
                       )}
                     </td>
@@ -661,6 +663,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
             </table>
             <div className="leading-normal">
               <WorkspacePagination
+                showButtons
                 page={currentPage}
                 pageCount={pageCount}
                 total={letters.length}

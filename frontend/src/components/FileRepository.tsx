@@ -492,6 +492,7 @@ export const FileRepository: React.FC = () => {
                 </tbody>
               </table>
               <WorkspacePagination
+                showButtons
                 page={Math.min(page, pageCount)}
                 pageCount={pageCount}
                 total={count}

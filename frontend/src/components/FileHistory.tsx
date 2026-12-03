@@ -109,6 +109,7 @@ export const FileHistory: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             </ol>
             <div className="border-t border-slate-100 px-5 pb-5 pt-4 sm:px-6">
               <WorkspacePagination
+                showButtons
                 page={Math.min(page, pageCount)}
                 pageCount={pageCount}
                 total={count}

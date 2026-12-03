@@ -194,6 +194,7 @@ const StaffAccountList: React.FC = () => {
               </table>
             </div>
             <WorkspacePagination
+              showButtons
               page={Math.min(page, pages)}
               pageCount={pages}
               total={data?.count ?? 0}

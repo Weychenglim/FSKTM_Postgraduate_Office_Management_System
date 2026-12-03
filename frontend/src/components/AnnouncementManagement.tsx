@@ -1344,6 +1344,7 @@ export const AnnouncementManagement: React.FC = () => {
           {!loading && !error && filteredAnnouncements.length > 0 && (
             <div className="border-t border-slate-100 px-5 pb-5 pt-4 leading-normal">
               <WorkspacePagination
+                showButtons
                 page={safePage}
                 pageCount={totalPages}
                 total={filteredAnnouncements.length}

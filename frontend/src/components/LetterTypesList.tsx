@@ -171,6 +171,7 @@ export const LetterTypesList: React.FC<{
           </table>
           <div className="leading-normal">
             <WorkspacePagination
+              showButtons
               page={Math.min(page, pageCount)}
               pageCount={pageCount}
               total={rows.length}

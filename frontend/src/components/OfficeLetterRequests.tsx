@@ -259,6 +259,7 @@ const LetterRequestQueue: React.FC<{
             </table>
             <div className="leading-normal">
               <WorkspacePagination
+                showButtons
                 page={currentPage}
                 pageCount={pageCount}
                 total={shown.length}

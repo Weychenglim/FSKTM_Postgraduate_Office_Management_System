@@ -455,6 +455,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
               </ul>
               <div className="leading-normal">
                 <WorkspacePagination
+                  showButtons
                   page={Math.min(page, pageCount)}
                   pageCount={pageCount}
                   total={shown.length}

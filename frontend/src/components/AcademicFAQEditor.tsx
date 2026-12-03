@@ -228,6 +228,7 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
             </tbody>
           </table>
           <WorkspacePagination
+            showButtons
             page={Math.min(page, pageCount)}
             pageCount={pageCount}
             total={data?.count ?? 0}
@@ -399,6 +400,7 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
           ))}
         </ul>
         <WorkspacePagination
+          showButtons
           page={currentPage}
           pageCount={pageCount}
           total={groups.length}

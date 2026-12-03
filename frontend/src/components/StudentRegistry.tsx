@@ -1125,6 +1125,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
             {filteredStudents.length > 0 && (
               <div className="px-4 pb-5 pt-4 leading-normal lg:px-5">
                 <WorkspacePagination
+                  showButtons
                   page={safePage}
                   pageCount={totalPages}
                   total={filteredStudents.length}
@@ -1859,6 +1860,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                       {visibleImportRows.length > 0 && (
                         <div className="mt-4 leading-normal">
                           <WorkspacePagination
+                            showButtons
                             page={currentImportPage}
                             pageCount={importPageCount}
                             total={visibleImportRows.length}
