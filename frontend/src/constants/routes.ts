@@ -160,6 +160,9 @@ export const routeForDocument = (documentId: number | string): string =>
 export const routeForFileLetter = (letterId: number | string): string =>
   `${APP_ROUTES.filesLetters}/${encodeURIComponent(String(letterId))}`;
 
+export const routeForAnnouncement = (announcementId: string): string =>
+  `${APP_ROUTES.announcements}/${encodeURIComponent(announcementId)}`;
+
 export const routeForLetterRequest = (requestId: string): string =>
   `${APP_ROUTES.lettersRequests}/${encodeURIComponent(requestId)}`;
 

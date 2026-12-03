@@ -1,3 +1,13 @@
+## Announcements: a simple list and one page per announcement (3 December 2026)
+
+The Announcements list now works like Student Registry. Each row shows the title, audience and date, with an Urgent tag and a paperclip only where they apply. Chips replace the three tiles and the status filter: Published (opens first), Scheduled, Drafts, Expired and All. The Status column shows under All only. Audience and Priority sit behind Filters, and searching looks through All. Rows are in order of the date shown, and Scheduled starts with the next one to go out.
+
+A row opens the announcement on its own page, `/announcements/<id>`: who sent it and to whom, its status and dates, the full message, and the attachment with Download. Edit is at the top, drafts also have Publish, and Remove is in the menu. Saving or leaving the form returns to that page. Expired announcements, and other senders' announcements, can now be opened and read in full; who may edit or remove is unchanged.
+
+The New announcement form is unchanged, apart from Edit under Saved drafts, which went back to the list instead of opening the draft. It now opens the draft, and asks first when something has been typed. There is no backend or database change. New files: `AnnouncementList.tsx`, `AnnouncementPage.tsx` and `utils/announcementList.ts`.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Office, Coordinator and Lecturer, at 390, 768, 1024, 1280 and 1440px.
+
 ## One table footer across the Registry, Files, Letters, Announcements, FAQ and My Profile screens (3 December 2026)
 
 Every paged list in these modules now ends with the File Management footer: Rows per page (10, 25 or 50), "Page 1 of 12 · 120 files", and Previous and Next. Student Registry, Staff & Lecturers, Announcements and File history had their own footers. FAQ answers, FAQ questions, Letter types and Letter lists lacked Rows per page. The student import check and the My Profile tables had no footer. Every list starts at 10 rows. Previous and Next always show, and are disabled when there is only one page, so the footer keeps the same shape on every table. Issued letters also shows the full replacement reference in its Status column. The remaining modules follow separately.
