@@ -45,6 +45,7 @@ import {
   deleteAnnouncement,
   downloadAnnouncementAttachment,
 } from '../services';
+import { ApiError } from '../services/apiClient';
 import { formatScheduleMoment, isScheduledFor, scheduleProblem, scheduleTime } from '../utils/announcementSchedule';
 import { toMalaysiaDateTimeLocalValue } from '../utils/malaysiaDateTime';
 import { audiencesOf, toggleAudience } from '../utils/announcementAudience';
@@ -159,7 +160,6 @@ export const AnnouncementManagement: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   // When set, the form edits an existing announcement (PATCH) instead of creating one.
   const [editingId, setEditingId] = useState<string | null>(null);
-  // A published announcement stays published when saved; a draft stays a draft.
   const [editingStatus, setEditingStatus] = useState<AnnouncementItem['status']>('Draft');
   // Publish time (datetime-local, Malaysia time; empty = publish when saved)
   // and registry targeting for student announcements.
@@ -257,6 +257,16 @@ export const AnnouncementManagement: React.FC = () => {
     if (!openId) setStatusView(saved.status);
   };
 
+  // It went out while it was open here, so show it as it was sent.
+  const alreadySent = (err: unknown) => {
+    if (!(err instanceof ApiError) || err.status !== 409) return false;
+    showProblem(err.message);
+    resetForm();
+    setView('history');
+    loadAnnouncements();
+    return true;
+  };
+
   // Shared submit: creates a new announcement, or updates the draft being edited.
   // Publishing (status Active) makes the backend fan it out to the target audience.
   const submitAnnouncement = async (status: 'Active' | 'Draft') => {
@@ -295,24 +305,14 @@ export const AnnouncementManagement: React.FC = () => {
         targetProgrammes: forStudents ? targetProgrammes : [],
         targetIntakes: forStudents ? targetIntakes : [],
       };
-      const wasPublished = editingId !== null && editingStatus === 'Active';
       const saved = editingId
         ? await updateAnnouncement(editingId, payload)
         : await createAnnouncement(payload);
       const reach = saved.deliveredTo ?? 0;
       if (saved.status === 'Scheduled') {
-        const when = formatScheduleMoment(saved.publishAt);
-        showToast(
-          wasPublished
-            ? `Rescheduled for ${when}. Recipients no longer see it until then.`
-            : `Scheduled for ${when}. It will be delivered then.`,
-        );
+        showToast(`Scheduled for ${formatScheduleMoment(saved.publishAt)}. It will be delivered then.`);
       } else if (status === 'Active') {
-        showToast(
-          wasPublished
-            ? `Changes saved. ${reach} recipient${reach === 1 ? '' : 's'} see the updated announcement.`
-            : `Announcement published and delivered to ${reach} recipient${reach === 1 ? '' : 's'}.`,
-        );
+        showToast(`Announcement published and delivered to ${reach} recipient${reach === 1 ? '' : 's'}.`);
       } else {
         showToast(editingId ? 'Draft updated and saved.' : 'Announcement saved as a draft.');
       }
@@ -320,6 +320,7 @@ export const AnnouncementManagement: React.FC = () => {
       resetForm();
       setView('history');
     } catch (err) {
+      if (alreadySent(err)) return;
       const fields = fieldErrors(err);
       setScheduleError(fields.publishAt ?? fields.expiresAt ?? null);
       showProblem(err instanceof Error ? err.message : 'The announcement could not be saved.');
@@ -329,7 +330,7 @@ export const AnnouncementManagement: React.FC = () => {
     }
   };
 
-  // Load a draft, or a published announcement, back into the form for editing.
+  // Load a draft or a scheduled announcement back into the form.
   const handleEditDraft = (draft: AnnouncementItem) => {
     setView('create');
     setEditingId(draft.id);
@@ -395,6 +396,7 @@ export const AnnouncementManagement: React.FC = () => {
       if (editingId === draft.id) resetForm();
       keepSaved(saved);
     } catch (err) {
+      if (alreadySent(err)) return;
       showProblem(err instanceof Error ? err.message : 'The draft could not be published.');
     }
   };
@@ -411,11 +413,6 @@ export const AnnouncementManagement: React.FC = () => {
     }
     if (!sendTo.length) {
       showProblem('Choose who it is for.');
-      return;
-    }
-    // Saving changes to a published notice doesn't send it again, so only a first send is confirmed.
-    if (editingId && editingStatus === 'Active') {
-      void submitAnnouncement('Active');
       return;
     }
     setPendingPublish({ draft: null, count: recipientCount, schedule: willSchedule });
@@ -506,11 +503,9 @@ export const AnnouncementManagement: React.FC = () => {
   const willSchedule = isScheduledFor(publishAtInput);
   const publishLabel = !editingId
     ? (willSchedule ? 'Schedule' : 'Publish Now')
-    : editingStatus === 'Active'
-      ? (willSchedule ? 'Reschedule' : 'Save & Keep Published')
-      : editingStatus === 'Scheduled'
-        ? (willSchedule ? 'Save Schedule' : 'Publish Now')
-        : (willSchedule ? 'Schedule Draft' : 'Publish Draft');
+    : editingStatus === 'Scheduled'
+      ? (willSchedule ? 'Save Schedule' : 'Publish Now')
+      : (willSchedule ? 'Schedule Draft' : 'Publish Draft');
 
   // Drafts also keep their own section under the composer.
   const drafts = historyItems.filter(item => item.status === 'Draft');
@@ -549,18 +544,14 @@ export const AnnouncementManagement: React.FC = () => {
       <RecordPage
         title={
             editingId
-              ? editingStatus === 'Active'
-                ? 'Edit Published Announcement'
-                : editingStatus === 'Scheduled' ? 'Edit Scheduled Announcement' : 'Edit Draft Announcement'
+              ? editingStatus === 'Scheduled' ? 'Edit Scheduled Announcement' : 'Edit Draft Announcement'
               : 'New Announcement'
           }
         subtitle={
             editingId
-              ? editingStatus === 'Active'
-                ? 'Changes reach recipients as soon as you save.'
-                : editingStatus === 'Scheduled'
-                  ? 'It publishes at the time below. Clear the time to publish it now.'
-                  : 'Update the draft below, then save it or publish it.'
+              ? editingStatus === 'Scheduled'
+                ? 'It publishes at the time below. Clear the time to publish it now.'
+                : 'Update the draft below, then save it or publish it.'
               : ''
           }
         backLabel={openId ? 'Back to Announcement' : 'Back to Announcements'}
@@ -1023,7 +1014,7 @@ export const AnnouncementManagement: React.FC = () => {
             ? (pendingPublish?.schedule ? 'Schedule this announcement?' : 'Send this announcement now?')
             : `${pendingPublish.schedule ? 'Schedule for' : 'Send to'} ${pendingPublish.count} ${pendingPublish.count === 1 ? 'person' : 'people'}?`
         }
-        message={`"${pendingPublish?.draft?.title ?? headline.trim()}"`}
+        message={`"${pendingPublish?.draft?.title ?? headline.trim()}"${pendingPublish?.schedule ? '' : ' cannot be edited after it is sent.'}`}
         confirmLabel={pendingPublish?.schedule ? 'Schedule' : 'Send'}
         tone="info"
         icon={pendingPublish?.schedule ? CalendarClock : Send}

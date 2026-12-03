@@ -43,7 +43,7 @@ export const AnnouncementPage: React.FC<{
       onBack={onBack}
       actions={item.canManage === false ? undefined : (
         <div className="flex items-center gap-2">
-          {item.status !== 'Expired' && <PortalButton icon={Pencil} onClick={onEdit}>Edit</PortalButton>}
+          {(item.status === 'Draft' || item.status === 'Scheduled') && <PortalButton icon={Pencil} onClick={onEdit}>Edit</PortalButton>}
           {item.status === 'Draft' && <PortalButton variant="primary" icon={Send} onClick={onPublish}>Publish</PortalButton>}
           <OverflowMenu label="More actions" actions={[{ label: 'Remove', danger: true, onSelect: onRemove }]} />
         </div>

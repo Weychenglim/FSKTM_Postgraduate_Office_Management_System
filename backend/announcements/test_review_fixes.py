@@ -1,6 +1,6 @@
 """Announcement and notification fixes from the October 2026 review: reading
-follows the audience, delivery follows every edit, files follow their
-announcement, and the feed stays cheap."""
+follows the audience, a sent announcement stays as it was sent, files follow
+their announcement, and the feed stays cheap."""
 
 import datetime
 import tempfile
@@ -89,38 +89,47 @@ class AudienceReadingTests(AnnouncementReviewBase):
             self.assertEqual(payload["createdById"], str(self.author.pk))
 
 
-class DeliverySyncTests(AnnouncementReviewBase):
-    def test_an_expired_round_trip_with_a_new_audience_does_not_leak(self):
+class SentAnnouncementTests(AnnouncementReviewBase):
+    def test_a_sent_announcement_cannot_be_edited(self):
         notice = self.publish(self.office, target="All Students")
-        self.assertIn(self.student.pk, self.recipients(notice))
-        self.patch(self.office, notice, {"status": "Expired"})
-        self.patch(self.office, notice, {"status": "Active", "target": "Staff", "content": "staff only v2"})
-        self.patch(self.office, notice, {"content": "staff only v3 secret"})
-        self.assertEqual(self.recipients(notice), {self.office.pk})
-        self.assertFalse(Notification.objects.filter(recipient=self.student, message__contains="secret").exists())
-
-    def test_an_upgrade_to_urgent_reaches_people_who_turned_alerts_off(self):
-        notice = self.publish(self.office, target="All Students")
-        self.assertNotIn(self.quiet_student.pk, self.recipients(notice))
-        self.patch(self.office, notice, {"priority": "Urgent"})
-        self.assertIn(self.quiet_student.pk, self.recipients(notice))
-
-    def test_scheduled_withdraws_delivery_but_expired_keeps_history(self):
-        notice = self.publish(self.office, target="All Students")
+        before = self.recipients(notice)
         tomorrow = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).isoformat()
-        self.patch(self.office, notice, {"status": "Scheduled", "publishAt": tomorrow})
-        self.assertEqual(self.recipients(notice), set())
-        self.patch(self.office, notice, {"status": "Active", "publishAt": None})
-        self.assertIn(self.student.pk, self.recipients(notice))
-        self.patch(self.office, notice, {"status": "Expired"})
-        self.assertIn(self.student.pk, self.recipients(notice))
+        changes = (
+            {"content": "Changed"},
+            {"target": "Staff"},
+            {"priority": "Urgent"},
+            {"status": "Draft"},
+            {"status": "Scheduled", "publishAt": tomorrow},
+            {"expiresAt": tomorrow},
+            {"removeAttachment": True},
+        )
+        for sent_as in (Announcement.Status.ACTIVE, Announcement.Status.EXPIRED):
+            Announcement.objects.filter(pk=notice.pk).update(status=sent_as)
+            for change in changes:
+                with self.subTest(status=sent_as, change=change):
+                    response = self.patch(self.office, notice, change)
+                    self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+                    self.assertEqual(response.data["error"], "This announcement has been sent and cannot be edited.")
+            notice.refresh_from_db()
+            self.assertEqual(
+                (notice.status, notice.content, notice.target, notice.priority, notice.publish_at, notice.expires_at),
+                (sent_as, "Body", "All Students", "Info", None, None),
+            )
+        self.assertEqual(self.recipients(notice), before)
+        self.assertFalse(Notification.objects.filter(announcement=notice).exclude(message="Body").exists())
 
-    def test_a_retarget_keeps_read_state_for_people_still_in_the_audience(self):
-        notice = self.publish(self.office, target="All")
-        Notification.objects.filter(announcement=notice, recipient=self.student).update(is_read=True)
-        self.patch(self.office, notice, {"target": "All Students"})
-        self.assertTrue(Notification.objects.get(announcement=notice, recipient=self.student).is_read)
-        self.assertNotIn(self.author.pk, self.recipients(notice))
+    def test_a_put_is_refused_as_well(self):
+        notice = self.publish(self.office)
+        response = self.client.put(f"/api/announcements/{notice.pk}/", {"title": "New", "content": "New", "target": "All"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+    def test_a_draft_is_edited_until_it_is_sent(self):
+        notice = self.publish(self.office, target="All Students", status="Draft")
+        self.assertEqual(self.patch(self.office, notice, {"content": "Second version"}).status_code, status.HTTP_200_OK)
+        sent = self.patch(self.office, notice, {"status": "Active"})
+        self.assertEqual(sent.data["deliveredTo"], 1)
+        self.assertEqual(Notification.objects.get(announcement=notice).message, "Second version")
+        self.assertEqual(self.patch(self.office, notice, {"content": "Third version"}).status_code, status.HTTP_409_CONFLICT)
 
     def test_a_very_long_author_name_still_delivers(self):
         long_named = User.objects.create_user(
@@ -141,7 +150,7 @@ class AttachmentFileTests(AnnouncementReviewBase):
 
     def test_replaced_removed_and_deleted_files_leave_storage(self):
         with self.captureOnCommitCallbacks(execute=True):
-            notice = self.publish(self.office, attachment=pdf("first.pdf"))
+            notice = self.publish(self.office, status="Draft", attachment=pdf("first.pdf"))
         first = notice.attachment.name
         with self.captureOnCommitCallbacks(execute=True):
             self.patch(self.office, notice, {"attachment": pdf("second.pdf")}, fmt="multipart")

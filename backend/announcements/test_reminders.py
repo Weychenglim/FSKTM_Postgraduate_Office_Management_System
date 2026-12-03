@@ -87,12 +87,8 @@ class AnnouncementEmailTests(APITestCase):
         self.assertIn("/notifications", mail.outbox[0].body)
 
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(f"/api/announcements/{notice['id']}/", {"content": "Room changes v2"}, format="json")
-        self.assertEqual(len(mail.outbox), 1)
-
-        with self.captureOnCommitCallbacks(execute=True):
             self.client.patch(f"/api/announcements/{notice['id']}/", {"target": "All"}, format="json")
-        self.assertEqual(inbox(), ["emailed@example.test", "lect.mail@example.test"])
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_urgent_notices_still_follow_the_email_switches(self):
         self.publish(priority="Urgent", title="Fire drill")

@@ -2,11 +2,13 @@
 
 The Announcements list now works like Student Registry. Each row shows the title, audience and date, with an Urgent tag and a paperclip only where they apply. Chips replace the three tiles and the status filter: Published (opens first), Scheduled, Drafts, Expired and All. The Status column shows under All only. Audience and Priority sit behind Filters, and searching looks through All. Rows are in order of the date shown, and Scheduled starts with the next one to go out.
 
-A row opens the announcement on its own page, `/announcements/<id>`: who sent it and to whom, its status and dates, the full message, and the attachment with Download. Edit is at the top, drafts also have Publish, and Remove is in the menu. Saving or leaving the form returns to that page. Expired announcements, and other senders' announcements, can now be opened and read in full; who may edit or remove is unchanged.
+A row opens the announcement on its own page, `/announcements/<id>`: who sent it and to whom, its status and dates, the full message, and the attachment with Download. Drafts and scheduled announcements have Edit, drafts also have Publish, and Remove is in the menu. Saving or leaving the form returns to that page. Expired announcements, and other senders' announcements, can now be opened and read in full; who may remove them is unchanged.
 
-The New announcement form is unchanged, apart from Edit under Saved drafts, which went back to the list instead of opening the draft. It now opens the draft, and asks first when something has been typed. There is no backend or database change. New files: `AnnouncementList.tsx`, `AnnouncementPage.tsx` and `utils/announcementList.ts`.
+**A sent announcement cannot be edited.** Edit shows for drafts and scheduled announcements only, and the API answers 409 to any change of a published or expired one. The confirmation before sending says so. To correct a sent announcement, remove it, which also takes it out of every recipient's notifications, and send a new one. If a scheduled announcement goes out while someone is editing it, the change is refused and the sent version is shown. The code that pushed edits into delivered notifications is gone (`_sync_delivery`, `_resync_notifications`, `_retract`).
 
-Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Office, Coordinator and Lecturer, at 390, 768, 1024, 1280 and 1440px.
+The New announcement form is unchanged, apart from Edit under Saved drafts, which went back to the list instead of opening the draft. It now opens the draft, and asks first when something has been typed. There is no database change. New files: `AnnouncementList.tsx`, `AnnouncementPage.tsx` and `utils/announcementList.ts`.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Office, Coordinator and Lecturer, at 390, 768, 1024, 1280 and 1440px. The backend announcement tests pass; the ones that edited a sent announcement now check that it is refused.
 
 ## One table footer across the Registry, Files, Letters, Announcements, FAQ and My Profile screens (3 December 2026)
 

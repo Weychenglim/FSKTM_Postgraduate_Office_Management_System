@@ -162,13 +162,19 @@ class SchedulingTests(APITestCase):
         draft = self.created(self.office, status="Draft", expiresAt=later(hours=-1))
         self.assertEqual(draft.status, Announcement.Status.DRAFT)
 
-    def test_editing_a_published_notice_to_a_future_time_withdraws_it(self):
-        notice = self.created(self.office)
-        self.assertTrue(self.recipients(notice))
+    def test_a_scheduled_notice_is_edited_until_it_goes_out(self):
+        notice = self.created(self.office, publishAt=later(hours=2))
         self.client.force_authenticate(self.office)
-        response = self.client.patch(f"/api/announcements/{notice.pk}/", {"publishAt": later(days=1)}, format="json")
+        url = f"/api/announcements/{notice.pk}/"
+        response = self.client.patch(url, {"content": "New wording", "publishAt": later(days=1)}, format="json")
         self.assertEqual(response.data["status"], "Scheduled")
-        self.assertEqual(self.recipients(notice), set())
+        release_due_announcements(timezone.now() + timedelta(days=2))
+        self.assertEqual(
+            set(Notification.objects.filter(announcement=notice).values_list("message", flat=True)), {"New wording"}
+        )
+        response = self.client.patch(url, {"publishAt": later(days=5)}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(self.recipients(notice))
 
     def test_programme_and_intake_targeting_reaches_exactly_the_matching_students(self):
         both = self.created(self.office, targetProgrammes=[DATA_SCIENCE], targetIntakes=[SEM1])
