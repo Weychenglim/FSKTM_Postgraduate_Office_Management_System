@@ -46,7 +46,7 @@ import {
   downloadAnnouncementAttachment,
 } from '../services';
 import { ApiError } from '../services/apiClient';
-import { formatScheduleMoment, isScheduledFor, scheduleProblem, scheduleTime } from '../utils/announcementSchedule';
+import { formatScheduleMoment, isScheduledFor, scheduleProblem, scheduleTime, timeMissing } from '../utils/announcementSchedule';
 import { toMalaysiaDateTimeLocalValue } from '../utils/malaysiaDateTime';
 import { audiencesOf, toggleAudience } from '../utils/announcementAudience';
 import { AUDIENCE_LABEL, programmeName, type AnnouncementView } from '../utils/announcementList';
@@ -258,11 +258,13 @@ export const AnnouncementManagement: React.FC = () => {
   };
 
   // It went out while it was open here, so show it as it was sent.
-  const alreadySent = (err: unknown) => {
+  const alreadySent = (err: unknown, id: string | null) => {
     if (!(err instanceof ApiError) || err.status !== 409) return false;
     showProblem(err.message);
-    resetForm();
-    setView('history');
+    if (editingId === id) {
+      resetForm();
+      setView('history');
+    }
     loadAnnouncements();
     return true;
   };
@@ -320,7 +322,7 @@ export const AnnouncementManagement: React.FC = () => {
       resetForm();
       setView('history');
     } catch (err) {
-      if (alreadySent(err)) return;
+      if (alreadySent(err, editingId)) return;
       const fields = fieldErrors(err);
       setScheduleError(fields.publishAt ?? fields.expiresAt ?? null);
       showProblem(err instanceof Error ? err.message : 'The announcement could not be saved.');
@@ -396,9 +398,20 @@ export const AnnouncementManagement: React.FC = () => {
       if (editingId === draft.id) resetForm();
       keepSaved(saved);
     } catch (err) {
-      if (alreadySent(err)) return;
+      if (alreadySent(err, draft.id)) return;
       showProblem(err instanceof Error ? err.message : 'The draft could not be published.');
     }
+  };
+
+  // A date without its time would otherwise be ignored and the announcement sent straight away.
+  const askForTime = () => {
+    const missingIn = timeMissing(publishAtInput) ? 'publish' : timeMissing(expiresAtInput) ? 'expires' : null;
+    if (!missingIn) return false;
+    const problem = missingIn === 'publish' ? 'Choose the publish time.' : 'Choose the expiry time.';
+    setScheduleError(problem);
+    showProblem(problem);
+    document.getElementById(`announcement-${missingIn}-at-time`)?.focus();
+    return true;
   };
 
   // Submit flow: Publish Now
@@ -415,6 +428,7 @@ export const AnnouncementManagement: React.FC = () => {
       showProblem('Choose who it is for.');
       return;
     }
+    if (askForTime()) return;
     setPendingPublish({ draft: null, count: recipientCount, schedule: willSchedule });
   };
 
@@ -439,6 +453,7 @@ export const AnnouncementManagement: React.FC = () => {
       showProblem('Choose who it is for.');
       return;
     }
+    if (askForTime()) return;
     void submitAnnouncement('Draft');
   };
 
@@ -500,7 +515,7 @@ export const AnnouncementManagement: React.FC = () => {
   };
 
   // The main button follows the publish time: a future time schedules instead.
-  const willSchedule = isScheduledFor(publishAtInput);
+  const willSchedule = timeMissing(publishAtInput) || isScheduledFor(publishAtInput);
   const publishLabel = !editingId
     ? (willSchedule ? 'Schedule' : 'Publish Now')
     : editingStatus === 'Scheduled'
@@ -792,6 +807,7 @@ export const AnnouncementManagement: React.FC = () => {
                 <DateTimeField
                   id="announcement-publish-at"
                   label="Publish at"
+                  partial
                   value={publishAtInput}
                   min={todayInMalaysia()}
                   clearable
@@ -807,6 +823,7 @@ export const AnnouncementManagement: React.FC = () => {
                 <DateTimeField
                   id="announcement-expires-at"
                   label="Expires at"
+                  partial
                   value={expiresAtInput}
                   min={todayInMalaysia()}
                   clearable
@@ -864,7 +881,7 @@ export const AnnouncementManagement: React.FC = () => {
         {!loading && error && <ErrorState message={error} onRetry={loadAnnouncements} />}
 
         {/* ==================== SAVED DRAFTS (below the form, not in history) ==================== */}
-        {drafts.length > 0 && (
+        {!openId && drafts.length > 0 && (
           <div className="bg-white border border-slate-200/80 rounded-2xl p-6 md:p-8 space-y-4 text-left shadow-3xs">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -912,7 +929,7 @@ export const AnnouncementManagement: React.FC = () => {
                     )}
                   </div>
 
-                  {draft.canManage !== false && (
+                  {draft.canManage !== false && editingId !== draft.id && (
                   <div className="flex items-center gap-2 shrink-0">
                     <PortalButton
                       type="button"
