@@ -121,6 +121,7 @@ assert.equal(initials('Dr.'), 'ST');
 // the list asks only for what is set
 assert.equal(staffListQuery({ search: '', role: '', status: '', page: 1 }), '');
 assert.equal(staffListQuery({ search: ' Aziz ', role: 'LECTURER', status: 'NOT_ACTIVATED', page: 2 }), '?search=Aziz&role=LECTURER&status=NOT_ACTIVATED&page=2');
+assert.equal(staffListQuery({ search: '', role: '', status: '', page: 3, pageSize: 25 }), '?page=3&pageSize=25');
 
 // each screen has its own address under the Registry
 assert.equal(routeForStaffAccount('12'), '/registry/staff/12');

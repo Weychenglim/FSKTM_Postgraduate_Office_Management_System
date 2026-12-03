@@ -15,7 +15,6 @@ import {
   SlidersHorizontal, 
   Check, 
   X, 
-  ChevronLeft, 
   ChevronRight, 
   UserCheck, 
   GraduationCap, 
@@ -49,6 +48,7 @@ import { getSemesterMoveSummary, type MoveSummary } from '../services/registrySe
 import { displaySemester, intakeFilterOptions, matchesIntake, semesterChoices, semesterMovedNotice, semesterMoveWaiting, shortSemester, studentCount } from '../utils/registrySemesters';
 import { LoadingState, ErrorState } from './StateViews';
 import { RegistryModuleTabs } from './RegistryModuleTabs';
+import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
 import { StudentRecordLoading, StudentRecordPage } from './StudentRecordPage';
 import { ProgrammeChip, StatusChip, programmeOption } from './StudentChips';
 import { correctionLabel } from '../context/stageCorrections';
@@ -85,7 +85,6 @@ const NO_SUPERVISOR = '__none__';
 import { PROGRAMME_OPTIONS, normaliseProgramme } from '../constants/programmes';
 import { CSV_HEADERS, reviewedFileName, rowsToCsv } from '../utils/csvImport';
 import { downloadCsv } from '../utils/csvExport';
-import { pageWindow } from '../utils/pageWindow';
 import {
   IMPORT_REPORT_COLUMNS,
   IMPORT_ROW_FILTERS,
@@ -245,7 +244,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   };
   const closeRecord = () => navigate(APP_ROUTES.registry);
   const [currentPage, setCurrentPage] = useListState('StudentRegistry', 'currentPage', 1);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useListState('StudentRegistry', 'itemsPerPage', WORKSPACE_PAGE_SIZE);
 
   // Single Student Registration Manual fields with updated layout fields from mockup
   const [manualFormData, setManualFormData] = useState({
@@ -272,6 +271,12 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   const [csvPreviewRecords, setCsvPreviewRecords] = useState<ImportPreviewRow[]>([]);
   const [csvFatalError, setCsvFatalError] = useState<string | null>(null);
   const [importFilter, setImportFilter] = useState<ImportRowFilter>('all');
+  const [importPage, setImportPage] = useState(1);
+  const [importPageSize, setImportPageSize] = useState(WORKSPACE_PAGE_SIZE);
+  const showImportRows = (filter: ImportRowFilter) => {
+    setImportFilter(filter);
+    setImportPage(1);
+  };
   // What the last import did, kept on screen so skipped students are seen.
   const [importResult, setImportResult] = useState<ImportCommitResponse | null>(null);
   // Upload, then (unless the file is our own template) Match columns, then Check rows.
@@ -435,7 +440,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     setCsvPreviewRecords([]);
     setCsvFatalError(null);
     setEditingCsvLine(null);
-    setImportFilter('all');
+    showImportRows('all');
     setImportStep('upload');
     setImportLayout(null);
     setImportMapping(null);
@@ -507,7 +512,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   const checkImportRows = async (file: File, options: ImportOptions) => {
     const response = await previewWithChoices(file, options);
     showCheckedRows(response);
-    setImportFilter('all');
+    showImportRows('all');
     setImportStep('check');
     const checked = summariseImportRows(response.rows);
     triggerToast(
@@ -708,7 +713,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
       } else {
         setCsvPreviewRecords(notImported);
         setRowsEdited(true);
-        setImportFilter('all');
+        showImportRows('all');
       }
       triggerToast(`Import finished: ${batchSummary(batch)}.`);
     } catch (err) {
@@ -792,6 +797,9 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   const importSummary = summariseImportRows(csvPreviewRecords);
   const readyCsvCount = importSummary.ready;
   const visibleImportRows = filterImportRows(csvPreviewRecords, importFilter);
+  const importPageCount = Math.max(1, Math.ceil(visibleImportRows.length / importPageSize));
+  const currentImportPage = Math.min(importPage, importPageCount);
+  const pagedImportRows = visibleImportRows.slice((currentImportPage - 1) * importPageSize, currentImportPage * importPageSize);
   const skipText = skipNotice(importSummary);
   const filledEmailCount = csvPreviewRecords.filter((row) => row.emailFilled).length;
 
@@ -1114,72 +1122,22 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
               </tbody>
             </table>
 
-            {/* LOWER PORTAL PAGINATION FOOTER */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 select-none">
-
-              <div className="card-value text-left">
-                Showing <strong className="card-value">{filteredStudents.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}</strong> to{' '}
-                <strong className="card-value">
-                  {Math.min(currentPage * itemsPerPage, filteredStudents.length)}
-                </strong>{' '}
-                of <strong className="card-value">{filteredStudents.length}</strong>
+            {filteredStudents.length > 0 && (
+              <div className="px-4 pb-5 pt-4 leading-normal lg:px-5">
+                <WorkspacePagination
+                  page={safePage}
+                  pageCount={totalPages}
+                  total={filteredStudents.length}
+                  noun="students"
+                  onPage={setCurrentPage}
+                  pageSize={itemsPerPage}
+                  onPageSize={size => {
+                    setItemsPerPage(workspacePageSize(size));
+                    setCurrentPage(1);
+                  }}
+                />
               </div>
-
-              {totalPages > 1 && <div className="flex flex-wrap items-center justify-center gap-1.5">
-
-                {/* Pagination previous trigger */}
-                <button
-                  type="button"
-                  aria-label="Previous page"
-                  disabled={safePage === 1}
-                  onClick={() => setCurrentPage(Math.max(safePage - 1, 1))}
-                  className="p-2 border border-slate-200 bg-white text-slate-600 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-
-                {/* Number labels mapping */}
-                {pageWindow(safePage, totalPages).map((pNum, index) => {
-                  if (pNum === null) {
-                    return (
-                      <span key={`gap-${index}`} className="px-1 text-[11px] font-black text-slate-400" aria-hidden="true">
-                        …
-                      </span>
-                    );
-                  }
-                  const matchesCurrent = safePage === pNum;
-                  return (
-                    <button
-                      key={pNum}
-                      type="button"
-                      aria-label={`Page ${pNum}`}
-                      aria-current={matchesCurrent ? 'page' : undefined}
-                      onClick={() => setCurrentPage(pNum)}
-                      className={`w-8.5 h-8.5 text-[11px] font-black rounded-lg transition flex items-center justify-center cursor-pointer ${
-                        matchesCurrent
-                          ? 'border border-blue-600 bg-blue-50 text-blue-600 font-extrabold'
-                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      {pNum}
-                    </button>
-                  );
-                })}
-
-                {/* Pagination next trigger */}
-                <button
-                  type="button"
-                  aria-label="Next page"
-                  disabled={safePage === totalPages}
-                  onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))}
-                  className="p-2 border border-slate-200 bg-white text-slate-600 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-
-              </div>}
-
-            </div>
+            )}
 
           </div>
 
@@ -1675,7 +1633,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                         <SegmentedControl<ImportRowFilter>
                           options={IMPORT_ROW_FILTERS}
                           value={importFilter}
-                          onChange={setImportFilter}
+                          onChange={showImportRows}
                           labels={{
                             all: `All (${importSummary.total})`,
                             ready: `Ready (${importSummary.ready})`,
@@ -1725,7 +1683,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                                 </td>
                               </tr>
                             )}
-                            {visibleImportRows.map((item) => {
+                            {pagedImportRows.map((item) => {
                               const isBeingEdited = editingCsvLine === item.line;
 
                               if (isBeingEdited) {
@@ -1898,6 +1856,22 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                           </tbody>
                         </table>
                       </div>
+                      {visibleImportRows.length > 0 && (
+                        <div className="mt-4 leading-normal">
+                          <WorkspacePagination
+                            page={currentImportPage}
+                            pageCount={importPageCount}
+                            total={visibleImportRows.length}
+                            noun="rows"
+                            onPage={setImportPage}
+                            pageSize={importPageSize}
+                            onPageSize={size => {
+                              setImportPageSize(workspacePageSize(size));
+                              setImportPage(1);
+                            }}
+                          />
+                        </div>
+                      )}
 
                       {/* BOTTON FORM ACTION CONTROLS */}
                       <div className="flex flex-col-reverse gap-4 mt-6 select-none md:flex-row md:items-center md:justify-between">
@@ -1921,7 +1895,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                                   {skipText}{' '}
                                   <button
                                     type="button"
-                                    onClick={() => setImportFilter('skipped')}
+                                    onClick={() => showImportRows('skipped')}
                                     className="font-black text-blue-600 hover:underline cursor-pointer"
                                   >
                                     View

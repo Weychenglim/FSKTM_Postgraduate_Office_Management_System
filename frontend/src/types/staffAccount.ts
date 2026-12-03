@@ -66,6 +66,7 @@ export interface StaffAccountFilters {
   role: StaffRoleFilter;
   status: StaffStatusFilter;
   page: number;
+  pageSize?: number;
 }
 
 export interface StaffAccountList {

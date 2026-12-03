@@ -1,3 +1,7 @@
+## Shared table footer (3 December 2026)
+
+Paged lists use `WorkspacePagination` from `RequestWorkspacePrimitives.tsx` with `onPageSize`, `WORKSPACE_PAGE_SIZE` and `workspacePageSize`; screens do not draw their own page controls. A flush table wraps it in a `border-t` strip with the card's side padding. Where the page root sets `text-xs`, the wrapper adds `leading-normal` so the buttons keep their height. Student Registry, Staff & Lecturers and FAQ answers keep the chosen row size in `useListState`. Staff accounts, FAQ answers and File history page on the server through their existing `pageSize` or `limit` parameters. `utils/pageWindow` is removed with the numbered page buttons.
+
 ## Student Record merge (2 December 2026)
 
 `StudentProgressDossier.tsx` and `StudentLifecycleSummary.tsx` are removed. `StudentRecordPage` loads `GET /api/dashboard/progress/<id>/` once per student, guarded against late responses, and renders the moved staff parts: `StudentSupervisionTab` (supervisory team, `ResearchChanges`, `StaffAppointmentLifecycle` for supervisor and panel records), `StudentMarksTab` and `StudentMilestones`. Shared helpers (`dateText`, `statusTone`, `AuditTrail`, `RecordAction`, `RecordDisclosure`) live in `StudentProgressParts`. Tabs come from the dossier's `visibleSections`; a 403 or 404 hides them and any other failure shows a retry. Phones get one Section dropdown instead of the tab row.

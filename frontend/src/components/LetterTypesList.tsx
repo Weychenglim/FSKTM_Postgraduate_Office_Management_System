@@ -9,7 +9,7 @@
 import React, { useMemo, useState } from 'react';
 import { FileText } from 'lucide-react';
 import { PortalButton, StatusBadge } from './PortalPrimitives';
-import { WorkspacePagination } from './RequestWorkspacePrimitives';
+import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
 import { SelectMenu, type SelectMenuOption } from './SelectMenu';
 import { ListChips, ListSearch, ListToolbar, ListToolbarRow, type ListChipOption } from './ListToolbar';
 import { LoadingState, ErrorState, EmptyState } from './StateViews';
@@ -17,7 +17,6 @@ import type { LetterPurpose, LetterTemplate } from '../types';
 import { AUDIENCE_NOTE, PURPOSE_CHIP, STATUS_TONE, isCustomQuestion } from '../utils/letterEditor';
 
 type StatusFilter = 'current' | 'Archived';
-const PAGE_SIZE = 10;
 const PURPOSE_OPTIONS: SelectMenuOption<LetterPurpose | ''>[] = [
   { value: '', label: 'All letter types', triggerLabel: 'All' },
   { value: 'REQUEST', label: PURPOSE_CHIP.REQUEST },
@@ -53,6 +52,7 @@ export const LetterTypesList: React.FC<{
   const [purpose, setPurpose] = useState<LetterPurpose | ''>('');
   const [status, setStatus] = useState<StatusFilter>('current');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -63,8 +63,8 @@ export const LetterTypesList: React.FC<{
         (!query || [template.name, template.type, template.description].some((text) => text.toLowerCase().includes(query))),
     );
   }, [templates, search, purpose, status]);
-  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const shown = rows.slice((Math.min(page, pageCount) - 1) * PAGE_SIZE, Math.min(page, pageCount) * PAGE_SIZE);
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const shown = rows.slice((Math.min(page, pageCount) - 1) * pageSize, Math.min(page, pageCount) * pageSize);
 
   const archived = templates.filter((template) => template.status === 'Archived').length;
   const chips: ListChipOption<StatusFilter>[] = [
@@ -169,7 +169,20 @@ export const LetterTypesList: React.FC<{
               ))}
             </tbody>
           </table>
-          <WorkspacePagination page={Math.min(page, pageCount)} pageCount={pageCount} total={rows.length} noun="letter types" onPage={setPage} pageSize={PAGE_SIZE} />
+          <div className="leading-normal">
+            <WorkspacePagination
+              page={Math.min(page, pageCount)}
+              pageCount={pageCount}
+              total={rows.length}
+              noun="letter types"
+              onPage={setPage}
+              pageSize={pageSize}
+              onPageSize={(size) => {
+                setPageSize(workspacePageSize(size));
+                setPage(1);
+              }}
+            />
+          </div>
         </>
       )}
     </section>

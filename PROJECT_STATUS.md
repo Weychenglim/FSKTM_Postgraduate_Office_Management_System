@@ -1,3 +1,9 @@
+## One table footer across the Registry, Files, Letters, Announcements, FAQ and My Profile screens (3 December 2026)
+
+Every paged list in these modules now ends with the File Management footer: Rows per page (10, 25 or 50), "Page 1 of 12 · 120 files", and Previous and Next. Student Registry, Staff & Lecturers, Announcements and File history had their own footers. FAQ answers, FAQ questions, Letter types and Letter lists lacked Rows per page. The student import check and the My Profile tables had no footer. Every list starts at 10 rows. Previous and Next show only when there is more than one page, as in File Management. The remaining modules follow separately.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Office, Coordinator, Lecturer and Student. It compared each footer's size, font, colour and alignment with File Management, and tested Next, Previous and the row sizes, at 1440px; Student Registry and Announcements were also checked at 390px.
+
 ## Student Record replaces the Student Progress Dossier (2 December 2026)
 
 The Dossier page is merged into the Registry Student Record (tabs Overview, Supervisor & Panel, Marks, Documents) and students keep My Profile only. Lecturers related to a student through an application, supervision, panel nomination or appointment, or evaluation can now open that Student Record; previously a panel nominee from another programme reached the dossier but not the Registry. The dossier API is unchanged.

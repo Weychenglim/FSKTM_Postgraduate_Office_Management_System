@@ -659,18 +659,20 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
                 ))}
               </tbody>
             </table>
-            <WorkspacePagination
-              page={currentPage}
-              pageCount={pageCount}
-              total={letters.length}
-              noun="letters"
-              onPage={setPage}
-              pageSize={pageSize}
-              onPageSize={(size) => {
-                setPageSize(workspacePageSize(size));
-                setPage(1);
-              }}
-            />
+            <div className="leading-normal">
+              <WorkspacePagination
+                page={currentPage}
+                pageCount={pageCount}
+                total={letters.length}
+                noun="letters"
+                onPage={setPage}
+                pageSize={pageSize}
+                onPageSize={(size) => {
+                  setPageSize(workspacePageSize(size));
+                  setPage(1);
+                }}
+              />
+            </div>
           </>
         )}
       </section>

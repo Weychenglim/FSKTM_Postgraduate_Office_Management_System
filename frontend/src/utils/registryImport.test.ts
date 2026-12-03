@@ -271,7 +271,7 @@ const matchStep = readFileSync(resolve('src/components/RegistryImportMatch.tsx')
 assert.match(matchStep, /Matched the same way as your import on \{formatMalaysiaDate\(layout\.profileAppliedAt\)\}/);
 assert.match(registry, /Change column matches/);
 assert.match(registry, /<RegistryImportResult\b/, 'the import result must be shown, not only a toast');
-assert.match(registry, /setImportFilter\('skipped'\)/, 'the skip notice must open the skipped rows');
+assert.match(registry, /showImportRows\('skipped'\)/, 'the skip notice must open the skipped rows');
 assert.match(registry, /bulk: 'Bulk Import \(Excel or CSV\)'/);
 assert.doesNotMatch(registry, /sendInvites|Send later|sendCredentialsImmediately/, 'activation emails always go out straight away');
 assert.doesNotMatch(registry, /Recent Imports|Registry Snapshot/, 'the import page has neither card');

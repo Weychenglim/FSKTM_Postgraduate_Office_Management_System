@@ -10,8 +10,6 @@ import {
   Calendar,
   CalendarClock,
   Check,
-  ChevronLeft,
-  ChevronRight,
   ClipboardCheck,
   FileText,
   GraduationCap,
@@ -39,6 +37,7 @@ import { SelectMenu, type SelectMenuOption } from './SelectMenu';
 import { DateTimeField } from './DateFields';
 import { todayInMalaysia } from '../utils/dateFields';
 import { RecordPage } from './RecordPage';
+import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
 import { LoadingState, ErrorState } from './StateViews';
 import { AnnouncementAudienceOptions, AnnouncementItem } from '../types';
 import {
@@ -53,7 +52,6 @@ import {
 import { formatScheduleMoment, isScheduledFor, scheduleProblem, scheduleTime } from '../utils/announcementSchedule';
 import { toMalaysiaDateTimeLocalValue } from '../utils/malaysiaDateTime';
 import { describeProgramme } from '../utils/programmeLabel';
-import { pageWindow } from '../utils/pageWindow';
 import { audiencesOf, toggleAudience } from '../utils/announcementAudience';
 
 // AnnouncementItem now lives in src/types.
@@ -310,7 +308,7 @@ export const AnnouncementManagement: React.FC = () => {
   const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>('any');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('any');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+  const [itemsPerPage, setItemsPerPage] = useState(WORKSPACE_PAGE_SIZE);
 
   useEffect(() => {
     getAnnouncementAudienceOptions().then(setAudienceOptions).catch(() => setAudienceOptions(null));
@@ -1344,59 +1342,19 @@ export const AnnouncementManagement: React.FC = () => {
           )}
 
           {!loading && !error && filteredAnnouncements.length > 0 && (
-            <div className="px-5 py-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 select-none">
-              <p className="card-caption text-slate-500">
-                Showing <strong className="font-bold text-slate-700">{startIndex + 1}</strong> to{' '}
-                <strong className="font-bold text-slate-700">
-                  {Math.min(startIndex + itemsPerPage, filteredAnnouncements.length)}
-                </strong>{' '}
-                of <strong className="font-bold text-slate-700">{filteredAnnouncements.length}</strong>
-              </p>
-
-              {totalPages > 1 && (
-                <nav aria-label="Announcement pages" className="flex flex-wrap items-center justify-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="Previous page"
-                    disabled={safePage === 1}
-                    onClick={() => setCurrentPage(Math.max(safePage - 1, 1))}
-                    className="w-8 h-8 flex items-center justify-center border border-slate-200 bg-white text-slate-600 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  {pageWindow(safePage, totalPages).map((pageNum, index) =>
-                    pageNum === null ? (
-                      <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-[11px] font-black text-slate-400">
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={pageNum}
-                        type="button"
-                        aria-label={`Page ${pageNum}`}
-                        aria-current={pageNum === safePage ? 'page' : undefined}
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={`w-8 h-8 text-[11px] font-black rounded-lg transition flex items-center justify-center cursor-pointer ${
-                          pageNum === safePage
-                            ? 'border border-blue-600 bg-blue-50 text-blue-600'
-                            : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    ),
-                  )}
-                  <button
-                    type="button"
-                    aria-label="Next page"
-                    disabled={safePage === totalPages}
-                    onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))}
-                    className="w-8 h-8 flex items-center justify-center border border-slate-200 bg-white text-slate-600 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </nav>
-              )}
+            <div className="border-t border-slate-100 px-5 pb-5 pt-4 leading-normal">
+              <WorkspacePagination
+                page={safePage}
+                pageCount={totalPages}
+                total={filteredAnnouncements.length}
+                noun="announcements"
+                onPage={setCurrentPage}
+                pageSize={itemsPerPage}
+                onPageSize={size => {
+                  setItemsPerPage(workspacePageSize(size));
+                  setCurrentPage(1);
+                }}
+              />
             </div>
           )}
 
