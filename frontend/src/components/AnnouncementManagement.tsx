@@ -811,7 +811,7 @@ export const AnnouncementManagement: React.FC = () => {
                   value={publishAtInput}
                   min={todayInMalaysia()}
                   clearable
-                  invalid={Boolean(scheduleError)}
+                  invalid={Boolean(scheduleError) && (timeMissing(publishAtInput) || !timeMissing(expiresAtInput))}
                   onChange={(value) => { setPublishAtInput(value); setScheduleError(null); }}
                 />
                 <p className="text-[12px] text-slate-500 font-semibold">Leave empty to publish now.</p>
@@ -827,7 +827,7 @@ export const AnnouncementManagement: React.FC = () => {
                   value={expiresAtInput}
                   min={todayInMalaysia()}
                   clearable
-                  invalid={Boolean(scheduleError)}
+                  invalid={Boolean(scheduleError) && (timeMissing(expiresAtInput) || !timeMissing(publishAtInput))}
                   onChange={(value) => { setExpiresAtInput(value); setScheduleError(null); }}
                 />
                 <p className="text-[12px] text-slate-500 font-semibold">Leave empty if it does not expire.</p>

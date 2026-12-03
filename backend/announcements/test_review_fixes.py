@@ -26,6 +26,10 @@ def pdf(name):
 
 class AnnouncementReviewBase(APITestCase):
     def setUp(self):
+        media = tempfile.TemporaryDirectory(prefix="fsktm-test-media-")
+        self.addCleanup(media.cleanup)
+        self.enterContext(override_settings(MEDIA_ROOT=media.name))
+
         def user(email, role, **extra):
             return User.objects.create_user(
                 email=email, password=PASSWORD, full_name=email.split("@")[0], role=role, **extra
@@ -142,12 +146,6 @@ class SentAnnouncementTests(AnnouncementReviewBase):
 
 
 class AttachmentFileTests(AnnouncementReviewBase):
-    def setUp(self):
-        super().setUp()
-        media = tempfile.TemporaryDirectory(prefix="fsktm-test-media-")
-        self.addCleanup(media.cleanup)
-        self.enterContext(override_settings(MEDIA_ROOT=media.name))
-
     def test_replaced_removed_and_deleted_files_leave_storage(self):
         with self.captureOnCommitCallbacks(execute=True):
             notice = self.publish(self.office, status="Draft", attachment=pdf("first.pdf"))
