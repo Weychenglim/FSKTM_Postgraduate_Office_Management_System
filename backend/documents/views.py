@@ -134,7 +134,7 @@ def options_view(request):
         "maxBytes": max_upload_bytes(),
         "isOffice": scope.office,
         "canUploadStaffFiles": scope.office or is_staff_member(user),
-        "canSeeSubmissions": bool(scope.coordinated) or scope.office,
+        "canSeeSubmissions": bool(scope.coordinated),
         "canSeeArchived": bool(scope.coordinated) or scope.office,
     }
     if not student_view:

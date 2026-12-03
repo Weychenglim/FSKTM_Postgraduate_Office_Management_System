@@ -42,11 +42,10 @@ const firstProblem = (err: unknown, fallback: string) => {
   return errorText(err, fallback);
 };
 
-/** File Management's Submissions: coordinators set dated hand-ins and follow them, the office looks. */
+/** File Management's Submissions: coordinators set dated hand-ins and follow them. */
 export const SubmissionsBoard: React.FC = () => {
   const [items, setItems] = useState<SubmissionSummary[] | null>(null);
   const [options, setOptions] = useState<SubmissionOptions | null>(null);
-  const [canCreate, setCanCreate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -62,7 +61,6 @@ export const SubmissionsBoard: React.FC = () => {
         if (cancelled) return;
         setItems(found.submissions);
         setOptions(found.options);
-        setCanCreate(found.canCreate);
       })
       .catch(err => !cancelled && setError(errorText(err, 'Could not load the submissions.')));
     return () => {
@@ -100,14 +98,12 @@ export const SubmissionsBoard: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {canCreate && (
-        <div className="flex justify-end">
-          <PortalButton variant="primary" icon={Plus} onClick={startNew}>New submission</PortalButton>
-        </div>
-      )}
+      <div className="flex justify-end">
+        <PortalButton variant="primary" icon={Plus} onClick={startNew}>New submission</PortalButton>
+      </div>
       {!items.length ? (
         <section className="app-card">
-          <EmptyState icon={CalendarClock} title="No submissions yet." description={canCreate ? 'Set a due date for a file students must send.' : 'Programme coordinators set these up.'} actionLabel={canCreate ? 'New submission' : undefined} onAction={canCreate ? startNew : undefined} />
+          <EmptyState icon={CalendarClock} title="No submissions yet." description="Set a due date for a file students must send." actionLabel="New submission" onAction={startNew} />
         </section>
       ) : (
         items.map(item => (

@@ -293,7 +293,7 @@ def links_for(document, scope, at=None):
                 "dueAt": due_for(submission, extension).isoformat(),
                 "open": can_send,
                 "student": entry.student.user.full_name,
-                "canOpen": scope.office or any(programme_key(programme) in scope.coordinated for programme in submission.programmes),
+                "canOpen": any(programme_key(programme) in scope.coordinated for programme in submission.programmes),
             }
         )
     return links

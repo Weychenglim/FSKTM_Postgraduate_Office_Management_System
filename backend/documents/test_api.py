@@ -207,7 +207,7 @@ class ListingTests(DocumentPeople, DocumentClient, APITestCase):
             self.client.get("/api/documents/summary/").data,
             {"all": 4, "staffFiles": 1, "mine": 1, "archived": 0},
         )
-        self.assertTrue(self.client.get("/api/documents/options/").data["canSeeSubmissions"])
+        self.assertFalse(self.client.get("/api/documents/options/").data["canSeeSubmissions"])
         self.client.force_authenticate(self.checker)
         self.assertTrue(self.client.get("/api/documents/options/").data["canSeeSubmissions"])
         self.client.force_authenticate(self.ali.user)

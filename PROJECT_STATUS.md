@@ -1,3 +1,9 @@
+## Submissions are for coordinators only (3 December 2026)
+
+File Management no longer shows the Submissions tab to the office, which keeps All files and Staff files. The office used to have a read-only view of what coordinators set up. The server now refuses it as well (403), and an old `?view=submissions` link opens All files. A student file still names the submission it was sent for on its own page, and only coordinators get a link to it. Coordinators and students see no change. There is no database change.
+
+Verified: the backend documents tests, TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Office, Coordinator and Lecturer.
+
 ## Announcements: a simple list and one page per announcement (3 December 2026)
 
 The Announcements list now works like Student Registry. Each row shows the title, audience and date, with an Urgent tag and a paperclip only where they apply. Chips replace the three tiles and the status filter: Published (opens first), Scheduled, Drafts, Expired and All. The Status column shows under All only. Audience and Priority sit behind Filters, and searching looks through All. Rows are in order of the date shown, and Scheduled starts with the next one to go out.

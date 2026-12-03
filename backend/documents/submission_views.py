@@ -1,4 +1,4 @@
-"""Submissions with deadlines: coordinators set them up and follow them, the office looks, students send."""
+"""Submissions with deadlines: coordinators set them up and follow them, students send."""
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
@@ -44,13 +44,13 @@ def _staff_scope(request):
     scope, refused = _scope_or_refuse(request)
     if refused:
         return scope, refused
-    if not (scope.office or scope.coordinated):
-        return scope, _refuse("Only programme coordinators and the PG office can view submissions.", "submissions_role")
+    if not scope.coordinated:
+        return scope, _refuse("Only programme coordinators can view submissions.", "submissions_role")
     return scope, None
 
 
 def _sees(scope, submission):
-    return scope.office or any(programme_key(programme) in scope.coordinated for programme in submission.programmes)
+    return any(programme_key(programme) in scope.coordinated for programme in submission.programmes)
 
 
 def _type_dict(doc_type):
@@ -81,7 +81,7 @@ def _summary(submission, rows, scope, at):
 
 
 def _visible_rows(scope, rows):
-    return rows if scope.office else [row for row in rows if scope.covers(row.student)]
+    return [row for row in rows if scope.covers(row.student)]
 
 
 def _row_dict(row, visible_ids):
@@ -107,7 +107,7 @@ def _row_dict(row, visible_ids):
 
 
 def _options(scope):
-    programmes = [programme_key(value) for value in coordinator_programmes(scope.user)] if scope.coordinated else []
+    programmes = [programme_key(value) for value in coordinator_programmes(scope.user)]
     return {
         "types": [_type_dict(doc_type) for doc_type in rules.uploadable_types()],
         "programmes": programmes,
@@ -181,8 +181,6 @@ def submissions_view(request):
     if refused:
         return refused
     if request.method == "POST":
-        if not scope.coordinated:
-            return _refuse("Only programme coordinators set up submissions.", "submissions_role")
         semester = current_effective_semester()
         if semester is None:
             return _refuse("There is no active semester.", "no_semester", status.HTTP_409_CONFLICT)
@@ -200,7 +198,7 @@ def submissions_view(request):
     for submission in Submission.objects.select_related("doc_type", "academic_semester"):
         if _sees(scope, submission):
             items.append(_summary(submission, _visible_rows(scope, rules.standings(submission)), scope, at))
-    return Response({"submissions": items, "canCreate": bool(scope.coordinated), "options": _options(scope)})
+    return Response({"submissions": items, "options": _options(scope)})
 
 
 def _found(request, pk):

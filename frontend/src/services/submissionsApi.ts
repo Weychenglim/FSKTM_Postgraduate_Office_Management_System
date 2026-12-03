@@ -113,7 +113,7 @@ const filesChanged = <T>(result: T): T => {
 };
 
 export const getSubmissions = () =>
-  request<{ submissions: SubmissionSummary[]; canCreate: boolean; options: SubmissionOptions }>(`${BASE}/`);
+  request<{ submissions: SubmissionSummary[]; options: SubmissionOptions }>(`${BASE}/`);
 
 export const createSubmission = (input: SubmissionInput) =>
   request<{ id: number }>(`${BASE}/`, json('POST', input));
