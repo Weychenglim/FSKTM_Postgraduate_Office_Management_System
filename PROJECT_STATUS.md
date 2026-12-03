@@ -1,3 +1,13 @@
+## Notifications: the same list and page as Announcements (3 December 2026)
+
+The Notifications & Announcements page now looks and works like the Announcements list. One table replaces the two tabs of large cards, with the chips All (opens first), Unread, Announcements and Notifications. Each row shows the title, its category and the date received. A notification also has one line saying what it is about, and Urgent and the paperclip show only where they apply. Unread rows have a dot and bold title. Each row can be marked as read or unread, and Mark all as read shows while something is unread. The list has the shared footer and keeps its view and page when someone comes back to it.
+
+An announcement opens on its own page, `/notifications/<id>`, in the same letter-style card the sender sees (`AnnouncementLetter.tsx`, shared by both pages). It replaces the pop-up with its priority, module and reference boxes. Reloading stays on that page. A notification about a record still opens that record, and one without a record opens on its own page. If the sender removes an announcement while someone is reading it, the text stays until they leave, and its file is refused with a clear message.
+
+The bell shows the same rows in a smaller size: full titles, what each one is about, and the date. It has no inner scrollbar unless the screen is very short. The announcements in My Profile open the same page. There is no backend or database change. New files: `NotificationList.tsx`, `NotificationPage.tsx`, `AnnouncementLetter.tsx` and `utils/notificationList.ts`.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Lecturer, Student, Coordinator and Office, at 360, 390, 768, 1024 and 1440px.
+
 ## Submissions are for coordinators only (3 December 2026)
 
 File Management no longer shows the Submissions tab to the office, which keeps All files and Staff files. The office used to have a read-only view of what coordinators set up. The server now refuses it as well (403), and an old `?view=submissions` link opens All files. A student file still names the submission it was sent for on its own page, and only coordinators get a link to it. Coordinators and students see no change. There is no database change.

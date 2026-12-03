@@ -25,7 +25,7 @@ import { useNotifications } from '../context/NotificationsContext';
 import { APP_ROUTES, routeForDocument } from '../constants/routes';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { displaySemester } from '../utils/registrySemesters';
-import type { OpenNotificationState } from '../utils/notificationLinks';
+import { notificationRoute } from '../utils/notificationLinks';
 import {
   RECORD_CATEGORIES,
   RecordCategory,
@@ -36,7 +36,7 @@ import {
 
 interface StudentMyRecordsProps {
   currentUser: DemoUser;
-  onNavigate: (route: string, state?: OpenNotificationState) => void;
+  onNavigate: (route: string) => void;
 }
 
 const TAB_LABELS: Record<RecordCategory, string> = {
@@ -258,7 +258,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                         <td className="data-td">
                           <button
                             type="button"
-                            onClick={() => onNavigate(APP_ROUTES.notifications, { openNotificationId: item.id })}
+                            onClick={() => onNavigate(notificationRoute(item))}
                             className="font-bold text-slate-800 hover:text-blue-700 text-left cursor-pointer"
                           >
                             {item.title}

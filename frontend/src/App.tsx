@@ -20,7 +20,7 @@ import { officeWorkloadNavigationState, officeMarksDeadlineRoute } from './utils
 import { Briefcase } from 'lucide-react';
 import { ResetPasswordPage } from './components/ResetPasswordPage';
 import { ForcedPasswordChange } from './components/ForcedPasswordChange';
-import type { DemoUser, NotificationItem } from './types';
+import type { DemoUser } from './types';
 import { SIDEBAR_ITEMS } from './constants/navigation';
 import { researchProfileDirectorySearch, supervisorResearchLabel } from './utils/supervisorWorkspace';
 import {
@@ -31,7 +31,6 @@ import {
   routeForLetterApplication,
   routeForLetterRequest,
   routeForMarkRecord,
-  routeForNotificationTarget,
   routeForPanelAssignment,
   routeForPanelRecord,
   routeForPanelRecommendation,
@@ -828,7 +827,7 @@ export default function App() {
               ) : pathname === APP_ROUTES.myProfile ? (
                 <StudentMyRecords
                   currentUser={currentUser}
-                  onNavigate={(route, state) => navigate(route, state ? { state } : undefined)}
+                  onNavigate={navigate}
                 />
               ) : isDashboardMyAvailabilityRoute && !isLecturerWorkspace ? (
                 <Navigate to={APP_ROUTES.dashboard} replace />
@@ -999,12 +998,7 @@ export default function App() {
             ) : activeSidebarItem === SIDEBAR_ITEMS.ANNOUNCEMENTS ? (
               <AnnouncementManagement />
             ) : activeSidebarItem === SIDEBAR_ITEMS.NOTIFICATIONS ? (
-              <NotificationsAnnouncements
-                onBack={() => navigate(APP_ROUTES.dashboard)}
-                onOpenWorkflowRecord={(notification: NotificationItem) => {
-                  navigate(routeForNotificationTarget(notification));
-                }}
-              />
+              <NotificationsAnnouncements onBack={() => navigate(APP_ROUTES.dashboard)} />
             ) : activeSidebarItem === SIDEBAR_ITEMS.SETTINGS ? (
               <SettingsView currentUser={currentUser} onLogout={() => requestExit(handleLogout)} onUserUpdated={(updated) => setCurrentUser((existing) => existing?.id === updated.id ? updated : existing)} onPasswordChanged={() => {
                 signedOutOnPurpose.current = true;

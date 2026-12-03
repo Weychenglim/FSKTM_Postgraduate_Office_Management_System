@@ -7,7 +7,7 @@
 // Notifications page so both open the same record.
 
 import { NotificationItem } from '../types';
-import { routeForNotificationTarget } from '../constants/routes';
+import { APP_ROUTES, routeForNotification, routeForNotificationTarget } from '../constants/routes';
 
 /** How many notifications the bell dropdown shows. */
 export const BELL_PREVIEW_COUNT = 5;
@@ -19,14 +19,14 @@ export function latestNotifications(items: NotificationItem[], count = BELL_PREV
 
 /**
  * The page of the record a workflow notification is about, or null for an
- * announcement or a note with no record, which is read in the feed's detail view.
+ * announcement or a note with no record, which is read on its own page.
  */
 export function notificationRecordRoute(notification: NotificationItem): string | null {
   if (notification.isAnnouncement || !notification.targetModule || !notification.recordId) return null;
-  return routeForNotificationTarget(notification);
+  const route = routeForNotificationTarget(notification);
+  return route === APP_ROUTES.notifications ? null : route;
 }
 
-/** Router state that asks the Notifications page to open one notification. */
-export interface OpenNotificationState {
-  openNotificationId?: string;
-}
+/** Where opening a notification goes: its record, or its own page. */
+export const notificationRoute = (notification: NotificationItem): string =>
+  notificationRecordRoute(notification) ?? routeForNotification(notification.id);

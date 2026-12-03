@@ -11,9 +11,11 @@ import { useNavigate } from 'react-router';
 import { useNotifications } from '../context/NotificationsContext';
 import { APP_ROUTES } from '../constants/routes';
 import { NotificationItem } from '../types';
-import { latestNotifications, notificationRecordRoute, type OpenNotificationState } from '../utils/notificationLinks';
+import { latestNotifications, notificationRoute } from '../utils/notificationLinks';
+import { categoryOf, detailOf, receivedDate } from '../utils/notificationList';
 import { greetingFor } from '../utils/greeting';
 import { THIN_SCROLLBAR } from '../utils/scrollbar';
+import { PortalButton } from './PortalPrimitives';
 
 interface TopHeaderProps {
   userName: string;
@@ -48,18 +50,10 @@ const TopHeaderContent: React.FC<TopHeaderProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [bellOpen]);
 
-  // Opening an item marks it read and goes to its record; announcements and
-  // notes without a record open in the Notifications page's detail view.
   const openFromBell = (notification: NotificationItem) => {
     setBellOpen(false);
     if (notification.isUnread) void markRead(notification.id).catch(() => undefined);
-    const route = notificationRecordRoute(notification);
-    if (route) {
-      navigate(route);
-    } else {
-      const state: OpenNotificationState = { openNotificationId: notification.id };
-      navigate(APP_ROUTES.notifications, { state });
-    }
+    navigate(notificationRoute(notification));
   };
   const displayInitials = userName
     .split(/\s+/)
@@ -128,54 +122,50 @@ const TopHeaderContent: React.FC<TopHeaderProps> = ({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 10, scale: 0.95 }}
                   transition={{ duration: 0.15 }}
-                  className="fixed inset-x-4 top-[4.5rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 bg-white border border-slate-100 rounded-2xl shadow-sm z-50 text-left"
+                  className="fixed inset-x-4 top-[4.5rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[26rem] overflow-hidden bg-white border border-slate-200 rounded-2xl shadow-lg z-50 text-left"
                 >
-                  <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 border-b border-slate-100">
-                    <span className="text-xs font-extrabold text-slate-800">Notifications</span>
-                    <button
+                  <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 border-b border-slate-200">
+                    <span className="text-sm font-bold text-brand-navy">Notifications</span>
+                    {unreadCount > 0 && <button
                       type="button"
-                      disabled={unreadCount === 0}
                       onClick={() => void markAllRead().then(() => publish('All notifications are marked as read.', 'success')).catch(error => publish(error instanceof Error ? error.message : 'Unable to update notification read state.', 'danger'))}
-                      className="text-blue-600 hover:text-blue-800 disabled:text-slate-300 disabled:cursor-default cursor-pointer text-[11px] font-extrabold uppercase tracking-wider"
+                      className="rounded-lg px-2 py-1.5 -mr-2 text-slate-600 hover:bg-slate-100 hover:text-brand-navy cursor-pointer text-[11px] font-extrabold uppercase tracking-wider"
                     >
                       Mark all as read
-                    </button>
+                    </button>}
                   </div>
                   {latest.length === 0 ? (
-                    <p className="px-4 py-8 text-center text-xs font-semibold text-slate-400">No new notifications</p>
+                    <p className="px-4 py-10 text-center text-sm font-medium text-slate-500">No new notifications</p>
                   ) : (
-                    <ul className={`max-h-[360px] overflow-y-auto py-1 ${THIN_SCROLLBAR}`}>
+                    <ul className={`max-h-[calc(100dvh-13rem)] divide-y divide-slate-100 overflow-y-auto ${THIN_SCROLLBAR}`}>
                       {latest.map((item) => (
                         <li key={item.id}>
                           <button
                             type="button"
                             onClick={() => openFromBell(item)}
-                            className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex gap-2.5 cursor-pointer"
+                            className="flex w-full gap-3 px-4 py-3 text-left hover:bg-slate-50 focus-visible:bg-slate-50 cursor-pointer"
                           >
                             <span
                               aria-hidden="true"
                               className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${item.isUnread ? 'bg-blue-500' : 'bg-transparent'}`}
                             />
                             <span className="min-w-0 flex-1">
-                              <span className={`block text-xs truncate ${item.isUnread ? 'font-extrabold text-slate-900' : 'font-semibold text-slate-600'}`}>
+                              <span className={`line-clamp-2 text-sm leading-5 ${item.isUnread ? 'font-bold text-brand-navy' : 'font-medium text-slate-700'}`}>
+                                {item.isUnread && <span className="sr-only">Unread: </span>}
                                 {item.title}
                               </span>
-                              <span className="block text-[11px] text-slate-500 truncate">{item.description}</span>
-                              <span className="block text-[10px] text-slate-400 mt-0.5">{item.timeAgo}</span>
+                              <span className="mt-0.5 flex items-baseline justify-between gap-3 text-[13px] font-medium text-slate-500">
+                                <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{detailOf(item) || categoryOf(item)}</span>
+                                <span className="shrink-0">{receivedDate(item)}</span>
+                              </span>
                             </span>
                           </button>
                         </li>
                       ))}
                     </ul>
                   )}
-                  <div className="border-t border-slate-100 p-2">
-                    <button
-                      type="button"
-                      onClick={() => { setBellOpen(false); onNotificationsTrigger(); }}
-                      className="w-full py-2 rounded-xl text-xs font-bold text-brand-navy hover:bg-slate-50 cursor-pointer"
-                    >
-                      View all
-                    </button>
+                  <div className="border-t border-slate-200 p-3">
+                    <PortalButton fullWidth onClick={() => { setBellOpen(false); onNotificationsTrigger(); }}>View all</PortalButton>
                   </div>
                 </motion.div>
               </>
