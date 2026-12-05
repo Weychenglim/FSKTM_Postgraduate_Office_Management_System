@@ -22,7 +22,6 @@ import { recipientsLine } from '../utils/appointmentLetters';
 
 interface AppointmentLetterPageProps {
   letterId: string;
-  isStudent: boolean;
   /** Back to Files; staff go back to the student's files when known. */
   onBack: (studentMatric?: string) => void;
 }
@@ -31,7 +30,7 @@ const loadProblem = (err: unknown) =>
   inactiveStudentReason(err) ??
   (err instanceof ApiError && err.status === 404 ? "This letter isn't available to you." : err instanceof Error ? err.message : 'Could not open this letter.');
 
-const LetterContent: React.FC<AppointmentLetterPageProps> = ({ letterId, isStudent, onBack }) => {
+const LetterContent: React.FC<AppointmentLetterPageProps> = ({ letterId, onBack }) => {
   const [letter, setLetter] = useState<GeneratedLetter | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,13 +69,11 @@ const LetterContent: React.FC<AppointmentLetterPageProps> = ({ letterId, isStude
     }
   };
 
-  const backLabel = isStudent
-    ? 'Back to File Submission'
-    : from
-      ? 'Back to Files'
-      : letter?.studentName
-      ? `Back to ${letter.studentName}'s files`
-      : 'Back to Files';
+  const backLabel = from
+    ? 'Back to Files'
+    : letter?.studentName
+    ? `Back to ${letter.studentName}'s files`
+    : 'Back to Files';
   const sentTo = recipientsLine(letter?.recipients);
 
   return (

@@ -21,7 +21,7 @@ import { Briefcase } from 'lucide-react';
 import { ResetPasswordPage } from './components/ResetPasswordPage';
 import { ForcedPasswordChange } from './components/ForcedPasswordChange';
 import type { DemoUser } from './types';
-import { SIDEBAR_ITEMS } from './constants/navigation';
+import { SIDEBAR_ITEMS, STUDENT_SIDEBAR_LABELS } from './constants/navigation';
 import { researchProfileDirectorySearch, supervisorResearchLabel } from './utils/supervisorWorkspace';
 import {
   APP_ROUTES,
@@ -227,7 +227,7 @@ export default function App() {
       : pathname === APP_ROUTES.myProfile ? 'My Profile'
       : pathname === APP_ROUTES.settings ? 'Settings'
       : pathname === APP_ROUTES.notifications ? 'Notifications & Announcements'
-      : activeSidebarItem;
+      : (currentUser.role === 'Student' && STUDENT_SIDEBAR_LABELS[activeSidebarItem]) || activeSidebarItem;
     document.title = `${page} | FSKTM PostGrad System`;
   }, [pathname, currentUser, activeSidebarItem]);
   const markRecordMatch = matchPath(`${APP_ROUTES.marksRecords}/:recordId`, pathname);
@@ -939,12 +939,13 @@ export default function App() {
                   isStudent={isStudentWorkspace}
                   onBack={() => navigate(APP_ROUTES.files)}
                 />
+              ) : fileLetterMatch && isStudentWorkspace ? (
+                <Navigate to={APP_ROUTES.lettersMine} replace />
               ) : fileLetterMatch ? (
                 <AppointmentLetterPage
                   key={fileLetterMatch.params.letterId}
                   letterId={fileLetterMatch.params.letterId ?? ''}
-                  isStudent={isStudentWorkspace}
-                  onBack={(matric) => navigate(matric && !isStudentWorkspace ? `${APP_ROUTES.files}?student=${encodeURIComponent(matric)}` : APP_ROUTES.files)}
+                  onBack={(matric) => navigate(matric ? `${APP_ROUTES.files}?student=${encodeURIComponent(matric)}` : APP_ROUTES.files)}
                 />
               ) : isStudentWorkspace ? (
                 <StudentFileSubmission />

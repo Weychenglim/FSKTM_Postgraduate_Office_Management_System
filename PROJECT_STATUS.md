@@ -1,3 +1,13 @@
+## Students keep their letters under Letters, not File Submission (5 December 2026)
+
+File Submission had a "Letters from the office" tab that listed the same issued letters as Letter Generation's My requests. File Submission is now only for handing in files: the tab is gone, so the page has no tabs at all. Every letter a student has, requested or issued automatically after an appointment, is in one place.
+
+- **Student names:** the sidebar says **Letters** (office staff keep Letter Generation), the page is titled Letters, and My requests is now **My letters**. Messages that pointed to My Requests now say My letters. The FAQ chatbot button is "Open Letters" (`faq.0006` changes the choice label only; no data changes).
+- **Links:** an old `/files?tab=letters` link and a student's `/files/letters/<id>` link open My letters. The student's appointment-letter email links to My letters; lecturers still get the letter's own page.
+- Lecturers keep the Appointment letters tab in File Management, since they have no Letter Generation.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), the `letters` and `faq` backend tests (a new one checks the student's email link), and a real-browser check on a database copy as Student, Office and Lecturer.
+
 ## Settings keeps two notification switches (3 December 2026)
 
 Notification Preferences now has Email alerts and Deadline reminders only. Both are on by default.
