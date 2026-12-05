@@ -1,3 +1,20 @@
+## Data retention removes student data after 8 years (5 December 2026)
+
+Registry's Data retention page used to list students past `STUDENT_RETENTION_YEARS` (default 8) and remove nothing. The office can now remove their data. The clock still starts on the Senate date for a graduate, or the day studies ended for Withdrawn, Terminated and Passed away.
+
+- **The office confirms it.** REMOVE DATA removes everyone on the list. The pop-up asks for the disposal approval reference (National Archives Act 2003, s.25) and says it cannot be undone. Nothing runs by itself.
+- **The person goes, the academic record stays.** The name becomes "Removed student", the matric `REMOVED-<id>` and the email `removed-<id>@removed.invalid`. Phone, IC, passport, address and the status note are cleared. The account is turned off and its sign-ins end. Semesters, appointments, the research profile and marks stay, so lecturers' history and workload counts do not change.
+- **Deleted:** the student's notifications, request letters, supervisor application drafts and uploads, and files only about them (shared files stay for the other students). Appointment letters stay with the name replaced.
+- **Everywhere else** (Section A, history and audit snapshots, notices to staff, announcement target lists, the admin log) the matric, email, phone, IC and passport are replaced wherever they appear, and so is the name. When someone else has the same name, it is replaced only in rows that belong to this student or also carry one of their details.
+- **Removed:** each removal keeps the date, who pressed it, the reference and the removed record numbers, never names, and the page lists it.
+- **Registry:** removed students leave the list, search and export. An old link to their record says "This student's data has been removed."
+- The page warns when ended students have no end date, since they cannot be counted.
+- Appointments, Marks and dashboard code is unchanged; only the student's own rows in those tables are edited.
+- `accounts.0029` adds `Student.data_removed_on` and the `RetentionRemoval` log. New endpoint `POST /api/registry/retention/remove/`.
+- Database backups still hold removed data until they are replaced.
+
+Verified: new backend tests (one fills a student's data into every kind of table, removes it, then searches every text and JSON column in the database and finds nothing), the full backend suite (two failures that also fail without this change: the capacity roster count, and `documents.test_dashboard_tasks` between midnight and 8 a.m. Malaysia time), the frontend unit tests (the five that already fail on main are unchanged), TypeScript, the production build, and a real-browser check on a database copy as Office and as the student's supervisor.
+
 ## Letter fields match what the Student Registry holds (5 December 2026)
 
 Some letter fields read registry details that no screen fills: the registration form, the import and the Student Record never collect them. With real students they were always blank, and "For international students" let every student through because no nationality was on record.
@@ -694,7 +711,7 @@ One status was answering several questions, and two of its values did not match 
 - **Letters:** a student who did not register, or has not started, cannot ask for one. A student waiting for the Senate still can, for the faculty's provisional letter.
 - **Graduation, two steps:** Finished studies checks unfinished work and keeps the student out of the next semester. The last semester can be the active one or, when the office marks late, the one before it, including the normal semester before a Special Semester. Record Senate decision saves the real Senate date against one record per meeting, and can tick students from an uploaded list. Graduating from the Student Record's status update is refused, so there is one route.
 - **Project stage (RP1/RP2):** new `ProjectRegistration` and append-only history, a Project stages page, and `accounts.project_stages.project_stages(academic_semester, student_ids)` for Marks. Replaced on 10 November by the automatic stage above.
-- **Retention:** a Data retention page lists who is past `STUDENT_RETENTION_YEARS` (default 8). **Nothing is removed.** Removal needs UM's disposal schedule (National Archives Act 2003, s.25) and agreement on clearing appointment and Marks records.
+- **Retention:** a Data retention page lists who is past `STUDENT_RETENTION_YEARS` (default 8). **Nothing is removed.** Removal needs UM's disposal schedule (National Archives Act 2003, s.25) and agreement on clearing appointment and Marks records. Removal was added on 5 December.
 - **Migration:** `accounts.0021`. `LEAVE_EXEMPT` rows become Medical leave.
 
 ## Students move to a new semester when it is activated (9 November 2026)

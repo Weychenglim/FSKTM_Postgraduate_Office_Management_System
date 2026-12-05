@@ -220,6 +220,7 @@ class Student(models.Model):
     exit_reason = models.CharField(
         max_length=24, choices=ExitReason.choices, blank=True, default="", db_default=""
     )
+    data_removed_on = models.DateField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -922,3 +923,18 @@ class ProjectRegistrationChange(models.Model):
 
     def delete(self, *args, **kwargs):
         raise PermissionError("Project stage history cannot be deleted.")
+
+
+class RetentionRemoval(models.Model):
+    """One press of Remove data. Holds no names, only the removed record numbers."""
+
+    reference = models.CharField(max_length=120)
+    removed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="retention_removals"
+    )
+    removed_by_name = models.CharField(max_length=255, blank=True)
+    records = models.JSONField(default=list)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]

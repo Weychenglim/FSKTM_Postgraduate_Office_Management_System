@@ -365,10 +365,17 @@ export const getMyProjectStage = () =>
 export const answerMyProjectStage = (answer: 'YES' | 'NO') =>
   request<StudentProject>(`${BASE}/project-stages/mine/`, json('POST', { answer }));
 
+export interface RetentionRemoval { id: number; on: string; reference: string; count: number; by: string }
+
 export interface RetentionPage {
   years: number;
   soon: number;
+  missing: number;
   due: Array<{ matric: string; name: string; programme: string; intake: string; avatarText: string; avatarBg: string; status: string; endedOn: string; dueOn: string }>;
+  removals: RetentionRemoval[];
 }
 
 export const getRetention = () => request<RetentionPage>(`${BASE}/retention/`);
+
+export const removeRetainedData = (reference: string, students: string[]) =>
+  request<{ removed: number; failed: string[] }>(`${BASE}/retention/remove/`, json('POST', { reference, students }));

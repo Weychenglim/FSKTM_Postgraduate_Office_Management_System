@@ -114,7 +114,7 @@ def _registry_scope(user):
     supervise or co-supervise.
     """
     if user.role == User.Role.OFFICE_ADMIN:
-        return Student.objects.all()
+        return Student.objects.filter(data_removed_on__isnull=True)
     if user.role not in (User.Role.COORDINATOR, User.Role.LECTURER):
         return None
     scope = Q(
@@ -128,7 +128,7 @@ def _registry_scope(user):
     taught = (Lecturer.objects.filter(user=user).values_list("programme", flat=True).first() or "").strip()
     if taught:
         scope |= Q(programme__trim__iexact=taught)
-    return Student.objects.filter(scope).distinct()
+    return Student.objects.filter(scope, data_removed_on__isnull=True).distinct()
 
 
 def _require_registry_reader(request):
@@ -820,6 +820,11 @@ def _find_student(matric_no, queryset=None):
     Pass the caller's registry scope as ``queryset`` so a student outside it
     reads as not found rather than confirming the record exists.
     """
+    if Student.objects.filter(matric_no__iexact=matric_no, data_removed_on__isnull=False).exists():
+        return None, Response(
+            {"error": "This student's data has been removed.", "removed": True},
+            status=status.HTTP_404_NOT_FOUND,
+        )
     queryset = Student.objects.all() if queryset is None else queryset
     matches = list(
         queryset.select_related("user", "registry").filter(

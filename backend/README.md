@@ -338,7 +338,8 @@ How long a programme takes, how far along each student is, and acting on many st
 | GET, POST | `project-stages/mine/` | Students: this semester's Research Project question, and their answer (`YES` or `NO`). The answer is given once; a different answer later is refused (409). `correction` is `null`, `REQUESTED`, `KEPT` or `DONE`. |
 | POST | `project-stages/mine/correction/` | Students: ask the programme coordinator to correct a locked answer (`note`, optional, up to 300 characters). Once a semester; the student's coordinators are notified. |
 | POST | `project-stages/keep/` | Coordinators: close correction requests where the student's answer was right (`semesterId`, `students` as matric numbers); the student is notified. A stage change through `project-stages/change/` closes an open request too. |
-| GET | `retention/` | Who has passed the retention period (`STUDENT_RETENTION_YEARS`, default 8). Nothing is removed. |
+| GET | `retention/` | Who has passed the retention period (`STUDENT_RETENTION_YEARS`, default 8), how many reach it within a year (`soon`), how many ended students have no end date (`missing`), and past removals (`removals`). |
+| POST | `retention/remove/` | Office: remove the data of the students the page showed (`reference`, the disposal approval reference; `students`, matric numbers). Only students still due are removed, each in its own transaction. Returns `removed` (a count) and `failed` (names). |
 | GET | `students/<matric>/graduation-check/` | The same check for one student. |
 
 - **Counting:** `accounts.semester_rules` counts semesters studied from `StudentSemester` rows. The maximum semester is the intake plus the programme's maximum, in normal semesters, moved later only by medical or mobility leave and extensions.
@@ -348,6 +349,7 @@ How long a programme takes, how far along each student is, and acting on many st
 - A student's semesters come from their intake and current semester when they are registered or imported, including the Special Semesters in between, because all three programmes plan one after Semester II. Migration `accounts.0016` filled in normal semesters only for students who existed then.
 - Notices (`accounts.lifecycle_notices`, target `DASHBOARD` / `STUDENT_STATUS`): the student, whenever their academic status changes.
 - An appointment that ends as `COMPLETED` keeps its issued letter (`letters.appointment_letters.revoke_after_end`). Other endings still revoke it.
+- **Data retention** (`accounts.retention`): removal keeps the academic record and takes away who the student was. Name, matric, email, phone, IC, passport, address and the status note are replaced or cleared, the account is turned off and its sign-ins end. Their notifications, request letters, supervisor application drafts and uploads, and files only about them are deleted. Every other text and JSON column is searched, and their matric, email, phone, IC and passport are replaced wherever they appear; their name too, but when someone else has the same name, only in rows that belong to this student or also carry one of their details. `RetentionRemoval` keeps the date, who removed, the approval reference and the removed record numbers, never names. Removed students leave the Registry; their record link answers 404 with `removed: true`. Database backups still hold the data until they are replaced, so keep backups no longer than the disposal rules allow.
 
 ## FAQ knowledge base endpoints (`/api/faq/`)
 

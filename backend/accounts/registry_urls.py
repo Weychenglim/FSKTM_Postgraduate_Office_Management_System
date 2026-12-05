@@ -22,6 +22,7 @@ urlpatterns = [
     path("project-stages/keep/", registry_project_stages.project_stage_keep_view, name="registry-project-stage-keep"),
     path("project-stages/waiting/", registry_project_stages.project_stage_waiting_view, name="registry-project-stage-waiting"),
     path("retention/", retention.retention_view, name="registry-retention"),
+    path("retention/remove/", retention.retention_remove_view, name="registry-retention-remove"),
     path(
         "students/import/",
         registry_views.student_import_view,
