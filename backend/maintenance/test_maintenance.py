@@ -170,7 +170,7 @@ class PortalTests(MaintenanceCase):
 
     def test_scheduled_emails_wait_until_it_ends(self):
         state.change(self.tech)
-        for command in ("release_announcements", "send_deadline_reminders", "send_weekly_summary"):
+        for command in ("release_announcements", "send_deadline_reminders"):
             out = StringIO()
             call_command(command, stdout=out)
             self.assertIn("under maintenance; skipped", out.getvalue(), command)

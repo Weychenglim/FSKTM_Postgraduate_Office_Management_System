@@ -240,10 +240,8 @@ def change_password_view(request):
 
 
 PREFERENCE_FIELDS = {
-    "announcementAlerts": "announcement_alerts",
     "emailNotifications": "email_notifications",
     "deadlineReminders": "deadline_reminders",
-    "weeklySummary": "weekly_summary",
 }
 
 
@@ -254,7 +252,6 @@ def _settings_payload(user):
         "capabilities": {
             "emailNotifications": True,
             "deadlineReminders": True,
-            "weeklySummary": True,
         },
     }
 

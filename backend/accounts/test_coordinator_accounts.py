@@ -52,7 +52,7 @@ class AliasAddressTests(SimpleTestCase):
     @REAL_INBOX
     def test_an_announcement_goes_to_each_inbox_once(self):
         def person(email):
-            return SimpleNamespace(is_active=True, email=email, email_notifications=True, announcement_alerts=True)
+            return SimpleNamespace(is_active=True, email=email, email_notifications=True)
 
         people = [person("ali@um.edu.my"), person("ali+coordinator@um.edu.my"), person("siti@um.edu.my")]
         self.assertEqual(email_users(people, ANNOUNCEMENT, "News", "Body"), 2)

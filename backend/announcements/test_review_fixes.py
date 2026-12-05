@@ -40,7 +40,6 @@ class AnnouncementReviewBase(APITestCase):
         self.other_lecturer = user("lect.other@example.test", User.Role.LECTURER)
         self.coordinator = user("coord.ann@example.test", User.Role.COORDINATOR)
         self.student = user("student.ann@example.test", User.Role.STUDENT)
-        self.quiet_student = user("student.quiet@example.test", User.Role.STUDENT, announcement_alerts=False)
 
     def publish(self, actor, **fields):
         body = {"title": "Notice", "content": "Body", "target": "All", "priority": "Info", "status": "Active"}

@@ -2,15 +2,13 @@ import type { DemoUser } from '../types';
 import { clearAuthToken, getAuthSessionVersion, request } from './apiClient';
 
 export interface NotificationPreferences {
-  announcementAlerts: boolean;
   emailNotifications: boolean;
   deadlineReminders: boolean;
-  weeklySummary: boolean;
 }
 export interface AccountSettings {
   user: DemoUser;
   preferences: NotificationPreferences;
-  capabilities: { emailNotifications: boolean; deadlineReminders: boolean; weeklySummary: boolean };
+  capabilities: { emailNotifications: boolean; deadlineReminders: boolean };
 }
 
 export const getSettings = () => request<AccountSettings>('/auth/settings/');

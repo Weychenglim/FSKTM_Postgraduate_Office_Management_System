@@ -48,10 +48,8 @@ for (const text of ['latestNotifications(items)', 'notificationRoute(notificatio
 }
 assert.ok(page.includes('notificationRoute(item)'));
 
-// Settings offers the three new switches next to announcement alerts
+// Settings offers email alerts and deadline reminders only
 const settings = readFileSync(resolve('src/components/SettingsView.tsx'), 'utf8');
-for (const id of ['pref-ann', 'pref-email', 'pref-deadlines', 'pref-summary']) {
-  assert.ok(settings.includes(`id="${id}"`), `Settings is missing the ${id} switch`);
-}
+assert.deepEqual([...settings.matchAll(/id="(pref-\w+)"/g)].map((match) => match[1]), ['pref-email', 'pref-deadlines']);
 
 console.log('Notification link tests passed.');

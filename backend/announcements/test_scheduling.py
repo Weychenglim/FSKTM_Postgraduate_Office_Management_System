@@ -37,7 +37,6 @@ class SchedulingTests(APITestCase):
         self.ds_sem1 = self.student("ds1", DATA_SCIENCE, SEM1)
         self.ds_sem2 = self.student("ds2", DATA_SCIENCE, SEM2)
         self.cs_sem1 = self.student("cs1", CYBER_SECURITY, SEM1)
-        self.quiet = self.student("quiet", DATA_SCIENCE, SEM1, announcement_alerts=False)
 
     def user(self, email, role, **extra):
         return User.objects.create_user(email=email, password=PASSWORD, full_name=email, role=role, **extra)
@@ -179,8 +178,6 @@ class SchedulingTests(APITestCase):
     def test_programme_and_intake_targeting_reaches_exactly_the_matching_students(self):
         both = self.created(self.office, targetProgrammes=[DATA_SCIENCE], targetIntakes=[SEM1])
         self.assertEqual(self.recipients(both), {self.ds_sem1.pk})
-        urgent = self.created(self.office, priority="Urgent", targetProgrammes=[DATA_SCIENCE], targetIntakes=[SEM1])
-        self.assertEqual(self.recipients(urgent), {self.ds_sem1.pk, self.quiet.pk})
         programme = self.created(self.office, targetProgrammes=[DATA_SCIENCE.lower()])
         self.assertEqual(programme.target_programmes, [DATA_SCIENCE])
         self.assertEqual(self.recipients(programme), {self.ds_sem1.pk, self.ds_sem2.pk})
@@ -234,7 +231,6 @@ class SchedulingTests(APITestCase):
         self.client.force_authenticate(self.office)
         count = lambda **params: self.client.get("/api/announcements/recipient-count/", params).data["recipients"]
         self.assertEqual(count(target="All Students", programmes=DATA_SCIENCE), 2)
-        self.assertEqual(count(target="All Students", programmes=DATA_SCIENCE, priority="Urgent"), 3)
         self.assertEqual(count(target="All Students", programmes=DATA_SCIENCE, intakes=SEM2), 1)
         self.assertEqual(count(target="Lecturers"), 2)
         response = self.client.get("/api/announcements/recipient-count/", {"target": "Staff", "intakes": SEM1})

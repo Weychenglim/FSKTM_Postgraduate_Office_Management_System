@@ -1,3 +1,15 @@
+## Settings keeps two notification switches (3 December 2026)
+
+Notification Preferences now has Email alerts and Deadline reminders only. Both are on by default.
+
+- **Announcement alerts is removed.** Someone who turned it off never saw normal announcements anywhere in the portal. Every announcement now reaches everyone it is for, so the New announcement form counts all of them and no longer mentions people who turned alerts off.
+- **Weekly summary is removed.** Nobody had turned it on and it had never been sent. The `send_weekly_summary` command and its log table are gone, so no weekly job needs scheduling.
+- Email alerts covers the emails for announcements, letters and deadlines. Urgent announcements are emailed only when it is on, as before.
+
+**Run `python manage.py migrate` after pulling.** `accounts.0027` drops `announcement_alerts` and `weekly_summary`, and `announcements.0010` drops the weekly summary log. Code from before this change cannot sign anyone in on a migrated database. To go back, run `python manage.py migrate accounts 0026` and `python manage.py migrate announcements 0009` while still on this code.
+
+Verified: the full backend suite (2,574 tests; the only failure, `academics.test_capacity_browse` roster summary, fails on main as well), TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Student, Lecturer, Coordinator and Office: both switches save and stay saved, and a student with both off still gets a normal announcement in the bell.
+
 ## Notifications: the same list and page as Announcements (3 December 2026)
 
 The Notifications & Announcements page now looks and works like the Announcements list. One table replaces the two tabs of large cards, with the chips All (opens first), Unread, Announcements and Notifications. Each row shows the title, its category and the date received. A notification also has one line saying what it is about, and Urgent and the paperclip show only where they apply. Unread rows have a dot and bold title. Each row can be marked as read or unread, and Mark all as read shows while something is unread. The list has the shared footer and keeps its view and page when someone comes back to it.

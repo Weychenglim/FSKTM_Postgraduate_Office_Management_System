@@ -124,7 +124,7 @@ const authApi = await import('./authApi');
 
 // Error messages: nested field errors, gateway failures, unreadable bodies.
 {
-  globalThis.fetch = (async () => json(400, { preferences: { announcementAlerts: ['Must be a valid boolean.'] } })) as typeof fetch;
+  globalThis.fetch = (async () => json(400, { preferences: { emailNotifications: ['Must be a valid boolean.'] } })) as typeof fetch;
   await assert.rejects(request('/auth/settings/'), /Must be a valid boolean\./);
 
   globalThis.fetch = (async () => json(400, [{ code: 'x' }, 'Pick a programme.'])) as typeof fetch;

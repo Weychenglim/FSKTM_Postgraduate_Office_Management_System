@@ -297,8 +297,6 @@ def _fan_out(announcement):
     """
     event_key = f"ANN-{announcement.pk}"
     recipients = _recipients_for(announcement)
-    if announcement.priority != Announcement.Priority.URGENT:
-        recipients = recipients.filter(announcement_alerts=True)
     delivered = set(
         Notification.objects.filter(announcement=announcement).values_list("recipient_id", flat=True)
     )
@@ -348,8 +346,6 @@ def deliver_missed_announcements(user, now=None):
         .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
         .exclude(notifications__recipient=user)
     )
-    if not user.announcement_alerts:
-        missed = missed.filter(priority=Announcement.Priority.URGENT)
     missed = list(missed)
     if not missed:
         return 0
@@ -625,15 +621,13 @@ def audience_options(request):
 def recipient_count(request):
     """How many people an announcement with these settings would reach now.
 
-    Query: ``target`` or repeated ``audiences``, ``priority``, and repeated
-    ``programmes`` / ``intakes``.
-    Like delivery, a non-Urgent notice skips people who turned alerts off.
+    Query: ``target`` or repeated ``audiences``, and repeated ``programmes`` /
+    ``intakes``.
     """
     _require_sender(request)
     params = request.query_params
     fields = {
         "target": params.get("target") or Announcement.Audience.ALL,
-        "priority": params.get("priority") or Announcement.Priority.INFO,
         "targetProgrammes": params.getlist("programmes"),
         "targetIntakes": params.getlist("intakes"),
     }
@@ -645,10 +639,7 @@ def recipient_count(request):
     invalid = _apply_sender_scope(draft, request.user) or _targeting_errors(draft)
     if invalid:
         return Response(invalid, status=status.HTTP_400_BAD_REQUEST)
-    recipients = _recipients_for(draft)
-    if draft.priority != Announcement.Priority.URGENT:
-        recipients = recipients.filter(announcement_alerts=True)
-    return Response({"recipients": recipients.count()})
+    return Response({"recipients": _recipients_for(draft).count()})
 
 
 def _delete_file_after_commit(field_file, name):

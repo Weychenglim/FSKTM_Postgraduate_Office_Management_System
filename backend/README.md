@@ -562,19 +562,17 @@ repeatedly, so schedule them every few minutes:
 | `release_announcements` | Publishes scheduled announcements that are due and expires finished ones. The announcement and notification list endpoints also do this on every read, so the command only matters when nobody is signed in. |
 | `send_deadline_reminders --days 3` | Creates opening, approaching/one-day/due-day and extension notices for informational timelines, enabled appointment periods and eligible unfinished Marks tasks using effective personal deadlines. Linked calendar entries do not duplicate operational reminders. Optional emails use a durable retry queue and current audience/deadline checks. |
 | `send_deadline_reminders --dry-run` | Reports pending recipient/event counts without creating notifications, run records or email deliveries. |
-| `send_weekly_summary` | Emails everyone who turned the weekly summary on a list of their unread notifications from the past seven days. One email per person per week. |
 | `check_document_storage [--remove-orphans]` | Reports stored File Management files that are missing, and left-over files nothing refers to. With `--remove-orphans` it deletes left-overs more than an hour old. Run it weekly, or after restoring a backup. |
 
-While portal maintenance is on, `release_announcements`,
-`send_deadline_reminders` and `send_weekly_summary` skip their run, so nobody is
-sent to a portal they cannot open. Announcements and deadline reminders catch up
-on the first run after it ends; a weekly summary due during maintenance is
-skipped that week.
+While portal maintenance is on, `release_announcements` and
+`send_deadline_reminders` skip their run, so nobody is sent to a portal they
+cannot open. Both catch up on the first run after it ends.
 
 Each person's Settings switches decide what they get: no reminders when
 "Deadline reminders" is off, and email copies of announcements and reminders
-only with "Email alerts" on. Run `release_announcements` every 5 minutes,
-`send_deadline_reminders` every 15 minutes and `send_weekly_summary` weekly.
+only with "Email alerts" on. Everyone an announcement is for always gets it in
+the portal. Run `release_announcements` every 5 minutes and
+`send_deadline_reminders` every 15 minutes.
 
 For connected periods, Office uses Dashboard → Timeline Management to configure
 appointment intake, explicitly enable its date rules, link calendar events and
@@ -604,7 +602,6 @@ $py = "C:\path\to\backend\.venv\Scripts\python.exe"; $manage = "C:\path\to\backe
 schtasks /Create /TN "FSKTM release announcements" /SC MINUTE /MO 5 /TR "\"$py\" \"$manage\" release_announcements"
 # From the repository root, install safe preview mode first:
 ./scripts/install-deadline-reminders.ps1
-schtasks /Create /TN "FSKTM weekly summary" /SC WEEKLY /D MON /ST 08:00 /TR "\"$py\" \"$manage\" send_weekly_summary"
 ```
 
 cron:
@@ -612,7 +609,6 @@ cron:
 ```
 */5 * * * * cd /path/to/backend && .venv/bin/python manage.py release_announcements
 */15 * * * * cd /path/to/backend && ../.venv/bin/python manage.py send_deadline_reminders --days 3
-0 8 * * 1   cd /path/to/backend && .venv/bin/python manage.py send_weekly_summary
 ```
 
 ## Development demo logins

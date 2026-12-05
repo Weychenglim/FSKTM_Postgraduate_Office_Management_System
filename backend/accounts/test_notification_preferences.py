@@ -1,4 +1,4 @@
-"""The three notification switches added to Settings (Phase 8, UC33)."""
+"""The two notification switches in Settings: email alerts and deadline reminders (UC33)."""
 
 from rest_framework.test import APITestCase
 
@@ -10,12 +10,9 @@ class NotificationPreferenceSettingsTests(APITestCase):
         self.user = User.objects.create_user(email="prefs@example.test", password="Prefs-pass-5518!", full_name="Prefs")
         self.client.force_authenticate(self.user)
 
-    def test_defaults_are_email_on_reminders_on_summary_off(self):
+    def test_both_switches_are_on_by_default(self):
         data = self.client.get("/api/auth/settings/").data
-        self.assertEqual(
-            data["preferences"],
-            {"announcementAlerts": True, "emailNotifications": True, "deadlineReminders": True, "weeklySummary": False},
-        )
+        self.assertEqual(data["preferences"], {"emailNotifications": True, "deadlineReminders": True})
         self.assertTrue(all(data["capabilities"].values()))
 
     def test_each_switch_saves_on_its_own(self):
@@ -23,17 +20,16 @@ class NotificationPreferenceSettingsTests(APITestCase):
             self.client.patch("/api/auth/settings/", {"preferences": {"emailNotifications": False}}, format="json").status_code,
             200,
         )
-        self.client.patch("/api/auth/settings/", {"preferences": {"weeklySummary": True, "deadlineReminders": False}}, format="json")
+        self.client.patch("/api/auth/settings/", {"preferences": {"deadlineReminders": False}}, format="json")
         self.user.refresh_from_db()
-        self.assertEqual(
-            (self.user.announcement_alerts, self.user.email_notifications, self.user.deadline_reminders, self.user.weekly_summary),
-            (True, False, False, True),
-        )
+        self.assertEqual((self.user.email_notifications, self.user.deadline_reminders), (False, False))
 
     def test_bad_values_change_nothing(self):
         for payload in (
             {"preferences": {"emailNotifications": "true"}},
-            {"preferences": {"weeklySummary": None}},
+            {"preferences": {"deadlineReminders": None}},
+            {"preferences": {"announcementAlerts": False}},
+            {"preferences": {"weeklySummary": True}},
             {"preferences": {}},
             {"preferences": {"emailNotifications": True, "smsAlerts": True}},
         ):

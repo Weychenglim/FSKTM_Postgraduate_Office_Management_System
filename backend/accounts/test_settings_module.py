@@ -3,7 +3,7 @@
 Contact details and password change previously validated in the browser but
 never persisted; these tests pin the backend behaviour, including the isolation
 rules that keep one account out of another's settings. Notification preferences
-now live on ``User.announcement_alerts`` behind ``/api/auth/settings/``.
+are behind ``/api/auth/settings/``.
 """
 
 from django.contrib.auth import get_user_model

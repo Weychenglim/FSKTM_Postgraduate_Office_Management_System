@@ -202,7 +202,6 @@ export const AnnouncementManagement: React.FC = () => {
       getAnnouncementRecipientCount({
         target: sendTo[0],
         audiences: sendTo,
-        priority: priorityLevel,
         targetProgrammes,
         targetIntakes,
       })
@@ -213,7 +212,7 @@ export const AnnouncementManagement: React.FC = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [sendTo, priorityLevel, targetProgrammes, targetIntakes]);
+  }, [sendTo, targetProgrammes, targetIntakes]);
 
   // --- 5. Handlers ---
   const handleAudienceClick = (audience: AnnouncementItem['target']) => {
@@ -371,7 +370,6 @@ export const AnnouncementManagement: React.FC = () => {
     const count = await getAnnouncementRecipientCount({
       target: audiences[0],
       audiences,
-      priority: draft.priority,
       targetProgrammes: draft.targetProgrammes ?? [],
       targetIntakes: draft.targetIntakes ?? [],
     }).catch(() => null);
@@ -845,9 +843,7 @@ export const AnnouncementManagement: React.FC = () => {
                   ? 'Choose who it is for.'
                   : recipientCount === null
                   ? 'Recipient count unavailable.'
-                  : `${willSchedule ? 'Would reach' : 'Reaches'} ${recipientCount} ${recipientCount === 1 ? 'person' : 'people'} right now${
-                      priorityLevel === 'Urgent' ? '.' : ', excluding anyone who has turned off these alerts.'
-                    }`}
+                  : `${willSchedule ? 'Would reach' : 'Reaches'} ${recipientCount} ${recipientCount === 1 ? 'person' : 'people'} right now.`}
               </p>
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                 {(!editingId || editingStatus === 'Draft') && (

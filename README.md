@@ -29,7 +29,7 @@ A Technical Administrator uses Django Admin for technical administration. This a
 | **Workflow and Approval Tracking** | Request progress, current approval responsibility, elapsed waiting days, decision reasons, immutable workflow and lifecycle audits, reconciliation, progress dossiers, and authorised reports/exports. |
 | **Letter Management** | Office-managed templates and recipient lists, student letter requests, approval and numbered PDF issuance, Word copies for the Office, bilingual wording, appointment letters, and revocation or reissue. |
 | **File Repository and Document Management** | Permission-controlled uploads and downloads, previews, versions, document checks and returns, sharing, tags, archives, and required-document tracking and reminders. |
-| **Announcements and Notifications** | Audience-targeted announcements, scheduled publication and expiry, attachments, in-app workflow notices and read status, deadline reminders, and optional email alerts and weekly summaries. |
+| **Announcements and Notifications** | Audience-targeted announcements, scheduled publication and expiry, attachments, in-app workflow notices and read status, deadline reminders, and optional email alerts. |
 | **FAQ and Chatbot** | Office-maintained questions and answers, keyword and multilingual meaning search, suggested matches, reference-document passages, feedback, and unanswered-question review. |
 | **Profile and Settings** | Personal account information, contact updates, password changes, and notification preferences. |
 
@@ -189,7 +189,7 @@ npm run test:production-security
 ## Operations and Deployment
 
 - The first use of FAQ meaning search downloads its model into the ignored `backend/faq_model_cache/`. If unavailable, keyword search remains available. `python manage.py rebuild_faq_index` prepares search vectors ahead of use.
-- Scheduled announcements, deadline reminders, weekly summaries, and FAQ question retention use Django management commands. Configure a host scheduler for unattended operation; see [backend operational commands](backend/README.md#scheduled-commands).
+- Scheduled announcements, deadline reminders, and FAQ question retention use Django management commands. Configure a host scheduler for unattended operation; see [backend operational commands](backend/README.md#scheduled-commands).
 - Local email links print in the Django console when SMTP credentials are blank. Configure email delivery for activation links, password resets, and optional email notifications outside local development.
 - Follow the [Nginx deployment guide](deploy/nginx/README.md) for production configuration, static assets, HTTPS, and Content Security Policy. Local development setup does not establish production readiness.
 

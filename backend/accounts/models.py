@@ -61,12 +61,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=Role.STUDENT,
     )
     phone = models.CharField(max_length=32, blank=True, default="")
-    announcement_alerts = models.BooleanField(default=True)
-    # Settings switches for notification email, deadline reminders and the
-    # weekly summary email (announcements/emails.py applies them).
+    # Settings switches for notification email and deadline reminders
+    # (announcements/emails.py applies them).
     email_notifications = models.BooleanField(default=True)
     deadline_reminders = models.BooleanField(default=True)
-    weekly_summary = models.BooleanField(default=False)
     # Set True when an account is created with a temporary password (FR-04); the
     # login flow can then force a password change on first sign-in.
     must_change_password = models.BooleanField(default=False)
