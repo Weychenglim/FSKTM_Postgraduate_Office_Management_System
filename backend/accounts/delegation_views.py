@@ -40,8 +40,13 @@ def delegations_view(request):
 @permission_classes([IsAuthenticated])
 def options_view(request):
     require_office(request.user)
-    users = User.objects.filter(is_active=True, role=User.Role.COORDINATOR, lecturer__lifecycle_status=Lecturer.Lifecycle.ACTIVE, lecturer__coordinator__isnull=False).select_related('lecturer__coordinator')
-    return Response({'programmes': APPROVED_PROGRAMMES, 'coordinators': [{'id': user.pk, 'name': user.full_name, 'programme': user.lecturer.coordinator.programme_managed.strip()} for user in users]})
+    users = User.objects.filter(is_active=True, role=User.Role.COORDINATOR, lecturer__lifecycle_status=Lecturer.Lifecycle.ACTIVE, lecturer__coordinator__isnull=False).select_related('lecturer__coordinator').order_by('full_name')
+    return Response({'programmes': APPROVED_PROGRAMMES, 'coordinators': [{
+        'id': user.pk,
+        'name': user.full_name,
+        'programme': user.lecturer.coordinator.programme_managed.strip(),
+        'since': user.lecturer.coordinator.appointed_date.isoformat() if user.lecturer.coordinator.appointed_date else None,
+    } for user in users]})
 
 
 @api_view(['POST'])

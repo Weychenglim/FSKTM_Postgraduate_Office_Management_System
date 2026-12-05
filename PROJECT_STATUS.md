@@ -1,3 +1,11 @@
+## Registry shows the coordinator of each programme (5 December 2026)
+
+Registry's Acting coordinators tab now opens with **Programme coordinators**: one card for each programme (Data Science, Cyber Security, Artificial Intelligence) with its current coordinator and, when recorded, the date they were appointed. A programme without a coordinator says "No coordinator assigned". When a grant is active, the card also shows who is acting for that programme and until when. The grants list and the Grant acting access form below are unchanged.
+
+The list comes from the existing delegation options endpoint, which now also sends each coordinator's appointed date (`since`). There is no database change.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), the `accounts.test_delegations` backend tests, and a real-browser check on a database copy as Office at 1440, 1024 and 390px.
+
 ## Students keep their letters under Letters, not File Submission (5 December 2026)
 
 File Submission had a "Letters from the office" tab that listed the same issued letters as Letter Generation's My requests. File Submission is now only for handing in files: the tab is gone, so the page has no tabs at all. Every letter a student has, requested or issued automatically after an appointment, is in one place.
