@@ -25,20 +25,20 @@ class AccountSettingsTests(TestCase):
     def test_phone_and_preferences_persist_independently_for_caller(self):
         response = self.client.get('/api/auth/settings/')
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.data['preferences']['announcementAlerts'])
-        self.assertEqual(response.data['capabilities'], {'emailNotifications': True, 'deadlineReminders': True, 'weeklySummary': True})
+        self.assertTrue(response.data['preferences']['emailNotifications'])
+        self.assertEqual(response.data['capabilities'], {'emailNotifications': True, 'deadlineReminders': True})
         self.assertEqual(self.client.patch('/api/auth/settings/', {'phone': '  +60123456789  '}, format='json').status_code, 200)
-        self.assertEqual(self.client.patch('/api/auth/settings/', {'preferences': {'announcementAlerts': False}}, format='json').status_code, 200)
+        self.assertEqual(self.client.patch('/api/auth/settings/', {'preferences': {'emailNotifications': False}}, format='json').status_code, 200)
         result = self.client.get('/api/auth/settings/').data
         self.assertEqual(result['user']['phone'], '+60123456789')
-        self.assertFalse(result['preferences']['announcementAlerts'])
+        self.assertFalse(result['preferences']['emailNotifications'])
         self.other.refresh_from_db()
         self.assertEqual(self.other.phone, '')
-        self.assertTrue(self.other.announcement_alerts)
+        self.assertTrue(self.other.email_notifications)
 
     def test_unknown_or_malformed_settings_are_rejected_atomically(self):
         payloads = [{'phone': '123', field: 'changed'} for field in ['email', 'role', 'programme', 'id', 'fullName']]
-        payloads += [{'preferences': {'announcementAlerts': value}} for value in ['false', 0, 1, None, [], {}]]
+        payloads += [{'preferences': {'emailNotifications': value}} for value in ['false', 0, 1, None, [], {}]]
         payloads += [{'phone': 'x' * 33}, {'phone': None}, {'phone': 123}, {'preferences': {'unknown': True}}, {'preferences': {}}, [], {'preferences': None}]
         for payload in payloads:
             with self.subTest(payload=payload):

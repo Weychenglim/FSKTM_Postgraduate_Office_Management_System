@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { announcementForm, getAnnouncementRecipientCount } from '../services/announcementsApi';
-import { formatScheduleMoment, isScheduledFor, scheduleTime } from './announcementSchedule';
+import { formatScheduleMoment, isScheduledFor, scheduleTime, timeMissing } from './announcementSchedule';
 
 const now = new Date('2026-10-11T04:00:00.000Z'); // 12:00 noon in Malaysia
 
@@ -52,7 +52,6 @@ try {
   const count = await getAnnouncementRecipientCount({
     target: 'All Students',
     audiences: ['All Students', 'Lecturers'],
-    priority: 'Urgent',
     targetProgrammes: ['A', 'B'],
     targetIntakes: ['Semester 1 2025/2026'],
   });
@@ -64,14 +63,20 @@ const query = new URL(requested, 'http://portal.test').searchParams;
 assert.equal(new URL(requested, 'http://portal.test').pathname, '/api/announcements/recipient-count/');
 assert.equal(query.get('target'), 'All Students');
 assert.deepEqual(query.getAll('audiences'), ['All Students', 'Lecturers']);
-assert.equal(query.get('priority'), 'Urgent');
 assert.deepEqual(query.getAll('programmes'), ['A', 'B']);
 assert.deepEqual(query.getAll('intakes'), ['Semester 1 2025/2026']);
+
+// a date without its time is asked about, never treated as "now"
+assert.equal(timeMissing('2026-12-05T'), true);
+assert.equal(timeMissing('2026-12-05T09:00'), false);
+assert.equal(timeMissing(''), false);
+assert.throws(() => scheduleTime('2026-12-05T'));
 
 // the composer offers a publish time and an expiry (UC30)
 const composer = readFileSync(resolve('src/components/AnnouncementManagement.tsx'), 'utf8');
 assert.match(composer, /id="announcement-publish-at"/);
 assert.match(composer, /id="announcement-expires-at"/);
+assert.equal((composer.match(/if \(askForTime\(\)\) return;/g) ?? []).length, 2, 'publishing and saving a draft both ask for the missing time');
 assert.doesNotMatch(composer, /expiresAt: null/, 'saving keeps the expiry the office set');
 assert.match(composer, /getAnnouncementRecipientCount\(/);
 assert.match(composer, /getAnnouncementAudienceOptions\(\)/);

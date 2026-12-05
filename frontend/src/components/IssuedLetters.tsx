@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Letter requests and issued letters (UC23): the student's "My Requests" list
+// Letter requests and issued letters (UC23): the student's "My letters" list
 // and the office register of issued letters. Both show a letter from its saved
 // copy, so it always carries the original reference number and date.
 
@@ -315,10 +315,10 @@ export const StudentLetterRequests: React.FC<StudentLetterRequestsProps> = ({
   );
 
   return (
-    <section id="student-letter-history" aria-label="My requests" className="app-card appointment-workspace-card">
+    <section id="student-letter-history" aria-label="My letters" className="app-card appointment-workspace-card">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 basis-64 flex-1">
-          <h2 className="section-label">My requests</h2>
+          <h2 className="section-label">My letters</h2>
         </div>
         <div role="group" aria-label="Request views" className="flex w-fit flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
           {switchButton('current', 'Current', current.length)}
@@ -607,7 +607,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
           <>
             <table aria-label="Issued letters" className="data-table block table-fixed lg:table">
               <colgroup className="hidden lg:table-column-group">
-                {[20, 20, 24, 14, 12, 10].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
+                {[19, 18, 24, 13, 16, 10].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
               </colgroup>
               <thead className="hidden lg:table-header-group">
                 <tr className="data-thead bg-slate-50">
@@ -637,8 +637,10 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
                       <span className="card-label mb-1 block lg:hidden">Status</span>
                       <LetterStatusBadge status={letter.status} replaced={Boolean(letter.replacedById)} issued />
                       {letter.status === 'Revoked' && letter.revokeReason && (
-                        <p className={`card-caption mt-1 line-clamp-2 ${letter.replacedById ? '' : 'text-rose-700'}`}>
-                          {letter.replacedById ? letter.revokeReason : `Reason: ${letter.revokeReason}`}
+                        <p className={`card-caption mt-1 [overflow-wrap:anywhere] ${letter.replacedById ? '' : 'line-clamp-3 text-rose-700'}`}>
+                          {letter.replacedById
+                            ? letter.revokeReason.split('/').map((part, index) => <React.Fragment key={index}>{index > 0 && <>/<wbr /></>}{part}</React.Fragment>)
+                            : `Reason: ${letter.revokeReason}`}
                         </p>
                       )}
                     </td>
@@ -659,18 +661,21 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
                 ))}
               </tbody>
             </table>
-            <WorkspacePagination
-              page={currentPage}
-              pageCount={pageCount}
-              total={letters.length}
-              noun="letters"
-              onPage={setPage}
-              pageSize={pageSize}
-              onPageSize={(size) => {
-                setPageSize(workspacePageSize(size));
-                setPage(1);
-              }}
-            />
+            <div className="leading-normal">
+              <WorkspacePagination
+                showButtons
+                page={currentPage}
+                pageCount={pageCount}
+                total={letters.length}
+                noun="letters"
+                onPage={setPage}
+                pageSize={pageSize}
+                onPageSize={(size) => {
+                  setPageSize(workspacePageSize(size));
+                  setPage(1);
+                }}
+              />
+            </div>
           </>
         )}
       </section>

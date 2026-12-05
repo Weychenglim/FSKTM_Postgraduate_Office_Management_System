@@ -106,16 +106,16 @@ class MultipleAudienceTests(APITestCase):
     def test_only_a_target_still_works_and_clears_older_groups(self):
         notice = self.created(target="Lecturers")
         self.assertEqual(notice.audiences, ["Lecturers"])
-        multi = self.created(audiences=BOTH)
+        multi = self.created(audiences=BOTH, status="Draft")
         self.client.force_authenticate(self.office)
         response = self.client.patch(f"/api/announcements/{multi.pk}/", {"target": "Staff"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(response.data["audiences"], ["Staff"])
 
-    def test_adding_a_group_to_a_published_notice_delivers_to_it(self):
-        notice = self.created(audiences=["Lecturers"])
+    def test_a_group_added_to_a_draft_gets_it_when_published(self):
+        notice = self.created(audiences=["Lecturers"], status="Draft")
         self.client.force_authenticate(self.office)
-        response = self.client.patch(f"/api/announcements/{notice.pk}/", {"audiences": ["Lecturers", "Coordinators"]}, format="json")
+        response = self.client.patch(f"/api/announcements/{notice.pk}/", {"audiences": ["Lecturers", "Coordinators"], "status": "Active"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(self.recipients(notice), {self.lecturer.pk, self.coordinator.pk})
 

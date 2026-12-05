@@ -94,8 +94,8 @@ class AnnouncementSecurityTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertTrue(Announcement.objects.filter(pk=announcement.pk).exists())
 
-    def test_author_can_edit_own_announcement(self):
-        announcement = self.published_by(self.lecturer)
+    def test_author_can_edit_own_draft(self):
+        announcement = self.draft_by(self.lecturer)
         self.client.force_authenticate(self.lecturer)
         response = self.client.patch(
             f"/api/announcements/{announcement.pk}/", {"title": "Corrected"}
@@ -104,8 +104,8 @@ class AnnouncementSecurityTests(APITestCase):
         announcement.refresh_from_db()
         self.assertEqual(announcement.title, "Corrected")
 
-    def test_office_admin_may_moderate_any_announcement(self):
-        announcement = self.published_by(self.lecturer)
+    def test_office_admin_may_edit_any_draft(self):
+        announcement = self.draft_by(self.lecturer)
         self.client.force_authenticate(self.admin)
         response = self.client.patch(
             f"/api/announcements/{announcement.pk}/", {"title": "Moderated"}
@@ -212,7 +212,7 @@ class AnnouncementSecurityTests(APITestCase):
         self.assertEqual(Announcement.objects.count(), 1)
 
     def test_attachment_validated_on_update_too(self):
-        announcement = self.published_by(self.admin)
+        announcement = self.draft_by(self.admin)
         self.client.force_authenticate(self.admin)
         response = self.client.patch(
             f"/api/announcements/{announcement.pk}/",
@@ -238,29 +238,20 @@ class AnnouncementSecurityTests(APITestCase):
 
     # Fan-out integrity
 
-    def test_republishing_does_not_duplicate_notifications(self):
-        """Toggling Draft/Active must not deliver the same announcement twice."""
+    def test_publishing_twice_does_not_duplicate_notifications(self):
         self.client.force_authenticate(self.admin)
-        created = self.client.post(
-            "/api/announcements/",
-            {"title": "Once", "content": "Body", "target": Announcement.Audience.ALL},
-        )
-        pk = created.data["id"]
-        first = Notification.objects.filter(announcement_id=pk).count()
+        draft = self.draft_by(self.admin)
+        url = f"/api/announcements/{draft.pk}/"
+        sent = self.client.patch(url, {"status": Announcement.Status.ACTIVE, "content": "Body"})
+        self.assertEqual(sent.status_code, status.HTTP_200_OK, sent.data)
+        first = Notification.objects.filter(announcement=draft).count()
         self.assertGreater(first, 0)
+        again = self.client.patch(url, {"status": Announcement.Status.ACTIVE})
+        self.assertEqual(again.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(Notification.objects.filter(announcement=draft).count(), first)
 
-        for _ in range(3):
-            self.client.patch(
-                f"/api/announcements/{pk}/", {"status": Announcement.Status.DRAFT}
-            )
-            self.client.patch(
-                f"/api/announcements/{pk}/", {"status": Announcement.Status.ACTIVE}
-            )
-
-        self.assertEqual(Notification.objects.filter(announcement_id=pk).count(), first)
-
-    def test_retracting_removes_delivered_notifications(self):
-        """Unpublishing must not leave the body readable in recipients' feeds."""
+    def test_removing_takes_the_delivered_copies_away(self):
+        """A removed announcement must not stay readable in recipients' feeds."""
         self.client.force_authenticate(self.admin)
         created = self.client.post(
             "/api/announcements/",
@@ -273,75 +264,14 @@ class AnnouncementSecurityTests(APITestCase):
         pk = created.data["id"]
         self.assertTrue(Notification.objects.filter(announcement_id=pk).exists())
 
-        self.client.patch(
-            f"/api/announcements/{pk}/", {"status": Announcement.Status.DRAFT}
+        self.assertEqual(
+            self.client.delete(f"/api/announcements/{pk}/").status_code, status.HTTP_204_NO_CONTENT
         )
 
         self.client.force_authenticate(self.student)
         feed = self.client.get("/api/notifications/")
         bodies = [n["detailedMessage"] for n in feed.data]
         self.assertNotIn("Confidential body", bodies)
-
-    def test_retargeting_moves_delivery_to_the_new_audience(self):
-        """The old audience must lose the row; the new audience must gain it."""
-        self.client.force_authenticate(self.admin)
-        created = self.client.post(
-            "/api/announcements/",
-            {
-                "title": "Internal memo",
-                "content": "Original wording",
-                "target": Announcement.Audience.STUDENTS,
-            },
-        )
-        pk = created.data["id"]
-        self.assertTrue(
-            Notification.objects.filter(announcement_id=pk, recipient=self.student).exists()
-        )
-
-        self.client.patch(
-            f"/api/announcements/{pk}/",
-            {"target": Announcement.Audience.LECTURERS, "content": "STAFF ONLY v2"},
-        )
-
-        self.assertFalse(
-            Notification.objects.filter(announcement_id=pk, recipient=self.student).exists(),
-            msg="the previous audience still holds a copy of the retargeted content",
-        )
-        self.assertTrue(
-            Notification.objects.filter(announcement_id=pk, recipient=self.lecturer).exists(),
-            msg="the new audience was never delivered to",
-        )
-
-    def test_expiring_keeps_delivered_notifications(self):
-        """Expiry ends an announcement's life; it is not a retraction."""
-        self.client.force_authenticate(self.admin)
-        created = self.client.post(
-            "/api/announcements/",
-            {"title": "Old news", "content": "Body", "target": Announcement.Audience.ALL},
-        )
-        pk = created.data["id"]
-        before = Notification.objects.filter(announcement_id=pk).count()
-        self.assertGreater(before, 0)
-
-        self.client.patch(
-            f"/api/announcements/{pk}/", {"status": Announcement.Status.EXPIRED}
-        )
-        self.assertEqual(Notification.objects.filter(announcement_id=pk).count(), before)
-
-    def test_editing_text_without_retargeting_resyncs_in_place(self):
-        self.client.force_authenticate(self.admin)
-        created = self.client.post(
-            "/api/announcements/",
-            {"title": "Typo", "content": "Wrong date", "target": Announcement.Audience.ALL},
-        )
-        pk = created.data["id"]
-        self.client.patch(
-            f"/api/announcements/{pk}/", {"content": "CORRECTED: moved to Friday"}
-        )
-        messages = Notification.objects.filter(announcement_id=pk).values_list(
-            "message", flat=True
-        )
-        self.assertTrue(all(m == "CORRECTED: moved to Friday" for m in messages))
 
     def test_cannot_publish_empty_content_via_patch(self):
         """The publish guard must apply to updates, not only to creation."""

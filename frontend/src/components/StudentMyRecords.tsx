@@ -16,6 +16,7 @@ import { StatCard } from './StatCard';
 import { LoadingState, ErrorState } from './StateViews';
 import { StudentLetterRequests } from './IssuedLetters';
 import { projectStageLabel } from './AttentionProjectStage';
+import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
 import { ResearchChanges } from './StudentSupervisionTab';
 import { DemoUser, GeneratedLetter, PortalDocument, StudentProgressDossier } from '../types';
 import { getMyLetterRequests, getStudentProgressDossier, inactiveStudentReason } from '../services';
@@ -24,7 +25,7 @@ import { useNotifications } from '../context/NotificationsContext';
 import { APP_ROUTES, routeForDocument } from '../constants/routes';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { displaySemester } from '../utils/registrySemesters';
-import type { OpenNotificationState } from '../utils/notificationLinks';
+import { notificationRoute } from '../utils/notificationLinks';
 import {
   RECORD_CATEGORIES,
   RecordCategory,
@@ -35,7 +36,7 @@ import {
 
 interface StudentMyRecordsProps {
   currentUser: DemoUser;
-  onNavigate: (route: string, state?: OpenNotificationState) => void;
+  onNavigate: (route: string) => void;
 }
 
 const TAB_LABELS: Record<RecordCategory, string> = {
@@ -63,6 +64,8 @@ const ProfileField: React.FC<{ label: string; value: React.ReactNode }> = ({ lab
 export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser, onNavigate }) => {
   const { items: notifications } = useNotifications();
   const [tab, setTab] = useState<RecordCategory>('appointments');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
   const feedback = useDecisionFeedback();
   const showToast = (message: string, tone: FeedbackTone = 'success') => feedback?.(message, tone);
 
@@ -118,6 +121,15 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
   const appointments = appointmentRows(dossier);
   const announcements = announcementItems(notifications);
   const profile = dossier?.student;
+  const table = {
+    appointments: { total: dossierLoading || dossierError ? 0 : appointments.length, noun: 'records' },
+    announcements: { total: announcements.length, noun: 'announcements' },
+    files: { total: filesLoading || filesError ? 0 : files.length, noun: 'files' },
+    letters: { total: 0, noun: 'letters' },
+  }[tab];
+  const pageCount = Math.max(1, Math.ceil(table.total / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const paged = <T,>(rows: T[]) => rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
     <div id="student-my-records" className="space-y-8 animate-fade-in text-left font-sans text-xs pb-16">
@@ -171,7 +183,10 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
         variant="tabs"
         options={RECORD_CATEGORIES}
         value={tab}
-        onChange={setTab}
+        onChange={(next) => {
+          setTab(next);
+          setPage(1);
+        }}
         labels={TAB_LABELS}
       />
 
@@ -205,7 +220,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                     {files.length === 0 ? (
                       <NoRecords colSpan={3} text="You have not uploaded any files yet." />
                     ) : (
-                      files.map((file) => (
+                      paged(files).map((file) => (
                         <tr key={file.id} className="hover:bg-slate-50/50 transition">
                           <td className="data-td">
                             <button
@@ -238,12 +253,12 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                   {announcements.length === 0 ? (
                     <NoRecords colSpan={4} />
                   ) : (
-                    announcements.map((item) => (
+                    paged(announcements).map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50/50 transition">
                         <td className="data-td">
                           <button
                             type="button"
-                            onClick={() => onNavigate(APP_ROUTES.notifications, { openNotificationId: item.id })}
+                            onClick={() => onNavigate(notificationRoute(item))}
                             className="font-bold text-slate-800 hover:text-blue-700 text-left cursor-pointer"
                           >
                             {item.title}
@@ -278,7 +293,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                   {appointments.length === 0 ? (
                     <NoRecords colSpan={5} />
                   ) : (
-                    appointments.map((row) => (
+                    paged(appointments).map((row) => (
                       <tr key={row.key} className="hover:bg-slate-50/50 transition">
                         <td className="data-td-strong">{row.kind}</td>
                         <td className="data-td">{row.person}</td>
@@ -300,6 +315,23 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
               </table>
             )}
           </div>
+          {table.total > 0 && (
+            <div className="border-t border-slate-100 px-5 pb-5 pt-4 leading-normal">
+              <WorkspacePagination
+                showButtons
+                page={currentPage}
+                pageCount={pageCount}
+                total={table.total}
+                noun={table.noun}
+                onPage={setPage}
+                pageSize={pageSize}
+                onPageSize={(size) => {
+                  setPageSize(workspacePageSize(size));
+                  setPage(1);
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
 

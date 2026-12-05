@@ -20,8 +20,8 @@ import { officeWorkloadNavigationState, officeMarksDeadlineRoute } from './utils
 import { Briefcase } from 'lucide-react';
 import { ResetPasswordPage } from './components/ResetPasswordPage';
 import { ForcedPasswordChange } from './components/ForcedPasswordChange';
-import type { DemoUser, NotificationItem } from './types';
-import { SIDEBAR_ITEMS } from './constants/navigation';
+import type { DemoUser } from './types';
+import { SIDEBAR_ITEMS, STUDENT_SIDEBAR_LABELS } from './constants/navigation';
 import { researchProfileDirectorySearch, supervisorResearchLabel } from './utils/supervisorWorkspace';
 import {
   APP_ROUTES,
@@ -31,7 +31,6 @@ import {
   routeForLetterApplication,
   routeForLetterRequest,
   routeForMarkRecord,
-  routeForNotificationTarget,
   routeForPanelAssignment,
   routeForPanelRecord,
   routeForPanelRecommendation,
@@ -228,7 +227,7 @@ export default function App() {
       : pathname === APP_ROUTES.myProfile ? 'My Profile'
       : pathname === APP_ROUTES.settings ? 'Settings'
       : pathname === APP_ROUTES.notifications ? 'Notifications & Announcements'
-      : activeSidebarItem;
+      : (currentUser.role === 'Student' && STUDENT_SIDEBAR_LABELS[activeSidebarItem]) || activeSidebarItem;
     document.title = `${page} | FSKTM PostGrad System`;
   }, [pathname, currentUser, activeSidebarItem]);
   const markRecordMatch = matchPath(`${APP_ROUTES.marksRecords}/:recordId`, pathname);
@@ -828,7 +827,7 @@ export default function App() {
               ) : pathname === APP_ROUTES.myProfile ? (
                 <StudentMyRecords
                   currentUser={currentUser}
-                  onNavigate={(route, state) => navigate(route, state ? { state } : undefined)}
+                  onNavigate={navigate}
                 />
               ) : isDashboardMyAvailabilityRoute && !isLecturerWorkspace ? (
                 <Navigate to={APP_ROUTES.dashboard} replace />
@@ -940,12 +939,13 @@ export default function App() {
                   isStudent={isStudentWorkspace}
                   onBack={() => navigate(APP_ROUTES.files)}
                 />
+              ) : fileLetterMatch && isStudentWorkspace ? (
+                <Navigate to={APP_ROUTES.lettersMine} replace />
               ) : fileLetterMatch ? (
                 <AppointmentLetterPage
                   key={fileLetterMatch.params.letterId}
                   letterId={fileLetterMatch.params.letterId ?? ''}
-                  isStudent={isStudentWorkspace}
-                  onBack={(matric) => navigate(matric && !isStudentWorkspace ? `${APP_ROUTES.files}?student=${encodeURIComponent(matric)}` : APP_ROUTES.files)}
+                  onBack={(matric) => navigate(matric ? `${APP_ROUTES.files}?student=${encodeURIComponent(matric)}` : APP_ROUTES.files)}
                 />
               ) : isStudentWorkspace ? (
                 <StudentFileSubmission />
@@ -999,12 +999,7 @@ export default function App() {
             ) : activeSidebarItem === SIDEBAR_ITEMS.ANNOUNCEMENTS ? (
               <AnnouncementManagement />
             ) : activeSidebarItem === SIDEBAR_ITEMS.NOTIFICATIONS ? (
-              <NotificationsAnnouncements
-                onBack={() => navigate(APP_ROUTES.dashboard)}
-                onOpenWorkflowRecord={(notification: NotificationItem) => {
-                  navigate(routeForNotificationTarget(notification));
-                }}
-              />
+              <NotificationsAnnouncements onBack={() => navigate(APP_ROUTES.dashboard)} />
             ) : activeSidebarItem === SIDEBAR_ITEMS.SETTINGS ? (
               <SettingsView currentUser={currentUser} onLogout={() => requestExit(handleLogout)} onUserUpdated={(updated) => setCurrentUser((existing) => existing?.id === updated.id ? updated : existing)} onPasswordChanged={() => {
                 signedOutOnPurpose.current = true;

@@ -45,7 +45,7 @@ assert.equal(routeForNotificationTarget({ targetModule: 'FILES', recordType: 'SU
 const repository = readFileSync(resolve('src/components/FileRepository.tsx'), 'utf8');
 const studentPage = readFileSync(resolve('src/components/StudentFileSubmission.tsx'), 'utf8');
 assert.match(repository, /options\?\.canSeeSubmissions \? \[\{ value: 'submissions' as const, label: 'Submissions'/);
-assert.match(repository, /filters\.view === 'submissions' && !filters\.student \? \(\s*<SubmissionsBoard \/>/);
+assert.match(repository, /filters\.view === 'submissions' && !filters\.student \? \(\s*options\?\.canSeeSubmissions \? <SubmissionsBoard \/> : null/);
 assert.match(studentPage, /documentSlots\(options\.types, options\.me\?\.stage \?\? '', files, submissions, serverNow\)/);
 assert.match(studentPage, /await sendSubmission\(target\.slot\.submission\.id, file\)/, 'A row with a due date sends to its submission');
 

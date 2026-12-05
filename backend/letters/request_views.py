@@ -187,7 +187,7 @@ def _notify_ready(letter, event_key, replaced=()):
         message=(
             f"Your {letter.template_name} was approved on {letter.issued_on.strftime('%d %B %Y')} "
             f"with reference {letter.reference_number}. You can view, print or download it "
-            "from My Requests."
+            "from My letters."
             + (f" It replaces {', '.join(replaced)}, which is no longer valid." if replaced else "")
         ),
         record_type=LETTER_RECORD,
@@ -631,7 +631,7 @@ def reject_request(request, pk):
                 letter,
                 event_key=f"letters:request-rejected:{letter.pk}",
                 title=f"Letter request not approved: {letter.template_name}",
-                summary="See the reason in My Requests",
+                summary="See the reason in My letters",
                 message=(
                     f"The postgraduate office did not approve your request for a {letter.template_name}. "
                     f"Reason: {reason} You can request it again when ready."

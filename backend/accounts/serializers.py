@@ -42,10 +42,8 @@ class StrictBooleanField(serializers.BooleanField):
 
 
 class SettingsPreferencesSerializer(StrictSettingsSerializer):
-    announcementAlerts = StrictBooleanField(required=False)
     emailNotifications = StrictBooleanField(required=False)
     deadlineReminders = StrictBooleanField(required=False)
-    weeklySummary = StrictBooleanField(required=False)
 
     def validate(self, attrs):
         if not attrs:

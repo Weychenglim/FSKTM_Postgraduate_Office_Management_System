@@ -166,6 +166,7 @@ export const ReceivedAppointmentLetters: React.FC = () => {
             </tbody>
           </table>
           <WorkspacePagination
+            showButtons
             page={current}
             pageCount={pageCount}
             total={matching.length}

@@ -24,7 +24,6 @@ import {
   Save,
   LogOut,
   KeyRound,
-  Info,
 } from 'lucide-react';
 import { DemoUser } from '../types';
 import { FormInput } from './FormInput';
@@ -146,22 +145,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser, onLogou
 
   // Notification preferences
   const [prefs, setPrefs] = useState<settingsApi.NotificationPreferences>({
-    announcementAlerts: true,
     emailNotifications: true,
     deadlineReminders: true,
-    weeklySummary: false,
   });
   const setPref = (key: keyof typeof prefs) => (value: boolean) =>
     setPrefs((p) => ({ ...p, [key]: value }));
   const [capabilities, setCapabilities] = useState<settingsApi.AccountSettings['capabilities']>({
     emailNotifications: false,
     deadlineReminders: false,
-    weeklySummary: false,
   });
   const unavailable = [
     !capabilities.emailNotifications && 'Email notifications',
     !capabilities.deadlineReminders && 'scheduled deadline reminders',
-    !capabilities.weeklySummary && 'weekly summaries',
   ].filter(Boolean);
 
   return (
@@ -293,17 +288,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser, onLogou
           <PortalCard>
             <SectionTitle icon={Bell} title="Notification Preferences" />
             <div className="mt-4 divide-y divide-slate-150">
-              <PrefRow
-                title="Announcement alerts"
-                description="Non-urgent announcements."
-                checked={prefs.announcementAlerts}
-                onChange={setPref('announcementAlerts')}
-                id="pref-ann"
-              />
               {capabilities.emailNotifications && (
                 <PrefRow
                   title="Email alerts"
-                  description="Also send them by email."
+                  description="Announcements, letters and deadlines, by email."
                   checked={prefs.emailNotifications}
                   onChange={setPref('emailNotifications')}
                   id="pref-email"
@@ -318,23 +306,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser, onLogou
                   id="pref-deadlines"
                 />
               )}
-              {capabilities.weeklySummary && (
-                <PrefRow
-                  title="Weekly summary"
-                  description="Unread notifications, by email."
-                  checked={prefs.weeklySummary}
-                  onChange={setPref('weeklySummary')}
-                  id="pref-summary"
-                />
-              )}
               {unavailable.length > 0 && (
                 <p className="card-description py-3">{unavailable.join(', ')}: Not available.</p>
               )}
             </div>
-            <p className="mt-3 flex items-start gap-2 rounded-xl bg-slate-50 border border-slate-150 px-3.5 py-2.5 card-description">
-              <Info className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
-              <span>Urgent notifications always stay on.</span>
-            </p>
             <div className="flex justify-end mt-5">
               <PortalButton
                 type="button"

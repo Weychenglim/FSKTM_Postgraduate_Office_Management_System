@@ -39,7 +39,7 @@ assert.equal(routeForStudentRecord('A/1'), '/registry/students/A%2F1');
 assert.equal(APP_ROUTES.registryRegister, '/registry/register');
 
 const here = dirname(fileURLToPath(import.meta.url));
-for (const screen of ['OfficeLetterRequests', 'IssuedLetters', 'LetterTypesList', 'FileRepository', 'AcademicFAQEditor', 'StaffLecturersRegistry']) {
+for (const screen of ['OfficeLetterRequests', 'IssuedLetters', 'LetterTypesList', 'FileRepository', 'AcademicFAQEditor', 'StaffLecturersRegistry', 'AnnouncementList']) {
   const source = readFileSync(join(here, `${screen}.tsx`), 'utf8');
   assert.match(source, /<ListToolbar>/, `${screen} uses the shared list toolbar`);
   assert.doesNotMatch(source, /WorkspaceFilterCard/, `${screen} no longer puts a filter box above its rows`);

@@ -257,18 +257,21 @@ const LetterRequestQueue: React.FC<{
                 ))}
               </tbody>
             </table>
-            <WorkspacePagination
-              page={currentPage}
-              pageCount={pageCount}
-              total={shown.length}
-              noun="requests"
-              onPage={setPage}
-              pageSize={pageSize}
-              onPageSize={(size) => {
-                setPageSize(workspacePageSize(size));
-                setPage(1);
-              }}
-            />
+            <div className="leading-normal">
+              <WorkspacePagination
+                showButtons
+                page={currentPage}
+                pageCount={pageCount}
+                total={shown.length}
+                noun="requests"
+                onPage={setPage}
+                pageSize={pageSize}
+                onPageSize={(size) => {
+                  setPageSize(workspacePageSize(size));
+                  setPage(1);
+                }}
+              />
+            </div>
           </>
         )}
       </section>

@@ -99,13 +99,11 @@ class SetUpTests(SubmissionBase):
         self.assertIn("type", self.make(type="staff-document").data)
         self.assertIn("title", self.make(title="  ").data)
 
-    def test_the_office_sees_them_but_cannot_change_them(self):
+    def test_the_office_cannot_open_them(self):
         pk = self.made()
         self.client.force_authenticate(self.office)
-        listed = self.client.get(BASE).data
-        self.assertEqual([item["id"] for item in listed["submissions"]], [pk])
-        self.assertFalse(listed["canCreate"])
-        self.assertFalse(self.detail(pk, self.office)["canManage"])
+        self.assertEqual(self.client.get(BASE).status_code, 403)
+        self.assertEqual(self.client.get(f"{BASE}{pk}/").status_code, 403)
         self.assertEqual(self.client.post(f"{BASE}{pk}/open/", {"open": False}, format="json").status_code, 403)
 
     def test_another_programme_coordinator_cannot_see_or_change_it(self):

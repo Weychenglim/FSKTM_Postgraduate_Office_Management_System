@@ -40,6 +40,12 @@ export const SIDEBAR_MENU_ORDER: SidebarItemId[] = [
 ];
 // Settings is not listed: it opens from the profile menu in the header.
 
+/** What students see instead: they hand in files and receive letters. */
+export const STUDENT_SIDEBAR_LABELS: Partial<Record<SidebarItemId, string>> = {
+  [SIDEBAR_ITEMS.FILE_MANAGEMENT]: 'File Submission',
+  [SIDEBAR_ITEMS.LETTER_GENERATION]: 'Letters',
+};
+
 /**
  * Maps sub-view / drawer names back to the top-level sidebar entry that should
  * appear active while they are open. Anything not listed maps to itself.

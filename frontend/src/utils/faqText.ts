@@ -97,7 +97,7 @@ export function parseFaqText(text: string): FaqBlock[] {
 export const FAQ_PORTAL_LINKS: Record<Exclude<FaqPortalLink, ''>, { label: string; route: string }> = {
   SUPERVISOR_APPOINTMENTS: { label: 'Open Supervisor Appointments', route: APP_ROUTES.supervisorAppointments },
   PANEL_APPOINTMENTS: { label: 'Open Panel Appointments', route: APP_ROUTES.panelAppointments },
-  LETTERS: { label: 'Open Letter Generation', route: APP_ROUTES.letters },
+  LETTERS: { label: 'Open Letters', route: APP_ROUTES.letters },
   FILES: { label: 'Open File Submission', route: APP_ROUTES.files },
   ANNOUNCEMENTS: { label: 'Open Announcements', route: APP_ROUTES.announcements },
 };

@@ -129,7 +129,7 @@ export function refreshAuthToken(): Promise<string | null> {
  * Pull a human-readable message out of an error response body. Handles our
  * Django/DRF shapes: `{ error }`, `{ detail }`, field errors like
  * `{ new_password: ["too short", ...] }`, and nested ones like
- * `{ preferences: { announcementAlerts: ["..."] } }`.
+ * `{ preferences: { emailNotifications: ["..."] } }`.
  */
 function messageFromErrorBody(body: unknown): string | null {
   if (typeof body === 'string') return body.trim() || null;

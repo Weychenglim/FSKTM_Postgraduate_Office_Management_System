@@ -33,7 +33,7 @@ assert.doesNotMatch(coordinator, /<h1[^>]*>Supervisor Appointment Approvals|Prog
 const student: any = {id:'M123', name:'Synthetic student', programme:'MASTER OF DATA SCIENCE (COURSEWORK)', email:'m123@example.test', phone:'', intakeDate:'', semester:'', academicStatus:'Active', accountStatus:'Verified', supervisor:null};
 const record = page(<MemoryRouter><StudentRecordPage student={student} readOnly showProjectStages={false} backLabel="Back to Appointment request" onBack={() => {}} setStudent={() => {}} onListChanged={() => {}} notify={() => {}} /></MemoryRouter>, 'Student Record from a request');
 assert.match(record, /Back to Appointment request/);
-const announcements = renderToStaticMarkup(<AnnouncementManagement />);
+const announcements = renderToStaticMarkup(<MemoryRouter><AnnouncementManagement /></MemoryRouter>);
 assert.match(announcements, /New announcement/, 'Announcements starts with a list and an explicit compose action');
 assert.doesNotMatch(announcements, /Content Body/, 'The composer is a separate record page');
 page(<SupervisorAppointmentManagement routeView="detail" routeRecordId="17" onNavigateToList={() => {}} />, 'Office supervisor loading');

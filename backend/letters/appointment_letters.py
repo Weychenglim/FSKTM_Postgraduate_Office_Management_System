@@ -298,11 +298,11 @@ def notify_recipients(letter, *, replaces="", resend=0):
             record_id=letter.pk,
             reference=letter.reference_number,
         )
-        emails.append((user, title, message))
-    link = portal_link(f"/files/letters/{letter.pk}")
+        link = "/letters/my-letters" if relation(letter, user) == STUDENT else f"/files/letters/{letter.pk}"
+        emails.append((user, title, message, portal_link(link)))
 
     def send():
-        for user, title, message in emails:
+        for user, title, message, link in emails:
             email_users(
                 [user],
                 LETTER,

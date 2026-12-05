@@ -8,6 +8,9 @@
 
 import { malaysiaDeadline } from './malaysiaDateTime';
 
+/** A date was chosen but not its time. */
+export const timeMissing = (value: string) => value.endsWith('T');
+
 /** The ISO time for a datetime-local value, or null when it is empty. Throws when invalid. */
 export function scheduleTime(value: string): string | null {
   return value.trim() ? malaysiaDeadline(value.trim()) : null;

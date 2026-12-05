@@ -40,7 +40,7 @@ import { OfficeToolViews } from './OfficeToolPrimitives';
 import { AppointmentSection } from './AppointmentPrimitives';
 import { ToggleSwitch } from './ToggleSwitch';
 import { ListChips, ListSearch, ListToolbar, ListToolbarRow } from './ListToolbar';
-import { WorkspacePagination, WorkspaceSectionHeader } from './RequestWorkspacePrimitives';
+import { WORKSPACE_PAGE_SIZE, WorkspacePagination, WorkspaceSectionHeader, workspacePageSize } from './RequestWorkspacePrimitives';
 import { ContactBox } from './FaqChatParts';
 import { FaqText } from './FaqText';
 import { FaqEntryPage } from './FaqEntryPage';
@@ -63,7 +63,6 @@ const VIEW_HEADING: Record<FaqStatus, { title: string; empty: string }> = {
   DRAFT: { title: 'Drafts', empty: 'No drafts.' },
   ARCHIVED: { title: 'Archived', empty: 'Nothing archived.' },
 };
-const PAGE_SIZE = 25;
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
@@ -73,6 +72,7 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
   const [search, setSearch] = useListState('FaqEntries', 'search', '');
   const [category, setCategory] = useListState('FaqEntries', 'category', '');
   const [page, setPage] = useListState('FaqEntries', 'page', 1);
+  const [pageSize, setPageSize] = useListState('FaqEntries', 'pageSize', WORKSPACE_PAGE_SIZE);
   const [data, setData] = useState<FaqEntryList | null>(null);
   const [categories, setCategories] = useState<FaqCategorySummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,11 +94,16 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
     const id = ++latest.current;
     setLoading(true);
     setError(null);
-    getFaqEntries({ search, category, status: view, page, pageSize: PAGE_SIZE })
-      .then(result => id === latest.current && setData(result))
+    getFaqEntries({ search, category, status: view, page, pageSize })
+      .then(result => {
+        if (id !== latest.current) return;
+        const lastPage = Math.max(1, Math.ceil(result.count / result.pageSize));
+        if (page > lastPage) setPage(lastPage);
+        else setData(result);
+      })
       .catch(err => id === latest.current && setError(errorText(err, 'Could not load the answers.')))
       .finally(() => id === latest.current && setLoading(false));
-  }, [search, category, view, page]);
+  }, [search, category, view, page, pageSize, setPage]);
 
   useEffect(() => {
     const timer = setTimeout(load, 250);
@@ -222,7 +227,19 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
               ))}
             </tbody>
           </table>
-          <WorkspacePagination page={Math.min(page, pageCount)} pageCount={pageCount} total={data?.count ?? 0} noun="answers" onPage={setPage} pageSize={PAGE_SIZE} />
+          <WorkspacePagination
+            showButtons
+            page={Math.min(page, pageCount)}
+            pageCount={pageCount}
+            total={data?.count ?? 0}
+            noun="answers"
+            onPage={setPage}
+            pageSize={pageSize}
+            onPageSize={size => {
+              setPageSize(workspacePageSize(size));
+              setPage(1);
+            }}
+          />
         </>
       )}
       <PortalToast message={toast?.message ?? null} tone={toast?.tone ?? 'success'} durationMs={toastDuration(toast?.tone)} onClose={() => setToast(null)} />
@@ -308,6 +325,9 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'danger' } | null>(null);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
+  const pageCount = Math.max(1, Math.ceil((groups?.length ?? 0) / pageSize));
+  const currentPage = Math.min(page, pageCount);
 
   const load = useCallback(() => {
     setError(null);
@@ -352,7 +372,7 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
       ) : (
         <>
         <ul className="space-y-3">
-          {groups.slice((Math.min(page, Math.ceil(groups.length / QUESTIONS_PAGE_SIZE)) - 1) * QUESTIONS_PAGE_SIZE, Math.min(page, Math.ceil(groups.length / QUESTIONS_PAGE_SIZE)) * QUESTIONS_PAGE_SIZE).map(group => (
+          {groups.slice((currentPage - 1) * pageSize, currentPage * pageSize).map(group => (
             <li key={group.key} className="space-y-3 rounded-2xl border border-slate-200 p-5">
               <div className="space-y-1">
                 <p className="text-[15px] font-bold text-brand-navy [overflow-wrap:anywhere]">"{group.text}"</p>
@@ -379,15 +399,25 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
             </li>
           ))}
         </ul>
-        <WorkspacePagination page={Math.min(page, Math.ceil(groups.length / QUESTIONS_PAGE_SIZE))} pageCount={Math.ceil(groups.length / QUESTIONS_PAGE_SIZE)} total={groups.length} noun="questions" onPage={setPage} pageSize={QUESTIONS_PAGE_SIZE} />
+        <WorkspacePagination
+          showButtons
+          page={currentPage}
+          pageCount={pageCount}
+          total={groups.length}
+          noun="questions"
+          onPage={setPage}
+          pageSize={pageSize}
+          onPageSize={size => {
+            setPageSize(workspacePageSize(size));
+            setPage(1);
+          }}
+        />
         </>
       )}
       <PortalToast message={toast?.message ?? null} tone={toast?.tone ?? 'success'} durationMs={toastDuration(toast?.tone)} onClose={() => setToast(null)} />
     </section>
   );
 };
-
-const QUESTIONS_PAGE_SIZE = 10;
 
 const NO_QUESTION = '';
 
