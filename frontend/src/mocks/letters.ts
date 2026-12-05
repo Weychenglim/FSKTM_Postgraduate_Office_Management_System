@@ -52,8 +52,13 @@ export const MOCK_LETTER_TEMPLATES: LetterTemplate[] = [
     modifiedBy: 'Postgraduate Office',
     description: 'EMGS / Immigration confirmation letter supporting a student pass (visa) renewal.',
     referencePrefix: 'UM.W/606/2',
-    // Auto-filled fields use the standard placeholders; immigration-specific
-    // fields have no system data source, so they render as blank fill-in lines.
+    customFields: [
+      { name: 'PASSPORT_NUMBER', label: 'Passport No.', hint: '' },
+      { name: 'COUNTRY', label: 'Country', hint: '' },
+      { name: 'PROGRAMME_MODE', label: 'Programme Mode', hint: '' },
+      { name: 'FIELD_OF_RESEARCH', label: 'Field of Research', hint: '' },
+      { name: 'MODE_OF_STUDY', label: 'Mode of Study', hint: '' },
+    ],
     content: `HEAD OF STUDENT PASS UNIT
 Immigration Department of Malaysia
 Wilayah Persekutuan Kuala Lumpur EMGS Branch

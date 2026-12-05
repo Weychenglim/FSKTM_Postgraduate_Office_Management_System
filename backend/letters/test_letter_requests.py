@@ -45,10 +45,7 @@ def make_student(matric_no, *, student_status=Student.Status.ACTIVE, registry=Tr
     if registry:
         StudentRegistry.objects.create(
             student=student,
-            passport_number="A1234567",
-            nationality="Malaysia",
             current_semester="3",
-            max_semester="8",
             expected_completion="2027",
         )
     return user
@@ -68,7 +65,7 @@ class LetterRequestTestCase(APITestCase):
             reference_prefix="UMF/PG/VISA",
             content=(
                 "Dear Sir/Madam,\n\nThis is to confirm that **{{STUDENT_NAME}}** "
-                "({{STUDENT_ID}}) is registered.\n\n- Passport: {{PASSPORT_NUMBER}}\n"
+                "({{STUDENT_ID}}) is registered.\n\n- Expected completion: {{EXPECTED_COMPLETION}}\n"
                 "- Attendance: {{ATTENDANCE}}\n- Our ref: {{REFERENCE_NUMBER}} dated {{CURRENT_DATE}}"
             ),
             custom_fields=[{"name": "ATTENDANCE", "label": "Attendance (%)", "hint": "From the attendance system"}],
@@ -206,12 +203,12 @@ class OfficeReviewTests(LetterRequestTestCase):
         self.assertIn("{{ATTENDANCE}}", data["templateContent"])
         self.assertIsNone(data["problem"])
         fields = {field["name"]: field for field in data["fields"]}
-        self.assertEqual(list(fields), ["STUDENT_NAME", "STUDENT_ID", "PASSPORT_NUMBER", "ATTENDANCE"])
+        self.assertEqual(list(fields), ["STUDENT_NAME", "STUDENT_ID", "EXPECTED_COMPLETION", "ATTENDANCE"])
         self.assertEqual(
             (fields["STUDENT_NAME"]["value"], fields["STUDENT_NAME"]["needed"], fields["STUDENT_NAME"]["source"]),
             ("Student LTR010", False, "record"),
         )
-        self.assertEqual((fields["PASSPORT_NUMBER"]["value"], fields["PASSPORT_NUMBER"]["needed"]), ("", True))
+        self.assertEqual((fields["EXPECTED_COMPLETION"]["value"], fields["EXPECTED_COMPLETION"]["needed"]), ("", True))
         self.assertEqual(
             (fields["ATTENDANCE"]["source"], fields["ATTENDANCE"]["needed"], fields["ATTENDANCE"]["label"]),
             ("office", True, "Attendance (%)"),
@@ -222,10 +219,10 @@ class OfficeReviewTests(LetterRequestTestCase):
 
         response = self.approve(request_id, {})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(sorted(response.data["fieldErrors"]), ["ATTENDANCE", "PASSPORT_NUMBER"])
-        response = self.approve(request_id, {"ATTENDANCE": "92%\nmore", "PASSPORT_NUMBER": "x" * 301})
+        self.assertEqual(sorted(response.data["fieldErrors"]), ["ATTENDANCE", "EXPECTED_COMPLETION"])
+        response = self.approve(request_id, {"ATTENDANCE": "92%\nmore", "EXPECTED_COMPLETION": "x" * 301})
         self.assertEqual(response.data["fieldErrors"]["ATTENDANCE"], "Keep it on one line.")
-        self.assertIn("300", response.data["fieldErrors"]["PASSPORT_NUMBER"])
+        self.assertIn("300", response.data["fieldErrors"]["EXPECTED_COMPLETION"])
         self.assertFalse(LetterReferenceCounter.objects.exists())
         self.assertEqual(GeneratedLetter.objects.get().status, "Pending")
 
@@ -234,7 +231,7 @@ class OfficeReviewTests(LetterRequestTestCase):
         request_id = self.ask(student).data["id"]
 
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.approve(request_id, {"ATTENDANCE": " 92% ", "PASSPORT_NUMBER": "K7654321"})
+            response = self.approve(request_id, {"ATTENDANCE": " 92% ", "EXPECTED_COMPLETION": "2028"})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         reference = f"UMF/PG/VISA/{self.year}/0001"
@@ -242,11 +239,11 @@ class OfficeReviewTests(LetterRequestTestCase):
         self.assertEqual(response.data["referenceNumber"], reference)
         self.assertEqual(response.data["decidedBy"], "office.letters@example.test")
         content = response.data["content"]
-        for expected in ("**Student LTR012**", "(LTR012)", "Passport: K7654321", "Attendance: 92%", reference):
+        for expected in ("**Student LTR012**", "(LTR012)", "Expected completion: 2028", "Attendance: 92%", reference):
             self.assertIn(expected, content)
         self.assertNotIn("{{", content)
         letter = GeneratedLetter.objects.get()
-        self.assertEqual(letter.office_values, {"PASSPORT_NUMBER": "K7654321", "ATTENDANCE": "92%"})
+        self.assertEqual(letter.office_values, {"EXPECTED_COMPLETION": "2028", "ATTENDANCE": "92%"})
         self.assertEqual(letter.student_data["referenceNumber"], reference)
         self.assertEqual(letter.issued_on, timezone.localdate())
 
@@ -269,13 +266,13 @@ class OfficeReviewTests(LetterRequestTestCase):
     def test_approval_uses_the_record_and_wording_of_that_moment(self):
         student = make_student("LTR014")
         request_id = self.ask(student).data["id"]
-        StudentRegistry.objects.filter(student__user=student).update(passport_number="NEW99999")
+        StudentRegistry.objects.filter(student__user=student).update(expected_completion="2029")
         LetterTemplate.objects.filter(pk=self.template.pk).update(
-            content="Updated: {{STUDENT_NAME}}, {{PASSPORT_NUMBER}}, {{ATTENDANCE}}", status=LetterTemplate.Status.ARCHIVED
+            content="Updated: {{STUDENT_NAME}}, {{EXPECTED_COMPLETION}}, {{ATTENDANCE}}", status=LetterTemplate.Status.ARCHIVED
         )
         response = self.approve(request_id, {"ATTENDANCE": "95%"})
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.assertEqual(response.data["content"], "Updated: Student LTR014, NEW99999, 95%")
+        self.assertEqual(response.data["content"], "Updated: Student LTR014, 2029, 95%")
 
     def test_rejecting_needs_a_reason_and_tells_the_student(self):
         student = make_student("LTR015", email_alerts=True)

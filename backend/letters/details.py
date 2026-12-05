@@ -21,21 +21,14 @@ def current_supervisor_name(student):
 
 
 def letter_details(student):
-    """The base profile plus the registry fields, keyed like the frontend's
-    ``StudentLetterDetails``. Registry fields stay blank until a registry row
-    exists."""
+    """What the Student Registry holds about the student, keyed like the
+    placeholders' ``VALUE_KEYS``."""
     data = {
         "studentName": student.user.full_name,
         "matricNumber": student.matric_no,
         "programName": student.programme,
         "currentStatus": student.status,
         "supervisorName": current_supervisor_name(student),
-        "passportNumber": "",
-        "icOrPassport": "",
-        "country": "",
-        "programmeMode": "",
-        "fieldOfResearch": "",
-        "modeOfStudy": "",
         "initialSemester": student.intake_semester,
         "currentSemester": "",
         "maxSemester": "",
@@ -48,7 +41,7 @@ def letter_details(student):
     progress = progress_of(student)
     if progress.current and not data["currentSemester"]:
         data["currentSemester"] = progress.current.label
-    if progress.maximum_semester and not data["maxSemester"]:
+    if progress.maximum_semester:
         data["maxSemester"] = progress.maximum_semester.label
     if progress.rule and progress.has_record:
         data["minSemestersLeft"] = str(progress.short_of_minimum)

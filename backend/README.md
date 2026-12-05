@@ -173,7 +173,6 @@ The office's `GET requests/` also takes `madeBy=request|automatic`.
 **Who can request a letter.** Each request letter type says who it is for (`LetterTemplate.audience`, set in the letter type editor under "Who can request it"; `letters/eligibility.py`):
 - `CURRENT` (the default): the student's status is Active and they are enrolled this semester.
 - `FINISHED`: the office marked the student Finished studies, or the student is Graduated. Used by the Completion Letter.
-- `INTERNATIONAL`: a current student who is not Malaysian. A record that says Malaysia or Malaysian, or holds an IC number and no passport number, is Malaysian; a record with no nationality is not held back.
 - Students are only sent the letter types they can ask for. Asking for another one returns 403 with `code: letter_not_for_this_student`.
 - A student who can ask for none (for example Withdrawn, or Graduated when no Active letter type is for finished students) is refused the whole module with `code: letters_need_active_status`, as before.
 - If the student stops fitting while a request waits, the review page tells the office and approval returns 409.
@@ -187,6 +186,7 @@ The office's `GET requests/` also takes `madeBy=request|automatic`.
 **Reviewing.**
 - The office's `GET requests/<id>/` adds the template's current wording and `fields`: each placeholder value the letter needs, from the student's record or `needed` from the office.
 - Office-filled fields (a template's `customFields`, such as attendance worked out in another system) are always typed in, as are record fields the student's record leaves blank.
+- Built-in placeholders only take what the Student Registry holds: name, matric number, programme, status, supervisor, intake, current semester, maximum semester (from the programme's rules) and expected completion. The registry does not hold a passport, IC, country, programme mode, field of research or mode of study, so letters that print them (the Student Confirmation Letter and the Student Pass Renewal letter) have them as office-filled fields (`letters.0017`). On the Malay page a typed Full Time or Part Time prints as Sepenuh Masa or Separuh Masa.
 - Values are at most 300 characters on one line.
 
 **Deciding.**

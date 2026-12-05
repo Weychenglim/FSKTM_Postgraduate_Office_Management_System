@@ -14,9 +14,9 @@ from rest_framework import status
 from accounts.models import Student, StudentRegistry, StudentSemester, User
 from accounts.semesters import read as read_semester
 
-from .confirmation import add_months, malay_date, malay_values, request_values, semesters_left
+from .confirmation import add_months, malay_date, malay_typed, malay_values, request_values, semesters_left
 from .details import letter_details
-from .management.commands.seed_letters import TEMPLATES
+from .management.commands.seed_letters import TEMPLATES, swapped
 from .models import GeneratedLetter, LetterTemplate
 from .recipients import recipient_block
 from .test_letter_requests import REQUESTS, LetterRequestTestCase, make_student
@@ -42,6 +42,7 @@ KTMB = {
     "country": "Malaysia",
     "include": [],
 }
+OFFICE_VALUES = {"IC_OR_PASSPORT": "A1234567", "MODE_OF_STUDY": "Full Time"}
 
 
 class ConfirmationLetterTestCase(LetterRequestTestCase):
@@ -52,12 +53,13 @@ class ConfirmationLetterTestCase(LetterRequestTestCase):
 
     def student(self, matric, **registry):
         user = make_student(matric)
+        Student.objects.filter(user=user).update(
+            programme="MASTER OF DATA SCIENCE (COURSEWORK)", intake_semester="2023/2024 Semester II"
+        )
         StudentRegistry.objects.filter(student__user=user).update(
             **{
-                "mode_of_study": "Full Time",
                 "current_semester": "Semester II, 2025/2026 Session",
                 "expected_completion": "Semester I, 2026/2027 Session",
-                "max_semester": "Semester I, 2027/2028 Session",
                 **registry,
             }
         )
@@ -69,7 +71,7 @@ class ConfirmationLetterTestCase(LetterRequestTestCase):
 
     def issued_for(self, user, details, values=None):
         request_id = self.ask_for(user, details).data["id"]
-        response = self.approve(request_id, values)
+        response = self.approve(request_id, {**OFFICE_VALUES, **(values or {})})
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         return GeneratedLetter.objects.get(pk=response.data["id"])
 
@@ -205,10 +207,12 @@ class ReviewAndIssueTests(ConfirmationLetterTestCase):
         )
         self.assertEqual(fields["BALANCE_SEMESTERS_MIN"]["value"], "1 SEMESTER(S)")
         self.assertEqual(fields["BALANCE_SEMESTERS_MAX"]["value"], "3 SEMESTER(S)")
-        self.assertFalse(any(field["needed"] for field in review["fields"]))
+        self.assertEqual(
+            {field["name"]: field["source"] for field in review["fields"] if field["needed"]},
+            {"IC_OR_PASSPORT": "office", "MODE_OF_STUDY": "office"},
+        )
         valid_until = add_months(timezone.localdate(), 3)
         self.assertEqual(review["previewValidUntil"], valid_until.strftime("%d %B %Y").upper())
-        self.assertEqual(review["malayValues"]["MODE_OF_STUDY"], "Sepenuh Masa")
         self.assertEqual(review["malayValues"]["VALID_UNTIL"], malay_date(valid_until).upper())
         self.assertEqual(review["malayValues"]["BALANCE_SEMESTERS_MAX"], "3 SEMESTER")
 
@@ -230,10 +234,10 @@ class ReviewAndIssueTests(ConfirmationLetterTestCase):
     def test_the_office_types_the_semesters_left_when_the_registry_cannot_tell(self):
         user = self.student("SCL012", expected_completion="2027")
         request_id = self.ask_for(user, MAYBANK).data["id"]
-        refused = self.approve(request_id)
+        refused = self.approve(request_id, OFFICE_VALUES)
         self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(set(refused.data["fieldErrors"]), {"BALANCE_SEMESTERS_MIN"})
-        approved = self.approve(request_id, {"BALANCE_SEMESTERS_MIN": "2 SEMESTER(S)"})
+        approved = self.approve(request_id, {**OFFICE_VALUES, "BALANCE_SEMESTERS_MIN": "2 SEMESTER(S)"})
         self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
         letter = GeneratedLetter.objects.get(pk=request_id)
         self.assertIn("| Balance Semester (Minimum) | 2 SEMESTER(S) |", letter.content)
@@ -282,7 +286,7 @@ class ReplacementTests(ConfirmationLetterTestCase):
         self.client.force_authenticate(self.office)
         review = self.client.get(f"{REQUESTS}{request_id}/").data
         self.assertEqual([row["referenceNumber"] for row in review["replaces"]], [bank.reference_number])
-        newer = GeneratedLetter.objects.get(pk=self.approve(request_id).data["id"])
+        newer = GeneratedLetter.objects.get(pk=self.approve(request_id, OFFICE_VALUES).data["id"])
         bank.refresh_from_db()
         train.refresh_from_db()
         self.assertEqual(bank.status, GeneratedLetter.Status.REVOKED)
@@ -344,8 +348,8 @@ class TemplateRulesTests(ConfirmationLetterTestCase):
         self.assertEqual(added.status, LetterTemplate.Status.ACTIVE)
         self.assertTrue(added.asks_recipient)
         self.assertEqual(added.valid_months, 3)
-        self.assertEqual(added.content, self.confirmation.content)
-        self.assertEqual(added.content_ms, self.confirmation.content_ms)
+        self.assertEqual(swapped(added.content), self.confirmation.content)
+        self.assertEqual(swapped(added.content_ms), self.confirmation.content_ms)
 
 
 class ValueTests(SimpleTestCase):
@@ -380,17 +384,22 @@ class ValueTests(SimpleTestCase):
         values = malay_values(
             {
                 "programName": "Master of Data Science (Coursework)",
-                "modeOfStudy": "PART TIME",
                 "balanceSemestersMin": "2 SEMESTER(S)",
                 "_issuedOn": date(2026, 10, 23),
                 "_validUntil": date(2027, 1, 23),
             }
         )
         self.assertEqual(values["programName"], "SARJANA SAINS DATA (KERJA KURSUS)")
-        self.assertEqual(values["modeOfStudy"], "SEPARUH MASA")
         self.assertEqual(values["balanceSemestersMin"], "2 SEMESTER")
         self.assertEqual(values["date"], "23 Oktober 2026")
         self.assertEqual(values["validUntil"], "23 JANUARI 2027")
+
+    def test_the_malay_page_words_what_the_office_typed(self):
+        typed = {"MODE_OF_STUDY": "PART TIME", "BALANCE_SEMESTERS_MIN": "2 SEMESTER(S)", "ATTENDANCE": "Full Time"}
+        self.assertEqual(
+            malay_typed(typed), {"MODE_OF_STUDY": "SEPARUH MASA", "BALANCE_SEMESTERS_MIN": "2 SEMESTER", "ATTENDANCE": "Full Time"}
+        )
+        self.assertEqual(malay_typed({"MODE_OF_STUDY": "Full Time"}), {"MODE_OF_STUDY": "Sepenuh Masa"})
 
     def test_valid_until_keeps_to_the_end_of_a_short_month(self):
         self.assertEqual(add_months(date(2026, 11, 30), 3), date(2027, 2, 28))
@@ -440,14 +449,14 @@ class RuleValueTests(TestCase):
         )
         self.assertEqual(self.balance(student), ("0 SEMESTER(S)", "5 SEMESTER(S)"))
 
-    def test_what_the_office_set_on_the_record_still_wins(self):
+    def test_the_expected_completion_the_office_set_still_wins(self):
         student = self.student(
             "RV4", "Semester I, 2026/2027",
             current_semester="Semester I, 2026/2027 Session",
-            max_semester="Semester I, 2027/2028 Session",
             expected_completion="Semester II, 2026/2027 Session",
         )
-        self.assertEqual(self.balance(student), ("1 SEMESTER(S)", "2 SEMESTER(S)"))
+        self.assertEqual(letter_details(student)["maxSemester"], "Semester II, 2029/2030 Session")
+        self.assertEqual(self.balance(student), ("1 SEMESTER(S)", "7 SEMESTER(S)"))
 
     def test_with_no_semesters_on_record_the_minimum_stays_blank(self):
         student = self.student("RV5", current_semester="Semester I, 2026/2027 Session")

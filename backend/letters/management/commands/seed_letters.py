@@ -13,8 +13,21 @@ from django.core.management.base import BaseCommand
 
 from letters.models import LetterAudience, LetterTemplate
 
-# The same wording the migration adds, so a fresh seed matches a migrated database.
+# The same wording the migrations leave, so a fresh seed matches a migrated database.
 confirmation = import_module("letters.migrations.0007_student_confirmation_letter")
+ic_or_passport = import_module("letters.migrations.0016_ic_or_passport_placeholder")
+office_fields = import_module("letters.migrations.0017_office_fills_identity_fields")
+
+
+def swapped(text):
+    for old, new in ic_or_passport.SWAPS:
+        text = text.replace(old, new)
+    return text
+
+
+def filled_by_office(*names):
+    return [{"name": name, "label": office_fields.OFFICE_FIELDS[name], "hint": ""} for name in names]
+
 
 TEMPLATES = [
     {
@@ -23,8 +36,9 @@ TEMPLATES = [
         "status": LetterTemplate.Status.ACTIVE,
         "reference_prefix": "UMF/PG/SCL",
         "description": "Confirms the student is registered, for banks, agencies, sponsors and transport companies.",
-        "content": confirmation.CONTENT,
-        "content_ms": confirmation.CONTENT_MS,
+        "content": swapped(confirmation.CONTENT),
+        "content_ms": swapped(confirmation.CONTENT_MS),
+        "custom_fields": filled_by_office("IC_OR_PASSPORT", "MODE_OF_STUDY"),
         "asks_recipient": True,
         "form_questions": [{"kind": "recipient", "purposes": [], "askAddress": True}, {"kind": "extras"}],
         "valid_months": 3,
@@ -54,7 +68,6 @@ TEMPLATES = [
     {
         "name": "Visa Support Letter",
         "letter_type": "Visa & Immigration",
-        "audience": LetterAudience.INTERNATIONAL,
         "status": LetterTemplate.Status.ACTIVE,
         "reference_prefix": "UMF/PG/VS",
         "description": "Supports a student visa application at an embassy.",
@@ -86,13 +99,12 @@ TEMPLATES = [
     },
     {
         # Real letter supplied by the postgraduate office (visa / student-pass
-        # renewal). Auto-filled fields use the standard placeholders; the
-        # immigration-specific fields (passport, country, research, semesters)
-        # have no system data source, so they render as blank fill-in lines for
-        # the office to complete by hand.
+        # renewal). The Student Registry does not hold the passport, country,
+        # programme mode, field of research or mode of study, so the office
+        # types them in when it approves.
         "name": "Confirmation Letter for Student Pass Renewal",
-        "audience": LetterAudience.INTERNATIONAL,
         "letter_type": "Visa & Immigration",
+        "custom_fields": filled_by_office("PASSPORT_NUMBER", "COUNTRY", "PROGRAMME_MODE", "FIELD_OF_RESEARCH", "MODE_OF_STUDY"),
         "status": LetterTemplate.Status.ACTIVE,
         "reference_prefix": "UM.W/606/2",
         "description": "EMGS / Immigration confirmation letter supporting a student pass (visa) renewal.",

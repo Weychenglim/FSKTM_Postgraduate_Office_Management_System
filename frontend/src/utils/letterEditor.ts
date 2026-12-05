@@ -53,13 +53,11 @@ export const PURPOSE_CHIP: Record<LetterPurpose, string> = {
 export const AUDIENCE_OPTIONS: Array<{ value: LetterAudience; label: string }> = [
   { value: 'CURRENT', label: 'Current students' },
   { value: 'FINISHED', label: 'Students who have finished their studies' },
-  { value: 'INTERNATIONAL', label: 'International students' },
 ];
 
 export const AUDIENCE_NOTE: Record<LetterAudience, string> = {
   CURRENT: '',
   FINISHED: 'For students who have finished',
-  INTERNATIONAL: 'For international students',
 };
 
 export const STATUS_HINT: Record<LetterTemplateStatus, string> = {

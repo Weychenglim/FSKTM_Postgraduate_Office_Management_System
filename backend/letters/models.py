@@ -34,7 +34,6 @@ class LetterPurpose(models.TextChoices):
 class LetterAudience(models.TextChoices):
     CURRENT = "CURRENT", "Current students"
     FINISHED = "FINISHED", "Students who have finished their studies"
-    INTERNATIONAL = "INTERNATIONAL", "International students"
 
 
 AUTOMATIC_PURPOSES = (

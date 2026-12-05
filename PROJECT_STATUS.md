@@ -1,3 +1,15 @@
+## Letter fields match what the Student Registry holds (5 December 2026)
+
+Some letter fields read registry details that no screen fills: the registration form, the import and the Student Record never collect them. With real students they were always blank, and "For international students" let every student through because no nationality was on record.
+
+- **Letter tags:** `{{PASSPORT_NUMBER}}`, `{{IC_OR_PASSPORT}}`, `{{COUNTRY}}`, `{{PROGRAMME_MODE}}`, `{{FIELD_OF_RESEARCH}}` and `{{MODE_OF_STUDY}}` are no longer built-in. `letters.0017` turns them into office-filled fields on the letter types that use them (Student Confirmation Letter: IC / Passport No. and Mode of Study; Student Pass Renewal: Passport No., Country, Programme Mode, Field of Research and Mode of Study). The office types them when approving, as it already had to. Letters already issued keep their wording.
+- **Who can request it:** "International students" is removed. `letters.0017` sets the Visa Support Letter and the Student Pass Renewal letter to current students; the office rejects a request from a local student with the reason.
+- **Maximum semester** on a letter now always comes from the programme's rules, the same as the Semesters pop-up.
+- **Registry:** `accounts.0028` removes the unused `nationality`, `programme_mode`, `field_of_study`, `mode_of_study`, `max_semester` and `sponsor` columns. `ic_number`, `passport_number` and `address` stay because the supervisor application (Section A) reads them; no screen fills the IC or passport either, which is for that module to decide.
+- The letter seed now matches a migrated database (IC / Passport tag and the office-filled fields).
+
+Verified: the full backend suite, the frontend unit tests (the five that already fail on main are unchanged), TypeScript, the production build, and a real-browser check on a database copy.
+
 ## Registry shows the coordinator of each programme (5 December 2026)
 
 Registry's Acting coordinators tab now opens with **Programme coordinators**: one card for each programme (Data Science, Cyber Security, Artificial Intelligence) with its current coordinator and, when recorded, the date they were appointed. A programme without a coordinator says "No coordinator assigned". When a grant is active, the card also shows who is acting for that programme and until when. The grants list and the Grant acting access form below are unchanged.

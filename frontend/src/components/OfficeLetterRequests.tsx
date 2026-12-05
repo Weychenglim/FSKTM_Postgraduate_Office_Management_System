@@ -28,7 +28,7 @@ import {
   getLetterRequests,
   rejectLetterRequest,
 } from '../services';
-import { PENDING_REFERENCE, fillLetterTags, formatLetterDate, isAppointmentLetter, letterClosing, renderLetterBodyHtml } from '../utils/letterDocument';
+import { PENDING_REFERENCE, fillLetterTags, formatLetterDate, isAppointmentLetter, letterClosing, malayTypedValue, renderLetterBodyHtml } from '../utils/letterDocument';
 import { letterOrigin, recipientsLine } from '../utils/appointmentLetters';
 import { RECIPIENT_PURPOSE_LABELS, chosenDetailLabels, recipientAddressLines } from '../utils/letterRecipients';
 
@@ -348,10 +348,7 @@ const LetterRequestReview: React.FC<{
     const typed = Object.fromEntries(
       fields
         .filter((field) => field.needed)
-        .map((field) => {
-          const value = values[field.name] ?? '';
-          return [field.name, field.name.startsWith('BALANCE_SEMESTERS') ? value.replace('SEMESTER(S)', 'SEMESTER') : value];
-        }),
+        .map((field) => [field.name, malayTypedValue(field.name, values[field.name] ?? '')]),
     );
     const malay = { ...filled, ...request.malayValues, ...typed, REFERENCE_NUMBER: PENDING_REFERENCE };
     return [render(request.templateContent, filled), request.templateContentMs?.trim() ? render(request.templateContentMs, malay) : ''];
