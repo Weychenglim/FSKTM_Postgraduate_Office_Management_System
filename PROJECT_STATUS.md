@@ -5638,3 +5638,11 @@ On the final code, all 37 focused PostgreSQL tests passed, including all eight r
 Calendar uses one name across portal entry points. Office Calendar links restore the semester and tab and support browser Back. Panel request links restore the filtered history page for Office, Coordinator and Lecturer. Assignment links retain their page, and lecturer drilldowns preserve the original group filters. Workflow links apply the same semester and date range to the results and workbook. Programme is included where the UI offers it.
 
 The five identified lists now use the common pagination control. TypeScript and the production build passed. Mounted Chrome suites covered the Calendar, Panel and Workflow links, Marks records and monitoring, appointment history and individual extra time. The independent Dashboard action-route count assertion also fails on the main baseline and was outside this change.
+
+## Quick sign-in restored for local UAT (7 December 2026)
+
+The port-3003 launcher now enables the original ten-button panel with `DEV_MODE=true` using existing fictional UAT accounts. Chrome confirmed that the shortcuts are hidden with the switch off, all ten buttons fill the login form when enabled, and the Office shortcut signs in through Django. Both UAT health checks, seven launcher tests, the frontend config tests, TypeScript, and the production bundle and CSP checks passed. Local UAT is running with the switch enabled.
+
+## Workspace navigation feedback restored (7 December 2026)
+
+Chrome on the local UAT portal reproduced the stale Marks screen at the new URL when the destination module was delayed. After the router change, Supervisor Appointments and Mark Entry Periods showed the loading message during the delay and rendered their own screens when the requests completed. Rubric families, Evaluation Task Assignment, overdue Mark Entry Records, browser Back and Forward, and the unsaved Marks draft prompt passed in UAT. The Lecturer Marks routes and Marks period draft browser suites, TypeScript check and production build passed.

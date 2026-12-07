@@ -23,6 +23,15 @@ If the sandbox is not running, from the repository root:
 .\.venv\Scripts\python.exe scripts/prepare_five_module_uat.py --start
 ```
 
+To enable the optional **Quick sign-in** panel when starting local UAT, set the switch in the same PowerShell session before running the startup command:
+
+```powershell
+$env:DEV_MODE = 'true'
+.\.venv\Scripts\python.exe scripts/prepare_five_module_uat.py --start
+```
+
+Pick an account to fill the form, then click **Sign In**. The private account sheet covers the other testing roles. To hide the panel on the next start, set `$env:DEV_MODE = 'false'`.
+
 To check the initial accounts without changing them:
 
 ```powershell
@@ -31,7 +40,7 @@ To check the initial accounts without changing them:
 
 The check will report differences after you intentionally change passwords, retire a lecturer, or disable an account. That is expected: it checks the starting fixture. Running the preparation command again preserves the existing sandbox; it never resets your results. A fresh machine needs configured local PostgreSQL, installed backend/frontend dependencies, and the preparation command without flags first. Connection credentials are read from ignored `backend/.env`; the helper changes neither that file nor the development database.
 
-Use separate browser profiles/browsers for simultaneous actors. Tabs in one profile share login cookies. Sign out before changing roles in one browser. UAT uses its own refresh-cookie name and local files, but separate profiles also prevent normal portal session interference. Do not enable demo prefills: use the UAT account sheet.
+Use separate browser profiles/browsers for simultaneous actors. Tabs in one profile share login cookies. Sign out before changing roles in one browser. UAT uses its own refresh-cookie name and local files, but separate profiles also prevent normal portal session interference.
 
 Every test below starts **Not run**. For each ID, record **Pass / Fail / Blocked**, what you saw, the record ID, and screenshot/download evidence. Mark Pass only after the expected result is observed. If a prerequisite fails, mark dependent cases Blocked and record that case ID; do not edit the database to force the main journey forward.
 

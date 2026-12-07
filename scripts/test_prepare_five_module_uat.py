@@ -1,7 +1,10 @@
 """Offline safeguards for the local-only UAT account bootstrap."""
 import importlib.util
+import json
+import os
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 
 class UatPreparationGuards(unittest.TestCase):
@@ -58,6 +61,38 @@ class UatPreparationGuards(unittest.TestCase):
         self.assertNotEqual(by_key['primary']['department'], by_key['panel']['department'])
         self.assertNotEqual(by_key['panel']['department'], by_key['panel-new']['department'])
         self.assertEqual(by_key['primary']['department'], by_key['coord-ai']['department'])
+
+    def test_frontend_quick_sign_in_is_off_without_the_explicit_switch(self):
+        helper = self.helper()
+        for flag in ('', 'false', '1'):
+            with self.subTest(flag=flag), patch.dict(os.environ, {
+                'DEV_MODE': flag, 'VITE_ENABLE_DEMO_LOGIN': 'true', 'VITE_QUICK_LOGINS': 'inherited',
+            }):
+                env = helper.frontend_environment({})
+                self.assertEqual(env['VITE_ENABLE_DEMO_LOGIN'], 'false')
+                self.assertEqual(env['VITE_QUICK_LOGINS'], '')
+
+    def test_dev_mode_enables_ten_fictional_accounts_in_programme_groups(self):
+        helper = self.helper()
+        accounts = [dict(row, password=f"test-only-{row['key']}") for row in helper.account_specs()]
+        with patch.dict(os.environ, {'DEV_MODE': 'true'}):
+            env = helper.frontend_environment({'accounts': accounts})
+        self.assertEqual(env['VITE_ENABLE_DEMO_LOGIN'], 'true')
+        rows = json.loads(env['VITE_QUICK_LOGINS'])
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(rows[0]['role'], 'Office Staff')
+        for programme in ('Artificial Intelligence', 'Data Science', 'Cyber Security'):
+            self.assertEqual([row['role'] for row in rows if row['course'] == programme],
+                             ['Coordinator', 'Lecturer', 'Student'])
+        self.assertTrue(all(row['email'].endswith('@example.test') and row['password'] for row in rows))
+        self.assertNotIn('uat.technical@example.test', {row['email'] for row in rows})
+
+    def test_dev_mode_rejects_non_fixture_credentials(self):
+        helper = self.helper()
+        accounts = [dict(row, password='test-only-password') for row in helper.account_specs()]
+        accounts[0]['email'] = 'office@example.com'
+        with patch.dict(os.environ, {'DEV_MODE': 'true'}), self.assertRaisesRegex(ValueError, 'UAT account office'):
+            helper.frontend_environment({'accounts': accounts})
 
 
 if __name__ == '__main__':

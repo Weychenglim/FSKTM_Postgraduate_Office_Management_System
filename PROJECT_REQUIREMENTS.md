@@ -2392,3 +2392,11 @@ Use Calendar as the destination name on dashboards, in linked submission windows
 Panel appointment request, assignment and nomination record lists reopen the selected view, filters and results page from the page address. The Workflow Reports address restores the academic semester and date range. It also restores programme for Office, where that filter is offered. The report and XLSX use the same scope.
 
 Marks records, submission monitoring, period extensions, Supervisor request history and the Office Workflow attention list share pagination controls. Populated lists show page, result count and page size options of 10, 25 and 50. Changing the page size starts at page one.
+
+## Local UAT quick sign-in (7 December 2026)
+
+Starting the loopback-only UAT portal with `DEV_MODE=true` adds quick sign-in buttons for Office Staff and for a Coordinator, Lecturer and Student in each of the three programmes. The buttons fill the standard sign-in form with fictional UAT accounts. Testers submit the form to authenticate. The switch defaults to off.
+
+## Workspace navigation feedback (7 December 2026)
+
+When a sidebar or in-page link opens a workspace that is still loading, the portal shows a loading message while it prepares the destination. Unsaved edits still require the existing discard confirmation before leaving.
