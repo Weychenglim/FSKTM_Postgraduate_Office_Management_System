@@ -1,3 +1,4 @@
+import { useLocation, useSearchParams } from 'react-router';
 import { DateField } from './DateFields';
 import {DecisionFeedbackProvider, useDecisionFeedback} from './DecisionFeedback';
 import { PortalSelect } from './PortalSelect';
@@ -30,7 +31,7 @@ import {
 import { APP_ROUTES, routeForStudentRecord } from '../constants/routes';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { useListState } from './ListState';
-import { WorkspaceFilterCard } from './RequestWorkspacePrimitives';
+import { WorkspaceFilterCard, WorkspacePagination, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
 import {
   PageHeader,
   PortalButton,
@@ -60,10 +61,10 @@ function useReportViewState<T>(office: boolean, field: string, initial: T) {
   return office ? stored : local;
 }
 
-export function getOfficeReportAttentionPage(items: WorkflowReportAttentionItem[], requestedPage: number) {
-  const pageCount = Math.max(1, Math.ceil(items.length / 10));
+export function getOfficeReportAttentionPage(items: WorkflowReportAttentionItem[], requestedPage: number, pageSize = WORKSPACE_PAGE_SIZE) {
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const page = Math.min(pageCount, Math.max(1, Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 1));
-  return { page, pageCount, rows: items.slice((page - 1) * 10, page * 10) };
+  return { page, pageCount, rows: items.slice((page - 1) * pageSize, page * pageSize) };
 }
 
 export function OfficeReportBreakdown({ report, section, onNavigate }: { report: WorkflowReport; section: string; onNavigate: (route: string) => void }) {
@@ -169,6 +170,8 @@ export function LecturerReportSummary({ report, onNavigateToRoute }: {
   );
 }
 
+const reportFilterKeys = ['semester', 'programme', 'startDate', 'endDate'] as const;
+
 const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
   currentUserRole,
   onBack,
@@ -178,7 +181,14 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
 }) => {
   const office = currentUserRole === 'Office Staff/Admin';
   const [report, setReport] = useState<WorkflowReport | null>(null);
-  const [filters, setFilters] = useReportViewState<WorkflowReportFilters>(office, 'filters', { semester: 'active' });
+  const { state } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const semester = searchParams.get('semester')?.trim() || 'active';
+  const programme = office ? searchParams.get('programme')?.trim() || undefined : undefined;
+  const startDate = searchParams.get('startDate') || undefined;
+  const endDate = searchParams.get('endDate') || undefined;
+  const filters = useMemo<WorkflowReportFilters>(() => ({ semester, programme, startDate, endDate }),
+    [semester, programme, startDate, endDate]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const validationError = filters.startDate && filters.endDate && filters.startDate > filters.endDate
@@ -191,8 +201,9 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
   const publish = useDecisionFeedback()!;
   const exportInFlight = useRef(false);
   const [attentionPage, setAttentionPage] = useReportViewState(office, 'attentionPage', 1);
+  const [attentionPageSize, setAttentionPageSize] = useReportViewState(office, 'attentionPageSize', WORKSPACE_PAGE_SIZE);
   const [officeSection, setOfficeSection] = useReportViewState(office, 'section', 'attention');
-  const attentionView = getOfficeReportAttentionPage(report?.attention ?? [], attentionPage);
+  const attentionView = getOfficeReportAttentionPage(report?.attention ?? [], attentionPage, attentionPageSize);
   const attentionPageCount = attentionView.pageCount;
   const visibleAttentionPage = attentionView.page;
   const attentionItems = office ? attentionView.rows : report?.attention ?? [];
@@ -219,14 +230,20 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
     return () => { requestGeneration.current++; };
   }, [loadReport]);
 
-  const updateFilters = (patch: Partial<WorkflowReportFilters>) => {
+  const updateFilters = (patch: Partial<WorkflowReportFilters>, clear = false) => {
     setAttentionPage(1);
-    setFilters(current => ({ ...current, ...patch }));
+    const next = new URLSearchParams(searchParams);
+    for (const key of reportFilterKeys) {
+      if (!clear && !(key in patch)) continue;
+      const value = patch[key];
+      if (value && (key !== 'semester' || value !== 'active')) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true, preventScrollReset: true, state: {...state, preserveScroll: true} });
+    }
   };
-  const resetFilters = () => {
-    setAttentionPage(1);
-    setFilters({ semester: 'active' });
-  };
+  const resetFilters = () => updateFilters({}, true);
 
   const exportWorkbook = async () => {
     if (exportInFlight.current || !report || reportPending || validationError || error || exporting) return;
@@ -294,7 +311,7 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
 
               {report.timeline && (
                 <PortalCard padding="md" className="rounded-lg">
-                  <h3 className="section-label mb-5">Timeline Milestones</h3>
+                  <h3 className="section-label mb-5">Calendar milestones</h3>
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <Distribution title="Current status" values={report.timeline.statusCounts} total={report.timeline.total} />
                     <Distribution title="Research project" values={report.timeline.levelCounts} total={report.timeline.total} />
@@ -483,10 +500,11 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
               </div>
             )}
           </PortalCard>
-          {office && report.attention.length > 10 && <div className="flex flex-wrap items-center justify-between gap-3" aria-label="Attention pagination">
-            <p className="card-description">{(visibleAttentionPage - 1) * 10 + 1}–{Math.min(visibleAttentionPage * 10, report.attention.length)} of {report.attention.length} attention records · Page {visibleAttentionPage} of {attentionPageCount}</p>
-            <div className="flex gap-2"><PortalButton size="sm" disabled={visibleAttentionPage === 1} onClick={() => setAttentionPage(visibleAttentionPage - 1)}>Previous</PortalButton><PortalButton size="sm" disabled={visibleAttentionPage === attentionPageCount} onClick={() => setAttentionPage(visibleAttentionPage + 1)}>Next</PortalButton></div>
-          </div>}
+          {office && report.attention.length > 0 && <nav aria-label="Attention pagination">
+            <WorkspacePagination page={visibleAttentionPage} pageCount={attentionPageCount} total={report.attention.length}
+              noun="attention records" pageSize={attentionPageSize} onPage={setAttentionPage} showButtons
+              onPageSize={size => { setAttentionPageSize(size); setAttentionPage(1); }} />
+          </nav>}
           </>}
           {currentUserRole === 'Lecturer' ? <details className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5">
             <summary className="section-label cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy">Workflow breakdowns and summary statistics</summary>

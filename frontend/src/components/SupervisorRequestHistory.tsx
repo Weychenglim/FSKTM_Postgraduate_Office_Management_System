@@ -1,3 +1,4 @@
+import { WorkspacePagination, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
 import { DateField } from './DateFields';
 import { PortalSelect } from './PortalSelect';
 import { RecordPage } from './RecordPage';
@@ -13,7 +14,6 @@ import {
   Eye, 
   CheckCircle, 
   XCircle, 
-  ChevronLeft, 
   ChevronRight, 
   Calendar,
   ExternalLink,
@@ -70,7 +70,7 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
 
   // Selected Row Details Popup Modal Custom State
   const [selectedRecord, setSelectedRecord] = useState<SupervisorRequestHistoryRow | null>(null);
@@ -115,13 +115,9 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
     });
   }, [allHistoryRecords, appliedSearch, appliedDecision, appliedSemester, appliedDate]);
 
-  // Paginated partition
-  const paginatedRecords = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredRecords.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredRecords, currentPage]);
-
-  const totalPages = Math.ceil(filteredRecords.length / itemsPerPage) || 1;
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const page = Math.min(currentPage, totalPages);
+  const paginatedRecords = filteredRecords.slice((page - 1) * pageSize, page * pageSize);
 
   const handleApplyFilters = () => {
     setAppliedSearch(searchQuery);
@@ -378,46 +374,10 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
             </table>
           </div>
 
-          {/* PAGINATION PANEL CONTROLS MATCHING EXACTLY */}
-          <div className="bg-slate-50/55 border-t border-slate-100 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 font-sans text-xs select-none">
-            <span className="text-slate-400 font-bold">
-              Showing {filteredRecords.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(filteredRecords.length, currentPage * itemsPerPage)} of {filteredRecords.length} entries
-            </span>
-            <div className="flex items-center gap-1.5">
-              {/* Prev icon */}
-              <button
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                disabled={currentPage === 1}
-                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100 text-slate-500 disabled:opacity-40 transition-colors cursor-pointer border border-slate-200/70"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-
-              {/* Page numbers mapped */}
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => (
-                <button
-                  key={pg}
-                  onClick={() => setCurrentPage(pg)}
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold font-sans transition-all cursor-pointer ${
-                    currentPage === pg 
-                      ? 'bg-brand-navy text-white' 
-                      : 'hover:bg-slate-100 text-slate-650'
-                  }`}
-                >
-                  {pg}
-                </button>
-              ))}
-
-              {/* Next icon */}
-              <button
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                disabled={currentPage === totalPages}
-                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100 text-slate-500 disabled:opacity-40 transition-colors cursor-pointer border border-slate-200/70"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          {!loading && !error && !!filteredRecords.length && <nav aria-label="Request history pagination" className="border-t border-slate-100 px-6 py-4">
+            <WorkspacePagination page={page} pageCount={totalPages} total={filteredRecords.length} noun="requests" pageSize={pageSize} onPage={setCurrentPage} showButtons
+              onPageSize={size => { setPageSize(size); setCurrentPage(1); }} />
+          </nav>}
         </div>
       </div>
 

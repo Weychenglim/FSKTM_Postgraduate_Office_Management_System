@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as reports from './WorkflowReports';
 import * as metrics from '../utils/workflowReports';
 import type { WorkflowReport } from '../types';
 
 for (const role of ['Lecturer', 'Programme Coordinator', 'Office Staff/Admin'] as const) {
-  const html = renderToStaticMarkup(<reports.WorkflowReports currentUserRole={role} onBack={() => {}} onNavigateToRoute={() => {}} />);
-  const controls = html.match(/<input\b[^>]*>|<button\b(?=[^>]*role="combobox")[^>]*>/g) ?? [];
+  const html = renderToStaticMarkup(<MemoryRouter><reports.WorkflowReports currentUserRole={role} onBack={() => {}} onNavigateToRoute={() => {}} /></MemoryRouter>);
+  const controls = html.match(/<input\b[^>]*>|<button\b(?=[^>]*(?:role="combobox"|id="workflow-(?:start|end)-date"))[^>]*>/g) ?? [];
   assert.equal(controls.length, role === 'Office Staff/Admin' ? 4 : 3);
   for (const control of controls) assert.match(control, /class="[^"]*\bform-control\b/, `${role} filters use the shared visible control`);
   assert.match(html, /data-workspace-filter-card/);

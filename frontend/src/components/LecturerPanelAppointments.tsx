@@ -4,7 +4,6 @@ import type {AppointmentMarkingTarget} from '../utils/appointmentMarking';
 import {PanelSuperviseesWorkspace,PanelNominationRecords} from "./PanelSuperviseesWorkspace";
 import { PortalSelect } from './PortalSelect';
 import {PanelBrowse} from './PanelBrowse';
-import {useListState} from './ListState';
 import type {RequestListView} from './RequestWorkspacePrimitives';
 import {panelRequestListLabel} from '../utils/recordNavigation';
 import {PanelLecturerSummaryCards, PanelLecturerWorkloadCard} from './PanelLecturerSummaryCards';
@@ -400,7 +399,6 @@ interface LecturerPanelAppointmentsProps {
   routeAssignmentStudentId?: string;
   onNavigateToList?: () => void;
   onNavigateToSubmitted?: () => void;
-  onNavigateToReviewed?: () => void;
   onNavigateToAssignment?: (studentId: string, appointmentId?:number) => void;
   onNavigateToMarks?:(target?:AppointmentMarkingTarget)=>void;
   onNavigateToDossier?: (studentId: string) => void;
@@ -415,7 +413,6 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
   routeAssignmentStudentId,
   onNavigateToList,
   onNavigateToSubmitted,
-  onNavigateToReviewed,
   onNavigateToAssignment,
   onNavigateToDossier, onNavigateToMarks,
 }) => {
@@ -434,8 +431,6 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
     previousRoutedRecommendation.current = initialRecommendationId;
   }, [initialRecommendationId]);
   const isCoordinator = currentUser?.role === 'Programme Coordinator';
-  const [coordinatorRequestView, setCoordinatorRequestView] = useListState<RequestListView>('PanelBrowse:coordinator-requests','view','requests');
-  const requestView = isCoordinator ? coordinatorRequestView : routeView === 'reviewed' ? 'history' : 'requests';
 
   const publishFeedback = useDecisionFeedback()!;
 
@@ -462,6 +457,9 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
     else next.delete('panelSource');
     return next;
   }, {replace: true, state: panelLocationState});
+  const requestedView = listParams.get('view');
+  const requestView: RequestListView = requestedView === 'history' || requestedView === 'requests'
+    ? requestedView : routeView === 'reviewed' ? 'history' : 'requests';
   const selectedSuperviseeId = initialSuperviseeId ?? listParams.get('panelStudent');
   const workspaceRole=isCoordinator?'coordinator':'lecturer';
   const section=panelWorkspaceSection(workspaceRole,initialSuperviseeId&&!isCoordinator?'supervisees':listParams.get('panelSection'),routeView);
@@ -817,7 +815,7 @@ const LecturerPanelContent: React.FC<LecturerPanelAppointmentsProps> = ({
         <PanelWorkspaceNavigation role={workspaceRole} section={section} onChange={changeSection}/>
         {loading?<LoadingState message="Loading Panel appointments…"/>:error?<ErrorState message={error} onRetry={loadData}/>:<>
           {section==='requests'&&!isCoordinator&&ownPanelCapacity?<PanelLecturerSummaryCards workload={ownPanelCapacity} reviewCount={incomingReviews.reviewCount} awaitingCoordinatorCount={incomingReviews.awaitingCoordinatorCount}/>:null}
-          {section==='requests'?<PanelBrowse scope={isCoordinator?'coordinator-requests':'lecturer-reviews'} title="Appointment requests" records={isCoordinator?coordinatorWorkspace?.records??[]:incomingReviews.records} initialHistory={routeView==='reviewed'} view={requestView} onViewChange={isCoordinator?setCoordinatorRequestView:value=>{if(value==='history')onNavigateToReviewed?.();else onNavigateToList?.();}} requestViewForRecord={isCoordinator?undefined:incomingReviews.requestViewForRecord} canReview={row=>canActOnPanelRecord(row,activeReviewRole)} onOpen={row=>{setSelectedReviewerRole(activeReviewRole);setSelectedRecommendationReadOnly(!canActOnPanelRecord(row,activeReviewRole));setSelectedRecommendation(row as PanelRecommendationDraft);}}/>:null}
+          {section==='requests'?<PanelBrowse scope={isCoordinator?'coordinator-requests':'lecturer-reviews'} title="Appointment requests" records={isCoordinator?coordinatorWorkspace?.records??[]:incomingReviews.records} initialHistory={routeView==='reviewed'} requestViewForRecord={isCoordinator?undefined:incomingReviews.requestViewForRecord} canReview={row=>canActOnPanelRecord(row,activeReviewRole)} onOpen={row=>{setSelectedReviewerRole(activeReviewRole);setSelectedRecommendationReadOnly(!canActOnPanelRecord(row,activeReviewRole));setSelectedRecommendation(row as PanelRecommendationDraft);}}/>:null}
           {section==='supervisees'&&!isCoordinator?<>
             <PanelSuperviseesWorkspace students={eligibleSupervisees} recommendations={submittedRecs} onOpenStudent={openSupervisee} onOpenRecords={openNominationRecords}/>
           </>:null}

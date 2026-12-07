@@ -261,7 +261,7 @@ export const AddTimelineEntryDrawer: React.FC<AddTimelineEntryDrawerProps> = ({
               </div>
 
               {/* Action Buttons Footer section */}
-              {error && <div className="px-5"><AlertMessage type="error" title="Unable to add timeline entry" message={error} /></div>}
+              {error && <div className="px-5"><AlertMessage type="error" title="Unable to add calendar event" message={error} /></div>}
               <div 
                 id="add-drawer-footer"
                 className="flex justify-end gap-3 border-t border-slate-200 pt-4"
@@ -288,5 +288,5 @@ export const AddTimelineEntryDrawer: React.FC<AddTimelineEntryDrawerProps> = ({
               </div>
               </fieldset>
             </form>;
-  return embedded ? renderForm(onClose) : <RecordPage title="Add Timeline Entry" backLabel="Back to Timeline Management" onBack={onClose} pageKey="timeline-add" dirty={dirty} busy={busy}>{renderForm}</RecordPage>;
+  return embedded ? renderForm(onClose) : <RecordPage title="Add calendar event" backLabel="Back to Calendar" onBack={onClose} pageKey="timeline-add" dirty={dirty} busy={busy}>{renderForm}</RecordPage>;
 };

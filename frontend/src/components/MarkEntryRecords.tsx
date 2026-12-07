@@ -1,5 +1,5 @@
 import { useLocation, useSearchParams } from 'react-router';
-import { WorkspaceFilterCard } from './RequestWorkspacePrimitives';
+import { WorkspaceFilterCard, WorkspacePagination, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
 import { MarksHeading } from './MarksPrimitives';
 import { PortalSelect } from './PortalSelect';
 import { OfficeMonitoringNotice, useOfficeMonitoring } from './OfficeMonitoringContext';
@@ -169,7 +169,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
 
   // Current page
   const [currentPage, setCurrentPage] = useListState('MarkEntryRecords', 'currentPage', 1);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useListState('MarkEntryRecords', 'pageSize', WORKSPACE_PAGE_SIZE);
 
   useEffect(() => {
     if (!loading && !error && savedAssessmentFilter !== assessmentFilter) {
@@ -298,7 +298,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
   const paginatedRecords = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     return filteredRecords.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredRecords, currentPage]);
+  }, [filteredRecords, currentPage, itemsPerPage]);
 
   const downloadExcel = async () => {
     if (exportPending.current || !filteredRecords.length) return;
@@ -560,16 +560,11 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
           ))}
         </ul>
 
-        <div id="records-pagination-footer" className="mark-record-pagination">
-          <p className="mark-record-pagination-count">
-            {filteredRecords.length === 1 ? '1 record' : `${(currentPage - 1) * itemsPerPage + 1}–${Math.min(currentPage * itemsPerPage, filteredRecords.length)} of ${filteredRecords.length} records`}
-          </p>
-          <nav aria-label="Mark records pagination" className="mark-record-pagination-controls">
-            <PortalButton size="sm" variant="secondary" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}>Previous</PortalButton>
-            <span aria-live="polite" className="mark-record-page-count">Page {currentPage} of {totalPages}</span>
-            <PortalButton size="sm" variant="secondary" aria-label="Next page" disabled={currentPage === totalPages} onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}>Next</PortalButton>
-          </nav>
-        </div>
+        <nav id="records-pagination-footer" aria-label="Mark records pagination" className="border-t border-slate-200 px-5 py-4 md:px-6">
+          <WorkspacePagination page={Math.min(currentPage, totalPages)} pageCount={totalPages} total={filteredRecords.length}
+            noun="records" pageSize={itemsPerPage} onPage={setCurrentPage} showButtons
+            onPageSize={size => { setItemsPerPage(size); setCurrentPage(1); }} />
+        </nav>
         </>}
         </>
         )}

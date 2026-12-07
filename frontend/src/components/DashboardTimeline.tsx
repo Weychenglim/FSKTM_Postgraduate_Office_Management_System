@@ -39,7 +39,7 @@ export const DashboardTimeline: React.FC<DashboardTimelineProps> = ({
     setError(null);
     getActiveTimeline()
       .then(setTimeline)
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load semester timeline.'))
+      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load semester calendar.'))
       .finally(() => setLoading(false));
   };
 
@@ -78,7 +78,7 @@ export const DashboardTimeline: React.FC<DashboardTimelineProps> = ({
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#f1f5f9] pb-4">
         <div id="timeline-title-meta" className="space-y-1 text-left">
-          <h3 className="section-heading text-brand-navy">Semester timeline</h3>
+          <h3 className="section-heading text-brand-navy">Calendar</h3>
         </div>
 
         <div className="flex items-center flex-wrap gap-3">
@@ -116,7 +116,7 @@ export const DashboardTimeline: React.FC<DashboardTimelineProps> = ({
               size="md"
               icon={CalendarCog}
             >
-              Manage Timeline
+              Manage calendar
             </PortalButton>
           )}
         </div>
@@ -133,7 +133,7 @@ export const DashboardTimeline: React.FC<DashboardTimelineProps> = ({
       )}
 
       {loading ? (
-        <LoadingState message="Loading active semester timeline..." />
+        <LoadingState message="Loading active semester calendar..." />
       ) : error ? (
         <ErrorState message={error} onRetry={loadTimeline} />
       ) : !scopedTimeline?.available ? (
@@ -148,7 +148,7 @@ export const DashboardTimeline: React.FC<DashboardTimelineProps> = ({
           <ListTodo className="w-6 h-6 text-slate-400 mx-auto mb-3" />
           <p className="card-value text-brand-navy">
             {visibleRoles
-              ? 'No timeline events are available for your role this semester.'
+              ? 'No calendar events are available for your role this semester.'
               : 'No events published for this semester.'}
           </p>
         </div>

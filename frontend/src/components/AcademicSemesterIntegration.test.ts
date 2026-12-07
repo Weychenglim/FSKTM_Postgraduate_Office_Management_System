@@ -40,7 +40,7 @@ assert.match(
 );
 assert.match(
   reports,
-  /semester: 'active'/,
+  /const semester = searchParams\.get\('semester'\)\?\.trim\(\) \|\| 'active'/,
   'workflow reports must default to the active semester',
 );
 

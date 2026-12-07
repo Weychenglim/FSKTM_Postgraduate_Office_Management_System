@@ -12,9 +12,8 @@ import {
   Plus, CalendarDays, ListChecks, History, Trash2, Send
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { APP_ROUTES } from '../constants/routes';
-import { useListState } from './ListState';
 import {
   createTimelineEntry,
   deleteTimelineEntry,
@@ -67,9 +66,9 @@ const formatDisplayDate = (value?: string) => {
 const actionLabel = (action: TimelineAuditLog['action']) => {
   switch (action) {
     case 'UPLOAD':
-      return 'Uploaded timeline';
+      return 'Imported events';
     case 'REPLACE':
-      return 'Replaced timeline';
+      return 'Replaced calendar events';
     case 'PUBLISH':
       return 'Published calendar';
     case 'ADD_ENTRY':
@@ -115,8 +114,11 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   backLabel = 'Back to Dashboard',
   onManageSemesters,
 }) => {
-  const [searchParams,setSearchParams] = useSearchParams();
-  const [view,setView] = useListState<'calendar'|'entries'|'history'>('OfficeCalendar','view','calendar');
+  const {state} = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedView = searchParams.get('view');
+  const view = requestedView === 'entries' || requestedView === 'history' ? requestedView : 'calendar';
+  const requestedSemesterId = Number(searchParams.get('semester'));
   const feedback = useDecisionFeedback();
   const [savingEntry, setSavingEntry] = useState(false);
   const [completion, setCompletion] = useState<ReturnType<typeof savedDecisionFeedback> | null>(null);
@@ -128,7 +130,6 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
   const [timeline, setTimeline] = useState<ActiveSemesterTimeline | null>(null);
   const [semesters, setSemesters] = useState<AcademicSemester[]>([]);
-  const [selectedSemesterId, setSelectedSemesterId] = useState<number | null>(()=>{const value=Number(searchParams.get('semester')); return Number.isInteger(value)&&value>0?value:null;});
   const [auditLogs, setAuditLogs] = useState<TimelineAuditLog[]>([]);
   const [auditPage, setAuditPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -136,6 +137,29 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const [entriesError, setEntriesError] = useState<string | null>(null);
   const [entrySaveError, setEntrySaveError] = useState<string | null>(null);
   const error = semesterError ?? entriesError;
+  const selectedSemester = semesters.find(semester => semester.id === requestedSemesterId)
+    ?? semesters.find(semester => semester.effectiveStatus === 'ACTIVE')
+    ?? semesters[0];
+  const selectedSemesterId = selectedSemester?.id ?? null;
+
+  useEffect(() => {
+    if (selectedSemesterId === null || searchParams.get('semester') === String(selectedSemesterId)) return;
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      next.set('semester', String(selectedSemesterId));
+      if (view === 'calendar') next.delete('view');
+      return next;
+    }, { replace: true, preventScrollReset: true, state: {...state, preserveScroll: true} });
+  }, [searchParams, selectedSemesterId, setSearchParams, state, view]);
+
+  const setView = (nextView: typeof view) => setSearchParams(current => {
+    const next = new URLSearchParams(current);
+    if (nextView === 'calendar') next.delete('view');
+    else next.set('view', nextView);
+    if (selectedSemesterId !== null) next.set('semester', String(selectedSemesterId));
+    return next;
+  }, { preventScrollReset: true, state: {...state, preserveScroll: true} });
+
   const selectedSemesterRef = useRef(selectedSemesterId);
   selectedSemesterRef.current = selectedSemesterId;
   const loadVersion = useRef(0);
@@ -151,7 +175,6 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     setAuditPage((page) => clampPage(page, auditLogs.length, auditPageSize));
   }, [auditLogs.length, auditPageSize]);
 
-  const selectedSemester = semesters.find((semester) => semester.id === selectedSemesterId) ?? null;
   const calendarEditable = canEditTimelineSemester(selectedSemester?.lifecycleStatus) && !loading && !error && !publishing && !publishReview;
   const selectedSemesterLifecycleRef = useRef(selectedSemester?.lifecycleStatus);
   selectedSemesterLifecycleRef.current = selectedSemester?.lifecycleStatus;
@@ -181,7 +204,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         setAuditLogs(logs);
       })
       .catch((e) => {
-        if (version === loadVersion.current) setEntriesError(e instanceof Error ? e.message : 'Failed to load timeline entries.');
+        if (version === loadVersion.current) setEntriesError(e instanceof Error ? e.message : 'Failed to load calendar events.');
         if (propagateError) throw e;
       })
       .finally(() => { if (version === loadVersion.current) setLoading(false); });
@@ -198,13 +221,6 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
           canManagePeriodSemester(semester.lifecycleStatus)
         ));
         setSemesters(editable);
-        setSelectedSemesterId((current) => (
-          current && editable.some((semester) => semester.id === current)
-            ? current
-            : editable.find((semester) => semester.effectiveStatus === 'ACTIVE')?.id
-              ?? editable[0]?.id
-              ?? null
-        ));
         if (editable.length === 0) setLoading(false);
       })
       .catch((loadError) => {
@@ -295,10 +311,10 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     savingEntryRef.current = true; setSavingEntry(true);
     try {
       const saved = await createTimelineEntry(newEntryVal, selectedSemesterId ?? undefined);
-      const message = `Timeline entry created: "${timelineEntryToLegacy(saved).event}". Saved to draft; publish after review.`;
+      const message = `Calendar event created: "${timelineEntryToLegacy(saved).event}". Saved to draft; publish after review.`;
       void refreshCommitted(message, true);
       return true;
-    } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to create timeline entry.'); return false;}
+    } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to create calendar event.'); return false;}
     finally {savingEntryRef.current = false; setSavingEntry(false);}
   };
   const handleEditEntry = async (updated: Omit<TimelineEntry, 'status'> & { extensionReason?: string; expectedDeadlineEnd?: string }) => {
@@ -309,7 +325,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
       await updateTimelineEntry(updated.id, updated, !!(editingEntry?.operationalPeriodId || editingEntry?.marksPeriodId));
       setEditDrawerOpen(false);
       void refreshCommitted('Changes saved. Click Publish calendar to make them visible to your selected audiences.');
-    } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to update timeline entry.');}
+    } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to update calendar event.');}
     finally {savingEntryRef.current = false; setSavingEntry(false);}
   };
 
@@ -372,20 +388,24 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
 
       <OfficeAcademicSemesterSelect id="timeline-academic-semester" dateId="timeline-semester-dates" semesters={semesters} selectedId={selectedSemesterId}
         disabled={savingEntry || deletingEntry || addDrawerOpen || editDrawerOpen || !!publishReview || publishing}
-        onChange={id=>{setSelectedSemesterId(id);setSearchParams({semester:String(id)},{replace:true});}}/>
+        onChange={id => setSearchParams(current => {
+          const next = new URLSearchParams(current);
+          next.set('semester', String(id));
+          return next;
+        }, { preventScrollReset: true, state: {...state, preserveScroll: true} })}/>
       <OfficeToolViews<typeof view> appearance="workspace" label="Calendar views" value={view} onChange={setView} options={[{value:'calendar',label:'Calendar',icon:CalendarDays},{value:'entries',label:'Entries',icon:ListChecks},{value:'history',label:'History',icon:History}]}/>
       {view==='calendar' && <SemesterTimeline timeline={timeline} loading={loading} error={error} onRetry={handleRetry} actions={<PortalButton variant="primary" size="sm" icon={Plus} disabled={!calendarEditable} onClick={handleOpenAddModal}>Add events</PortalButton>} />}
       <section hidden={view!=='entries'} id="timeline-records-box" className="timeline-workspace-table rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><OfficeToolHeading icon={ListChecks}>Timeline entries</OfficeToolHeading><PortalButton variant="primary" size="sm" icon={Plus} disabled={!calendarEditable} onClick={handleOpenAddModal}>Add events</PortalButton></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><OfficeToolHeading icon={ListChecks}>Calendar entries</OfficeToolHeading><PortalButton variant="primary" size="sm" icon={Plus} disabled={!calendarEditable} onClick={handleOpenAddModal}>Add events</PortalButton></div>
         <WorkspaceFilterCard onReset={() => { setSearchTerm(''); setCategoryFilter('All'); setStatusFilter('All'); setRoleFilter('All'); setEntryPage(1); }}>
           <label className="form-label min-w-0">Find an event<input type="search" placeholder="Search event name" className="form-control form-control-sm mt-1" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} /></label>
           <label className="form-label min-w-0">Category<PortalSelect className="form-control form-control-sm mt-1" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="All">All categories</option><option value="Research Project (P1)">Research Project (P1)</option><option value="Research Project (P2)">Research Project (P2)</option></PortalSelect></label>
           <label className="form-label min-w-0">Status<PortalSelect className="form-control form-control-sm mt-1" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="All">All statuses</option>{['Ended','Active','Deadline','Upcoming'].map(status => <option key={status}>{status}</option>)}</PortalSelect></label>
           <label className="form-label min-w-0">Audience<PortalSelect className="form-control form-control-sm mt-1" value={roleFilter} onChange={event => setRoleFilter(event.target.value)}><option value="All">All audiences</option><option value="STUDENT">Student</option><option value="LECTURER">Lecturer</option></PortalSelect></label>
         </WorkspaceFilterCard>
-        {loading ? <LoadingState message="Loading timeline…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> : <>
+        {loading ? <LoadingState message="Loading calendar events…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> : <>
           <p role="status" className="card-description">{filteredEntries.length ? `Showing ${entryRange.start}–${entryRange.end} of ${filteredEntries.length} events` : 'No matching events. Adjust or clear the filters.'}</p>
-          <CoordinatorDataTable label="Timeline entries" columns={['Event','Category','Schedule','Audience','Status','Action']} rows={shownEntries.map(ent => ({key:ent.id, cells:[
+          <CoordinatorDataTable label="Calendar entries" columns={['Event','Category','Schedule','Audience','Status','Action']} rows={shownEntries.map(ent => ({key:ent.id, cells:[
               ent.event, ent.category,
               <dl className="grid lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-x-3 lg:gap-y-1">
                 <dt className="text-xs font-medium text-slate-500">Starts</dt>
@@ -404,9 +424,9 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         </>}
       </section>
       <section hidden={view!=='history'} id="recent-timeline-updates-card" className="timeline-workspace-table rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-5">
-        <OfficeToolHeading icon={History}>Recent timeline updates</OfficeToolHeading>
-        {loading ? <LoadingState message="Loading audit log…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> : !auditLogs.length ? <p className="card-description">No timeline updates yet.</p> : <>
-          <CoordinatorDataTable label="Timeline history" columns={['User','Date','Action','Details']} rows={paginatedAuditLogs.map(log => ({key:log.id,cells:[
+        <OfficeToolHeading icon={History}>Recent calendar updates</OfficeToolHeading>
+        {loading ? <LoadingState message="Loading audit log…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> : !auditLogs.length ? <p className="card-description">No calendar updates yet.</p> : <>
+          <CoordinatorDataTable label="Calendar history" columns={['User','Date','Action','Details']} rows={paginatedAuditLogs.map(log => ({key:log.id,cells:[
             <div className="flex items-center gap-3"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{initials(log.actorName)}</span><span>{log.actorName}</span></div>,
             formatDisplayDate(log.createdAt), <span className={actionColor(log.action)}>{actionLabel(log.action)}</span>,
             <div>{log.summary}{typeof log.before?.deadlineEnd === 'string' && typeof log.after?.deadlineEnd === 'string' && <p className="card-description mt-1">Deadline: {formatDisplayDate(log.before.deadlineEnd)} → {formatDisplayDate(log.after.deadlineEnd)}</p>}{log.reason && <p className="card-description mt-1 whitespace-pre-wrap">Reason: {log.reason}</p>}</div>
@@ -436,7 +456,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         entry={editingEntry}
         onSave={handleEditEntry}
         managePeriodUrl={editingEntry ? linkedWindowUrl(editingEntry, selectedSemesterId) : undefined}
-        timelineLabel={selectedSemester?.label ?? 'the active timeline'}
+        timelineLabel={selectedSemester?.label ?? 'the active calendar'}
       />
 
       {/* Delete Confirmation Modal */}
@@ -458,7 +478,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
           try {return await completeDecision(() => publishTimeline(publishReview.semesterId, publishReview.token), async () => {await loadEntries(true);});}
           finally {publishingRef.current = false; setPublishing(false);}
         }}/>
-      <DecisionDialog kind="confirmation" tone="danger" decisionKey={entryToDelete?.id} successMessage="Timeline entry removed from draft. Publish calendar to update audiences." onReload={async () => { await loadEntries(true); }} isOpen={!!entryToDelete} title="Delete Timeline Entry?" message={<>Remove <strong>{entryToDelete?.name}</strong> from the calendar draft? The published event remains visible until you publish this change.</>} confirmLabel="Delete Entry" busy={deletingEntry} onConfirm={confirmDeleteEntry} onClose={() => { if (!deletingEntryRef.current) setEntryToDelete(null); }} />
+      <DecisionDialog kind="confirmation" tone="danger" decisionKey={entryToDelete?.id} successMessage="Calendar event removed from draft. Publish calendar to update audiences." onReload={async () => { await loadEntries(true); }} isOpen={!!entryToDelete} title="Delete calendar event?" message={<>Remove <strong>{entryToDelete?.name}</strong> from the calendar draft? The published event remains visible until you publish this change.</>} confirmLabel="Delete event" busy={deletingEntry} onConfirm={confirmDeleteEntry} onClose={() => { if (!deletingEntryRef.current) setEntryToDelete(null); }} />
 
     </div>
   );

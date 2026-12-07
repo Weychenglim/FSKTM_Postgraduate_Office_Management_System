@@ -614,13 +614,20 @@ try {
       button('Clear filters')!.click(); await pause();
       assert(surface.querySelectorAll('tbody tr').length === 3, 'reset clears legacy status state');
     } else if (page === 'records-paged') {
-      assert(surface.querySelectorAll('tbody tr').length === 5, 'records retain five rows per page');
-      assert(document.querySelectorAll('#records-pagination-footer button').length <= 7, 'pagination stays bounded for many records');
-      for (let pageNumber = 1; pageNumber < 24; pageNumber++) { document.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.click(); await pause(); }
-      assert(document.querySelector('.mark-record-page-count')?.textContent?.trim() === 'Page 24 of 24', 'last page remains accessible');
-      assert(document.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.disabled, 'last page disables next');
+      const footer = document.querySelector('#records-pagination-footer')!;
+      const next = [...footer.querySelectorAll('button')].find(control => control.textContent === 'Next')!;
+      const previous = [...footer.querySelectorAll('button')].find(control => control.textContent === 'Previous')!;
+      const rowsPerPage = footer.querySelector<HTMLSelectElement>('select')!;
+      assert(surface.querySelectorAll('tbody tr').length === 10, 'records default to ten rows per page');
+      assert([...rowsPerPage.options].map(option => option.value).join(',') === '10,25,50', 'shared page size offers 10, 25 and 50 rows');
+      assert(previous.disabled, 'the first page disables Previous');
+      next.click(); await pause();
+      rowsPerPage.value = '50'; rowsPerPage.dispatchEvent(new Event('change', { bubbles: true })); await pause();
+      assert(footer.textContent?.includes('Page 1 of 3') && surface.querySelectorAll('tbody tr').length === 50, 'page size resets to the first page');
+      next.click(); await pause(); next.click(); await pause();
+      assert(footer.textContent?.includes('Page 3 of 3') && surface.querySelectorAll('tbody tr').length === 20 && next.disabled, 'the last page shows the remaining rows and disables Next');
       recordStatus.value = 'Overdue'; recordStatus.dispatchEvent(new Event('change', { bubbles: true })); await pause();
-      assert(document.querySelector('.mark-record-page-count')?.textContent?.startsWith('Page 1 of '), 'filtering resets pagination');
+      assert(footer.textContent?.includes('Page 1 of 1'), 'filtering resets pagination');
     } else {
       assert(surface.querySelectorAll('tbody tr').length === 3, 'initial records are visible');
       const statusControl = filterPanel.querySelector<HTMLButtonElement>('button[aria-label="Record status"]')!;

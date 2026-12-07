@@ -26,7 +26,7 @@ interface AdministrationDashboardProps {
 const toolGroups=[
   {name:'Semester and dates',icon:CalendarDays,items:[
     {label:'Academic semesters',detail:'Prepare, activate and close semesters.',route:APP_ROUTES.dashboardSemesters},
-    {label:'Academic calendar',detail:'Manage research dates and events.',route:APP_ROUTES.dashboardTimeline},
+    {label:'Calendar',detail:'Manage research dates and events.',route:APP_ROUTES.dashboardTimeline},
     {label:'Periods and extensions',detail:'Set submission windows and extra time.',route:APP_ROUTES.dashboardPeriods},
   ]},
   {name:'Capacity and workload',icon:Gauge,items:[

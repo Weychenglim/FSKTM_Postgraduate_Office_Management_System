@@ -1,3 +1,4 @@
+import { WorkspacePagination, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ChevronDown, ChevronRight} from 'lucide-react';
 import type {CompletionWindowRegisterRow as Grant} from '../types/marks';
@@ -48,6 +49,7 @@ export function PeriodExtensions({kind,periodId,periodName,coverage,semesterLabe
   const [tab,setTab]=useState<'individual'|'deadlines'>('individual');
   const [query,setQuery]=useState(''),[programme,setProgramme]=useState(''),[status,setStatus]=useState('');
   const [page,setPage]=useState(1);
+  const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
   const [revoking,setRevoking]=useState<Grant|null>(null),[reason,setReason]=useState(''),[busy,setBusy]=useState(false);
   const load=useCallback(async(propagate=false)=>{
     const version=++generation.current;setLoading(true);setError('');
@@ -75,8 +77,8 @@ export function PeriodExtensions({kind,periodId,periodName,coverage,semesterLabe
   const statuses=[...new Set(grants.map(item=>item.status))].sort();
   const filtered=grants.filter(item=>(!programme||item.programme===programme)&&(!status||item.status===status)
     &&`${item.studentName} ${item.studentId} ${item.evaluatorName} ${item.evaluatorRole}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const pages=Math.max(1,Math.ceil(filtered.length/10)),currentPage=Math.min(page,pages);
-  const visible=filtered.slice((currentPage-1)*10,currentPage*10);
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize)),currentPage=Math.min(page,pages);
+  const visible=filtered.slice((currentPage-1)*pageSize,currentPage*pageSize);
   const activeCount=grants.filter(item=>item.status==='ACTIVE').length;
   const retry=<PortalButton size="sm" onClick={()=>void load()}>Retry</PortalButton>;
   const state=loading||refreshing?<p role="status" className="card-description">Loading extensions…</p>:error?<div role="alert" className="space-y-3"><p className="card-description">{error}</p>{retry}</div>:null;
@@ -126,7 +128,10 @@ export function PeriodExtensions({kind,periodId,periodName,coverage,semesterLabe
               {item.canRevoke?<PortalButton size="sm" variant="dangerSolid" disabled={busy||loading||refreshing||!!error} onClick={()=>{setReason('');setRevoking(item);}}>Revoke extra time</PortalButton>:null}
             </div>
           </details>)}</div>
-          {pages>1?<nav aria-label="Extension pages" className="flex items-center justify-between gap-3 border-t border-slate-200 pt-4"><PortalButton size="sm" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>Previous</PortalButton><span className="card-caption">Page {currentPage} of {pages}</span><PortalButton size="sm" disabled={currentPage===pages} onClick={()=>setPage(currentPage+1)}>Next</PortalButton></nav>:null}
+          <nav aria-label="Extension pages" className="border-t border-slate-200 pt-4">
+            <WorkspacePagination page={currentPage} pageCount={pages} total={filtered.length} noun="extensions" pageSize={pageSize} onPage={setPage} showButtons
+              onPageSize={size => { setPageSize(size); setPage(1); }} />
+          </nav>
         </>}
       </section>)}
     </PortalCard>
