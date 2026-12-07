@@ -434,19 +434,19 @@ def limit_warnings(progress):
     warnings = []
     missed = _trailing(normal, (NOT_REGISTERED,))
     if missed >= 3:
-        warnings.append({"level": "stop", "code": "NOT_REGISTERED", "text": f"Not registered for {missed} normal semesters in a row. Regulation 5(5) ends candidature."})
+        warnings.append({"level": "stop", "code": "NOT_REGISTERED", "text": f"Did not register for {missed} semesters in a row. Candidature ends under Regulation 5(5)."})
     elif missed == 2:
-        warnings.append({"level": "check", "code": "NOT_REGISTERED", "text": "Not registered for 2 normal semesters in a row. One more ends candidature."})
+        warnings.append({"level": "check", "code": "NOT_REGISTERED", "text": "Did not register for 2 semesters in a row. A third ends candidature (Regulation 5(5))."})
     personal = sum(1 for row in normal if row.outcome == LEAVE)
     if personal > 2:
-        warnings.append({"level": "stop", "code": "PERSONAL_LEAVE", "text": f"{personal} semesters of personal leave. Regulation 8 allows 2."})
+        warnings.append({"level": "stop", "code": "PERSONAL_LEAVE", "text": f"Personal leave limit exceeded: {personal} semesters used, 2 allowed (Regulation 8)."})
     elif personal == 2:
-        warnings.append({"level": "check", "code": "PERSONAL_LEAVE", "text": "Both semesters of personal leave are used."})
+        warnings.append({"level": "check", "code": "PERSONAL_LEAVE", "text": "Personal leave limit reached: 2 of 2 semesters used (Regulation 8)."})
     medical = _trailing(normal, (StudentSemester.Outcome.LEAVE_MEDICAL,))
     if medical >= 4:
-        warnings.append({"level": "stop", "code": "MEDICAL_LEAVE", "text": f"Medical leave for {medical} normal semesters in a row. Regulation 9(1) may end candidature."})
+        warnings.append({"level": "stop", "code": "MEDICAL_LEAVE", "text": f"On medical leave for {medical} semesters in a row. The Faculty may end candidature (Regulation 9(1))."})
     if progress.past_maximum and progress.extension >= 3:
-        warnings.append({"level": "stop", "code": "FAILED_AND_EXIT", "text": "Past the maximum after all 3 extra semesters. Regulation 55 makes this Failed and Exit."})
+        warnings.append({"level": "stop", "code": "FAILED_AND_EXIT", "text": "Past the maximum period with all 3 extension semesters used. Outcome: Failed and Exit (Regulation 55)."})
     return warnings
 
 

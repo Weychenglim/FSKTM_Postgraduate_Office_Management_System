@@ -27,7 +27,7 @@ const Who: React.FC<{ person: RegistryPerson; detail?: React.ReactNode }> = ({ p
     <p className="text-[14px] font-bold text-slate-900 [overflow-wrap:anywhere]">{person.name}</p>
     <p className="text-[12.5px] text-slate-500 [overflow-wrap:anywhere]">
       {person.matric} &middot; {shortProgramme(person.programme) || 'No programme'}
-      {person.intake ? <> &middot; {shortSemester(person.intake)}</> : null}
+      {person.intake ? <> &middot; Intake {shortSemester(person.intake)}</> : null}
     </p>
     {detail}
   </div>
