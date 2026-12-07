@@ -4,6 +4,8 @@
  * inputs gave, so callers and the API do not change.
  */
 
+import { formatMalaysiaDate } from './malaysiaDateTime';
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
@@ -78,8 +80,7 @@ export function monthTitle(value: string): string {
 
 /** "05 Nov 2026", as the rest of the portal shows dates. */
 export function dateLabel(value: string): string {
-  const date = parseDate(value);
-  return date ? `${pad(date.day)} ${MONTHS[date.month - 1].slice(0, 3)} ${date.year}` : '';
+  return parseDate(value) ? formatMalaysiaDate(value) : '';
 }
 
 /** "12 November 2026", for screen readers. */

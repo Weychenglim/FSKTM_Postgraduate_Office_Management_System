@@ -27,6 +27,8 @@ assert.deepEqual(parseDate('2026-11-12'), { year: 2026, month: 11, day: 12 });
 assert.equal(parseDate('2026-02-30'), null);
 assert.equal(parseDate(''), null);
 assert.equal(dateLabel('2026-11-05'), '05 Nov 2026');
+assert.equal(dateLabel('2026-09-01'), '01 Sept 2026', 'the same as dates in tables');
+assert.equal(dateLabel('2026-02-30'), '');
 assert.equal(longDateLabel('2026-11-05'), '5 November 2026');
 assert.equal(monthTitle('2026-11-05'), 'November 2026');
 assert.equal(addDays('2026-12-31', 1), '2027-01-01');
