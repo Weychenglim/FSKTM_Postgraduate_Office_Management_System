@@ -76,10 +76,10 @@ export function monthTitle(value: string): string {
   return date ? `${MONTHS[date.month - 1]} ${date.year}` : '';
 }
 
-/** "12 Nov 2026", as the rest of the portal shows dates. */
+/** "05 Nov 2026", as the rest of the portal shows dates. */
 export function dateLabel(value: string): string {
   const date = parseDate(value);
-  return date ? `${date.day} ${MONTHS[date.month - 1].slice(0, 3)} ${date.year}` : '';
+  return date ? `${pad(date.day)} ${MONTHS[date.month - 1].slice(0, 3)} ${date.year}` : '';
 }
 
 /** "12 November 2026", for screen readers. */

@@ -56,7 +56,7 @@ assert.equal('required' in tagged, false, 'Required documents are gone');
 assert.equal(filtersFromParams(new URLSearchParams('sender=everyone')).sender, '');
 assert.equal('tag' in tagged, false, 'Typed tags are gone');
 assert.equal(moreFilterCount({ ...EMPTY_DOCUMENT_FILTERS, intake: '2025/2026', sender: 'office', group: 'LETTERS' }), 2);
-assert.equal(historyTime('2026-10-14T02:05:00Z'), '14 Oct 2026, 10:05', 'History times are in Malaysia time');
+assert.equal(historyTime('2026-10-14T02:05:00Z'), '14 Oct 2026, 10:05 am', 'History times are in Malaysia time');
 assert.equal(historyTime('not a date'), '');
 assert.equal(
   routeForNotificationTarget({ targetModule: 'FILES', recordType: 'REQUIRED_DOCUMENT', recordId: 'supervisor-appointment-form' }),

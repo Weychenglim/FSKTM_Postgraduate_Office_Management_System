@@ -30,7 +30,7 @@ assert.equal(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: null }), 'Late s
 assert.match(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: '2027-01-11T23:59:00+08:00' }), /^Late submissions accepted until 11 Jan 2027/);
 
 assert.equal(sentText(null, null), 'Not sent');
-assert.match(sentText('2027-01-08T22:42:00+08:00', null), /^Sent 8 Jan 2027, 22:42, on time$/);
+assert.match(sentText('2027-01-08T22:42:00+08:00', null), /^Sent 08 Jan 2027, 10:42 pm, on time$/);
 assert.match(sentText('2027-01-11T09:05:00+08:00', 97200), /, 1 day 3 hours late$/);
 
 const csv = submissionCsv({ students: [

@@ -8,14 +8,13 @@ import { useNavigate } from 'react-router';
 import type { RetentionPage } from '../services/registrySemestersApi';
 import { getRetention, removeRetainedData } from '../services/registrySemestersApi';
 import { APP_ROUTES } from '../constants/routes';
+import { formatMalaysiaDate as day } from '../utils/malaysiaDateTime';
 import { studentCount } from '../utils/registrySemesters';
 import { DialogShell } from './DocumentDialogs';
 import { PortalButton, PortalToast, StatusBadge } from './PortalPrimitives';
 import { RecordPage } from './RecordPage';
 import { PersonRow } from './RegistryPersonRow';
 import { ErrorState, LoadingState } from './StateViews';
-
-const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export const DataRetention: React.FC = () => {
   const navigate = useNavigate();

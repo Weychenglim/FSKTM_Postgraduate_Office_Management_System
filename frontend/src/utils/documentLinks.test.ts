@@ -6,13 +6,13 @@ import { archiveWarnings, submissionDueLine } from './documentDisplay';
 const open = { title: 'RP2 final report', dueAt: '2026-11-20T15:59:00+00:00', open: true, student: 'Bella Tan' };
 const closed = { ...open, title: 'P1 report', open: false };
 
-assert.equal(submissionDueLine(open), ', due 20 Nov 2026, 23:59');
-assert.equal(submissionDueLine(closed), ', due 20 Nov 2026, 23:59 (closed)');
+assert.equal(submissionDueLine(open), ', due 20 Nov 2026, 11:59 pm');
+assert.equal(submissionDueLine(closed), ', due 20 Nov 2026, 11:59 pm (closed)');
 
 assert.deepEqual(archiveWarnings(undefined), []);
 assert.deepEqual(archiveWarnings([]), []);
 assert.deepEqual(archiveWarnings([open, closed]), [
-  'This file was sent for "RP2 final report", due 20 Nov 2026, 23:59. The submission record for Bella Tan is kept, and Bella Tan can send a new file before the due date.',
+  'This file was sent for "RP2 final report", due 20 Nov 2026, 11:59 pm. The submission record for Bella Tan is kept, and Bella Tan can send a new file before the due date.',
   'This file was sent for "P1 report", which is closed. The submission record for Bella Tan is kept.',
 ]);
 

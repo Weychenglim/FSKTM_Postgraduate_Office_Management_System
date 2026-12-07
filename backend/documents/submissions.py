@@ -547,7 +547,8 @@ def remind(submission, *, actor):
 
 
 def due_text(when):
-    return timezone.localtime(when).strftime("%d %b %Y, %I:%M %p").replace(" 0", " ")
+    when = timezone.localtime(when)
+    return f"{when:%d %b %Y, %I:%M} {'am' if when.hour < 12 else 'pm'}"
 
 
 def tell_students(submission, recipients, *, reminder):

@@ -31,7 +31,7 @@ assert.equal(detailOf(notice), '', 'an announcement row is its title only');
 assert.equal(detailOf(file), 'Staff Document: Marking Rubric');
 
 assert.equal(receivedDate(file), '02 Dec 2026');
-assert.equal(receivedMoment(file), '02 Dec 2026, 2:43 pm');
+assert.equal(receivedMoment(file), '02 Dec 2026, 02:43 pm');
 assert.equal(receivedMoment(item('5', { timeAgo: '24 Sep 2026, 11:19 AM' })), '24 Sep 2026, 11:19 am');
 assert.equal(receivedMoment(item('6', { timeAgo: '24 Sep 2026, 12:00 AM' })), '24 Sep 2026, 12:00 am');
 
