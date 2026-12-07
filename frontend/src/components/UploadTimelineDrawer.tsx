@@ -211,7 +211,7 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
           onDragOver={event => event.preventDefault()}
           onDrop={event => { event.preventDefault(); chooseFile(event.dataTransfer.files[0] || null); }}>
           <Upload className="mx-auto h-6 w-6 text-slate-500" />
-          <input ref={input} type="file" aria-label="Timeline workbook" accept=".xlsx" disabled={busy} className="hidden"
+          <input ref={input} type="file" aria-label="Calendar workbook" accept=".xlsx" disabled={busy} className="hidden"
             onChange={event => chooseFile(event.target.files?.[0] || null)} />
           <p className="card-description">{file ? file.name : 'Drop an Excel .xlsx workbook here (maximum 10 MB).'}</p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -273,7 +273,7 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
             : 'I’ve reviewed the date warnings.'}</span>
         </label>}
       </div>}
-      {message && <AlertMessage type="error" title="Timeline import needs attention" message={message} />}
+      {message && <AlertMessage type="error" title="Calendar import needs attention" message={message} />}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
         <PortalButton variant="secondary" disabled={busy} onClick={stage === 'upload' ? requestBack : back}>{stage === 'upload' ? 'Cancel' : 'Back'}</PortalButton>
         {stage === 'upload' && <PortalButton variant="primary" disabled={!file || busy} isLoading={busy} onClick={() => void handlePreview()}>Preview import</PortalButton>}
@@ -282,5 +282,5 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
       </div>
     </section>
   ;
-  return embedded ? renderImport(onCancel ?? onClose) : <RecordPage title="Import Timeline" subtitle={semesterLabel} backLabel="Back to Timeline Management" onBack={onClose} pageKey="timeline-import" dirty={!!file} busy={busy}>{renderImport}</RecordPage>;
+  return embedded ? renderImport(onCancel ?? onClose) : <RecordPage title="Import calendar events" subtitle={semesterLabel} backLabel="Back to Calendar" onBack={onClose} pageKey="timeline-import" dirty={!!file} busy={busy}>{renderImport}</RecordPage>;
 };

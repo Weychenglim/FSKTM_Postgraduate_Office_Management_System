@@ -25,7 +25,7 @@ test('Timeline and workflow contextual feedback',{timeout:240000},async()=>{
     const encoded=stdout.match(/<pre id="test-results"[^>]*>([\s\S]*?)<\/pre>/)?.[1];assert.ok(encoded&&encoded!=='RUNNING',stdout.slice(-2000));
     const result=JSON.parse(encoded.replaceAll('&quot;','"').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&'));
     console.log(result.results.map(row=>`${row.error?'FAIL':'PASS'} ${width}px ${row.name}${row.error?`: ${row.error}`:''}`).join('\n'));
-    assert.equal(result.results.length,15);assert.deepEqual(result.results.filter(row=>row.error),[]);
+    assert.equal(result.results.length,16);assert.deepEqual(result.results.filter(row=>row.error),[]);
   }
   for(const width of [1440,390]){
     await promisify(execFile)(executable,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check',`--user-data-dir=${join(directory,`preview-${width}`)}`,'--window-size=1400,1250','--dump-dom','--virtual-time-budget=10000',`--screenshot=${join(tmpdir(),`workflow-report-filters-${width}.png`)}`,`${server.resolvedUrls.local[0]}timeline-workflow-feedback-test?width=${width}&preview=reports`],{timeout:30000,maxBuffer:3*1024*1024,windowsHide:true});

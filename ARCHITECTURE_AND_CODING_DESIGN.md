@@ -2444,3 +2444,11 @@ Use `PortalButton` and `StatusBadge` for action and status presentation. Panel a
 ## Semester closure and appointment request expiry
 
 Both semester transitions expire pending requests in the closure transaction. The existing signed closure preview includes request identities, statuses and whether first-time applicants lack a supervisor. Workflow events use SEMESTER_EXPIRED and preserve the previous status. Migration 0023 expires pending requests already linked to closed or archived semesters and records equivalent history and notices. Draft capacity plans exclude reservations in the outgoing semester that would end at handover. Live capacity continues to include those reservations until closure. Activation rechecks the published plan against commitments that will continue into the next semester, including appointments approved after the plan was published. Historically consumed reassessment policies remain available for approved handoff repair. Office and Coordinator workspaces render appointment request history through the existing request screens. The reassessment audit API is read-only.
+
+## Calendar and records query state (7 December 2026)
+
+Calendar reads the selected semester and view from the router search params. Existing semester links default to Calendar. The Calendar view is the default and can omit the view key. Invalid semester IDs use the active or first manageable semester. View and semester changes create history entries.
+
+Panel record lists read and update their own set of query parameters. Staff assignment groups and lecturer detail use different keys so opening a group can seed the student filters without losing the original group page. The lists validate the page size and clamp the rendered page to available results. Navigation query values do not grant access to records.
+
+Workflow report filters come from the route and feed the existing report and workbook query builder. Programme is read for Office only. The five paginated lists use WorkspacePagination with controlled page sizes and retain their existing filter and mutation logic.

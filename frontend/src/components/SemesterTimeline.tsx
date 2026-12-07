@@ -25,10 +25,10 @@ export const SemesterTimeline: React.FC<SemesterTimelineProps> = ({ timeline, lo
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
           <h3 id="semester-master-schedule-header" className="section-label">
-            Semester schedule
+            Calendar events
           </h3>
           <p className="card-description mt-1">
-            Manage the selected semester timeline by project phase.
+            View calendar events by research project phase.
           </p>
         </div>
         {actions ?? (!loading && !error && timeline?.available && (
@@ -39,16 +39,16 @@ export const SemesterTimeline: React.FC<SemesterTimelineProps> = ({ timeline, lo
       </div>
 
       {loading ? (
-        <LoadingState message="Loading semester master schedule..." />
+        <LoadingState message="Loading calendar…" />
       ) : error ? (
         <ErrorState message={error} onRetry={onRetry} />
       ) : !timeline?.available ? (
         <div className="rounded-2xl border border-dashed border-slate-250 bg-slate-50/60 px-5 py-8 text-center">
           <p className="card-value text-brand-navy">
-            {timeline?.message || 'No timeline available at now'}
+            {timeline?.message || 'No calendar available'}
           </p>
           <p className="card-description mt-1">
-            Create one event or import the Excel template to start this semester's timeline.
+            Create one event or import the Excel template to start this semester’s calendar.
           </p>
         </div>
       ) : (

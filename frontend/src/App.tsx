@@ -35,7 +35,6 @@ import {
   routeForPanelRecord,
   routeForPanelRecommendation,
   routeForPanelRecommendationStart,
-  routeForPanelReviewedRequests,
   routeForPanelSubmittedRecommendations,
   routeForPanelWorkload,
   routeForStudentRecord,
@@ -644,7 +643,6 @@ export default function App() {
                   routeAssignmentStudentId={panelAssignmentStudentId}
                   onNavigateToList={returnToPanelList}
                   onNavigateToSubmitted={() => navigate(routeForPanelSubmittedRecommendations())}
-                  onNavigateToReviewed={() => navigate(routeForPanelReviewedRequests())}
                   onNavigateToAssignment={(studentId,appointmentId) => openPanelRecord(`${routeForPanelAssignment(studentId)}${appointmentId?`?appointment=${appointmentId}`:""}`)}
                   onNavigateToMarks={target=>navigate(target?appointmentMarkingRoute(target):APP_ROUTES.marks)}
                   onNavigateToDossier={openStudentRecord}

@@ -2384,3 +2384,11 @@ Use the portal date and time controls. Deadline and schedule fields retain exact
 ## Appointment request expiry at semester close
 
 Pending Supervisor applications, co-supervisor nominations and Panel recommendations expire at official semester closure, including closure during activation of the next semester. The preview shows the pending records and flags Supervisor applicants who still have no active supervisor. Expiry releases capacity reservations, records the last review step and sends an in-app notice. Approved appointments follow the existing RP stage rules. A student may submit a new application through the existing form when intake opens again. The Supervisor Appointments UI omits Capacity Reassessment and its history.
+
+## Calendar links and record list controls (7 December 2026)
+
+Use Calendar as the destination name on dashboards, in linked submission windows and in workflow summaries. An Office calendar link reopens the requested semester and the Calendar, Entries or History view. If the semester is unavailable, the page uses an available working semester.
+
+Panel appointment request, assignment and nomination record lists reopen the selected view, filters and results page from the page address. The Workflow Reports address restores the academic semester and date range. It also restores programme for Office, where that filter is offered. The report and XLSX use the same scope.
+
+Marks records, submission monitoring, period extensions, Supervisor request history and the Office Workflow attention list share pagination controls. Populated lists show page, result count and page size options of 10, 25 and 50. Changing the page size starts at page one.

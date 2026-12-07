@@ -17,6 +17,7 @@ export const RouteScrollRestoration = () => {
       pathname: location.pathname,
       search: location.search,
       hash: location.hash,
+      preserveScroll: location.state?.preserveScroll === true,
     };
 
     if (shouldResetWindowScroll(previousLocation.current, nextLocation)) {
@@ -24,7 +25,7 @@ export const RouteScrollRestoration = () => {
     }
 
     previousLocation.current = nextLocation;
-  }, [location.pathname, location.search, location.hash]);
+  }, [location.pathname, location.search, location.hash, location.state]);
 
   return null;
 };
