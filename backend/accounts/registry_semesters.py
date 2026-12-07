@@ -45,7 +45,6 @@ from .semester_rules import (
     starts_later,
     status_follows_row,
     sync_current,
-    waiting_ids,
 )
 from .semesters import SEMESTER_I, SEMESTER_II, from_parts
 from .semesters import read as read_semester
@@ -412,11 +411,10 @@ def _move_rows(semester):
 
 
 def _attention():
-    """Students who have reached one of UM's limits. The Faculty or the Senate decides what happens."""
+    """Students who have reached one of UM's limits. The Faculty decides what happens."""
     rules = rules_by_programme()
     students = (
         Student.objects.filter(status__in=[Student.Status.ACTIVE, Student.Status.DEFERRED])
-        .exclude(pk__in=waiting_ids())
         .select_related("user", "registry")
         .prefetch_related("semesters")
         .order_by("user__full_name")
@@ -498,7 +496,7 @@ def semester_move_view(request):
         on_it = set(on_semester(semester).values_list("student_id", flat=True))
         if semester.is_special:
             on_it.update(back)
-        active = list(Student.objects.filter(status=Student.Status.ACTIVE).exclude(pk__in=waiting_ids()).select_for_update())
+        active = list(Student.objects.filter(status=Student.Status.ACTIVE).select_for_update())
         waiting = [student for student in active if student.pk not in on_it and not starts_later(student, semester)]
         moving = [student for student in waiting if student.matric_no.casefold() in wanted]
         known = {student.matric_no.casefold() for student in active}

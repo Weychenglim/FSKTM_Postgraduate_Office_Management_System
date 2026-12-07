@@ -188,18 +188,6 @@ export interface GraduationStudent {
   items: GraduationItem[];
 }
 
-export interface WaitingStudent {
-  matric: string;
-  name: string;
-  programme: string;
-  intake: string;
-  avatarText: string;
-  avatarBg: string;
-  lastSemester: string;
-  early: boolean;
-  items: GraduationItem[];
-}
-
 export interface LastSemesterChoice {
   session: string;
   term: SemesterTerm;
@@ -216,42 +204,21 @@ export interface GraduationGroups {
 
 export interface GraduationOverview extends GraduationGroups {
   tooEarly: number;
-  waiting: WaitingStudent[];
   lastSemesters: LastSemesterChoice[];
 }
 
-export interface StepResult {
-  finished?: Array<{ matric: string; name: string }>;
-  graduated?: Array<{ matric: string; name: string }>;
-  returned?: Array<{ matric: string; name: string }>;
+export interface GraduationResult {
+  graduated: Array<{ matric: string; name: string }>;
   skipped: Array<{ matric: string; name: string; why: string }>;
-}
-
-export interface SenateListMatch {
-  matched: string[];
-  notWaiting: Array<{ matric: string; name: string; status: string }>;
-  notFound: string[];
 }
 
 export const getGraduationOverview = () => request<GraduationOverview>(`${BASE}/graduation/`);
 
-export const finishStudents = (input: { matrics: string[]; earlyApproved: string[]; lastSession: string; lastTerm: string }) =>
-  request<StepResult>(`${BASE}/graduation/finish/`, json('POST', input));
-
-export const recordSenateDecision = (input: { matrics: string[]; decidedOn: string; reference: string }) =>
-  request<StepResult>(`${BASE}/graduation/senate/`, json('POST', input));
-
-export const returnToActive = (input: { matrics: string[]; reason: string }) =>
-  request<StepResult>(`${BASE}/graduation/return/`, json('POST', input));
+export const graduateStudents = (input: { matrics: string[]; earlyApproved: string[]; lastSession: string; lastTerm: string }) =>
+  request<GraduationResult>(`${BASE}/graduation/graduate/`, json('POST', input));
 
 export const correctGraduation = (matric: string, reason: string) =>
   request<StudentRecord>(`${BASE}/graduation/correct/`, json('POST', { matric, reason }));
-
-export const matchSenateList = (file: File) => {
-  const form = new FormData();
-  form.append('file', file);
-  return request<SenateListMatch>(`${BASE}/graduation/match-list/`, { method: 'POST', body: form });
-};
 
 export const getStudentGraduationCheck = (matric: string) =>
   request<GraduationCheck>(`${student(matric)}/graduation-check/`);

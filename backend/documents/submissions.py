@@ -13,7 +13,7 @@ from django.db.models import Max, Q
 from django.utils import timezone
 from django.utils.text import slugify
 
-from accounts.models import Student, StudentCompletion, StudentSemester, User
+from accounts.models import Student, StudentSemester, User
 from accounts.project_stages import project_stages
 from accounts.semester_rules import STUDIED
 from announcements.emails import DEADLINE, SIGN_OFF, email_users, portal_link
@@ -85,16 +85,13 @@ def _programme_q(programmes, prefix=""):
 
 
 def expected_students(submission):
-    """Who must send it: Active students studying in its semester, in its programmes and, if set, on its RP stage.
-    Students waiting for the Senate have finished, so they are not expected."""
+    """Who must send it: Active students studying in its semester, in its programmes and, if set, on its RP stage."""
     semester = submission.academic_semester
     studying = StudentSemester.objects.filter(
         session=semester.academic_session, term=semester.term, outcome=STUDIED,
     ).values("student_id")
-    waiting = StudentCompletion.objects.filter(senate_decision__isnull=True).values("student_id")
     students = list(
         Student.objects.filter(status=Student.Status.ACTIVE, pk__in=studying)
-        .exclude(pk__in=waiting)
         .filter(_programme_q(submission.programmes))
         .select_related("user")
         .order_by("user__full_name")

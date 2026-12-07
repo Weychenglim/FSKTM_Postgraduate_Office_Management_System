@@ -1,3 +1,19 @@
+## Graduation is one step; the Senate step is removed (7 December 2026)
+
+The portal handles appointments and files, not results, so it no longer follows the Senate. The office marks a student as graduated, and that is the end.
+
+- **Graduation page:** one list of Active students near or past the minimum, with the filters All, No issues (was Ready) and Needs review. Tick students, MARK N AS GRADUATED, choose the last semester. The same checks stop or warn as before. Appointments close and each student is told "You have graduated".
+- **Removed:** the Senate decision tab, Senate date and meeting reference, the Senate's list upload, Back to Active, and the Waiting for Senate status, chip, Registry filter and notice.
+- **Student Record:** an Active student offers Mark as graduated. Correct a mistake on a graduate goes back to Active. The Senate decision line is gone; Status history keeps the date.
+- **Termination reason** "Senate decision" is now "Other".
+- **Letters** for students who have finished are for Graduated students. The Completion Letter no longer says Senate approval is pending. Letters already issued keep their wording.
+- **Data retention** counts a graduate from the day they were marked graduated.
+- **Semester move, Not on this semester, leave, maximum warnings, File Submission and RP stages** follow the normal Active rules again, with no waiting state to skip.
+- `accounts.0030` returns students left waiting to Active, rewrites old `WAITING_FOR_SENATE` history rows to `ACTIVE` (the status they had), turns any `SENATE` exit reason into `OTHER`, then drops `StudentCompletion.senate_decision` and `SenateDecision`. `letters.0018` removes the Senate sentence from the Completion Letter. `graduation/finish/` is now `graduation/graduate/`; `graduation/senate/`, `graduation/return/` and `graduation/match-list/` are gone.
+- This replaces the two steps from 9 November. Older entries below describe what was true then.
+
+Verified: updated backend tests (one-step graduation, correcting a graduation, the `accounts.0030` data step), the full backend suite (one failure that also fails without this change: the capacity roster count), the frontend unit tests (the five that already fail on main are unchanged), TypeScript, the production build, and a real-browser check on a database copy as Office: the Graduation page, Mark as graduated on a Student Record, Correct a mistake, the Registry filters and a graduate's Completion Letter.
+
 ## Data retention removes student data after 8 years (5 December 2026)
 
 Registry's Data retention page used to list students past `STUDENT_RETENTION_YEARS` (default 8) and remove nothing. The office can now remove their data. The clock still starts on the Senate date for a graduate, or the day studies ended for Withdrawn, Terminated and Passed away.

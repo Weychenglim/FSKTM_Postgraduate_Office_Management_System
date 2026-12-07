@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
-from .models import ProgrammeRule, Student, StudentCompletion, StudentRegistry, StudentSemester, StudentSemesterMove
+from .models import ProgrammeRule, Student, StudentRegistry, StudentSemester, StudentSemesterMove
 from .registry_programmes import programme_key
 from .semesters import Semester, following, from_parts, nth_normal, read, seeded_semesters
 
@@ -17,7 +17,6 @@ LEAVE = StudentSemester.Outcome.LEAVE
 NOT_REGISTERED = StudentSemester.Outcome.NOT_REGISTERED
 EXEMPT_LEAVE = (StudentSemester.Outcome.LEAVE_MEDICAL, StudentSemester.Outcome.LEAVE_MOBILITY)
 LEAVE_OUTCOMES = (LEAVE, *EXEMPT_LEAVE)
-WAITING_FOR_SENATE = "Waiting for Senate"
 NOT_STARTED = "Not started"
 
 
@@ -82,24 +81,10 @@ def _registry(student):
     return StudentRegistry.objects.filter(student_id=student.pk).first()
 
 
-def completion_of(student):
-    try:
-        return student.completion
-    except StudentCompletion.DoesNotExist:
-        return None
-
-
-def is_waiting(student):
-    completion = completion_of(student)
-    return bool(completion and completion.senate_decision_id is None and student.status == Student.Status.ACTIVE)
-
-
 def shown_status(student, active=...):
     """The one status the office and the student see."""
     if student.status != Student.Status.ACTIVE:
         return student.get_status_display()
-    if is_waiting(student):
-        return WAITING_FOR_SENATE
     return NOT_STARTED if starts_later(student, active_semester() if active is ... else active) else Student.Status.ACTIVE.label
 
 
@@ -220,7 +205,7 @@ def expected_completion(progress):
 
 def maximum_flag(student, rules=None, registry=...):
     """Whether an Active student is on their last allowed semester, or past it."""
-    if student.status != student.Status.ACTIVE or is_waiting(student):
+    if student.status != student.Status.ACTIVE:
         return ""
     progress = progress_of(student, rules, registry=registry)
     return "past" if progress.past_maximum else "last" if progress.last_semester else ""
@@ -286,7 +271,7 @@ def status_follows_row(student, actor, session, term):
         return
     row = student.semesters.filter(session=active.session, term=active.term).first()
     on_leave = bool(row and row.outcome in LEAVE_OUTCOMES)
-    if student.status == Student.Status.ACTIVE and on_leave and not is_waiting(student):
+    if student.status == Student.Status.ACTIVE and on_leave:
         transition_student(matric_no=student.matric_no, actor=actor, target_status="DEFERRED", reason="Recorded as leave on the student's semesters")
     elif student.status == Student.Status.DEFERRED and not on_leave:
         transition_student(matric_no=student.matric_no, actor=actor, target_status="ACTIVE", reason="No longer on leave this semester")
@@ -296,16 +281,11 @@ def on_semester(semester):
     return StudentSemester.objects.filter(session=semester.session, term=semester.term).values("student_id")
 
 
-def waiting_ids():
-    return StudentCompletion.objects.filter(senate_decision__isnull=True).values("student_id")
-
-
 def not_on_semester(semester):
     """(students to update, how many start later). A student whose intake is after this semester has not begun."""
     students = (
         Student.objects.filter(status=Student.Status.ACTIVE)
         .exclude(pk__in=on_semester(semester))
-        .exclude(pk__in=waiting_ids())
         .select_related("user", "registry")
         .order_by("user__full_name")
     )
@@ -377,7 +357,7 @@ def move_everyone_on(portal, actor=None):
     skip = set(on_semester(semester).values_list("student_id", flat=True))
     if semester.is_special:
         skip.update(back)
-    active = Student.objects.filter(status=Student.Status.ACTIVE).exclude(pk__in=waiting_ids()).select_for_update()
+    active = Student.objects.filter(status=Student.Status.ACTIVE).select_for_update()
     moving = [student for student in active if student.pk not in skip and not starts_later(student, semester)]
     put_on_semester(moving, semester, outcome=STUDIED, actor=actor)
     if not moving and not back:
@@ -429,7 +409,7 @@ def _trailing(rows, outcomes):
 
 
 def limit_warnings(progress):
-    """Where a student stands against UM's limits. The portal only warns: the Faculty or the Senate decides."""
+    """Where a student stands against UM's limits. The portal only warns: the Faculty decides."""
     normal = [row for row in progress.rows if (semester := from_parts(row.session, row.term)) and not semester.is_special]
     warnings = []
     missed = _trailing(normal, (NOT_REGISTERED,))

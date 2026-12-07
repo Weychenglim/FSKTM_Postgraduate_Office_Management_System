@@ -105,6 +105,6 @@ Thank you.`,
     modifiedBy: 'Admin',
     description: 'Confirms that the student has completed the programme.',
     referencePrefix: 'UMF/PG/CMP',
-    content: `To Whom It May Concern,\n\nWe are pleased to verify that {{STUDENT_NAME}} (Matric No: {{STUDENT_ID}}) has satisfactorily fulfilled all academic requirements for the {{PROGRAMME_NAME}}.\n\nThe final Senate approval is pending formal conferral at the upcoming university graduation ceremony.`,
+    content: `To Whom It May Concern,\n\nWe are pleased to verify that {{STUDENT_NAME}} (Matric No: {{STUDENT_ID}}) has satisfactorily fulfilled all academic requirements for the {{PROGRAMME_NAME}}.`,
   },
 ];

@@ -152,9 +152,7 @@ TEMPLATES = [
             "To Whom It May Concern,\n\n"
             "We are pleased to verify that {{STUDENT_NAME}} (Matric No: {{STUDENT_ID}}) "
             "has satisfactorily fulfilled all academic requirements for the "
-            "{{PROGRAMME_NAME}}.\n\n"
-            "The final Senate approval is pending formal conferral at the upcoming "
-            "university graduation ceremony."
+            "{{PROGRAMME_NAME}}."
         ),
     },
 ]

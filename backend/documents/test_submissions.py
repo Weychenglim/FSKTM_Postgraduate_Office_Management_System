@@ -5,7 +5,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from accounts.models import ProjectRegistration, Student, StudentCompletion, StudentSemester
+from accounts.models import ProjectRegistration, Student, StudentSemester
 from announcements.models import Notification
 
 from .fixtures import CS, DS, TEST_MEDIA, DocumentPeople, pdf_bytes, upload
@@ -128,7 +128,7 @@ class WhoMustSendTests(SubmissionBase):
         pk = response.data["id"]
         self.assertEqual([row["matric"] for row in self.detail(pk, self.checker)["students"]], ["DOC-S1", "DOC-S3"])
         StudentSemester.objects.filter(student=self.chen).update(outcome="NOT_REGISTERED")
-        StudentCompletion.objects.create(student=self.ali, last_session=self.semester.academic_session, last_term=self.semester.term)
+        Student.objects.filter(pk=self.ali.pk).update(status=Student.Status.GRADUATED)
         self.assertEqual(self.detail(pk, self.checker)["students"], [])
 
     def test_by_rp_stage(self):

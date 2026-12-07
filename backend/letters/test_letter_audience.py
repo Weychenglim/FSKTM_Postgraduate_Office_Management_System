@@ -39,7 +39,10 @@ class LetterAudienceTests(APITestCase):
             role=User.Role.STUDENT,
         )
         student = Student.objects.create(
-            user=user, matric_no=matric_no, programme="Master of Computer Science", status=student_status
+            user=user,
+            matric_no=matric_no,
+            programme="Master of Computer Science",
+            status=Student.Status.GRADUATED if finished else student_status,
         )
         StudentRegistry.objects.create(student=student)
         if finished:
@@ -65,7 +68,7 @@ class LetterAudienceTests(APITestCase):
         self.assertIn("finished their studies", response.data["detail"])
         self.assertFalse(GeneratedLetter.objects.exists())
 
-    def test_a_student_who_finished_can_ask_for_the_completion_letter(self):
+    def test_a_student_who_graduated_can_ask_for_the_completion_letter(self):
         user = self.student("AUD002", finished=True)
         self.assertIn("Completion Letter", self.offered(user))
         self.assertEqual(self.ask(user, self.finished).status_code, status.HTTP_201_CREATED)
@@ -138,6 +141,7 @@ class LetterAudienceTests(APITestCase):
         user = self.student("AUD008", finished=True)
         letter_id = self.ask(user, self.finished).data["id"]
         StudentCompletion.objects.filter(student__matric_no="AUD008").delete()
+        Student.objects.filter(matric_no="AUD008").update(status=Student.Status.ACTIVE)
         self.client.force_authenticate(self.office)
         review = self.client.get(f"{REQUESTS}{letter_id}/").data
         self.assertIn("finished their studies", review["problem"])

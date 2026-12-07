@@ -25,7 +25,7 @@ from rest_framework.response import Response
 from .models import RetentionRemoval, Student, StudentRegistry, User
 from .participant_lifecycle import STUDIES_ENDED
 from .registry_views import _avatar_bg, _initials, _require_office_admin
-from .semester_rules import completion_of, intake_label
+from .semester_rules import intake_label
 from .session_tokens import blacklist_user_refresh_tokens
 
 ENDED = (Student.Status.GRADUATED, *STUDIES_ENDED)
@@ -51,10 +51,7 @@ def retention_years():
 
 
 def ended_on(student):
-    """The Senate date for a graduate, otherwise the day their studies ended."""
-    completion = completion_of(student)
-    if student.status == Student.Status.GRADUATED and completion and completion.senate_decision_id:
-        return completion.senate_decision.decided_on
+    """The day their studies ended: graduated, withdrawn, terminated or passed away."""
     return timezone.localdate(student.status_changed_at) if student.status_changed_at else None
 
 
@@ -68,7 +65,7 @@ def _years_after(day, years):
 def _ended_students():
     return (
         Student.objects.filter(status__in=ENDED, data_removed_on__isnull=True)
-        .select_related("user", "completion__senate_decision")
+        .select_related("user")
         .order_by("user__full_name")
     )
 

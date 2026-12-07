@@ -3,7 +3,7 @@
 Each letter type says who it is for (``LetterTemplate.audience``):
 
 - current students: status Active and enrolled this semester;
-- students who have finished their studies: marked Finished studies, or Graduated.
+- students who have finished their studies: status Graduated.
 
 A student who cannot ask for any Active letter type is refused the whole module
 and pointed to the PG Office.
@@ -27,10 +27,7 @@ def _current_problem(student):
 
 
 def has_finished(student):
-    """Marked Finished studies by the office, or already Graduated."""
-    if student.status == student.Status.GRADUATED:
-        return True
-    return student.status == student.Status.ACTIVE and hasattr(student, "completion")
+    return student.status == student.Status.GRADUATED
 
 
 def template_problem(student, template):

@@ -197,7 +197,7 @@ class Student(models.Model):
         FAILED = "FAILED", "Failed"
         FAILED_AND_EXIT = "FAILED_AND_EXIT", "Failed and Exit"
         LAPSED = "LAPSED", "Lapsed"
-        SENATE = "SENATE", "Senate decision"
+        OTHER = "OTHER", "Other"
 
     user = models.OneToOneField(
         User, on_delete=models.CASCADE, primary_key=True, related_name="student"
@@ -809,22 +809,8 @@ class StudentSemesterMove(models.Model):
         ordering = ["-created_at", "-id"]
 
 
-class SenateDecision(models.Model):
-    """One Senate meeting's approval of graduates, as the office records it."""
-
-    decided_on = models.DateField()
-    reference = models.CharField(max_length=120, blank=True)
-    recorded_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="senate_decisions_recorded"
-    )
-    recorded_at = models.DateTimeField(default=timezone.now)
-
-    class Meta:
-        ordering = ["-decided_on", "-id"]
-
-
 class StudentCompletion(models.Model):
-    """A student finished studying. With no Senate decision yet they are waiting for one."""
+    """A graduate's last semester, and whether finishing early was approved."""
 
     student = models.OneToOneField(Student, on_delete=models.CASCADE, primary_key=True, related_name="completion")
     last_session = models.CharField(max_length=9)
@@ -834,9 +820,6 @@ class StudentCompletion(models.Model):
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="student_completions_marked"
     )
     marked_at = models.DateTimeField(default=timezone.now)
-    senate_decision = models.ForeignKey(
-        SenateDecision, on_delete=models.PROTECT, null=True, blank=True, related_name="completions"
-    )
 
 
 class ProjectRegistration(models.Model):

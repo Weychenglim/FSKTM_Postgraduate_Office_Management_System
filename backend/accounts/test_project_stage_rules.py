@@ -268,9 +268,10 @@ class NotStudyingTests(StageBase):
         self.outcome(student, S2_26, Outcome.NOT_REGISTERED)
         self.assertEqual((self.answer(student).state, self.answer(student).reason), (NOT_STUDYING, UNREGISTERED))
 
-    def test_waiting_for_the_senate_is_not_studying_later_but_the_last_semester_still_answers(self):
+    def test_a_graduate_is_not_studying_later_but_the_last_semester_still_answers(self):
         student = self.student("NS5", S1_26, S2_26)
         self.said(student, self.s1_26, "P1")
+        Student.objects.filter(pk=student.pk).update(status=Student.Status.GRADUATED)
         StudentCompletion.objects.create(student=student, last_session="2026/2027", last_term="SEMESTER_I")
         self.assertEqual(self.answer(student, self.s1_26).stage, "P1")
         self.assertEqual(self.answer(student).reason, FINISHED)
@@ -360,8 +361,9 @@ class StudentQuestionTests(StageBase):
         self.assertIsNone(self.ask(set_by_staff))
         self.assertEqual(self.reply(set_by_staff, "YES").status_code, 409)
 
-    def test_a_student_waiting_for_the_senate_is_not_asked(self):
+    def test_a_graduate_is_not_asked(self):
         student = self.student("SQ8", S1_26, S2_26)
+        Student.objects.filter(pk=student.pk).update(status=Student.Status.GRADUATED)
         StudentCompletion.objects.create(student=student, last_session="2026/2027", last_term="SEMESTER_II")
         self.assertIsNone(self.ask(student))
         self.assertEqual(self.answer(student).reason, "")

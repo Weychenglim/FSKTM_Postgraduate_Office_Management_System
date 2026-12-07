@@ -13,7 +13,6 @@ import { ApiError } from '../services/apiClient';
 import { PROGRAMME_OPTIONS } from '../constants/programmes';
 import { APP_ROUTES } from '../constants/routes';
 import { historyTime } from '../utils/documentDisplay';
-import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { canonicalSemester, displaySemester, semesterChoices } from '../utils/registrySemesters';
 import { shownStatus } from '../utils/registryStatus';
 import { programmeName } from '../utils/staffAccounts';
@@ -330,11 +329,6 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
 
   const statusNotes = (
     <>
-      {status === 'Graduated' && student.senateDate && (
-        <p className="text-[13px] text-slate-600">
-          Senate decision: {formatMalaysiaDate(student.senateDate)}
-        </p>
-      )}
       {status === 'Terminated' && student.exitReasonLabel && <p className="text-[13px] text-slate-600">{student.exitReasonLabel}</p>}
     </>
   );

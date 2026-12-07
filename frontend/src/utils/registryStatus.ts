@@ -23,7 +23,6 @@ export interface RegistrySummary {
   notStarted: number;
   active: number;
   onLeave: number;
-  waiting: number;
   graduated: number;
   withdrawn: number;
   terminated: number;
@@ -39,7 +38,6 @@ export const summariseRegistry = (students: StudentRecord[]): RegistrySummary =>
     notStarted: count('Not started'),
     active: count('Active'),
     onLeave: count('On semester leave'),
-    waiting: count('Waiting for Senate'),
     graduated: count('Graduated'),
     withdrawn: count('Withdrawn'),
     terminated: count('Terminated'),
@@ -61,7 +59,6 @@ export const registryViewOptions = (
     { view: 'Not started', count: summary.notStarted },
     { view: 'Active', count: summary.active },
     { view: 'On semester leave', count: summary.onLeave },
-    { view: 'Waiting for Senate', count: summary.waiting },
     { view: 'Graduated', count: summary.graduated },
     { view: 'Withdrawn', count: summary.withdrawn },
     { view: 'Terminated', count: summary.terminated },
