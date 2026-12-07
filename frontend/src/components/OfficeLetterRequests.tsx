@@ -38,7 +38,7 @@ const QUEUE_FILTERS: readonly QueueFilter[] = ['Pending', 'Issued', 'Rejected', 
 const ALWAYS_SHOWN: readonly QueueFilter[] = ['Pending', 'Issued', 'Rejected', 'All'];
 const FILTER_LABEL: Record<QueueFilter, string> = {
   Pending: 'Pending',
-  Issued: 'Approved',
+  Issued: 'Issued',
   Rejected: 'Rejected',
   Withdrawn: 'Withdrawn',
   Revoked: 'Revoked',
@@ -515,7 +515,7 @@ const LetterRequestReview: React.FC<{
                 <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-semibold text-amber-900 flex items-start gap-2">
                   <AlertTriangle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
                   {`Approving replaces the student's current ${request.templateName} (${request.replaces
-                    .map((old) => `${old.referenceNumber}${old.issuedAt ? `, approved ${shortDate(old.issuedAt)}` : ''}`)
+                    .map((old) => `${old.referenceNumber}${old.issuedAt ? `, issued ${shortDate(old.issuedAt)}` : ''}`)
                     .join('; ')}). That copy will no longer be valid.`}
                 </p>
               )}

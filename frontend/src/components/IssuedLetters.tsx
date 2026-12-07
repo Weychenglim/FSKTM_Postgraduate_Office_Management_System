@@ -43,10 +43,9 @@ type OutputAction = 'view' | 'print' | 'pdf' | 'word';
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
-/** "Issued" reads as "Approved" to people; the API keeps its own word. */
 export const LETTER_STATUS_LABEL: Record<GeneratedLetterStatus, string> = {
   Pending: 'Pending',
-  Issued: 'Approved',
+  Issued: 'Issued',
   Rejected: 'Rejected',
   Withdrawn: 'Withdrawn',
   Revoked: 'Revoked',
@@ -60,9 +59,9 @@ const STATUS_TONE: Record<GeneratedLetterStatus, BadgeTone> = {
   Revoked: 'danger',
 };
 
-export const LetterStatusBadge: React.FC<{ status: GeneratedLetterStatus; replaced?: boolean; issued?: boolean }> = ({ status, replaced = false, issued = false }) => (
+export const LetterStatusBadge: React.FC<{ status: GeneratedLetterStatus; replaced?: boolean }> = ({ status, replaced = false }) => (
   <StatusBadge tone={replaced ? 'neutral' : STATUS_TONE[status] ?? 'neutral'} className="px-2 py-0.5 rounded-md">
-    {replaced ? 'Replaced' : issued && status === 'Issued' ? 'Issued' : LETTER_STATUS_LABEL[status] ?? status}
+    {replaced ? 'Replaced' : LETTER_STATUS_LABEL[status] ?? status}
   </StatusBadge>
 );
 
@@ -162,7 +161,7 @@ export const LetterView: React.FC<{ letter: GeneratedLetter; onClose: () => void
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <LetterStatusBadge status={letter.status} replaced={Boolean(letter.replacedById)} issued />
+          <LetterStatusBadge status={letter.status} replaced={Boolean(letter.replacedById)} />
           <button
             type="button"
             onClick={onClose}
@@ -425,7 +424,7 @@ type RegisterStatus = 'Issued,Revoked' | 'Issued' | 'Revoked';
 
 const REGISTER_STATUS_OPTIONS: SelectMenuOption<RegisterStatus>[] = [
   { value: 'Issued,Revoked', label: 'All issued letters', triggerLabel: 'All' },
-  { value: 'Issued', label: 'Approved' },
+  { value: 'Issued', label: 'Issued' },
   { value: 'Revoked', label: 'Revoked' },
 ];
 
@@ -635,7 +634,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
                     </td>
                     <td className="data-td block min-w-0 px-3 py-2 align-middle lg:table-cell lg:px-5 lg:py-4">
                       <span className="card-label mb-1 block lg:hidden">Status</span>
-                      <LetterStatusBadge status={letter.status} replaced={Boolean(letter.replacedById)} issued />
+                      <LetterStatusBadge status={letter.status} replaced={Boolean(letter.replacedById)} />
                       {letter.status === 'Revoked' && letter.revokeReason && (
                         <p className={`card-caption mt-1 [overflow-wrap:anywhere] ${letter.replacedById ? '' : 'line-clamp-3 text-rose-700'}`}>
                           {letter.replacedById
