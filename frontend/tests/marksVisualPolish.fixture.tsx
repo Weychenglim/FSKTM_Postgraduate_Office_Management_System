@@ -39,7 +39,7 @@ const submissionRows = page === 'history-empty' ? [] : page === 'history-retaine
 const lecturerTasks = page === 'lecturer-empty' ? [] : page === 'lecturer-panel-only' ? [panelTask] : page === 'lecturer-mixed' ? [task, submitted, panelTask, panelSubmitted] : [task, submitted];
 const records = ['Submitted', 'Overdue', 'Not Started'].map((status, index) => ({ id: `REC-${index + 1}`, taskId: index + 1, studentId: `DEMO-00${index + 1}`, studentName: `Fictional Student ${index + 1}`, panelMember: 'Fictional Evaluator', programme: index === 2 ? 'Master of Data Science' : 'Master of Computer Science', semester: period.semester, researchTitle: task.researchTitle, totalMark: index === 0 ? '78' : null, status, submittedDate: index === 0 ? '20 Oct 2026' : null, evaluatorRole: 'PANEL', evaluatorRoleLabel: 'Panel', deadlineState: index === 1 ? 'OVERDUE' : 'UPCOMING', daysUntilDue: index === 1 ? -7 : null, taskLifecycleStatus: 'ACTIVE' }));
 const detail = { recordId: 'REC-1', taskId: 4, student: { studentId: task.studentId, name: task.studentName, programme: 'Master of Computer Science', semester: task.semester, researchTitle: task.researchTitle }, evaluator: { userId: 2, name: 'Fictional Evaluator', email: 'fictional@example.invalid', staffId: 'DEMO-STAFF', department: 'Computing', role: 'SUPERVISOR', roleLabel: 'Supervisor' }, assignment: { lifecycleStatus: 'ACTIVE', assignedAt: period.opensAt, assignedBy: 'Office', pausedAt: null, pausedBy: null, pauseReason: null, retiredAt: null, retiredBy: null, retirementReason: null }, period, rubric, entry: { status: 'SUBMITTED', totalMark: '78', comments: submitted.comments, submittedAt: submitted.submittedAt, updatedAt: submitted.submittedAt, isLocked: true }, correctionHistory: [], handoverHistory: [], officeActions: { canCorrect: false, canReopen: false, version: null } };
-const recordRows = records.map((row, index) => ({ ...row, semester: index === 2 ? 'Semester II 2026/2027' : row.semester, panelMember: index === 2 ? 'Fictional Evaluator Two' : row.panelMember }));
+const recordRows = records.map((row, index) => ({ ...row, semester: index === 2 ? 'Semester II 2026/2027' : row.semester, panelMember: index === 2 ? 'Fictional Evaluator Two' : row.panelMember, dueAt: index === 1 ? '2026-11-19T17:30:00Z' : null }));
 const empty = page === 'overview-empty' || page === 'periods-empty' || page === 'rubrics-empty' || page === 'rubrics-create' || page === 'assignment-empty' || page === 'records-empty';
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 window.fetch = async (input, options = {}) => {
@@ -661,11 +661,19 @@ try {
         assert(table.parentElement!.scrollWidth <= table.parentElement!.clientWidth + 1, 'desktop results fit the table region');
         const overdue = [...table.querySelectorAll('.table-primary')].find(node => node.textContent === 'Overdue by 7 days');
         assert(overdue, 'overdue deadline includes the age');
+        assert(overdue?.parentElement?.querySelector('time')?.textContent === '20 Nov 2026', 'table shows the same Malaysia due date as the card');
         const label = document.createRange();
         label.selectNodeContents(overdue!);
         assert(label.getClientRects().length === 1, 'a short overdue deadline fits on one line');
       } else {
         assert(!!surface.querySelector('.mark-record-cards')?.getClientRects().length, 'record cards replace the table when space is limited');
+        const overdueCard = [...surface.querySelectorAll('.mark-record-card')].find(card => card.textContent?.includes('DEMO-002'))!;
+        const value = (label: string) => [...overdueCard.querySelectorAll('dt')].find(term => term.textContent === label)?.nextElementSibling;
+        assert(value('Evaluator')?.textContent?.includes('Fictional Evaluator'), 'record card identifies the assigned evaluator');
+        assert(value('Evaluator')?.textContent?.includes('Panel'), 'record card shows the evaluator role');
+        assert(value('Deadline')?.textContent?.includes('Overdue by 7 days'), 'record card retains the overdue age');
+        assert(value('Deadline')?.querySelector('time')?.textContent === '20 Nov 2026', 'record card shows the due date in Malaysia');
+        assert(value('Deadline')?.querySelector('time')?.getAttribute('datetime') === '2026-11-19T17:30:00Z', 'record card retains the exact deadline timestamp');
       }
       const openRecord = [...surface.querySelectorAll<HTMLButtonElement>('button[aria-label^="Open mark record REC-1"]')].find(button => button.getClientRects().length);
       assert(openRecord, 'the active layout exposes the record action');

@@ -1,3 +1,7 @@
+## Marks record card deadline presentation (7 December 2026)
+
+Mark Entry Records uses a shared deadline renderer in the table and responsive cards. It reads the existing record’s deadline metadata, applies the same wording and formats due dates in Malaysia time. The cards render the evaluator and role from the same record used by the table.
+
 ## Shared table footer (3 December 2026)
 
 Paged lists use `WorkspacePagination` from `RequestWorkspacePrimitives.tsx` with `onPageSize`, `showButtons`, `WORKSPACE_PAGE_SIZE` and `workspacePageSize`; screens do not draw their own page controls. `showButtons` is optional: it keeps Previous and Next (disabled) on a single page and fixes the positions on phones. Screens that do not pass it are unchanged. A flush table wraps it in a `border-t` strip with the card's side padding. Where the page root sets `text-xs`, the wrapper adds `leading-normal` so the buttons keep their height. Student Registry, Staff & Lecturers and FAQ answers keep the chosen row size in `useListState`. Staff accounts, FAQ answers and File history page on the server through their existing `pageSize` or `limit` parameters. `utils/pageWindow` is removed with the numbered page buttons.
