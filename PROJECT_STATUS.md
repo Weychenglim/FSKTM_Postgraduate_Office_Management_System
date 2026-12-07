@@ -1,3 +1,11 @@
+## Quick sign-in restored for local UAT (7 December 2026)
+
+The port-3003 launcher now enables the original ten-button panel with `DEV_MODE=true` using existing fictional UAT accounts. Chrome confirmed that the shortcuts are hidden with the switch off, all ten buttons fill the login form when enabled, and the Office shortcut signs in through Django. Both UAT health checks, seven launcher tests, the frontend config tests, TypeScript, and the production bundle and CSP checks passed. Local UAT is running with the switch enabled.
+
+## Workspace navigation feedback restored (7 December 2026)
+
+Chrome on the local UAT portal reproduced the stale Marks screen at the new URL when the destination module was delayed. After the router change, Supervisor Appointments and Mark Entry Periods showed the loading message during the delay and rendered their own screens when the requests completed. Rubric families, Evaluation Task Assignment, overdue Mark Entry Records, browser Back and Forward, and the unsaved Marks draft prompt passed in UAT. The Lecturer Marks routes and Marks period draft browser suites, TypeScript check and production build passed.
+
 ## UX cleanup readiness review (29 November 2026)
 
 Reviewed Dashboard and Timeline, Supervisor Appointments, Panel Appointments, and Workflow and Approval Tracking. TypeScript and the production build passed. All 16 targeted browser suites passed across 786 scenario executions. Office Dashboard, Appointment History, Research Intent Wizard and Periods passed on serial reruns after initial browser or suite timing failures. All 124 Periods interaction checks had already passed before its initial screenshot-stage timeout. The build retains the ExcelJS chunk-size warning.

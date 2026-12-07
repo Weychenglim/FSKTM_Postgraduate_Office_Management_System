@@ -1,3 +1,11 @@
+## Local UAT quick sign-in (7 December 2026)
+
+Starting the loopback-only UAT portal with `DEV_MODE=true` adds quick sign-in buttons for Office Staff and for a Coordinator, Lecturer and Student in each of the three programmes. The buttons fill the standard sign-in form with fictional UAT accounts. Testers submit the form to authenticate. The switch defaults to off.
+
+## Workspace navigation feedback (7 December 2026)
+
+When a sidebar or in-page link opens a workspace that is still loading, the portal shows a loading message while it prepares the destination. Unsaved edits still require the existing discard confirmation before leaving.
+
 ## Period details and staff student progress
 
 Period details lead with opening and closing times, programme coverage and any restrictions that affect new submissions. Timeline sync guidance appears with linked events or in the relevant edit or confirmation. Staff Student Progress keeps enrolment history available on demand and shows the record retrieval time in Malaysia time.

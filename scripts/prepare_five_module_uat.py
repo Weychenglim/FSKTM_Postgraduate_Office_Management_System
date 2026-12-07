@@ -233,6 +233,36 @@ def check(config):
     print(f"Sandbox: {config['database']}; semesters={AcademicSemester.objects.count()}, primary={SupervisorAppointment.objects.count()}, panel={PanelAppointment.objects.count()}, tasks={EvaluationTask.objects.count()}.")
 
 
+def frontend_environment(config):
+    env = os.environ.copy()
+    env.update(API_PORT="8003", VITE_USE_MOCKS="false", VITE_USE_REGISTRY_BACKEND="true",
+               VITE_API_BASE_URL="/api", VITE_ENABLE_DEMO_LOGIN="false", VITE_QUICK_LOGINS="")
+    if env.get("DEV_MODE") != "true":
+        return env
+
+    accounts = {account["key"]: account for account in config["accounts"]}
+    shortcuts = [("", "Office Staff", "office")]
+    for course, coordinator, lecturer, student in [
+        ("Artificial Intelligence", "coord-ai", "primary", "student-main"),
+        ("Data Science", "coord-ds", "replacement", "student-foreign"),
+        ("Cyber Security", "coord-cyber", "outsider", "student-unrelated"),
+    ]:
+        shortcuts.extend([(course, "Coordinator", coordinator), (course, "Lecturer", lecturer),
+                          (course, "Student", student)])
+
+    rows = []
+    for course, role, key in shortcuts:
+        account = accounts.get(key, {})
+        email = f"uat.{key}@example.test"
+        password = account.get("password")
+        if account.get("email") != email or not isinstance(password, str) or not password.strip():
+            raise ValueError(f"Missing or invalid fictional UAT account {key}.")
+        rows.append(dict(course=course, role=role, name=account["name"], email=email, password=password))
+
+    env.update(VITE_ENABLE_DEMO_LOGIN="true", VITE_QUICK_LOGINS=json.dumps(rows))
+    return env
+
+
 def start(config):
     for port in (3003, 8003):
         with socket.socket() as listener:
@@ -244,9 +274,7 @@ def start(config):
     vite = ROOT / "frontend" / "node_modules" / "vite" / "bin" / "vite.js"
     if not node or not vite.is_file():
         raise RuntimeError("Node and installed frontend dependencies are required.")
-    env = os.environ.copy()
-    env.update(API_PORT="8003", VITE_USE_MOCKS="false", VITE_USE_REGISTRY_BACKEND="true",
-               VITE_API_BASE_URL="/api", VITE_ENABLE_DEMO_LOGIN="false")
+    frontend_env = frontend_environment(config)
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     jobs = {}
     for name, command, cwd in [
@@ -254,7 +282,8 @@ def start(config):
         ("frontend", [node, str(vite), "--host", "127.0.0.1", "--port", "3003", "--strictPort"], ROOT / "frontend"),
     ]:
         with (PRIVATE / f"{name}.log").open("a", encoding="utf-8") as log:
-            process = subprocess.Popen(command, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
+            process = subprocess.Popen(command, cwd=cwd, env=frontend_env if name == "frontend" else None,
+                                       stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
         jobs[name] = {"pid": process.pid, "command": command}
     (PRIVATE / "processes.json").write_text(json.dumps(jobs, indent=2) + "\n", encoding="utf-8")
     print(f"Started local UAT processes: backend PID {jobs['backend']['pid']}, frontend PID {jobs['frontend']['pid']}.")

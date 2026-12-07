@@ -1,3 +1,11 @@
+## Local UAT quick sign-in configuration (7 December 2026)
+
+The UAT launcher reads `DEV_MODE=true`, selects ten expected fictional accounts from the existing ignored sandbox configuration and supplies them to the loopback Vite process through `VITE_QUICK_LOGINS` and `VITE_ENABLE_DEMO_LOGIN`. The existing `QuickLoginPanel` fills the standard login form and uses Django authentication on submit. Vite's development guard excludes the panel and its credentials from production builds.
+
+## Workspace route loading (7 December 2026)
+
+The root `RouterProvider` disables router-managed React transitions so the authenticated workspace's shared `Suspense` boundary displays its loading fallback as soon as a route changes and needs a lazy module. The same data router continues to manage browser history and unsaved-draft blockers.
+
 ## Period details and staff student progress presentation
 
 `OperationalPeriodManagement` uses the selected window kind and semester in the record header. The restriction note is shown for published appointment windows, and `PeriodCalendarConnection` shows the syncing explanation once a link is present. Staff `StudentProgressDossier` places the existing lifecycle history inside the shared disclosure and keeps the existing visibility guard. The dossier uses the Malaysia datetime formatter for the staff retrieval timestamp.
