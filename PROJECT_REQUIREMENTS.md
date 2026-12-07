@@ -1,3 +1,7 @@
+## Marks record cards on narrow screens (7 December 2026)
+
+When Mark Entry Records uses cards, Office staff can see the evaluator and recorded role, deadline status and Malaysia due date alongside the assessment, mark and record action. The cards retain the same deadline wording as the table, including overdue age and review holds.
+
 ## Student Record replaces the Student Progress Dossier (2 December 2026)
 
 FR-12 and UC05 place a student's linked records in the Student Registry, and FR-14 and UC06 give students their own profile. The separate Student Progress Dossier page is removed so each student has one staff record and one student page.

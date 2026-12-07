@@ -1,3 +1,7 @@
+## Marks record cards show evaluator and deadline (7 December 2026)
+
+Office mark record cards display the assigned evaluator, role, deadline status and due date. Cards and table use the same Malaysia date for a deadline that crosses midnight locally.
+
 ## Students keep their letters under Letters, not File Submission (5 December 2026)
 
 File Submission had a "Letters from the office" tab that listed the same issued letters as Letter Generation's My requests. File Submission is now only for handing in files: the tab is gone, so the page has no tabs at all. Every letter a student has, requested or issued automatically after an appointment, is in one place.

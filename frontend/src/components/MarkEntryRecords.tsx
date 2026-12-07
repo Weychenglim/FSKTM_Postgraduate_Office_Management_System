@@ -27,6 +27,7 @@ import {
   MarkRecordStatusTab,
 } from '../utils/markRecords';
 import { formatDeadlineText } from '../utils/workflowAgeing';
+import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { shortAssessmentLabel } from '../utils/assessment';
 
 const STATUS_OPTIONS: MarkRecordStatusTab[] = [
@@ -56,6 +57,19 @@ function MarkRecordStatus({ record: rec }: { record: MarkRecord }) {
     {rec.stageReviewRequired && rec.status !== 'Review Required' && <span className="mt-1 block text-xs font-medium text-amber-800">Review required</span>}
     </>
   );
+}
+
+function MarkRecordDeadline({ record, card = false }: { record: MarkRecord; card?: boolean }) {
+  const onHold = record.stageReviewRequired && record.status !== 'Submitted';
+  const overdue = !onHold && record.deadlineState === 'OVERDUE';
+  return <>
+    <span className={`${card ? 'block' : 'table-primary'}${overdue ? ' text-rose-600' : ''}`}>
+      {onHold ? 'On hold' : formatDeadlineText(record)}
+    </span>
+    {record.dueAt && <time className={card ? 'mark-record-secondary' : 'table-note'} dateTime={record.dueAt}>
+      {formatMalaysiaDate(record.dueAt)}
+    </time>}
+  </>;
 }
 
 interface MarkEntryRecordsProps {
@@ -509,14 +523,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
                       {rec.evaluatorRoleLabel && <span className="table-note">{rec.evaluatorRoleLabel}</span>}
                     </td>
 
-                    <td className="data-td">
-                      <span className={`table-primary ${rec.deadlineState === 'OVERDUE' ? 'text-rose-600' : ''}`}>{rec.stageReviewRequired && rec.status !== 'Submitted' ? 'On hold' : formatDeadlineText(rec)}</span>
-                      {rec.dueAt && (
-                        <span className="table-note">
-                          {new Date(rec.dueAt).toLocaleDateString()}
-                        </span>
-                      )}
-                    </td>
+                    <td className="data-td"><MarkRecordDeadline record={rec} /></td>
 
                     <td className="data-td">
                       {typeof rec.totalMark === 'number' && <span className="table-primary mb-2 tabular-nums">{rec.totalMark}</span>}
@@ -549,6 +556,14 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
                 <div>
                   <dt>Assessment</dt>
                   <dd>{shortAssessmentLabel(rec.assessment)}{rec.periodName && <span className="mark-record-secondary">{rec.periodName}</span>}</dd>
+                </div>
+                <div>
+                  <dt>Evaluator</dt>
+                  <dd>{rec.panelMember || 'Not recorded'}{rec.evaluatorRoleLabel && <span className="mark-record-secondary">{rec.evaluatorRoleLabel}</span>}</dd>
+                </div>
+                <div>
+                  <dt>Deadline</dt>
+                  <dd><MarkRecordDeadline record={rec} card /></dd>
                 </div>
                 <div>
                   <dt>Total mark</dt>
