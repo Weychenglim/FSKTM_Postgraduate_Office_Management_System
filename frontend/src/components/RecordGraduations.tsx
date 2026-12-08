@@ -6,7 +6,7 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Check, ChevronDown } from 'lucide-react';
-import type { GraduationItem, GraduationOverview, GraduationResult, GraduationStudent } from '../services/registrySemestersApi';
+import type { GraduationItem, GraduationOverview, GraduationResult } from '../services/registrySemestersApi';
 import { getGraduationOverview, graduateStudents } from '../services/registrySemestersApi';
 import { APP_ROUTES } from '../constants/routes';
 import { filterPeople, fixLink, shortSemester, studentCount } from '../utils/registrySemesters';
@@ -19,6 +19,8 @@ import { ErrorState, LoadingState } from './StateViews';
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 const FIRST_NAMES = 6;
+const FIRST_GRID = 10;
+const BATCH = 50;
 type View = 'all' | 'ready' | 'check';
 
 const ItemLines: React.FC<{ matric: string; items: GraduationItem[]; tone: 'amber' | 'rose' }> = ({ matric, items, tone }) => (
@@ -35,19 +37,32 @@ const ItemLines: React.FC<{ matric: string; items: GraduationItem[]; tone: 'ambe
   </ul>
 );
 
-const nameList = (students: GraduationStudent[]) => {
+const nameList = (students: Array<{ name: string }>) => {
   const names = students.slice(0, FIRST_NAMES).map(student => student.name).join(', ');
   return students.length > FIRST_NAMES ? `${names} and ${students.length - FIRST_NAMES} more` : names;
 };
 
+const byReason = (skipped: GraduationResult['skipped']) => {
+  const groups = new Map<string, Array<{ name: string }>>();
+  for (const student of skipped) {
+    const names = groups.get(student.why) ?? [];
+    names.push({ name: student.name || student.matric });
+    groups.set(student.why, names);
+  }
+  return [...groups];
+};
+
 const NameGrid: React.FC<{ people: Array<{ matric: string; name: string }> }> = ({ people }) => (
-  <ol aria-label="Students" className="grid list-decimal gap-x-8 gap-y-1 pl-5 text-[13.5px] font-semibold text-slate-800 sm:grid-cols-2">
-    {people.map(person => (
-      <li key={person.matric}>
-        {person.name} <span className="font-mono text-[12px] font-medium text-slate-500">{person.matric}</span>
-      </li>
-    ))}
-  </ol>
+  <div className="space-y-1.5">
+    <ol aria-label="Students" className="grid list-decimal gap-x-8 gap-y-1 pl-5 text-[13.5px] font-semibold text-slate-800 sm:grid-cols-2">
+      {people.slice(0, FIRST_GRID).map(person => (
+        <li key={person.matric}>
+          {person.name} <span className="font-mono text-[12px] font-medium text-slate-500">{person.matric}</span>
+        </li>
+      ))}
+    </ol>
+    {people.length > FIRST_GRID && <p className="pl-5 text-[13px] font-semibold text-slate-500">and {people.length - FIRST_GRID} more</p>}
+  </div>
 );
 
 /** Nobody starts ticked, because the portal can't see CGPA or credits. */
@@ -66,6 +81,7 @@ export const RecordGraduations: React.FC = () => {
   const [confirming, setConfirming] = useState(false);
   const [lastSemester, setLastSemester] = useState('');
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState<GraduationResult | null>(null);
 
@@ -88,11 +104,21 @@ export const RecordGraduations: React.FC = () => {
   const going = everyone.filter(student => picked.has(student.matric));
   const early = going.filter(student => student.early);
   const review = going.filter(student => student.group === 'check' && !student.early);
+  const allShownTicked = shown.length > 0 && shown.every(student => picked.has(student.matric));
 
   const toggle = (matric: string, on: boolean) => setPicked(current => {
     const next = new Set(current);
     if (on) next.add(matric);
     else next.delete(matric);
+    return next;
+  });
+
+  const tickShown = (on: boolean) => setPicked(current => {
+    const next = new Set(current);
+    for (const student of shown) {
+      if (on) next.add(student.matric);
+      else next.delete(student.matric);
+    }
     return next;
   });
 
@@ -105,16 +131,30 @@ export const RecordGraduations: React.FC = () => {
   const markGraduated = async () => {
     setBusy(true);
     setProblem(null);
-    try {
-      const [lastSession, lastTerm] = lastValue.split('|');
-      const result = await graduateStudents({ matrics: going.map(student => student.matric), earlyApproved: early.map(student => student.matric), lastSession, lastTerm });
-      setConfirming(false);
-      setDone(result);
-    } catch (err) {
-      setProblem(errorText(err, 'Could not save this.'));
-    } finally {
-      setBusy(false);
+    setSaved(0);
+    const [lastSession, lastTerm] = lastValue.split('|');
+    const result: GraduationResult = { graduated: [], skipped: [] };
+    for (let start = 0; start < going.length; start += BATCH) {
+      const part = going.slice(start, start + BATCH);
+      try {
+        const answer = await graduateStudents({ matrics: part.map(student => student.matric), earlyApproved: part.filter(student => student.early).map(student => student.matric), lastSession, lastTerm });
+        result.graduated.push(...answer.graduated);
+        result.skipped.push(...answer.skipped);
+        setSaved(start + part.length);
+      } catch (err) {
+        if (start === 0) {
+          setProblem(errorText(err, 'Could not save this.'));
+          setBusy(false);
+          return;
+        }
+        const why = errorText(err, 'Could not save this.');
+        result.skipped.push(...going.slice(start).map(student => ({ matric: student.matric, name: student.name, why })));
+        break;
+      }
     }
+    setBusy(false);
+    setConfirming(false);
+    setDone(result);
   };
 
   const page = (children: React.ReactNode) => (
@@ -132,13 +172,13 @@ export const RecordGraduations: React.FC = () => {
         <div className="flex flex-col items-center gap-2.5 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Check className="h-7 w-7" aria-hidden="true" /></span>
           <h3 className="text-[20px] font-extrabold text-brand-navy">{studentCount(done.graduated.length)} graduated</h3>
-          <p className="text-[13.5px] text-slate-500">{done.graduated.map(student => student.name).join(', ')}</p>
+          <p className="text-[13.5px] text-slate-500">{nameList(done.graduated)}</p>
         </div>
         {done.skipped.length > 0 && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
             <p className="text-[13.5px] font-extrabold text-amber-900">{studentCount(done.skipped.length)} skipped</p>
             <ul className="mt-1 space-y-0.5 text-[13px] text-amber-900">
-              {done.skipped.map(student => <li key={student.matric}>{student.name || student.matric}: {student.why}</li>)}
+              {byReason(done.skipped).map(([why, people]) => <li key={why}>{nameList(people)}: {why}</li>)}
             </ul>
           </div>
         )}
@@ -168,6 +208,12 @@ export const RecordGraduations: React.FC = () => {
           </div>
           <PeopleFilters people={[...everyone, ...overview.stop]} programme={programme} intake={intake} query={query} onProgramme={setProgramme} onIntake={setIntake} onQuery={setQuery} />
         </div>
+        {shown.length > 0 && (
+          <label className="flex cursor-pointer items-center gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3 text-[13px] font-bold text-brand-navy sm:px-6">
+            <input type="checkbox" className="h-[18px] w-[18px] cursor-pointer" checked={allShownTicked} onChange={event => tickShown(event.target.checked)} />
+            Select all ({shown.length})
+          </label>
+        )}
         {shown.length ? (
           <ul aria-label="Students" className="divide-y divide-slate-100 border-t border-slate-200">
             {shown.map(student => (
@@ -230,6 +276,7 @@ export const RecordGraduations: React.FC = () => {
           </div>
         )}
         <p className="text-[13.5px] text-slate-600">Their supervisor and panel appointments will close, and each student will get a notice.</p>
+        {busy && going.length > BATCH && <p className="text-[13px] font-semibold text-slate-600">Saving {saved} of {going.length}...</p>}
         {problem && <p role="alert" className="text-[13px] font-semibold text-rose-700">{problem}</p>}
       </DialogShell>
     </div>,
