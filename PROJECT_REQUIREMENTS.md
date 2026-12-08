@@ -2404,3 +2404,7 @@ Starting the loopback-only UAT portal with `DEV_MODE=true` adds quick sign-in bu
 ## Workspace navigation feedback (7 December 2026)
 
 When a sidebar or in-page link opens a workspace that is still loading, the portal shows a loading message while it prepares the destination. Unsaved edits still require the existing discard confirmation before leaving.
+
+## Student Record links to exact records (7 December 2026)
+
+From Student Registry, authorised staff can open a student's supervisory team and history, an individual Supervisor or Panel record, or the selected evaluation directly. When opened through the Student Record, those detail pages return to the same student and tab.

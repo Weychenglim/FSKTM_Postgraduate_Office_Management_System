@@ -5654,3 +5654,7 @@ Chrome on the local UAT portal reproduced the stale Marks screen at the new URL 
 ## Dashboard route integration test corrected (7 December 2026)
 
 The Dashboard action-centre integration test now checks the navigation handler for each dashboard and Workflow Reports, the Student Record link from Reports, and the redirect from the former Dashboard progress route. The old assertion counted the standalone dossier callback after the dossier moved into Student Registry. The change is limited to the test.
+
+## Student Record navigation fixed in UAT (7 December 2026)
+
+Office could reproduce four links that used a module landing, list or mismatched detail route. The Student Record now opens the exact supervisory team, Supervisor request, Panel appointment and mark record. Live UAT verified those destinations and their return to the original tab. The Overview opened for the same student, and Documents opened both the student-filtered Files view and the exact letter. Live UAT also confirmed that a lecturer can open an assigned marking task and return to the Marks tab. All 15 dossier API tests passed, including retired drafts and retained submissions.
