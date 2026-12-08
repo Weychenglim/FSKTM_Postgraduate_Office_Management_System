@@ -5,7 +5,7 @@ import type {
   SupervisorDossierRecord,
 } from '../types';
 import type { ResearchAmendment } from '../services/researchAmendmentsApi';
-import { APP_ROUTES } from '../constants/routes';
+import { routeForSupervisorSupervisee } from '../constants/routes';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { formatProgressStatus, resolveStudentProgressRecordRoute } from '../utils/studentProgress';
 import { researchChangedFieldsLabel } from './RequestedChangesComparison';
@@ -36,7 +36,7 @@ const SupervisorRecord: React.FC<{
           Research area: {record.researchArea || 'Not recorded'}
         </p>
       </div>
-      <RecordAction target={record} onNavigate={onNavigate} label={office ? 'Open Supervisor record' : undefined} />
+      <RecordAction target={record} office={office} onNavigate={onNavigate} label={office ? 'Open Supervisor record' : undefined} />
     </div>
     <div className="card-description mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
       <p><span className="card-label">Submitted:</span> {dateText(record.submittedAt)}</p>
@@ -77,7 +77,7 @@ const PanelRecord: React.FC<{
             : 'Panel appointment is being processed by the faculty.'}
         </p>
       </div>
-      {record.recordId && <RecordAction target={record} onNavigate={onNavigate} label={office ? 'Open Panel record' : undefined} />}
+      {(record.recordId || (office && record.appointment?.appointmentId)) && <RecordAction target={record} office={office} onNavigate={onNavigate} label={office ? 'Open Panel record' : undefined} />}
     </div>
     <div className="card-description mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
       <p><span className="card-label">Submitted:</span> {dateText(record.submittedAt)}</p>
@@ -197,7 +197,7 @@ export function StudentSupervisionTab({ dossier, office, onNavigate }: {
               <p className="card-description mt-1">Since {dateText(appointment.appointmentDate)}{appointment.endedAt ? ` · Ended ${dateText(appointment.endedAt)}${appointment.endReason ? ` · ${appointment.endReason}` : ''}` : ''}</p>
             </div></RecordDisclosure>)}</div>
             {team.nominations.length ? <p className="card-description mt-3">{team.nominations.filter(nomination => ['SUBMITTED_TO_CO_SUPERVISOR', 'PENDING_COORDINATOR'].includes(nomination.status)).length} pending supporting nominations</p> : null}
-            <PortalButton size="sm" className="mt-3" onClick={() => onNavigate(APP_ROUTES.supervisorAppointments)}>View team and history</PortalButton>
+            <PortalButton size="sm" className="mt-3" onClick={() => onNavigate(routeForSupervisorSupervisee(dossier.student.studentId))}>View team and history</PortalButton>
           </PortalCard> : null}
           <ResearchChanges amendments={dossier.researchAmendments ?? []} onNavigate={onNavigate} />
           {dossier.supervisor.records.length === 0 ? (

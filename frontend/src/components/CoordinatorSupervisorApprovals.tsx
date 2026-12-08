@@ -146,7 +146,7 @@ export const CoordinatorSupervisorApprovals: React.FC<CoordinatorSupervisorAppro
   onNavigateToList = () => {},
   onNavigateToApplication,
   onNavigateToDossier, onNavigateToPanelRequest,
-  backLabel = 'Back to Appointment requests',
+  backLabel = routeTeamStudentId ? 'Back to Supervisory teams' : 'Back to Appointment requests',
 }) => {
   const [records, setRecords] = useState<SupervisorApplicationRecord[]>([]);
   const [appointmentRecords, setAppointmentRecords] = useState<SupervisorApplicationRecord[]>([]);
@@ -333,7 +333,7 @@ export const CoordinatorSupervisorApprovals: React.FC<CoordinatorSupervisorAppro
     view={routeTeamStudentId ? 'detail' : 'roster'} routeStudentId={routeTeamStudentId} onNavigateToApplication={onNavigateToApplication} onNavigateToStudent={onNavigateToTeam}
     showResearchChanges={false} showRefresh={false} onNavigateToDossier={onNavigateToDossier} onNavigateToPanelRequest={onNavigateToPanelRequest} onBusyChange={setTeamBusy} onChanged={() => void loadRecords(false, true)} />{!routeTeamStudentId?lifecycleContent:null}
     </>;
-  if (routeTeamStudentId) return <RecordPage title="Supervision details" backLabel="Back to Supervisory teams" onBack={onNavigateToList} busy={busy}>{teamContent}</RecordPage>;
+  if (routeTeamStudentId) return <RecordPage title="Supervision details" backLabel={backLabel} onBack={onNavigateToList} busy={busy}>{teamContent}</RecordPage>;
   return <div id="coordinator-supervisor-approvals" className="space-y-6 animate-fade-in text-left font-sans">
     {showHeader ? <><PageHeader title="Supervisor Appointments" subtitle="Review appointment requests and manage supervision in your programmes."
        />

@@ -3,7 +3,7 @@ import {parseAppointmentMarkingTarget,mergeMarkingTasks} from '../utils/appointm
 import { useLocation, useNavigate } from 'react-router';
 import { APP_ROUTES } from '../constants/routes';
 import { lecturerMarksRoute, lecturerMarksTaskRoute, resolveLecturerMarkTask } from '../utils/lecturerMarksRoutes';
-import { recordBackSteps, recordReturn } from '../utils/recordNavigation';
+import { recordBackSteps, recordReturn, recordReturnToStudent } from '../utils/recordNavigation';
 import {markingRole} from '../utils/lecturerMarking';
 import { MarksHeading, MarksSummaryCard } from './MarksPrimitives';
 import { PortalSelect } from './PortalSelect';
@@ -172,10 +172,12 @@ export const LecturerMarksEntry: React.FC<LecturerMarksEntryProps> = () => {
     navigate(lecturerMarksTaskRoute(task.id), {state:{recordReturn:{path:location.pathname + location.search,label:currentView === 'history' ? 'Marks Entry History' : 'Marks Entry',historyIndex:window.history.state?.idx}}});
   };
   const fallbackPath = target ? `${APP_ROUTES.marks}?${new URLSearchParams({student:target.studentId,role:target.role})}` : APP_ROUTES.marks;
-  const source = recordReturn(location.state?.recordReturn, {path:fallbackPath,label:'Marks Entry'}, APP_ROUTES.marks);
+  const source = recordReturnToStudent(location.state?.recordReturn,
+    recordReturn(location.state?.recordReturn, {path:fallbackPath,label:'Marks Entry'}, APP_ROUTES.marks));
   const backToList = () => {
     const steps = recordBackSteps(window.history.state?.idx, source);
-    if (steps) navigate(-steps); else navigate(source.path, {replace:true});
+    if (steps) navigate(-steps);
+    else navigate(source.path, {replace: true, state: {studentRecordReturn: location.state?.studentRecordReturn}});
   };
 
   if (route.view === 'invalid' || (route.view === 'task' && activeFormTask?.id !== route.taskId)) {

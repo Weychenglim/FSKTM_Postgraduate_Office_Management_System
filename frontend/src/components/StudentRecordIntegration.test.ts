@@ -61,6 +61,11 @@ assert.match(record, /supervision: 'Supervisor & Panel'/);
 assert.match(record, /marks: 'Marks'/);
 assert.match(record, /documents: 'Documents'/);
 assert.match(record, /getStudentProgressDossier\(student\.id\)/, 'Supervisor, panel and marks come from the progress dossier API');
+assert.match(
+  movedTabs[0],
+  /onNavigate\(routeForSupervisorSupervisee\(dossier\.student\.studentId\)\)\}>View team and history/,
+  'The team action opens the current student’s supervision detail',
+);
 for (const source of movedTabs) {
   assert.doesNotMatch(source, />\s*(Approve|Reject|Cancel|Submit)\s*</, 'Moved progress tabs stay read-only');
 }
