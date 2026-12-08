@@ -92,9 +92,3 @@
 .mark-record-results :is(th, td):last-child { padding-inline: 12px; }
 .mark-record-student { display: block; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
 .mark-record-secondary { display: block; margin-top: 4px; color: #64748b; font-size: 12px; }
-
-.mark-record-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 20px 24px; border-top: 1px solid #e2e8f0; }
-.mark-record-pagination-count { margin: 0; font-size: 13px; color: #64748b; }
-.mark-record-pagination-controls { display: flex; align-items: center; gap: 16px; }
-.mark-record-page-count { white-space: nowrap; font-size: 13px; font-weight: 500; color: #475569; }
-@media (max-width: 479px) { .mark-record-pagination { justify-content: center; } .mark-record-pagination-count { width: 100%; text-align: center; } .mark-record-pagination-controls { gap: 12px; } }

@@ -64,11 +64,13 @@ export const SkeletonRows: React.FC<SkeletonRowsProps> = ({ rows = 5, columns = 
 
 interface EmptyStateProps {
   title?: string;
-  description?: string;
+  description?: React.ReactNode;
   icon?: LucideIcon;
   actionLabel?: string;
   onAction?: () => void;
   className?: string;
+  compact?: boolean;
+  announce?: boolean;
 }
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
@@ -78,10 +80,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   actionLabel,
   onAction,
   className = '',
+  compact = false,
+  announce = false,
 }) => (
-  <div className={joinClasses('flex flex-col items-center justify-center gap-3 py-16 text-center', className)}>
+  <div role={announce ? 'status' : undefined} className={joinClasses('flex flex-col items-center justify-center gap-3 px-4 text-center', compact ? 'py-6' : 'py-16', className)}>
     <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center">
-      <Icon className="w-6 h-6 text-slate-400" />
+      <Icon aria-hidden="true" className="w-6 h-6 text-slate-400" />
     </div>
     <div className="space-y-1">
       <h3 className="section-label text-slate-700">{title}</h3>

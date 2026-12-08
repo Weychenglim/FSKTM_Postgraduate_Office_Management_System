@@ -44,7 +44,7 @@ import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
 import { OfficeToolSection } from './OfficeToolPrimitives';
 import { APP_ROUTES } from '../constants/routes';
 import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
-import { AppointmentViewSwitch, WorkspaceFilterCard, WorkspacePagination } from './RequestWorkspacePrimitives';
+import { AppointmentViewSwitch, WorkspaceFilterCard, TablePagination } from './RequestWorkspacePrimitives';
 import { AppointmentSummaryCard } from './AppointmentPrimitives';
 import { ReconciliationEvidence, ReconciliationAuditHistory, humanizeReconciliationLabel } from './ReconciliationEvidence';
 export { humanizeReconciliationLabel } from './ReconciliationEvidence';
@@ -287,7 +287,7 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
                 value={filters.search ?? ''} onChange={event => setFilter('search', event.target.value)} />
             </label>
             <label className="form-label">Module<PortalSelect className="form-control form-control-md mt-1" value={filters.module ?? ''} onChange={event => setFilter('module', event.target.value)}>
-              <option value="">All modules</option><option value="DASHBOARD">Dashboard / Timeline</option>
+              <option value="">All modules</option><option value="DASHBOARD">Dashboard / Calendar</option>
               <option value="SUPERVISOR_APPOINTMENTS">Supervisor appointments</option><option value="PANEL_APPOINTMENTS">Panel appointments</option>
               <option value="MARKS">Marks</option><option value="WORKFLOW_TRACKING">Workflow and capacity</option>
             </PortalSelect></label>
@@ -303,11 +303,11 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
           </WorkspaceFilterCard>
           {loading ? <LoadingState message="Checking saved workflow records…" />
             : error ? <ErrorState message={error} onRetry={() => void load()} />
-            : !data?.results.length ? <EmptyState title={filterActive ? 'No matching issues' : acceptedView ? 'No accepted warnings' : 'No issues found'} description={filterActive ? 'Try changing or clearing the filters.' : acceptedView ? 'Accepted warnings appear here while the reviewed evidence is unchanged.' : 'The current checks found no inconsistencies in the saved records.'} />
+            : !data?.results.length ? <EmptyState announce title={filterActive ? 'No matching issues' : acceptedView ? 'No accepted warnings' : 'No issues found'} description={filterActive ? 'Try changing or clearing the filters.' : acceptedView ? 'Accepted warnings appear here while the reviewed evidence is unchanged.' : 'The current checks found no inconsistencies in the saved records.'} />
             : <>
               <p className="card-description">Showing {(data.page - 1) * data.pageSize + 1}–{Math.min(data.page * data.pageSize, data.count)} of {data.count} issues</p>
               <CoordinatorDataTable label="Reconciliation issues" columns={['Issue', 'Affected record', 'Severity', 'Next step', 'Action']} rows={rows} />
-              <WorkspacePagination page={data.page} pageCount={pageCount} total={data.count} noun="issues" pageSize={data.pageSize}
+              <TablePagination page={data.page} pageCount={pageCount} total={data.count} noun="issues" pageSize={data.pageSize}
                 onPage={changePage} onPageSize={pageSize => updateFilters(current => ({ ...current, page: 1, pageSize }))} />
             </>}
         </div>

@@ -13,6 +13,13 @@ const canaries = {
   VITE_DEMO_LECTURER_PASSWORD: 'PRODUCTION-CANARY-LECT-7a26',
   VITE_DEMO_STUDENT_PASSWORD: 'PRODUCTION-CANARY-STUDENT-3d85',
 };
+const quickLoginCanary = {
+  course: 'CANARY-QUICK-COURSE-6a91',
+  role: 'Student',
+  name: 'CANARY-QUICK-NAME-2f77',
+  email: 'canary-quick-91e2@example.test',
+  password: 'PRODUCTION-CANARY-QUICK-PASSWORD-4d12',
+};
 const legacyOwnedBackendFlags = {
   VITE_USE_MOCKS: 'true',
   VITE_USE_SUPERVISOR_BACKEND: 'false',
@@ -56,6 +63,7 @@ const outputDirectory = await mkdtemp(path.join(tmpdir(), 'fsktm-production-secu
 const previousEnvironment = Object.fromEntries(
   [
     'VITE_ENABLE_DEMO_LOGIN',
+    'VITE_QUICK_LOGINS',
     ...Object.keys(canaries),
     ...Object.keys(legacyOwnedBackendFlags),
   ].map((name) => [
@@ -66,10 +74,12 @@ const previousEnvironment = Object.fromEntries(
 
 try {
   process.env.VITE_ENABLE_DEMO_LOGIN = 'true';
+  process.env.VITE_QUICK_LOGINS = JSON.stringify([quickLoginCanary]);
   Object.assign(process.env, canaries);
   Object.assign(process.env, legacyOwnedBackendFlags);
 
   const loadedEnvironment = loadEnv('production', frontendRoot, 'VITE_');
+  assert.equal(loadedEnvironment.VITE_QUICK_LOGINS, process.env.VITE_QUICK_LOGINS);
   for (const [name, canary] of Object.entries(canaries)) {
     assert.equal(loadedEnvironment[name], canary, `Vite did not load ${name}`);
   }
@@ -92,8 +102,14 @@ try {
   }
   assert.equal(bundleText.includes('dev-demo-console'), false);
   assert.equal(bundleText.includes('Portal Testing Console'), false);
+  assert.equal(bundleText.includes('Quick sign-in (testing only)'), false);
+  for (const canary of [quickLoginCanary.course, quickLoginCanary.name, quickLoginCanary.email, quickLoginCanary.password]) {
+    assert.equal(bundleText.includes(canary), false, `production bundle contains ${canary}`);
+  }
   assert.equal(bundleText.includes('click any character role'), false);
   assert.equal(bundleText.includes('DEMO-STUDENT-001'), false);
+  assert.equal(bundleText.includes('syazwan.ahmad@mail.um.edu.my'), false,
+    'production bundle contains the development registry fixture');
   for (const marksCanary of [
     'MOCK_MARK_RECORDS',
     'MOCK_MARK_RUBRIC_BREAKDOWN',

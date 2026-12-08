@@ -1066,11 +1066,9 @@ def _detect_marks_issues():
     for period in EvaluationPeriod.objects.select_related("academic_semester").all():
         if not period.accepts_submissions:
             continue
-        from marks.targeting import period_recipients
-
-        from marks.targeting import official_assignment_paused
+        from marks.targeting import official_assignment_blocked, period_recipients
         expected = {row.key for row in period_recipients(period)
-            if not official_assignment_paused(period, row.profile, row.role)}
+            if not official_assignment_blocked(period, row.profile, row.role)}
         existing = set(
             EvaluationTask.objects.filter(
                 period=period,

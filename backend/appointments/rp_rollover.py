@@ -59,7 +59,7 @@ def _finished_students(semester, prior, student_ids, *, forecast=False):
 def expected_rp2_releases(semester, user_ids):
     """Return forecast role counts. Live workload and reservations stay intact."""
     supervisor, panel = Counter(), Counter()
-    if semester.lifecycle_status != AcademicSemester.Lifecycle.DRAFT or semester.starts_on < timezone.localdate():
+    if semester.lifecycle_status != AcademicSemester.Lifecycle.DRAFT or semester.ends_on < timezone.localdate():
         return supervisor, panel
     prior = semesters_before(semester)
     if not prior or prior[0].lifecycle_status == AcademicSemester.Lifecycle.DRAFT:

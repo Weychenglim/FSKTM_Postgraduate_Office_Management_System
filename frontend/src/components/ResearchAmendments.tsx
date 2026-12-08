@@ -21,10 +21,10 @@ import {ResearchProfileDetail} from './ResearchProfileDetail';
 import {StudentResearchChangeForm} from './StudentResearchChangeForm';
 import {SupervisionDetailSection} from './SupervisionDetailLayout';
 import { buildSupervisorApprovalProcess } from '../utils/approvalProcess';
-import { ErrorState, LoadingState } from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import type { UserRole } from '../types/auth';
 import { requestGroup, requestStatusLabel, requestWaitingDays } from '../utils/lecturerRequests';
-import { RequestViewSwitch, RequestFilters, WorkspaceSectionHeader, WorkspaceRecordTable, WorkspacePagination, workspacePageSize, type WorkspaceRecord, type RequestListView } from './RequestWorkspacePrimitives';
+import { RequestViewSwitch, RequestFilters, WorkspaceSectionHeader, WorkspaceRecordTable, TablePagination, workspacePageSize, type WorkspaceRecord, type RequestListView } from './RequestWorkspacePrimitives';
 
 const inputClass = 'form-control form-control-sm mt-1';
 const date = (value: string) => new Date(value).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -153,6 +153,10 @@ export function ResearchAmendmentRouteContent({ routeView, routeRequestId, role,
 }) {
   const studentView = role === 'Student';
   const lecturerView = role === 'Lecturer';
+  const [localPage, setLocalPage] = useState(1);
+  const [localPageSize, setLocalPageSize] = useState(workspacePageSize(requestPageSize));
+  const activePage = onRequestPage ? requestPage : localPage;
+  const changePage = onRequestPage ?? setLocalPage;
   const transferWorkspace = role === 'Programme Coordinator' && researchFilters?.type === 'TRANSFER';
   if (routeView === 'detail') {
     const row = rows.find(request => String(request.id) === routeRequestId);
@@ -174,12 +178,14 @@ export function ResearchAmendmentRouteContent({ routeView, routeRequestId, role,
       onViewPendingRequest={pendingResearch && onNavigateToRequest ? () => onNavigateToRequest(String(pendingResearch.id)) : undefined}/>;
   }
   const serverPaged = (role === 'Programme Coordinator'||role === 'Office Staff/Admin') && !!pagination;
+  const hasRequestFilters = requestSearch.trim() || researchFilters?.programme || researchFilters?.semester || researchFilters?.status
+    || (researchFilters?.type && researchFilters.type !== 'all') || researchFilters?.from || researchFilters?.to;
   const visible = serverPaged ? rows : rows.filter(row => (requestGroup(researchReviewStatus(row), row.canDecide) === 'history') === (requestView === 'history')
     && `${row.studentName} ${row.matricNo} ${row.id} ${row.after.title} ${researchChangeLabel(row)} Research request #${row.id} Research amendment #${row.id} Request #${row.id}`.toLowerCase().includes(requestSearch.trim().toLowerCase()))
     .sort((a, b) => (requestView === 'requests' ? Number(b.canDecide) - Number(a.canDecide) : 0) || (Date.parse(a.createdAt) - Date.parse(b.createdAt)) * (requestView === 'history' ? -1 : 1));
-  const pageSize = pagination?.pageSize ?? workspacePageSize(requestPageSize);
+  const pageSize = pagination?.pageSize ?? (onRequestPageSize ? workspacePageSize(requestPageSize) : localPageSize);
   const pageCount = pagination?.pageCount ?? Math.max(1, Math.ceil(visible.length / pageSize));
-  const page = pagination?.page ?? Math.min(pageCount, Math.max(1, Number.isFinite(requestPage) ? Math.floor(requestPage) : 1));
+  const page = pagination?.page ?? Math.min(pageCount, Math.max(1, Number.isFinite(activePage) ? Math.floor(activePage) : 1));
   const paged = serverPaged ? visible : visible.slice((page - 1) * pageSize, page * pageSize);
   const coordinatorHistory = (role === 'Programme Coordinator'||role === 'Office Staff/Admin'&&serverPaged) && requestView === 'history';
   const table = (selected: ResearchAmendment[]) => <WorkspaceRecordTable history={requestView === 'history'} label={transferWorkspace?'Programme transfer requests':'Research change request records'} identityLabel={studentView ? 'Research change' : 'Student'} hideRequestType={studentView||transferWorkspace} dateLabel={coordinatorHistory ? 'Outcome recorded' : 'Submitted'} rows={selected.map(row => {
@@ -192,8 +198,11 @@ export function ResearchAmendmentRouteContent({ routeView, routeRequestId, role,
       {onNavigateToNew && options.canCorrect ? <PortalButton icon={FilePenLine} disabled={busy} onClick={()=>onNavigateToNew('CORRECTION')}>Correct research text</PortalButton> : null}
     </div> : null}
     {paged.length ? table(paged) : null}
-    {!visible.length ? <p className="card-description rounded-lg bg-slate-50 p-4">{requestSearch ? 'No matching requests. Adjust the filters to see more records.' : requestView === 'history' ? 'No final request outcomes yet.' : transferWorkspace ? 'No programme transfers awaiting your decision.' : studentView ? 'No research change requests to display.' : serverPaged && role === 'Programme Coordinator' ? 'No research change requests awaiting your decision.' : 'No ongoing research change requests.'}</p> : null}
-    <WorkspacePagination page={page} pageCount={pageCount} total={pagination?.total ?? visible.length} noun="requests" pageSize={pageSize} onPageSize={onRequestPageSize} onPage={value => onRequestPage?.(value)} />
+    {!visible.length ? <EmptyState announce title={hasRequestFilters ? 'No matching requests.' : requestView === 'history' ? 'No final request outcomes yet.' : transferWorkspace ? 'No programme transfers awaiting your decision.' : studentView ? 'No research change requests to display.' : serverPaged && role === 'Programme Coordinator' ? 'No research change requests awaiting your decision.' : 'No ongoing research change requests.'} description={hasRequestFilters ? 'Change or clear the filters to see more results.' : undefined} /> : null}
+    <TablePagination page={page} pageCount={pageCount} total={pagination?.total ?? visible.length} noun="requests" pageSize={pageSize} onPageSize={size => {
+      if (onRequestPageSize) onRequestPageSize(size);
+      else { setLocalPageSize(size); changePage(1); }
+    }} onPage={changePage} />
   </div>;
 }
 
@@ -243,7 +252,7 @@ export function ResearchProfileHistoryCard({ revisions }: { revisions: ResearchR
             {row.reason ? <p className="card-description whitespace-pre-wrap [overflow-wrap:anywhere]">{row.reason}</p> : null}
           </div>
         </details>)}
-      </div> : <p className="card-description">No research changes recorded yet.</p>}
+      </div> : <EmptyState compact title="No research changes recorded yet." />}
       {initial ? <details className="mt-4 border-t border-slate-100 pt-2">
         <summary className="w-fit cursor-pointer rounded py-3 text-sm font-medium text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600">View initial record</summary>
         <div className="space-y-4 pt-2">
@@ -521,7 +530,7 @@ export function ResearchAmendments({ onChanged, onCreationSaved, role, refreshVe
       {coordinatorView && routedView === 'detail' && nextQueue && onNavigateToNextRequest ? <ResearchNextRequestControl nextId={nextRequest.scope === nextScope ? nextRequest.target?.id ?? null : null} loading={nextRequest.loading} disabled={pageLoading || busy || !!edit} error={nextRequest.scope === nextScope ? nextRequest.error : null} onNext={() => { if (!busy && !edit && !pageLoading && nextRequest.scope === nextScope && !nextRequest.loading && nextRequest.target) onNavigateToNextRequest(String(nextRequest.target.id),nextRequest.target.page); }} /> : null}
       {routedView ? <ResearchAmendmentRouteContent routeView={routedView} routeRequestId={routeRequestId} role={role} options={routedView === 'new' && creationOptions ? creationOptions : options} rows={rows} revisions={revisions} busy={busy} onAction={selectAction} requestForm={requestForm} onNavigateToRequest={onNavigateToRequest} onNavigateToProfile={onNavigateToProfile} onNavigateToNew={onNavigateToNew} requestView={requestView} requestSearch={requestSearch} requestPage={requestPage} requestPageSize={requestPageSize} onRequestPage={onRequestPage} onRequestPageSize={onRequestPageSize} pagination={pagination} researchFilters={researchFilters} /> : <>
         {compactView ? rows.map(row => <ResearchAmendmentCard key={row.id} row={row} studentView={studentView} lecturerView={lecturerView} busy={busy} onAction={selectAction} />) : <WorkspaceRecordTable label="Research change request records" rows={rows.map(row => researchWorkspaceRecord(row, busy, () => setLocalDetail(row.id)))} />}
-        {!rows.length ? <p className="card-description">No research amendment or transfer requests to display.</p> : null}
+        {!rows.length ? <EmptyState title="No research amendment or transfer requests to display." /> : null}
         {revisions.length ? <details><summary className="card-value cursor-pointer">{compactView ? 'Research profile history' : 'Research revision history'} ({revisions.length})</summary>{studentView ? <p className="card-description mt-2">Saved research profiles, including your initial record and approved changes.</p> : null}<div className="mt-3 space-y-3">{revisions.map(revision => <ResearchRevisionCard key={revision.id} revision={revision} studentView={studentView} lecturerView={lecturerView} />)}</div></details> : null}
       </>}
     </> : null}

@@ -4,14 +4,13 @@
  */
 
 import React, { useEffect, useId, useState } from 'react';
-import { matchPath, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Mail, Pencil } from 'lucide-react';
 import type { StudentAccountStatus, StudentProgressDossier, StudentRecord } from '../types';
 import type { StudentRecordUpdate } from '../services';
 import { fieldErrors, getStudentById, getStudentProgressDossier, sendAccessLink, updateStudent } from '../services';
 import { ApiError } from '../services/apiClient';
 import { PROGRAMME_OPTIONS } from '../constants/programmes';
-import { APP_ROUTES } from '../constants/routes';
 import { historyTime } from '../utils/documentDisplay';
 import { canonicalSemester, displaySemester, semesterChoices } from '../utils/registrySemesters';
 import { shownStatus } from '../utils/registryStatus';
@@ -170,17 +169,10 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
     return updated;
   }, { replace: true, state: location.state });
 
-  // Research changes return here; other records keep their own lists.
-  const openRoute = (route: string) => {
-    if (!matchPath(`${APP_ROUTES.supervisorResearchChanges}/:requestId`, route)) {
-      navigate(route);
-      return;
-    }
-    navigate(route, { state: {
-      studentRecordReturn: location.state?.studentRecordReturn,
-      recordReturn: { path: location.pathname + location.search, label: 'Student Record', historyIndex: window.history.state?.idx },
-    } });
-  };
+  const openRoute = (route: string) => navigate(route, { state: {
+    studentRecordReturn: location.state?.studentRecordReturn,
+    recordReturn: { path: location.pathname + location.search, label: 'Student Record', historyIndex: window.history.state?.idx },
+  } });
 
   const progressMessage = progress.state === 'failed' ? (
     <p className="app-card p-5 text-[13px] font-semibold text-rose-700">

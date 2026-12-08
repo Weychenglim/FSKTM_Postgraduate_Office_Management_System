@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { panelRequestListLabel, panelRequestListReturn, recordBackSteps, recordReturn, recordNavigationState, shouldBlockRecordNavigation, recordFilterParams, recordSourceLabel, supervisorResearchRecordReturn } from './recordNavigation';
+import { panelRequestListLabel, panelRequestListReturn, recordBackSteps, recordReturn, recordNavigationState, shouldBlockRecordNavigation, recordFilterParams, recordSourceLabel, recordReturnToStudent } from './recordNavigation';
 const fallback = { path: '/supervisor-appointments', label: 'Appointment requests' };
 assert.equal(recordSourceLabel('/supervisor-appointments/student-PG1'), 'Supervisor appointment overview');
 assert.equal(recordSourceLabel('/panel-appointments/records/profile-12'), 'Panel appointment overview');
@@ -19,11 +19,11 @@ assert.deepEqual(recordReturn({ path:'/supervisor-appointments/research-changes?
 assert.deepEqual(recordNavigationState('/supervisor-appointments?type=supporting&page=2', 'Appointment requests'), {recordReturn:{path:'/supervisor-appointments?type=supporting&page=2',label:'Appointment requests'}});
 const researchFallback = { path: '/supervisor-appointments/research-changes', label: 'Research changes' };
 const recordSource = { path: '/registry/students/PG1?tab=supervision', label: 'Student Record', historyIndex: 4 };
-assert.deepEqual(supervisorResearchRecordReturn(recordSource, researchFallback), recordSource);
-assert.equal(recordBackSteps(5, supervisorResearchRecordReturn(recordSource, researchFallback)), 1);
-assert.deepEqual(supervisorResearchRecordReturn({ ...recordSource, path: '/dashboard/progress/PG1' }, researchFallback), researchFallback);
-assert.deepEqual(supervisorResearchRecordReturn({ ...recordSource, path: '/dashboard/reports' }, researchFallback), researchFallback);
-assert.deepEqual(supervisorResearchRecordReturn(undefined, researchFallback), researchFallback);
+assert.deepEqual(recordReturnToStudent(recordSource, researchFallback), recordSource);
+assert.equal(recordBackSteps(5, recordReturnToStudent(recordSource, researchFallback)), 1);
+assert.deepEqual(recordReturnToStudent({ ...recordSource, path: '/dashboard/progress/PG1' }, researchFallback), researchFallback);
+assert.deepEqual(recordReturnToStudent({ ...recordSource, path: '/dashboard/reports' }, researchFallback), researchFallback);
+assert.deepEqual(recordReturnToStudent(undefined, researchFallback), researchFallback);
 console.log('Record return targets reject external/unknown/other-module paths and retain list context');
 assert.equal(recordBackSteps(5, {path:'/supervisor-appointments?view=history',label:'Appointment requests',historyIndex:2}), 3, 'Nested detail/profile navigation returns to the actual originating entry');
 for (const historyIndex of [undefined, -1, 6, Number.NaN, 2.5]) assert.equal(recordBackSteps(5, {...fallback,historyIndex}), 0, 'Missing or invalid history context uses explicit owning-list navigation');

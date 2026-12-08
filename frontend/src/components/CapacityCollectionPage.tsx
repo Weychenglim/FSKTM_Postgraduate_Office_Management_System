@@ -4,7 +4,7 @@ import type { LecturerAvailabilityWindow, LecturerCapacityAudit, SemesterCapacit
 import { getCapacityPage, type CapacityCollection, type CapacityPage } from '../services/lecturerCapacityApi';
 import { capacityConflictMessage, calendarDateInTimeZone } from '../utils/lecturerCapacity';
 import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
-import { WorkspaceFilterCard, WorkspacePagination } from './RequestWorkspacePrimitives';
+import { WorkspaceFilterCard, TablePagination } from './RequestWorkspacePrimitives';
 import { PortalButton, StatusBadge } from './PortalPrimitives';
 import { PortalSelect } from './PortalSelect';
 import { OfficeToolSection } from './OfficeToolPrimitives';
@@ -46,6 +46,7 @@ export function CapacityCollectionPage({collection, semesterId, revision, initia
   }, [semesterId, collection, revision, page, size, search, status, role, lecturer?.id, retry, plans, availability, version]);
   const reset = () => { setSearch(''); setStatus(availability ? 'CURRENT' : 'ALL'); setRole('ALL'); setVersion('ALL'); setPage(1); onClearLecturer(); };
   const rows = result?.rows ?? [];
+  const hasFilters = search.trim() || (plans && status !== 'ALL') || (availability && (status !== 'CURRENT' || role !== 'ALL' || lecturer)) || (!plans && !availability && version !== 'ALL');
   const versions = [...new Set([...(result?.versions ?? []), ...(version!=='ALL'?[Number(version)]:[])])].sort((a,b)=>b-a);
   return <>
     <OfficeToolSection title={plans ? 'Capacity versions' : availability ? 'Availability restrictions' : 'Activity log'} icon={plans ? History : availability ? CalendarOff : ScrollText}
@@ -61,7 +62,7 @@ export function CapacityCollectionPage({collection, semesterId, revision, initia
           </PortalSelect></label>}
         </WorkspaceFilterCard>
         {availability && lecturer && <div className="flex flex-wrap items-center gap-3 text-sm" role="status"><strong>Lecturer: {lecturer.name}</strong><PortalButton size="sm" onClick={() => {onClearLecturer();setPage(1);}}>Clear lecturer filter</PortalButton></div>}
-        {loading ? <LoadingState message="Loading records…" /> : error ? <ErrorState compact title="Couldn’t load records" message={error} onRetry={() => setRetry(value => value + 1)} /> : !rows.length ? <EmptyState title="No matching records" description="Adjust or clear the filters." /> : plans ?
+        {loading ? <LoadingState message="Loading records…" /> : error ? <ErrorState compact title="Couldn’t load records" message={error} onRetry={() => setRetry(value => value + 1)} /> : !rows.length ? <EmptyState announce title={hasFilters ? 'No matching records' : plans ? 'No capacity versions yet' : availability ? 'No current or scheduled restrictions' : 'No activity recorded yet'} description={hasFilters ? 'Adjust or clear the filters.' : undefined} /> : plans ?
           <CoordinatorDataTable label="Capacity versions" columns={['Version','Status','Created by','Created on','Action']} rows={(rows as SemesterCapacityPlan[]).map(plan => ({key:plan.id,cells:[
             <div><strong>Version {plan.version}</strong>{plan.publicationReason && <p className="mt-1 text-slate-600 break-words">{plan.publicationReason}</p>}</div>,
             <StatusBadge tone={plan.lifecycleStatus === 'PUBLISHED' ? 'success' : plan.lifecycleStatus === 'DRAFT' ? 'warning' : 'neutral'}>{plan.lifecycleStatus}</StatusBadge>, plan.createdBy.name, stamp(plan.createdAt),
@@ -72,7 +73,8 @@ export function CapacityCollectionPage({collection, semesterId, revision, initia
             <StatusBadge tone={item.isCancelled || availabilityStatus(item) === 'Ended' ? 'neutral' : item.isEffective ? 'warning' : 'info'}>{availabilityStatus(item)}</StatusBadge>,<PortalButton size="sm" onClick={() => setDetail(item)}>View details</PortalButton>,
           ]}))} /> :
           <CoordinatorDataTable label="Capacity activity log" columns={['When','Person','Version','Action','Reason']} rows={(rows as LecturerCapacityAudit[]).map(item => ({key:item.id,cells:[stamp(item.createdAt),item.actor.name,item.planVersion ? `Version ${item.planVersion}` : item.planId ? 'Version unavailable' : 'Semester-wide',item.action==='PLAN_COPY'&&typeof item.beforeValues?.version==='number' ? `Created from Version ${item.beforeValues.version}${item.beforeValues.semesterId!==item.semesterId?' (another semester)':''}` : actionLabel(item.action),item.reason || '—']}))} />}
-        {!loading && !error && result && <WorkspacePagination total={result.total} page={page} pageCount={Math.max(1,Math.ceil(result.total/size))} pageSize={size} onPage={setPage} onPageSize={value => {setSize(value);setPage(1);}} noun={plans ? 'versions' : availability ? 'restrictions' : 'activities'} />}
+        {!loading && !error && result && <TablePagination total={result.total} page={page} pageCount={Math.max(1,Math.ceil(result.total/size))} pageSize={size} onPage={setPage} onPageSize={value => {setSize(value);setPage(1);}} noun={plans ? 'versions' : availability ? 'restrictions' : 'activities'}
+          singularNoun={plans ? 'version' : availability ? 'restriction' : 'activity'} />}
       </div>
     </OfficeToolSection>
     {detail && <CapacityLecturerDialog title="Availability restriction" lecturerName={detail.lecturerName} staffNo={detail.staffNo} onClose={() => setDetail(null)} footer={close => <PortalButton onClick={close}>Close</PortalButton>}>

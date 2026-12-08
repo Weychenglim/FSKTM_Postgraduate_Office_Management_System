@@ -319,7 +319,7 @@ export const EditTimelineEntryDrawer: React.FC<EditTimelineEntryDrawerProps> = (
               </div>
 
               {/* Action Buttons Footer section */}
-              {error && <div className="px-5"><AlertMessage type="error" title="Unable to save timeline entry" message={error} /></div>}
+              {error && <div className="px-5"><AlertMessage type="error" title="Unable to save calendar event" message={error} /></div>}
               <div 
                 id="edit-drawer-footer"
                 className="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-4"

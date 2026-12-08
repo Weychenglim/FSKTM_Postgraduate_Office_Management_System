@@ -66,7 +66,7 @@ export function buildLecturerMarkProgress(periods: MarkRecordPeriod[], records: 
     const period = periodById.get(preview.periodId);
     if (!period || !['OPEN', 'SCHEDULED'].includes(period.effectiveStatus)) continue;
     for (const recipient of preview.recipients) {
-      if (recipient.taskStatus === 'EXISTING') continue;
+      if (recipient.taskStatus === 'EXISTING' || recipient.taskStatus === 'ALREADY_SUBMITTED') continue;
       const tasks = getTasks(period, recipient.evaluatorName, recipient.evaluatorId);
       const key = `${recipient.matricNo}|${recipient.evaluatorRole}`;
       if (tasks.has(key) || (recipient.taskStatus === 'BLOCKED' && tasks.has(`${key}|retired`))) continue;

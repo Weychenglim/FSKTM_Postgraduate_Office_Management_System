@@ -18,7 +18,7 @@ test('home exposes seven tools without the rejected navigation strip or dropdown
 test('Office finds attention before calendar, with participants managed in Registry', () => {
   const html = renderToStaticMarkup(<AdministrationDashboard onNavigateToTab={() => {}} />);
   const attention = html.indexOf('Needs attention');
-  const calendar = html.indexOf('Semester Timeline');
+  const calendar = html.indexOf('aria-label="Calendar"');
   assert.ok(attention >= 0 && attention < calendar, 'Attention must precede calendar');
   assert.doesNotMatch(html, /Manage Participants/);
 });

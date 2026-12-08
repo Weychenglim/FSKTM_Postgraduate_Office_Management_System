@@ -75,7 +75,14 @@ class CompletionWindowTrackingTests(APITestCase):
         self.close_semester()
         self.grant()
         actions = build_dashboard_tasks(self.panel, now=self.now)
-        self.assertIn(f"marks_{self.mark_task.pk}", [row["id"] for row in actions])
+        task_id = f"marks_{self.mark_task.pk}"
+        personal_task = next(row for row in actions if row["id"] == task_id)
+        self.assertNotIn("evaluatorName", personal_task)
+        office_task = next(
+            row for row in build_dashboard_tasks(self.office, now=self.now, limit=None)
+            if row["id"] == task_id
+        )
+        self.assertEqual(office_task["evaluatorName"], self.panel.full_name)
         self.assertNotIn(f"marks_{self.mark_task.pk}",
                          [row["id"] for row in build_dashboard_tasks(self.foreign_panel)])
         self.assertFalse(any(i.record_type == "EVALUATION_TASK"

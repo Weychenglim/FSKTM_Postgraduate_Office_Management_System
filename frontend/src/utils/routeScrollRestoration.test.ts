@@ -30,4 +30,20 @@ assert.equal(
   false,
 );
 
+assert.equal(
+  shouldResetWindowScroll(
+    { pathname: '/panel-appointments', search: '?panelSection=requests', hash: '' },
+    { pathname: '/panel-appointments', search: '?panelSection=requests&q=student', hash: '', preserveScroll: true },
+  ),
+  false,
+);
+
+assert.equal(
+  shouldResetWindowScroll(
+    { pathname: '/panel-appointments', search: '?q=student', hash: '' },
+    { pathname: '/panel-appointments/records/PANEL-001', search: '', hash: '', preserveScroll: true },
+  ),
+  true,
+);
+
 console.log('route scroll restoration tests passed');

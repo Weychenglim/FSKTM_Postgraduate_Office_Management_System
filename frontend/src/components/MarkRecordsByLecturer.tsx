@@ -1,3 +1,4 @@
+import { EmptyState } from './StateViews';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { APP_ROUTES } from '../constants/routes';
@@ -9,7 +10,7 @@ import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { formatPeriodStatus } from '../utils/marksProductionManagement';
 import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
 import { SelectMenu } from './SelectMenu';
-import { WorkspacePagination, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
+import { TablePagination, WORKSPACE_PAGE_SIZE, workspacePageSize } from './RequestWorkspacePrimitives';
 
 const periodLabel = (period: MarkRecordPeriod) => `${period.assessment ? `${shortAssessmentLabel(period.assessment)} · ` : ''}${period.name}`;
 const isCurrentPeriod = (period: MarkRecordPeriod) => ['OPEN', 'SCHEDULED'].includes(period.effectiveStatus);
@@ -22,8 +23,9 @@ const missingReasons: Record<string, string> = {
   MISSING_PANEL_APPOINTMENT: 'Eligible panel member needed',
 };
 
-function LecturerPeriodDetails({ group, choices, onSelectPeriod, checked, taskPage, onPage, onViewRecord }: {
-  group: LecturerMarkPeriod; checked: boolean; taskPage: number; onPage: (page: number) => void;
+function LecturerPeriodDetails({ group, choices, onSelectPeriod, checked, taskPage, pageSize, onPage, onPageSize, onViewRecord }: {
+  group: LecturerMarkPeriod; checked: boolean; taskPage: number; pageSize: number;
+  onPage: (page: number) => void; onPageSize: (size: number) => void;
   choices: LecturerMarkPeriod[]; onSelectPeriod: (id: string) => void;
   onViewRecord: (id: string) => void;
 }) {
@@ -34,9 +36,9 @@ function LecturerPeriodDetails({ group, choices, onSelectPeriod, checked, taskPa
   const { period } = group;
   const holds = tasks.filter(task => task.status === 'Stage review' && !task.countsTowardsProgress).length;
   const paused = tasks.filter(task => task.status === 'Paused').length;
-  const totalPages = Math.ceil(tasks.length / WORKSPACE_PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(tasks.length / pageSize));
   const page = Math.min(taskPage, totalPages);
-  const start = (page - 1) * WORKSPACE_PAGE_SIZE;
+  const start = (page - 1) * pageSize;
   const tableRegion = useRef<HTMLDivElement>(null);
   const changePage = (next: number) => {
     onPage(next);
@@ -79,7 +81,7 @@ function LecturerPeriodDetails({ group, choices, onSelectPeriod, checked, taskPa
     <div ref={tableRegion} role="region" aria-label={`Student tasks for ${period.name}`} tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-blue-600">
       <table className="data-table min-w-[610px]">
         <thead className="bg-slate-50"><tr>{['Student', 'Role', 'Deadline', 'Status', 'Action'].map(label => <th key={label} scope="col" className="data-th">{label}</th>)}</tr></thead>
-        <tbody className="divide-y divide-slate-100">{tasks.slice(start, start + WORKSPACE_PAGE_SIZE).map(({ recordId, ...task }) => <tr key={recordId ?? `${task.studentId}-${task.role}`}>
+        <tbody className="divide-y divide-slate-100">{tasks.slice(start, start + pageSize).map(({ recordId, ...task }) => <tr key={recordId ?? `${task.studentId}-${task.role}`}>
           <td className="data-td"><div className="font-semibold text-brand-navy">{task.studentName}</div><div className="mt-1 text-xs text-slate-600">{task.studentId}</div></td>
           <td className="data-td">{task.role ? roleLabels[task.role] : 'Evaluator'}</td>
           <td className="data-td whitespace-nowrap">{task.dueAt ? formatMalaysiaDate(task.dueAt) : '—'}</td>
@@ -92,13 +94,8 @@ function LecturerPeriodDetails({ group, choices, onSelectPeriod, checked, taskPa
         </tr>)}</tbody>
       </table>
     </div>
-    {totalPages > 1 && <nav aria-label="Student task pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3 md:px-6">
-      <p role="status" className="text-sm tabular-nums text-slate-600">{start + 1}–{Math.min(start + WORKSPACE_PAGE_SIZE, tasks.length)} of {tasks.length} tasks</p>
-      <div className="flex gap-2">
-        <PortalButton size="sm" disabled={page === 1} onClick={() => changePage(page - 1)}>Previous</PortalButton>
-        <PortalButton size="sm" disabled={page === totalPages} onClick={() => changePage(page + 1)}>Next</PortalButton>
-      </div>
-    </nav>}
+    <TablePagination page={page} pageCount={totalPages} total={tasks.length} pageSize={pageSize}
+      noun="tasks" label="Student task pages" onPage={changePage} onPageSize={onPageSize} />
   </section>;
 }
 
@@ -116,6 +113,7 @@ export function MarkRecordsByLecturer({ records, periods, query, semester, progr
   backParams.delete('lecturer');
   backParams.delete('taskPeriod');
   backParams.delete('taskPage');
+  backParams.delete('taskPageSize');
   const backToLecturers = () => {
     if (state?.fromLecturerList) navigate(-1);
     else setParams(backParams, { replace: true, state });
@@ -149,10 +147,12 @@ export function MarkRecordsByLecturer({ records, periods, query, semester, progr
   const taskPeriods = [...selected?.periods.values() ?? []];
   const taskPeriod = taskPeriods.find(group => String(group.period.id) === params.get('taskPeriod')) ?? taskPeriods[0];
   const taskPage = Math.max(Math.trunc(Number(params.get('taskPage'))) || 1, 1);
-  const setTaskView = (periodId: string, page: number) => {
+  const taskPageSize = workspacePageSize(params.get('taskPageSize'));
+  const setTaskView = (periodId: string, page: number, size = taskPageSize) => {
     const next = new URLSearchParams(params);
     next.set('taskPeriod', periodId);
     if (page > 1) next.set('taskPage', String(page)); else next.delete('taskPage');
+    if (size === WORKSPACE_PAGE_SIZE) next.delete('taskPageSize'); else next.set('taskPageSize', String(size));
     setParams(next, { replace: true, state });
   };
   const lecturers = useMemo(() => allLecturers
@@ -169,8 +169,15 @@ export function MarkRecordsByLecturer({ records, periods, query, semester, progr
     const assignments = preview.missingAssignments?.filter(row => !programme || row.programme.trim().toLowerCase() === programme.toLowerCase());
     return assignments?.length ? [{ periodId: preview.periodId, assignments }] : [];
   });
-  const pages = Math.max(1, Math.ceil(lecturers.length / WORKSPACE_PAGE_SIZE));
+  const pageSize = workspacePageSize(params.get('lecturerPageSize'));
+  const pages = Math.max(1, Math.ceil(lecturers.length / pageSize));
   const currentPage = Math.min(Math.max(Math.trunc(page), 1), pages);
+  const setLecturerPage = (nextPage: number, size = pageSize) => {
+    const next = new URLSearchParams(params);
+    if (nextPage === 1) next.delete('lecturerPage'); else next.set('lecturerPage', String(nextPage));
+    if (size === WORKSPACE_PAGE_SIZE) next.delete('lecturerPageSize'); else next.set('lecturerPageSize', String(size));
+    setParams(next, { replace: true, state });
+  };
   const taskCheck = <>
     {checking && <p role="status" className="text-sm text-slate-600">Checking for missing tasks…</p>}
     {current?.failed && <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-amber-800">
@@ -181,9 +188,10 @@ export function MarkRecordsByLecturer({ records, periods, query, semester, progr
     <PageHeader title={selected?.name ?? 'Lecturer tasks'} subtitle={[taskPeriod?.period.semester || semester || 'All semesters', programme].filter(Boolean).join(' · ')} backLabel="Back to lecturers" onBack={backToLecturers} />
     {periodOptionsUnavailable && <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-amber-800">Some evaluation periods could not be loaded. <PortalButton size="sm" onClick={onRetryPeriods}>Retry periods</PortalButton></p>}
     {taskCheck}
-    {taskPeriod ? <LecturerPeriodDetails group={taskPeriod} choices={taskPeriods} onSelectPeriod={id => setTaskView(id, 1)} checked={checked.has(taskPeriod.period.id)} taskPage={taskPage}
-      onPage={page => setTaskView(String(taskPeriod.period.id), page)} onViewRecord={onViewRecord} />
-      : !checking && <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">No tasks for this lecturer in the selected periods.</p>}
+    {taskPeriod ? <LecturerPeriodDetails group={taskPeriod} choices={taskPeriods} onSelectPeriod={id => setTaskView(id, 1)} checked={checked.has(taskPeriod.period.id)} taskPage={taskPage} pageSize={taskPageSize}
+      onPage={page => setTaskView(String(taskPeriod.period.id), page)}
+      onPageSize={size => setTaskView(String(taskPeriod.period.id), 1, size)} onViewRecord={onViewRecord} />
+      : !checking && <EmptyState title="No tasks for this lecturer in the selected periods." />}
   </div>;
 
   return <div className="space-y-4 border-t border-slate-100 px-5 py-4 md:px-6">
@@ -200,9 +208,8 @@ export function MarkRecordsByLecturer({ records, periods, query, semester, progr
         </section>;
       })}</div>
     </details>}
-    {!lecturers.length && !checking && <p className="rounded-lg bg-slate-50 px-4 py-5 text-sm text-slate-600">
-      {needsFollowUp && !current?.failed && !periodOptionsUnavailable ? 'No lecturers need follow-up in this view.' : 'No lecturer tasks match this view.'}
-    </p>}
+    {!lecturers.length && !checking && <EmptyState announce title={needsFollowUp && !current?.failed && !periodOptionsUnavailable
+      ? 'No lecturers need follow-up in this view.' : 'No lecturer tasks match this view.'} />}
     {!!lecturers.length && <div role="region" aria-label="Lecturer task list" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-blue-600">
       <table aria-label="Marking progress by lecturer" className="data-table min-w-[570px]">
         <thead className="bg-slate-50"><tr>
@@ -212,7 +219,7 @@ export function MarkRecordsByLecturer({ records, periods, query, semester, progr
           <th scope="col" className="data-th w-[30%]">Task status</th>
           <th scope="col" className="data-th text-left">Action</th>
         </tr></thead>
-        <tbody className="divide-y divide-slate-100">{lecturers.slice((currentPage - 1) * WORKSPACE_PAGE_SIZE, currentPage * WORKSPACE_PAGE_SIZE).map(lecturer => {
+        <tbody className="divide-y divide-slate-100">{lecturers.slice((currentPage - 1) * pageSize, currentPage * pageSize).map(lecturer => {
           const { missing, overdue, review, paused, closed, submitted, total } = lecturer.counts;
           const detailParams = new URLSearchParams(backParams);
           detailParams.set('lecturer', lecturer.id);
@@ -240,10 +247,7 @@ export function MarkRecordsByLecturer({ records, periods, query, semester, progr
         })}</tbody>
       </table>
     </div>}
-    <WorkspacePagination page={currentPage} pageCount={pages} total={lecturers.length} noun="lecturers" onPage={nextPage => {
-      const next = new URLSearchParams(params);
-      nextPage === 1 ? next.delete('lecturerPage') : next.set('lecturerPage', String(nextPage));
-      setParams(next, { replace: true, state });
-    }} />
+    <TablePagination page={currentPage} pageCount={pages} total={lecturers.length} noun="lecturers" pageSize={pageSize}
+      onPage={setLecturerPage} onPageSize={size => setLecturerPage(1, size)} />
   </div>;
 }

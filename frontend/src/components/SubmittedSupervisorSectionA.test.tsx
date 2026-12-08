@@ -57,6 +57,15 @@ test('No-courses declarations and legacy missing evidence are explicit', () => {
   assert.equal((missing.match(/Not recorded/g) ?? []).length, 2);
 });
 
+test('Submitted course results show the first ten entries and offer all page sizes', () => {
+  assert.ok(sectionModule);
+  const courseResults = Array.from({ length: 12 }, (_, index) => ({ ...snapshot.courseResults[0], courseCode: `FIXTURE-${101 + index}` }));
+  const html = renderToStaticMarkup(<sectionModule.SupervisorSubmittedCourses record={{ ...snapshot, courseResults }} />);
+  assert.match(html, /FIXTURE-110/);
+  assert.doesNotMatch(html, /FIXTURE-111/);
+  for (const size of [10, 25, 50]) assert.match(html, new RegExp(`<option value="${size}"`));
+});
+
 test('Particulars load failures provide retry without asserting legacy data', () => {
   assert.ok(sectionModule);
   const html = renderToStaticMarkup(<sectionModule.SupervisorSectionAParticulars record={null} loading={false} error="Section A could not be loaded." onRetry={() => {}} />);

@@ -9,6 +9,7 @@ const router = createBrowserRouter([{ path: '*', element: <><RouteScrollRestorat
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    {/* Commit the new route immediately so its Suspense fallback can replace the previous workspace. */}
+    <RouterProvider router={router} useTransitions={false} />
   </StrictMode>,
 );

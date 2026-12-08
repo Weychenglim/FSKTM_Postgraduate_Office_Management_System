@@ -261,7 +261,8 @@ def _mark_actions(user, now):
                 recordId=str(task.pk),
                 semester=task.period.academic_semester.label if task.period.academic_semester_id else "Legacy / Unassigned",
                 semesterCode=task.period.academic_semester.code if task.period.academic_semester_id else None,
-                **({'needsLateSubmissionDecision': True} if office_recovery else {}),
+                **({"evaluatorName": task.evaluator.full_name} if user.role == User.Role.OFFICE_ADMIN else {}),
+                **({"needsLateSubmissionDecision": True} if office_recovery else {}),
                 **metadata,
             )
         )

@@ -6,7 +6,7 @@ import {DashboardHeader} from './DashboardHeader';
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Award, BarChart3, CheckSquare, ChevronRight, UsersRound } from 'lucide-react';
+import { AlertTriangle, Award, CheckSquare, ChevronRight, UsersRound } from 'lucide-react';
 import { DashboardTimeline } from './DashboardTimeline';
 import { MonitoringTasksCard } from './MonitoringTasksCard';
 import { PortalButton, StatusBadge } from './PortalPrimitives';
@@ -151,17 +151,7 @@ export const LecturerDashboard: React.FC<LecturerDashboardProps> = ({
   return (
     <div id="lecturer-dashboard-container" className="space-y-8 animate-fade-in text-left font-sans text-xs pb-16">
 
-      <DashboardHeader context={<ActiveSemesterContext />}
-          actions={(
-            <PortalButton
-              variant="secondary"
-              icon={BarChart3}
-              onClick={() => onNavigateToRoute?.(APP_ROUTES.dashboardReports)}
-            >
-              View Workflow Reports
-            </PortalButton>
-          )}
-      />
+      <DashboardHeader context={<ActiveSemesterContext />} />
 
       {lifecycleStatus === 'RETIRING' && (
         <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900">

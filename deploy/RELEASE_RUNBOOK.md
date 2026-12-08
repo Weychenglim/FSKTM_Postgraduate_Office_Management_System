@@ -20,8 +20,11 @@ HTTPS, proxy routing, email delivery or recovery configuration.
 - Allocate storage for PostgreSQL data, WAL, logs, uploads, backups, and temporary
   restore/test databases. Monitor free space on the actual database volume.
   A small database alone does not guarantee enough operating headroom.
-- Keep the five owned academic-workflow modules as the acceptance scope.
-  Faculty rules/templates and unfinished modules require separate sign-off.
+- Use the five-module checklist for academic workflows. For a whole-portal
+  release, also verify Registry imports and account activation, Letters and
+  numbering, private document access, announcement audiences, notification
+  delivery, FAQ search, and maintenance mode with the responsible module owners.
+  Obtain faculty sign-off for the rules and templates used in staging.
 
 ## Build and verification
 
@@ -35,7 +38,7 @@ Run these against development/test infrastructure, never the production database
 ```text
 python manage.py check
 python manage.py makemigrations --check --dry-run
-python manage.py test accounts academics appointments dashboard marks --parallel 2 --noinput
+python manage.py test --parallel 2
 ```
 
 In `frontend`, run every `src/**/*.test.ts` and `src/**/*.test.tsx` script with
@@ -51,6 +54,12 @@ npm run audit:security
 Record the commit SHA and actual results. If PostgreSQL reports disk exhaustion,
 stop the release, restore storage headroom, and rerun the interrupted suite.
 Do not treat a parallel runner's secondary traceback-pickling error as the cause.
+
+Run the mounted browser suites in `frontend/tests/*.browser.test.mjs` with
+Node's test runner and Chrome or Edge. Use an isolated checkout because some
+suites regenerate screenshot evidence. Audit the installed Python release
+environment as well as the frontend lockfile. Run the two opt-in FAQ tests
+with `FAQ_REAL_MODEL_TESTS=1` when deploying multilingual model search.
 
 ## Environment and deployment
 
@@ -69,7 +78,9 @@ database, mail, or Django secrets.
 - Set `ENABLE_DEMO_ACCOUNTS=False` and leave demo passwords unset. Build with
   `VITE_ENABLE_DEMO_LOGIN=false`, `VITE_USE_MOCKS=false`, and
   `VITE_API_BASE_URL=/api`. Do not copy local demo environment files to staging.
-- Configure the approved SMTP sender and verify password-reset email delivery.
+- Configure the approved SMTP sender, including `EMAIL_HOST_USER` and
+  `EMAIL_HOST_PASSWORD`. Verify that a synthetic account receives an activation
+  link and a password-reset link and that both open the intended HTTPS portal.
 - Set proxy trust and HSTS according to the actual proxy layout, using the
   [Nginx guide](nginx/README.md). Expose only Nginx publicly; protect PostgreSQL
   and the Django upstream from direct external access.
@@ -92,6 +103,11 @@ documents behind authenticated download endpoints, not an unrestricted static
 media alias. Check `nginx -t`, enable HTTPS, and follow the documented CSP
 report-only-to-enforcement rollout. Verify secure cookies and redirects on the
 real HTTPS origin before opening the service to users.
+
+Open a synthetic account link containing a unique query marker on staging.
+Verify the marker is absent from proxy, upstream and monitoring logs, including
+the Referer on subsequent requests. The supplied Nginx access format records
+the normalized path and omits query strings and referrers.
 
 ## Shared-cache preflight
 
@@ -155,15 +171,15 @@ that a future server's media storage, credentials, or recovery procedure works.
 Use synthetic records in staging and record results for each role:
 
 1. Student requests a title/abstract amendment. Original research remains current
-   until primary endorsement and coordinator approval both succeed.
-2. Supervisor endorses; coordinator approves. Verify current research, immutable
+   while the active primary Supervisor reviews the request.
+2. The primary Supervisor approves. Verify current research, immutable
    before/after revisions, original application contents, and Dashboard actions.
 3. Office applies a minor correction with a reason and meaning-unchanged declaration.
-4. Office requests a programme transfer. Source and destination coordinators each
-   acknowledge retained appointments. Confirm both programme fields change, the
-   team stays assigned, and the outgoing coordinator loses current student access.
-5. Check rejection/cancellation, unrelated-user denial, supporting-role privacy,
-   and the requirement to resolve pending nominations before a transfer.
+4. Office corrects an incorrectly recorded programme in Registry on a student
+   with a research profile. Verify both programme fields, the recorded reason
+   and the revision. Check that new transfer requests are unavailable.
+5. Check research rejection/cancellation, unrelated-user denial, supporting-role
+   privacy, and that a pending nomination blocks a programme correction.
 6. Exercise acting-coordinator grant/revoke and a Marks completion window on an
    unfinished task, including expiry/revocation and closed-period completion.
 7. Review reports, XLSX exports, dossiers, and reconciliation. Verify existing

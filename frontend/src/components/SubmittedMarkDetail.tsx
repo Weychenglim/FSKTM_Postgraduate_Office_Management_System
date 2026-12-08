@@ -1,3 +1,5 @@
+import { EmptyState } from './StateViews';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { MarksHeading, MarksTaskDetails } from './MarksPrimitives';
 /**
  * @license
@@ -29,6 +31,7 @@ export const SubmittedMarkDetail: React.FC<SubmittedMarkDetailProps> = ({
   routed = false,
 }) => {
   const components = task.components || [];
+  const { rows: visibleComponents, ...componentPagination } = useTablePage(components, task.id);
   const calculatedTotal = components.reduce(
     (total, component) => total + Number(component.marksAwarded || 0),
     0,
@@ -68,7 +71,14 @@ export const SubmittedMarkDetail: React.FC<SubmittedMarkDetailProps> = ({
               <div className="border-b border-slate-200 px-6 py-5">
                 <MarksHeading icon={ClipboardCheck}>Assessment results</MarksHeading>
               </div>
-              <div className="overflow-x-auto" role="region" aria-label="Submitted assessment results" tabIndex={0}>
+              {!componentPagination.total ? <>
+              <EmptyState compact title="No assessment components recorded." />
+              <dl className="flex flex-wrap justify-end gap-x-6 gap-y-2 border-t border-slate-200 bg-slate-50 px-6 py-4 text-sm">
+                <div><dt className="card-caption">Maximum</dt><dd>{maximum.toFixed(2)}</dd></div>
+                <div><dt className="card-caption">Total mark</dt><dd>{total}</dd></div>
+              </dl>
+            </> : <>
+            <div className="overflow-x-auto" role="region" aria-label="Submitted assessment results" tabIndex={0}>
                 <table className="w-full table-fixed text-left">
                   <caption className="sr-only">Submitted marks and feedback by rubric component</caption>
                   <thead className="bg-slate-50 text-sm font-semibold text-slate-700">
@@ -79,7 +89,7 @@ export const SubmittedMarkDetail: React.FC<SubmittedMarkDetailProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {components.map(component => (
+                    {visibleComponents.map(component => (
                       <React.Fragment key={component.id}>
                         <tr className="border-t border-slate-200 align-top">
                           <th scope="row" className="break-words px-6 pt-5 pb-2 text-sm font-semibold text-slate-800">
@@ -116,6 +126,8 @@ export const SubmittedMarkDetail: React.FC<SubmittedMarkDetailProps> = ({
                   </tfoot>
                 </table>
               </div>
+              <TablePagination {...componentPagination} noun="components" label="Submitted assessment components pagination" />
+            </>}
             </PortalCard>
             <PortalCard padding="lg" className="rounded-lg">
               <MarksHeading icon={MessageSquare}>Overall comments</MarksHeading>
@@ -157,7 +169,7 @@ export const SubmittedMarkDetail: React.FC<SubmittedMarkDetailProps> = ({
                       <p className="mt-1 text-[13px] font-normal leading-5 text-slate-600">{formatMalaysiaDateTime(event.date)}</p>
                     </li>)}
                   </ol> : task.submittedDate ? <p className="mt-3 text-[13px] font-normal leading-5 text-slate-600">Submitted: {task.submittedDate}</p>
-                    : <p className="mt-3 text-[13px] text-slate-500">No activity recorded.</p>}
+                    : <EmptyState compact title="No activity recorded." />}
                 </div>
               </details>
               <p className="mt-5 border-t border-slate-100 pt-4 text-[13px] font-normal leading-6 text-slate-500">This submission is locked. Contact the Postgraduate Office if a correction is needed.</p>

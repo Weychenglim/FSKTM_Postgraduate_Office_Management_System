@@ -11,6 +11,7 @@ import type { ClosureApproval } from '../types/marks';
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {flushSync} from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -159,7 +160,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
   const updateForm = (change: React.SetStateAction<PeriodForm>) => { invalidatePreview();const next=typeof change==='function'?change(form):change;setForm(next);const changed=Object.keys(next).filter(key=>JSON.stringify(next[key as keyof PeriodForm])!==JSON.stringify(form[key as keyof PeriodForm]));setFormFeedback(current=>clearFeedbackFields(current,changed)); };
   const [reason, setReason] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
-  const [listFilters, setListFilters] = useState({search: '', status: 'current', page: 1});
+  const [listFilters, setListFilters] = useState({search: '', status: 'current', page: 1, pageSize: WORKSPACE_PAGE_SIZE});
   const [archivedAvailable, setArchivedAvailable] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const editorHeading = useRef<HTMLDivElement>(null);
@@ -698,7 +699,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
             {selecting ? <p role="status" className="card-description">Opening period…</p> : null}
             {selectionError?<ErrorState compact title="Couldn’t open the selected period" message={selectionError} onRetry={selectionTarget?()=>void selectPeriod(selectionTarget):undefined}/>:null}
             {emptyList && !archivedAvailable && !listFilters.search && listFilters.status === 'current' ? <PortalCard data-period-empty padding="lg">
-              <EmptyState icon={CalendarClock} title="No evaluation periods yet" description={newPeriodDisabled ? 'No periods are configured. This semester is read-only.' : 'Create your first period to prepare marks entry.'} />
+              <EmptyState title="No evaluation periods yet" description={newPeriodDisabled ? 'No periods are configured. This semester is read-only.' : 'Create your first period to prepare marks entry.'} />
             </PortalCard> : <MarkEntryPeriodList periods={periods} filters={listFilters} busy={saving || selecting} onManage={period => void selectPeriod(period)} onFiltersChange={next => {setListFilters(next);setIncludeArchived(next.status !== 'current');}} />}
 
           </section> : (

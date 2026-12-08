@@ -1,5 +1,5 @@
 import { useLocation, useSearchParams } from 'react-router';
-import { WorkspaceFilterCard } from './RequestWorkspacePrimitives';
+import { WorkspaceFilterCard, TablePagination, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
 import { MarksHeading } from './MarksPrimitives';
 import { PortalSelect } from './PortalSelect';
 import { OfficeMonitoringNotice, useOfficeMonitoring } from './OfficeMonitoringContext';
@@ -17,7 +17,7 @@ import {
   Download,
 } from 'lucide-react';
 import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
-import { LoadingState, ErrorState } from './StateViews';
+import { EmptyState, LoadingState, ErrorState } from './StateViews';
 import { MarkRecord } from '../types';
 import { getMarkRecordPeriods, getMarkRecords, getMarksExport, getMarksProgrammeOptions } from '../services';
 import type { MarkRecordPeriod } from '../types';
@@ -27,6 +27,7 @@ import {
   MarkRecordStatusTab,
 } from '../utils/markRecords';
 import { formatDeadlineText } from '../utils/workflowAgeing';
+import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { shortAssessmentLabel } from '../utils/assessment';
 
 const STATUS_OPTIONS: MarkRecordStatusTab[] = [
@@ -56,6 +57,19 @@ function MarkRecordStatus({ record: rec }: { record: MarkRecord }) {
     {rec.stageReviewRequired && rec.status !== 'Review Required' && <span className="mt-1 block text-xs font-medium text-amber-800">Review required</span>}
     </>
   );
+}
+
+function MarkRecordDeadline({ record, card = false }: { record: MarkRecord; card?: boolean }) {
+  const onHold = record.stageReviewRequired && record.status !== 'Submitted';
+  const overdue = !onHold && record.deadlineState === 'OVERDUE';
+  return <>
+    <span className={`${card ? 'block' : 'table-primary'}${overdue ? ' text-rose-600' : ''}`}>
+      {onHold ? 'On hold' : formatDeadlineText(record)}
+    </span>
+    {record.dueAt && <time className={card ? 'mark-record-secondary' : 'table-note'} dateTime={record.dueAt}>
+      {formatMalaysiaDate(record.dueAt)}
+    </time>}
+  </>;
 }
 
 interface MarkEntryRecordsProps {
@@ -169,7 +183,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
 
   // Current page
   const [currentPage, setCurrentPage] = useListState('MarkEntryRecords', 'currentPage', 1);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useListState('MarkEntryRecords', 'pageSize', WORKSPACE_PAGE_SIZE);
 
   useEffect(() => {
     if (!loading && !error && savedAssessmentFilter !== assessmentFilter) {
@@ -298,7 +312,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
   const paginatedRecords = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     return filteredRecords.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredRecords, currentPage]);
+  }, [filteredRecords, currentPage, itemsPerPage]);
 
   const downloadExcel = async () => {
     if (exportPending.current || !filteredRecords.length) return;
@@ -469,10 +483,9 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
         ) : byLecturer ? lecturerView : (
         <>
         {filteredRecords.length === 0 ? (
-          <div className="mx-5 mb-5 rounded-xl bg-slate-50 px-4 py-6 md:mx-6 md:mb-6">
-            <h3 className="text-sm font-semibold text-brand-navy">{records.length === 0 ? monitoring ? 'No records in this monitoring view' : 'No mark records yet' : 'No records match your filters'}</h3>
-            <p className="card-description mt-1">{records.length === 0 ? monitoring ? 'No assignments currently match this dashboard view. Clear the monitoring view to see other records.' : 'Records appear once evaluation tasks are generated. Check By lecturer for missing tasks.' : 'Try a different search or clear the filters to see all records in this view.'}</p>
-          </div>
+          <EmptyState announce
+            title={records.length === 0 ? monitoring ? 'No records in this monitoring view' : 'No mark records yet' : 'No records match your filters'}
+            description={records.length === 0 ? monitoring ? 'No assignments currently match this dashboard view. Clear the monitoring view to see other records.' : 'Records appear once evaluation tasks are generated. Check By lecturer for missing tasks.' : 'Try a different search or clear the filters to see all records in this view.'} />
         ) : <>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3 md:px-6" role="status">
           <p className="text-sm font-semibold text-brand-navy">{filteredRecords.length} {filteredRecords.length === 1 ? 'record' : 'records'} found</p>
@@ -509,14 +522,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
                       {rec.evaluatorRoleLabel && <span className="table-note">{rec.evaluatorRoleLabel}</span>}
                     </td>
 
-                    <td className="data-td">
-                      <span className={`table-primary ${rec.deadlineState === 'OVERDUE' ? 'text-rose-600' : ''}`}>{rec.stageReviewRequired && rec.status !== 'Submitted' ? 'On hold' : formatDeadlineText(rec)}</span>
-                      {rec.dueAt && (
-                        <span className="table-note">
-                          {new Date(rec.dueAt).toLocaleDateString()}
-                        </span>
-                      )}
-                    </td>
+                    <td className="data-td"><MarkRecordDeadline record={rec} /></td>
 
                     <td className="data-td">
                       {typeof rec.totalMark === 'number' && <span className="table-primary mb-2 tabular-nums">{rec.totalMark}</span>}
@@ -551,6 +557,14 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
                   <dd>{shortAssessmentLabel(rec.assessment)}{rec.periodName && <span className="mark-record-secondary">{rec.periodName}</span>}</dd>
                 </div>
                 <div>
+                  <dt>Evaluator</dt>
+                  <dd>{rec.panelMember || 'Not recorded'}{rec.evaluatorRoleLabel && <span className="mark-record-secondary">{rec.evaluatorRoleLabel}</span>}</dd>
+                </div>
+                <div>
+                  <dt>Deadline</dt>
+                  <dd><MarkRecordDeadline record={rec} card /></dd>
+                </div>
+                <div>
                   <dt>Total mark</dt>
                   <dd>{typeof rec.totalMark === 'number' ? rec.totalMark : 'No mark yet'}</dd>
                 </div>
@@ -560,16 +574,9 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
           ))}
         </ul>
 
-        <div id="records-pagination-footer" className="mark-record-pagination">
-          <p className="mark-record-pagination-count">
-            {filteredRecords.length === 1 ? '1 record' : `${(currentPage - 1) * itemsPerPage + 1}–${Math.min(currentPage * itemsPerPage, filteredRecords.length)} of ${filteredRecords.length} records`}
-          </p>
-          <nav aria-label="Mark records pagination" className="mark-record-pagination-controls">
-            <PortalButton size="sm" variant="secondary" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}>Previous</PortalButton>
-            <span aria-live="polite" className="mark-record-page-count">Page {currentPage} of {totalPages}</span>
-            <PortalButton size="sm" variant="secondary" aria-label="Next page" disabled={currentPage === totalPages} onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}>Next</PortalButton>
-          </nav>
-        </div>
+        <TablePagination id="records-pagination-footer" label="Mark records pagination" page={currentPage}
+          pageCount={totalPages} total={filteredRecords.length} noun="records" pageSize={itemsPerPage} onPage={setCurrentPage}
+          onPageSize={size => { setItemsPerPage(size); setCurrentPage(1); }} />
         </>}
         </>
         )}

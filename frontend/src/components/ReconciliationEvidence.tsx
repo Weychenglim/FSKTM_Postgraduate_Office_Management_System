@@ -1,9 +1,10 @@
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import React, { useEffect, useState } from 'react';
 import type { ReconciliationAudit, ReconciliationIssue } from '../types';
 import { getReconciliationAudits } from '../services/workflowReconciliationApi';
 import { reconciliationErrorMessage } from '../utils/workflowReconciliation';
 import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
-import { ErrorState, LoadingState } from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { formatMalaysiaDateTime } from '../utils/malaysiaDateTime';
 
 export const humanizeReconciliationLabel = (value: string) => value
@@ -55,17 +56,19 @@ export function ReconciliationEvidence({ issue }: { issue: ReconciliationIssue }
     }
   }
   const roles = [['Supervisor', 'supervisorLimit', 'legacySupervisorLimit'], ['Panel', 'panelLimit', 'legacyPanelLimit']];
+  const { rows: comparisonRows, ...comparisonPage } = useTablePage(roles.filter(([, current, old]) => issue.currentState[current] != null || issue.currentState[old] != null).map(([role, current, old]) => ({
+        key: role, cells: [role, <strong>{stateValue(issue.currentState[current])}</strong>, stateValue(issue.currentState[old]),
+          issue.currentState[current] === issue.currentState[old] ? 'Matches' : <span className="font-semibold text-amber-800">Different</span>],
+      })), issue.issueId);
   return <section aria-label="Evidence" className="space-y-5">
     {correctionNote && <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
       <h3 className="card-value">What happened</h3>
       <p className="card-description mt-1">{correctionNote}</p>
     </div>}
-    {legacy ? <CoordinatorDataTable label="Capacity limit comparison"
+    {legacy ? <><CoordinatorDataTable label="Capacity limit comparison"
       columns={['Role', 'Published semester limit', 'Old profile limit', 'Comparison']}
-      rows={roles.filter(([, current, old]) => issue.currentState[current] != null || issue.currentState[old] != null).map(([role, current, old]) => ({
-        key: role, cells: [role, <strong>{stateValue(issue.currentState[current])}</strong>, stateValue(issue.currentState[old]),
-          issue.currentState[current] === issue.currentState[old] ? 'Matches' : <span className="font-semibold text-amber-800">Different</span>],
-      }))} />
+      rows={comparisonRows} />
+      <TablePagination {...comparisonPage} noun="roles" label="Capacity comparison pagination" /></>
       : facts.length > 0 ? <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">{facts.map(([key, value]) => <div key={key} className="min-w-0">
         <dt className="card-description">{key === 'matchingSemesterCount' ? 'Semesters matching all available evidence'
           : stageReview && key === 'lifecycleStatus' ? 'Evaluation task'
@@ -92,6 +95,7 @@ export function ReconciliationAuditHistory({ issue }: { issue: ReconciliationIss
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<{ results: ReconciliationAudit[]; count?: number } | null>(null);
   const [error, setError] = useState('');
+  const { rows: auditRows, ...auditPage } = useTablePage(data?.results ?? [], issue.issueId);
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -106,15 +110,16 @@ export function ReconciliationAuditHistory({ issue }: { issue: ReconciliationIss
     {open && <div className="mt-5 space-y-4">
       {error ? <ErrorState compact message={error} onRetry={() => setRevision(value => value + 1)} />
         : !data ? <LoadingState message="Loading review history…" />
-        : !data.results.length ? <p className="card-description">No reviews or repairs have been recorded for this record.</p>
+        : !data.results.length ? <EmptyState compact title="No reviews or repairs have been recorded for this record." />
         : <>
           {(data.count ?? data.results.length) > data.results.length && <p className="card-description">Showing the latest {data.results.length} of {data.count} decisions.</p>}
           <CoordinatorDataTable label="Record review history" columns={['When', 'Action', 'Person and reason']}
-            rows={data.results.map(audit => ({ key: audit.id, cells: [
+            rows={auditRows.map(audit => ({ key: audit.id, cells: [
               new Date(audit.createdAt).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' }),
               audit.action === 'ACCEPT_INTENTIONAL' ? 'Accepted as intentional' : humanizeReconciliationLabel(audit.action),
               <><p className="card-value">{audit.actor.name}</p><p className="card-description mt-1">{audit.reason}</p></>,
             ] }))} />
+          <TablePagination {...auditPage} noun="decisions" label="Record review history pagination" />
         </>}
     </div>}
   </details>;

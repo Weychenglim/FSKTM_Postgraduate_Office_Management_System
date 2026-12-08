@@ -127,7 +127,7 @@ await scenario('Supervisor and Panel distinguish early closure from formal closu
  }
 });
 await scenario('missing timeline offers setup while period access remains available',async()=>{
- await mount('/dashboard/periods?semester=9',{missing:true});await click('Manage window');await until(()=>text().includes('No semester timeline exists yet'));
+ await mount('/dashboard/periods?semester=9',{missing:true});await click('Manage window');await until(()=>text().includes('No calendar exists for this semester yet'));
  check(document.querySelector('a[href="/dashboard/timeline?semester=9"]'),'Timeline setup loses semester');check(!buttons().some(node=>node.textContent?.trim()==='Create linked event'),'Creation offered without timeline');check(buttons().some(node=>node.textContent?.trim()==='Extend deadline'),'No timeline blocks period controls');
 });
 await scenario('existing event linking is explicit and updates the displayed connection',async()=>{
@@ -193,7 +193,7 @@ await scenario('creation modal links an existing event in the same draft request
  check(writes[0].body.timelineEntryId===12,'Event missing from atomic creation');check(writes[0].path==='/api/academics/operational-periods/','Extra link write used');await click('Manage window');await until(()=>text().includes('Linked: Existing calendar event'));check(!enforcement.SUPERVISOR_APPLICATION,'Linking enabled date restrictions');
 });
 await scenario('creation modal guards dirty dismissal and missing timeline remains optional',async()=>{
- await mount('/dashboard/periods?semester=9',{empty:true,missing:true});const trigger=buttons().find(node=>node.textContent?.trim()==='Add submission window')!;trigger.focus();trigger.click();await until(()=>document.querySelector('dialog[open]'));check(text().includes('No semester timeline exists'),'Missing timeline unexplained');
+ await mount('/dashboard/periods?semester=9',{empty:true,missing:true});const trigger=buttons().find(node=>node.textContent?.trim()==='Add submission window')!;trigger.focus();trigger.click();await until(()=>document.querySelector('dialog[open]'));check(text().includes('No calendar exists for this semester'),'Missing timeline unexplained');
  input(document.querySelector<HTMLInputElement>('dialog #submission-window-name')!,'Unsaved intake');await new Promise(resolve=>setTimeout(resolve,20));await click('Cancel');await until(()=>text().includes('Discard unsaved changes?'));await click('Keep editing');await until(()=>document.querySelectorAll('dialog[open]').length===1);check(document.querySelector<HTMLInputElement>('dialog #submission-window-name')?.value==='Unsaved intake','Dismissal lost fields');
  document.querySelector('dialog[open]')!.dispatchEvent(new Event('cancel',{cancelable:true}));await until(()=>text().includes('Discard unsaved changes?'));await click('Discard changes');await until(()=>!document.querySelector('dialog[open]'));check(writes.length===0,'Discard wrote data');await until(()=>document.activeElement===trigger);
 });
@@ -237,7 +237,7 @@ await scenario('modal keeps header and footer visible while only its body scroll
 });
 await scenario('linked draft editing explains timeline impact and keeps restrictions separate',async()=>{
  await mount('/dashboard/periods?semester=9',{draft:true,linked:true});await click('Manage window');await until(()=>buttons().some(node=>node.textContent?.trim()==='Edit draft'));
- check(document.querySelector('[aria-label="Semester timeline connection"]')?.textContent?.includes('Linked event dates follow this window.'),'Linked window does not explain date syncing');
+ check(document.querySelector('[aria-label="Calendar event connection"]')?.textContent?.includes('Linked event dates follow this window.'),'Linked window does not explain date syncing');
  await click('Edit draft');await until(()=>document.querySelector('dialog[open]'));check(text().includes('calendar event: Existing calendar event'),'Linked edit target missing');check(text().includes('Saving these dates also updates'),'Linked edit impact missing');
 });
 await scenario('extension confirms common timeline changes and personal extra time separately',async()=>{

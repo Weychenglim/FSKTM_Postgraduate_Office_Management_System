@@ -8,6 +8,7 @@ from academics.models import AcademicSemester
 from academics.services import activate_semester
 from accounts.eligibility import student_is_workflow_eligible
 from accounts.models import (
+    ParticipantLifecycleAudit,
     Student,
     StudentCompletion,
     StudentSemester,
@@ -161,6 +162,19 @@ class GraduationTests(Base):
         self.assertNotIn("waiting", data)
         self.assertNotIn("TG1", [row["matric"] for group in ("ready", "check", "stop") for row in data[group]])
 
+    def test_a_stale_list_cannot_graduate_a_student_twice(self):
+        from unittest.mock import patch
+        from accounts.graduation import _matched, graduate
+        from accounts.semesters import from_parts
+
+        before = _matched(["TG1"])
+        self.graduate("TG1")
+        with patch("accounts.graduation._matched", return_value=before):
+            result = graduate(["TG1"], last=from_parts(ACTIVE_SESSION, ACTIVE_TERM), actor=self.office)
+        self.assertFalse(result["graduated"])
+        self.assertEqual(result["skipped"][0]["why"], "Their status is Graduated.")
+        self.assertEqual(ParticipantLifecycleAudit.objects.filter(student=self.student, new_status="GRADUATED").count(), 1)
+
     def test_a_wrong_entry_goes_back_to_active(self):
         self.graduate("TG1")
         with self.captureOnCommitCallbacks(execute=True):
@@ -191,6 +205,9 @@ class GraduationTests(Base):
         self.assertEqual(len(result.data["graduated"]), 1, result.data)
         self.assertFalse(self.student.semesters.filter(term="SPECIAL").exists())
         self.assertEqual(self.student.completion.last_term, "SEMESTER_II")
+        audit = ParticipantLifecycleAudit.objects.get(student=self.student, new_status="GRADUATED")
+        self.assertEqual([(s["session"], s["term"], s["outcome"]) for s in audit.affected_records["removedSemesterHistory"]],
+                         [(ACTIVE_SESSION, ACTIVE_TERM, "STUDIED")])
 
     def test_unfinished_work_stops_graduation(self):
         from unittest.mock import patch

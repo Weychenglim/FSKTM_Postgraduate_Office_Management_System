@@ -41,7 +41,8 @@ test('Both request types render the shared summary and research cards with navig
     assert.doesNotMatch(html, /line-clamp/);
   }
   assert.match(supervisor, /<dt[^>]*>Research title<\/dt><dd[^>]*>Immutable submitted title<\/dd>/, 'Research title is the submitted answer, with its own label');
-  assert.match(recommendation, /Current saved student research profile/);
+  assert.match(recommendation, /aria-label="Research summary"/);
+  assert.match(recommendation, /<dt[^>]*>Current research title<\/dt><dd[^>]*>Current profile title<\/dd>/);
   const summary = recommendation.split('data-research-details')[0];
   assert.match(summary, /<details[^>]*>[\s\S]*Contact details/);
   assert.ok(summary.indexOf('student@example.test') > summary.indexOf('<details'));

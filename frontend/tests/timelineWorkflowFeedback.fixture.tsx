@@ -1,7 +1,7 @@
 import { pickDate, requiredPickerValue } from './datePickerFixture';
 import React from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {MemoryRouter} from 'react-router';
+import {MemoryRouter, useLocation} from 'react-router';
 import {DashboardHeader} from '../src/components/DashboardHeader';
 import {ActiveSemesterContext} from '../src/components/ActiveSemesterContext';
 import {OfficeSemesterContext} from '../src/components/OfficeSemesterContext';
@@ -23,10 +23,30 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 const semester = {id: 2, code: '2026-2027-S1', academicSession: '2026/2027', term: 'SEMESTER_I', label: 'Semester I 2026/2027', startsOn: '2026-10-01', endsOn: '2027-03-01', lifecycleStatus: 'ACTIVE', effectiveStatus: 'ACTIVE'};
 const entry = {id: 5, level: 'P1', title: 'Research checkpoint', detail: 'Research checkpoint', step: 1, deadlineStart: '2026-10-20', deadlineEnd: '2026-10-30', targetRoles: ['STUDENT'], status: 'Active'};
 const issue = {issueId: 'programme-2', fingerprint: 'fresh-fingerprint', module: 'SUPERVISOR_APPOINTMENTS', issueType: 'PROGRAMME_MISMATCH', severity: 'WARNING', repairability: 'REPAIRABLE', title: 'Programme mismatch', summary: 'Review the programme.', recordType: 'SUPERVISOR_APPLICATION', recordId: '2', programme: 'Computer Science', studentId: 'S2', currentState: {}, dependencies: [], navigation: {}, suggestion: {}};
-const report = {overview: {totalRecords: 0, pendingApprovals: 0, averageWaitingDays: null, longestWaitingDays: null, marksCompletionRate: 0, activeTimelineEntries: 0, overdueMarks: 0}, attention: [], filters: {semester: 'active', availableSemesters: [], availableProgrammes: []}};
+const report = {scope:{role:'OFFICE_ADMIN',programme:null},overview: {totalRecords: 0, pendingApprovals: 0, averageWaitingDays: null, longestWaitingDays: null, marksCompletionRate: 0, activeTimelineEntries: 0, overdueMarks: 0}, attention: [], filters: {semester: 'active', availableSemesters: [], availableProgrammes: []}};
 let reportReads:URL[]=[],exportReads:URL[]=[],pendingReports:{url:URL;resolve:(value:Response)=>void}[]=[];
 let failReport=false;
-const reportFor=(url:URL)=>({...report,filters:{...report.filters,semester:url.searchParams.get('semester')??'active',availableProgrammes:['Computer Science','Software Engineering']},attention:[{kind:'WAITING',recordType:'SUPERVISOR_APPLICATION',recordId:'1',label:`Report for ${url.searchParams.get('startDate')||'all dates'}`,programme:'Computer Science',waitingOn:'SUPERVISOR',waitingDays:1}]});
+const resultProgramme = 'Master of Artificial Intelligence (Coursework)';
+const reportFor = (url: URL) => {
+  const selected = url.searchParams.get('semester') ?? 'active';
+  const matching = selected === 'active' ? 29 : 0;
+  return {
+    ...report,
+    filters: {
+      ...report.filters,
+      semester: selected,
+      availableProgrammes: ['Computer Science', 'Software Engineering', resultProgramme],
+      selectedSemester: selected === 'active' ? { semesterId: semester.id, semesterCode: semester.code, semester: semester.label } : null,
+    },
+    overview: { ...report.overview, totalRecords: matching },
+    supervisor: { total: matching ? 10 : 0 },
+    panel: { total: matching ? 7 : 0 },
+    researchAmendments: { total: matching ? 1 : 0 },
+    marks: { total: matching ? 2 : 0 },
+    timeline: { total: matching ? 9 : 0 },
+  };
+};
+
 let root: Root | null = null, mode = '', semesterReads = 0, timelineReads = 0, writes = 0, previews = 0;
 // Exercise workbook creation without starting a browser download in the fixture.
 HTMLAnchorElement.prototype.click = function () { check(this.download.endsWith('.xlsx'), 'Unexpected fixture navigation'); };
@@ -35,7 +55,12 @@ window.fetch = async (url, options = {}) => {
   if (path.endsWith('/academics/semesters/active/')) return response({available:true,semester});
   if (path.endsWith('/academics/semesters/')) { semesterReads++; return mode === 'semester-failure' ? response({error: 'Semester read unavailable.'}, 500) : response([semester]); }
   if (path.endsWith('/timeline/active/')) { timelineReads++; return mode === 'timeline-failure' ? response({error: 'Timeline read unavailable.'}, 500) : response({available: mode !== 'dashboard-no-timeline', uploadedAt:'2026-10-09T00:00:00Z', semester: 'Semester I', session: '2026/2027', levels: [{level: 'P1', entries: mode === 'timeline-layout' ? Array.from({length:12}, (_,i)=>({...entry,id:100+i,title:`Milestone ${i+1}`,status:i===0?'Active':'Upcoming'})) : [entry]}]}); }
-  if (path.endsWith('/timeline/audit-logs/')) return response({logs: mode === 'timeline-layout' ? Array.from({length:12},(_,i)=>({id:i+1,actorName:'Demo Office Administrator',action:'ENTRY_ADDED',createdAt:'2026-10-21T08:00:00Z',summary:`Added milestone ${i+1}`})) : []});
+  if (path.endsWith('/timeline/audit-logs/')) {
+    const logs = mode === 'timeline-layout' ? Array.from({length:62},(_,i)=>({id:i+1,actorName:'Demo Office Administrator',action:'ADD_ENTRY',createdAt:'2026-10-21T08:00:00Z',summary:`Added milestone ${i+1}`})) : [];
+    const page = Number(requestUrl.searchParams.get('page') ?? 1);
+    const size = Number(requestUrl.searchParams.get('pageSize') ?? 10);
+    return response({logs:logs.slice((page-1)*size,page*size),total:logs.length});
+  }
   if (path.endsWith('/timeline/template/')) return response({error: 'Template unavailable.'}, 500);
   if (path.endsWith('/timeline/upload/preview/')) {
     previews++;
@@ -52,19 +77,39 @@ window.fetch = async (url, options = {}) => {
   if (path.endsWith('/apply/')) { writes++; return response({error: 'This record has changed. Review latest state.'}, 409); }
   throw Error('Unexpected fixture request ' + path);
 };
-const mount = async (nextMode: string, component: React.ReactNode) => {
+const ReadSearch = () => <output id="fixture-search" hidden>{useLocation().search}</output>;
+const mount = async (nextMode: string, component: React.ReactNode, path = '/') => {
   root?.unmount(); mode = nextMode; semesterReads = timelineReads = writes = previews = 0;
   root = createRoot(document.getElementById('root')!);
-  root.render(<MemoryRouter initialEntries={['/?semester=2']}><OfficeDashboardLayout enabled>{component}</OfficeDashboardLayout></MemoryRouter>);
+  root.render(<MemoryRouter initialEntries={[path]}><ReadSearch/><OfficeDashboardLayout enabled>{component}</OfficeDashboardLayout></MemoryRouter>);
   await pause();
 };
 const calendar = <TimelineManagement onBack={() => {}} onManageSemesters={() => {}} />;
 const reconciliation = <WorkflowReconciliationCentre onBack={() => {}} onNavigateToRoute={() => {}} />;
-const reports = <WorkflowReports currentUserRole="Office Staff/Admin" onBack={() => {}} onNavigateToRoute={() => {}} />;
+const reports = <WorkflowReports currentUserRole="Office Staff/Admin" onBack={() => {}} />;
 const scenario = async (name: string, work: () => Promise<void>) => { try { await work(); results.push({name}); } catch (error) { results.push({name, error: String(error)}); } };
 
 const preview=new URL(parent.location.href).searchParams.get('preview');
 if(!preview){
+await scenario('Workflow links restore export scope and keep it in sync', async () => {
+  reportReads = []; exportReads = [];
+  const scope = new URLSearchParams({semester:'all',programme:'Computer Science',startDate:'2026-10-01',endDate:'2026-10-31'});
+  await mount('export-success', reports, '/?' + scope + '&source=dashboard');
+  await until(() => button('Download XLSX') && !button('Download XLSX').disabled);
+  const containsScope = (query: URLSearchParams) => [...scope].every(([key, value]) => query.get(key) === value);
+  check(containsScope(reportReads.at(-1)!.searchParams), 'The copied link did not restore the report API filters');
+  await click('Download XLSX');
+  await until(() => exportReads.length);
+  check(containsScope(exportReads.at(-1)!.searchParams), 'The workbook lost the copied filter scope');
+  await pickDate('workflow-start-date','2026-10-03');
+  const url = () => new URLSearchParams(document.getElementById('fixture-search')?.textContent ?? '');
+  check(url().get('startDate') === '2026-10-03' && url().get('programme') === 'Computer Science', 'Changing one date lost other filters from the page link');
+  await click('Clear filters');
+  check(url().get('source') === 'dashboard' && [...scope.keys()].every(key => !url().has(key)), 'Clear filters did not preserve unrelated navigation context');
+  await mount('', <WorkflowReports currentUserRole="Programme Coordinator" onBack={() => {}} />, '/?' + scope);
+  await until(() => button('Download XLSX') && !button('Download XLSX').disabled);
+  check(!reportReads.at(-1)!.searchParams.has('programme') && reportReads.at(-1)!.searchParams.get('semester') === 'all', 'A role without a programme filter sent it to the report API');
+});
 await scenario('dashboard semester dates remain visible without a timeline for office and other roles', async () => {
   for (const timelineMode of ['', 'dashboard-no-timeline']) {
     await mount(timelineMode, <><DashboardHeader context={<ActiveSemesterContext/>}/><DashboardHeader context={<OfficeSemesterContext compact onNavigate={() => {}}/>}/><DashboardTimeline showManageTimeline={false}/></>);
@@ -82,12 +127,12 @@ await scenario('dashboard semester dates remain visible without a timeline for o
     check(headers.length === 2 && headers.every(header => header.querySelector('h1')?.textContent === 'Dashboard' && header.textContent?.includes('Your academic overview, tasks and upcoming dates.')), 'Role header wording differs');
     check(headers.every(header => header.scrollWidth <= header.clientWidth + 1), 'Dashboard header overflows');
     const heading = document.getElementById('timeline-title-meta')!;
-    check(heading.textContent?.trim() === 'Semester timeline', 'Timeline repeats the session or upload date');
+    check(heading.textContent?.trim() === 'Calendar', 'Timeline repeats the session or upload date');
     check(!document.body.textContent?.includes('Uploaded'), 'Dashboard exposes upload metadata');
   }
 });
 await scenario('semester Retry rereads semesters even with a semester URL', async () => {
-  await mount('semester-failure', calendar); await until(() => button('Retry')); mode = ''; await click('Retry'); await until(() => semesterReads === 2 && timelineReads === 1); check(!document.querySelector('[role="alert"]'), 'Retry did not recover calendar');
+  await mount('semester-failure', calendar, '/?semester=2'); await until(() => button('Retry')); mode = ''; await click('Retry'); await until(() => semesterReads === 2 && timelineReads === 1); check(!document.querySelector('[role="alert"]'), 'Retry did not recover calendar');
 });
 await scenario('timeline Retry reloads timeline for the selected semester', async () => {
   await mount('timeline-failure', calendar); await until(() => button('Retry')); mode = ''; await click('Retry'); await until(() => timelineReads === 2 && !document.querySelector('[role="alert"]')); check(semesterReads === 1, 'Timeline Retry reread wrong source');
@@ -122,7 +167,7 @@ await scenario('report validation stays by filters and exports use explicit tone
 });
 const chooseReport=async(label:string,option:string)=>{await click(label);await until(()=>document.querySelector('[role="option"]'));const node=[...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node=>node.textContent?.trim()===option)!;check(node,'Missing '+option);node.click();await pause();};
 await scenario('reports reuse shared filters and update valid selections immediately for every role',async()=>{
- for(const role of ['Office Staff/Admin','Lecturer','Programme Coordinator'] as const){reportReads=[];await mount('',<WorkflowReports currentUserRole={role} onBack={()=>{}} onNavigateToRoute={()=>{}}/>);await until(()=>!button('Download XLSX')?.disabled);
+ for(const role of ['Office Staff/Admin','Lecturer','Programme Coordinator'] as const){reportReads=[];await mount('',<WorkflowReports currentUserRole={role} onBack={()=>{}}/>);await until(()=>!button('Download XLSX')?.disabled);
  const panel=document.querySelector('[aria-label="Report filters"]')!;check(panel.querySelector('[data-workspace-filter-card]'),'Reports still use a bespoke toolbar');check(!button('Apply filters')&&!button('Reset filters'),'Apply/reset buttons remain');check(panel.querySelectorAll('input,button[role="combobox"],button[id^="workflow-"][id$="-date"]').length===(role==='Office Staff/Admin'?4:3),'Role filter scope changed');
  await pickDate('workflow-start-date','2026-10-21');await until(()=>reportReads.at(-1)?.searchParams.get('startDate')==='2026-10-21'&&!button('Download XLSX').disabled);const before=reportReads.length;await pickDate('workflow-end-date','2026-10-20');check(reportReads.length===before,'Invalid range requested report');check(button('Download XLSX').disabled,'Invalid range can export');await pickDate('workflow-end-date','2026-10-24');await until(()=>reportReads.at(-1)?.searchParams.get('endDate')==='2026-10-24'&&!button('Download XLSX').disabled);
  await chooseReport('Active semester','All semesters');await until(()=>reportReads.at(-1)?.searchParams.get('semester')==='all');if(role==='Office Staff/Admin'){await chooseReport('All authorised programmes','Computer Science');await until(()=>reportReads.at(-1)?.searchParams.get('programme')==='Computer Science');}
@@ -130,14 +175,42 @@ await scenario('reports reuse shared filters and update valid selections immedia
  await click('Clear filters');await until(()=>reportReads.at(-1)?.search==='?semester=active'&&!button('Download XLSX').disabled);check(['workflow-start-date','workflow-end-date'].every(id=>document.getElementById(id)?.textContent?.includes('Choose a date')),'Clear did not reset dates');check(!panel.querySelector('[role="alert"]'),'Clear kept validation error');
  }
 });
+await scenario('export results show matching workbook contents and keep the download at bottom right', async () => {
+  await mount('', reports);
+  await until(() => button('Download XLSX') && !button('Download XLSX').disabled);
+  const results = document.querySelector<HTMLElement>('section[aria-label="Export results"]');
+  check(results, 'Missing dedicated export results');
+  const filter = document.querySelector('[aria-label="Report filters"]')!;
+  check(!filter.contains(button('Download XLSX')), 'Download is still inside filters');
+  await chooseReport('All authorised programmes', resultProgramme);
+  await until(() => !button('Download XLSX').disabled && results!.textContent!.includes(resultProgramme));
+  check(results!.textContent!.includes('29 matching records'), 'Results do not count the matching records');
+  const sheets = results!.querySelector<HTMLTableElement>('table[aria-label="Records by workbook sheet"]');
+  check(sheets, 'Workbook sheets are not presented as comparable rows');
+  const sheetRows = Array.from(sheets!.tBodies[0].rows, row => Array.from(row.cells, cell => cell.textContent?.trim()).join(':'));
+  check(sheetRows.join('|') === 'Supervisor appointments:10|Panel appointments:7|Research amendments:1|Marks:2|Timeline:9', 'Sheet names and counts do not match the results');
+  const scope = results!.querySelector('dl')!.getBoundingClientRect();
+  const table = sheets!.getBoundingClientRect();
+  if (innerWidth >= 768) check(table.left >= scope.right, 'Workbook sheets are not beside the filters');
+  else check(table.top >= scope.bottom, 'Workbook sheets should follow the filters on mobile');
+  check(results!.scrollWidth <= results!.clientWidth + 1, 'Workbook preview overflows its panel');
+  const download = button('Download XLSX');
+  check(results!.contains(download), 'Download is outside results');
+  const footer = results!.querySelector('footer')!;
+  check(footer.contains(download) && footer === results!.lastElementChild, 'Download is above the end of results');
+  check(Math.abs(download.getBoundingClientRect().right - footer.getBoundingClientRect().right + parseFloat(getComputedStyle(footer).paddingRight)) < 2, 'Download is not right aligned');
+  await chooseReport('Active semester', 'All semesters');
+  await until(() => results!.textContent!.includes('No matching records'));
+  check(!results!.textContent!.includes('Supervisor appointments'), 'Empty selection shows earlier matches');
+});
 await scenario('reports ignore superseded responses and exports match the displayed filter scope',async()=>{
  reportReads=[];exportReads=[];pendingReports=[];await mount('report-race',reports);await until(()=>!button('Download XLSX')?.disabled);
  await pickDate('workflow-start-date','2026-10-01');await until(()=>pendingReports.length===1);check(button('Download XLSX').disabled,'Loading report exports stale results');await pickDate('workflow-start-date','2026-10-02');await until(()=>pendingReports.length===2);await pickDate('workflow-start-date','2026-10-03');await until(()=>pendingReports.length===3);
- pendingReports[2].resolve(response(reportFor(pendingReports[2].url)));await until(()=>document.body.textContent?.includes('Report for 2026-10-03')&&!button('Download XLSX').disabled);pendingReports[1].resolve(response({error:'Stale report failure'},503));pendingReports[0].resolve(response(reportFor(pendingReports[0].url)));await pause();await pause();
- check(document.body.textContent?.includes('Report for 2026-10-03')&&!document.body.textContent?.includes('Stale report failure'),'Out-of-order response replaced latest report');mode='export-success';await click('Download XLSX');await until(()=>exportReads.length===1);check(exportReads[0].searchParams.get('startDate')==='2026-10-03','Export uses stale filters');
+ pendingReports[2].resolve(response(reportFor(pendingReports[2].url)));await until(()=>document.body.textContent?.includes('From 03 Oct 2026')&&!button('Download XLSX').disabled);pendingReports[1].resolve(response({error:'Stale report failure'},503));pendingReports[0].resolve(response(reportFor(pendingReports[0].url)));await pause();await pause();
+ check(document.body.textContent?.includes('From 03 Oct 2026')&&!document.body.textContent?.includes('Stale report failure'),'Out-of-order response replaced latest report');mode='export-success';await click('Download XLSX');await until(()=>exportReads.length===1);check(exportReads[0].searchParams.get('startDate')==='2026-10-03','Export uses stale filters');
 });
 await scenario('failed automatic report reload retains selections and retries the same query',async()=>{
- await mount('',reports);await until(()=>!button('Download XLSX')?.disabled);failReport=true;try{await pickDate('workflow-start-date','2026-10-15');await until(()=>document.body.textContent?.includes('Report unavailable.'));check(button('Download XLSX').disabled,'Failed report can export');check(document.getElementById('workflow-start-date')?.textContent?.includes('15 Oct 2026'),'Failure cleared filter');failReport=false;await click('Retry');await until(()=>document.body.textContent?.includes('Report for 2026-10-15')&&!button('Download XLSX').disabled);check(reportReads.at(-1)?.searchParams.get('startDate')==='2026-10-15','Retry changed query');}finally{failReport=false;}
+ await mount('',reports);await until(()=>!button('Download XLSX')?.disabled);failReport=true;try{await pickDate('workflow-start-date','2026-10-15');await until(()=>document.body.textContent?.includes('Report unavailable.'));check(button('Download XLSX').disabled,'Failed report can export');check(document.getElementById('workflow-start-date')?.textContent?.includes('15 Oct 2026'),'Failure cleared filter');failReport=false;await click('Retry');await until(()=>document.body.textContent?.includes('From 15 Oct 2026')&&!button('Download XLSX').disabled);check(reportReads.at(-1)?.searchParams.get('startDate')==='2026-10-15','Retry changed query');}finally{failReport=false;}
 });
 await scenario('timeline controls filter immediately, reset and paginate in both views', async () => {
   await mount('timeline-layout', calendar); await until(() => timelineReads === 1); await click('Entries');
@@ -154,13 +227,18 @@ await scenario('timeline controls filter immediately, reset and paginate in both
   check(option, 'Active filter missing'); option.click(); await pause(); check(rows().length === 1, 'Status did not filter immediately');
   check(writes === 0 && timelineReads === 1, 'Local filters caused a mutation or reload');
   await click('History'); const history = document.getElementById('recent-timeline-updates-card')!;
-  check(history.querySelectorAll('tbody tr').length === 10, 'History initial page incorrect');
-  await click('Next'); check(history.querySelectorAll('tbody tr').length === 2, 'History pagination failed');
+  await until(() => history.querySelectorAll('tbody tr').length === 10);
+  await click('Next'); await until(() => history.querySelector('tbody tr')?.textContent?.includes('Added milestone 11'));
+  const size = history.querySelector<HTMLSelectElement>('nav select')!;
+  size.value = '50'; size.dispatchEvent(new Event('change', {bubbles:true}));
+  await until(() => history.querySelectorAll('tbody tr').length === 50);
+  await click('Next'); await until(() => history.querySelectorAll('tbody tr').length === 12);
+  check(history.querySelector('tbody tr')?.textContent?.includes('Added milestone 51'), 'Old timeline history remained inaccessible');
   await click('Entries'); await click('Clear filters');
   const actionCell = rows()[0].querySelector('td:last-child')!;
   check(actionCell.querySelectorAll('button').length === 2 && !actionCell.querySelector('a'), 'Row actions are not shared buttons');
   (actionCell.querySelector('button[aria-label]') as HTMLButtonElement).click(); await pause();
-  check(document.querySelector('dialog[open]')?.textContent?.includes('Delete Timeline Entry?'), 'Delete skipped its confirmation');
+  check(document.querySelector('dialog[open]')?.textContent?.includes('Delete calendar event?'), 'Delete skipped its confirmation');
   await click('Cancel'); check(writes === 0, 'Cancelling delete wrote data');
   (actionCell.querySelector('button') as HTMLButtonElement).click(); await pause();
   const savedEnd = requiredPickerValue('edit-timeline-end');

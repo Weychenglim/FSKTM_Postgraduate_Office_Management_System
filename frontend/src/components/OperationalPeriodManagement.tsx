@@ -1,3 +1,5 @@
+import { EmptyState } from './StateViews';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { DateField, DateTimeField } from './DateFields';
 import {CalendarClock,CalendarX,Info,Settings2} from 'lucide-react';
 import {AlertMessage} from './AlertMessage';
@@ -70,18 +72,14 @@ const windowStamp=(value:string)=>formatMalaysiaDateTime(value).replace(' (Malay
 /** Match appointment history rows; only show fields whose displayed value changed. */
 export function OperationalHistory({events}:{events:OperationalHistoryEvent[]}) {
   const root=useRef<HTMLElement>(null);
-  const [cursor,setCursor]=useState({identity:'',page:1});
   const ordered=[...events].sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()||b.id-a.id);
   const identity=ordered.map(event=>event.id).join(',');
-  const pages=Math.max(1,Math.ceil(ordered.length/5));
-  const page=cursor.identity===identity?Math.min(cursor.page,pages):1;
-  const offset=(page-1)*5;
-  const changePage=(next:number)=>{
-    setCursor({identity,page:next});
+  const {rows,...pagination}=useTablePage(ordered,identity);
+  const restoreFocus=()=>{
     const heading=root.current?.closest('details')?.querySelector('summary')??root.current;
     heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'nearest'});
   };
-  if(!events.length)return <p className="card-description">No window changes recorded.</p>;
+  if(!events.length)return <EmptyState compact title="No window changes recorded." />;
   const labels:Record<string,string>={CREATE:'Window created',UPDATE:'Window updated',PUBLISH:'Window published',CLOSE:'Submissions closed',ARCHIVE:'Window archived',EXTEND:'Deadline extended',GRANT:'Extra time granted',RENEW:'Extra time renewed',REVOKE:'Extra time revoked'};
   const fields:[string,string,(value:unknown)=>string][]=[
     ['name','Name',value=>String(value??'')],
@@ -92,7 +90,7 @@ export function OperationalHistory({events}:{events:OperationalHistoryEvent[]}) 
     ['programmes','Programmes',value=>Array.isArray(value)?[...value].sort().join(', '):''],
     ['evaluatorRoles','Evaluator roles',value=>Array.isArray(value)?[...value].sort().map(role=>role==='SUPERVISOR'?'Supervisor':role==='PANEL'?'Panel':String(role)).join(', '):''],
   ];
-  return <section ref={root} tabIndex={-1} aria-label="Window change history" className="outline-none"><ol aria-label="Period change history" className="divide-y divide-slate-200">{ordered.slice(offset,offset+5).map(event=>{
+  return <section ref={root} tabIndex={-1} aria-label="Window change history" className="outline-none"><ol aria-label="Period change history" className="divide-y divide-slate-200">{rows.map(event=>{
     const changes=event.action==='CREATE'?[]:fields.flatMap(([key,label,format])=>{
       if(!(key in event.before)||!(key in event.after))return [];
       const before=format(event.before[key]),after=format(event.after[key]);
@@ -104,10 +102,9 @@ export function OperationalHistory({events}:{events:OperationalHistoryEvent[]}) 
       {changes.length?<dl className="space-y-2">{changes.map(change=><div key={change.label} className="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)]"><dt className="card-description">{change.label}</dt><dd className="text-sm leading-6 text-slate-700"><span className="text-slate-500">{change.before||'Not set'}</span> → {change.after||'Not set'}</dd></div>)}</dl>:null}
       {event.reason?<p className="card-description whitespace-pre-wrap">{event.reason}</p>:null}
     </li>;
-  })}</ol>{pages>1?<nav aria-label="History pages" className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-    <p role="status" className="card-caption">Showing {offset+1}–{Math.min(offset+5,ordered.length)} of {ordered.length} changes</p>
-    <div className="flex gap-2"><PortalButton size="sm" disabled={page===1} onClick={()=>changePage(page-1)}>Previous</PortalButton><PortalButton size="sm" disabled={page===pages} onClick={()=>changePage(page+1)}>Next</PortalButton></div>
-  </nav>:null}</section>;
+  })}</ol><div className="mt-5"><TablePagination {...pagination} noun="changes" label="History pages"
+    onPage={next=>{pagination.onPage(next);restoreFocus();}}
+  /></div></section>;
 }
 
 export function CalendarPeriodLinkFields({entries,selectedId,onChange}: {
@@ -148,6 +145,9 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   const openedCompletionGrant=useRef('');
   const [createOpen,setCreateOpen]=useState(false);
   const [activeTab,setActiveTab]=useState<OperationalActivity|'MARKS'>('SUPERVISOR_APPLICATION');
+  const appointmentWindows=data?.periods.filter(period=>period.activity===activeTab)??[];
+  const {rows:pageAppointmentWindows,...appointmentPagination}=useTablePage(appointmentWindows,`${semesterId}:${activeTab}`);
+  const {rows:pageMarks,...marksPagination}=useTablePage(marks,semesterId);
   const [formError,setFormError]=useState('');
   const [formNotice,setFormNotice]=useState('');
   const [formBlocked,setFormBlocked]=useState(false);
@@ -187,7 +187,6 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   const [deadline,setDeadline]=useState('');
   const [reason,setReason]=useState('');
   const [taskSearch,setTaskSearch]=useState('');
-  const [taskPage,setTaskPage]=useState(1);
   const [candidates,setCandidates]=useState<OperationalExceptionCandidate[]>([]);
   const [selectedCandidate,setSelectedCandidate]=useState('');
   const [taskIds,setTaskIds]=useState<number[]>([]);
@@ -239,11 +238,19 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
         return;
       }
       const target=document.getElementById(`${anchor.kind==='marks'?'marks':'operational'}-period-${anchor.id}`);
-      if(target){focusedAnchor.current=hash;target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}
+      if(target){focusedAnchor.current=hash;target.scrollIntoView({block:'start'});target.focus({preventScroll:true});return;}
+      const windows=anchor.kind==='marks'?marks:appointmentWindows;
+      const pagination=anchor.kind==='marks'?marksPagination:appointmentPagination;
+      const index=windows.findIndex(period=>period.id===anchor.id);
+      if(index>=0){
+        const targetPage=Math.floor(index/pagination.pageSize)+1;
+        if(targetPage!==pagination.page)pagination.onPage(targetPage);
+      }
     };
     followAnchor();window.addEventListener('hashchange',followAnchor);
     return()=>{window.removeEventListener('hashchange',followAnchor);};
-  },[loading,error,data,marks,activeTab,periodAnchor,manageLinkedWindow,completionTaskId,feedback]);
+  },[loading,error,data,marks,activeTab,periodAnchor,manageLinkedWindow,completionTaskId,feedback,
+    appointmentPagination.page,appointmentPagination.pageSize,marksPagination.page,marksPagination.pageSize]);
 
   const refreshHistory=useCallback(async()=>{
     if(!history)return;
@@ -260,7 +267,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
 
   const openExtension=useCallback(async(value:Extension)=>{
     initialExtension.current={scope:value.target.kind==='marks'&&value.target.allowEveryone===false?'selected':'everyone',deadline:value.taskId?'':value.target.kind==='event'?value.target.closesAt?.slice(0,10)??'':toMalaysiaDateTimeLocalValue(value.target.closesAt)};
-    ++candidateGeneration.current;setHistory(null);setExtension(value);setScope(initialExtension.current.scope);setDeadline(initialExtension.current.deadline);setReason('');setTaskSearch('');setTaskPage(1);setTaskIds([]);setCandidates([]);setSelectedCandidate('');setDetailError(null);setDetailLoading(false);
+    ++candidateGeneration.current;setHistory(null);setExtension(value);setScope(initialExtension.current.scope);setDeadline(initialExtension.current.deadline);setReason('');setTaskSearch('');setTaskIds([]);setCandidates([]);setSelectedCandidate('');setDetailError(null);setDetailLoading(false);
     if(value.target.kind==='appointment'){
       const version=++candidateGeneration.current;setDetailLoading(true);
       try{const result=await getOperationalExceptionCandidates(value.target.id);if(version===candidateGeneration.current)setCandidates(result.candidates);}
@@ -333,11 +340,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   const individualTask=extension?.taskId ? scopedTasks.find(task=>task.taskId===extension.taskId&&canGrantLateSubmission(task)) : undefined;
   const taskQuery=taskSearch.trim().toLocaleLowerCase();
   const filteredEligibleTasks=eligibleTasks.filter(task=>!taskQuery||`${task.studentName} ${task.studentId} ${task.panelMember} ${task.evaluatorRoleLabel??task.evaluatorRole??''}`.toLocaleLowerCase().includes(taskQuery));
-  const taskPageSize=10;
-  const taskPageCount=Math.max(1,Math.ceil(filteredEligibleTasks.length/taskPageSize));
-  const currentTaskPage=Math.min(taskPage,taskPageCount);
-  const taskPageOffset=(currentTaskPage-1)*taskPageSize;
-  const visibleEligibleTasks=filteredEligibleTasks.slice(taskPageOffset,taskPageOffset+taskPageSize);
+  const {rows:visibleEligibleTasks,...taskPagination}=useTablePage(filteredEligibleTasks,`${extension?.name??''}:${taskSearch}`);
   const allFilteredTasksSelected=filteredEligibleTasks.length>0&&filteredEligibleTasks.every(task=>taskIds.includes(task.taskId!));
   const linkableEntries=entries.filter(entry=>!entry.operationalPeriodId&&!entry.marksPeriodId);
   const selectedCalendarEvent=linkableEntries.find(entry=>String(entry.id)===timelineEntryId);
@@ -396,12 +399,12 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
         <Info className="mt-0.5 size-4 shrink-0 text-blue-700" aria-hidden="true"/>
         <div className="min-w-0 space-y-1">
           <p className="card-description text-blue-900">{extension?.taskId?'The named evaluator can submit this task until the new deadline.':extension?.target.kind==='appointment'?extensionImpact(extensionPeriod,extensionEnforced,scope,deadline):scope==='selected'?'Applies only to selected tasks; the period and linked timeline deadlines stay unchanged.':'Updates the deadline for everyone covered by this window.'}</p>
-          {scope==='everyone'&&(extensionLinkedEvents.length||calendarStatus!=='ready')?<p className="card-description text-blue-800">{extensionLinkedEvents.length?`Linked timeline: ${extensionLinkedEvents.map(entry=>entry.title||entry.detail).join(', ')}. These displayed dates will update too.`:'Any linked timeline events will follow the new common deadline.'}</p>:null}
+          {scope==='everyone'&&(extensionLinkedEvents.length||calendarStatus!=='ready')?<p className="card-description text-blue-800">{extensionLinkedEvents.length?`Linked calendar events: ${extensionLinkedEvents.map(entry=>entry.title||entry.detail).join(', ')}. These displayed dates will update too.`:'Any linked calendar events will follow the new common deadline.'}</p>:null}
         </div>
       </section>
       {scope==='selected'&&extension?.target.kind==='appointment'?<div className="space-y-2">{detailLoading?<p role="status">Loading eligible cases…</p>:detailError?<AlertMessage type="error" title="Couldn’t load this information" message={detailError}/>:<label className="form-label block">Student and participant<PortalSelect className="form-control form-control-md mt-1" value={selectedCandidate} onChange={event=>setSelectedCandidate(event.target.value)}><option value="">Select eligible case</option>{candidates.map((candidate,index)=><option key={`${candidate.studentId}:${candidate.participantId}`} value={index}>{candidate.studentName} · {candidate.matricNo??candidate.studentId}{candidate.participantName?` · ${candidate.participantName}`:''}</option>)}</PortalSelect></label>}{!detailLoading&&!detailError&&!candidates.length?<p>No eligible cases available.</p>:null}</div>:null}
       {scope==='selected'&&extension?.target.kind==='marks'&&!extension.taskId?<section aria-label="Eligible unfinished evaluation tasks" className="min-w-0 space-y-3">
-        <label className="form-label block">Search tasks<input type="search" value={taskSearch} onChange={event=>{setTaskSearch(event.target.value);setTaskPage(1);}} placeholder="Student name, ID or evaluator" className="form-control form-control-md mt-2 w-full"/></label>
+        <label className="form-label block">Search tasks<input type="search" value={taskSearch} onChange={event=>setTaskSearch(event.target.value)} placeholder="Student name, ID or evaluator" className="form-control form-control-md mt-2 w-full"/></label>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs font-semibold text-slate-700" role="status">Eligible tasks · {filteredEligibleTasks.length} · {taskIds.length} selected</p>
           <div className="flex flex-wrap gap-2">
@@ -409,6 +412,9 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
             {taskIds.length?<PortalButton type="button" size="sm" onClick={()=>setTaskIds([])}>Clear selection</PortalButton>:null}
           </div>
         </div>
+        {!filteredEligibleTasks.length ? <EmptyState compact announce
+          title={eligibleTasks.length ? 'No tasks match your search.' : 'No eligible unfinished tasks.'}
+          description={eligibleTasks.length ? 'Try another student name, ID or evaluator.' : undefined} /> :
         <div className="overflow-hidden rounded-lg border border-slate-200">
           <table className="w-full table-fixed text-left text-xs">
             <colgroup><col className="w-[38%]"/><col className="w-[31%]"/><col className="w-[31%]"/></colgroup>
@@ -419,14 +425,10 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
                 <td className="px-3 py-4 align-top sm:px-4"><span className="block [overflow-wrap:anywhere] text-slate-800">{task.panelMember}</span><span className="mt-1 block [overflow-wrap:anywhere] text-slate-500">{task.evaluatorRoleLabel??task.evaluatorRole}</span></td>
                 <td className="px-3 py-4 align-top sm:px-4 [overflow-wrap:anywhere] text-slate-600">{formatMalaysiaDateTimeCompact(task.effectiveDueAt??task.dueAt)}</td>
               </tr>)}
-              {!filteredEligibleTasks.length?<tr><td colSpan={3} className="px-4 py-8 text-center text-slate-500">{eligibleTasks.length?'No tasks match your search.':'No eligible unfinished tasks.'}</td></tr>:null}
             </tbody>
           </table>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3">
-            <p className="text-xs text-slate-500">Showing {filteredEligibleTasks.length?taskPageOffset+1:0}–{Math.min(taskPageOffset+taskPageSize,filteredEligibleTasks.length)} of {filteredEligibleTasks.length} {filteredEligibleTasks.length===1?'task':'tasks'}</p>
-            {taskPageCount>1?<div className="flex items-center gap-3"><PortalButton type="button" size="sm" disabled={currentTaskPage===1} onClick={()=>setTaskPage(page=>Math.max(1,page-1))}>Previous</PortalButton><span aria-live="polite" className="text-xs text-slate-600">Page {currentTaskPage} of {taskPageCount}</span><PortalButton type="button" size="sm" disabled={currentTaskPage===taskPageCount} onClick={()=>setTaskPage(page=>Math.min(taskPageCount,page+1))}>Next</PortalButton></div>:null}
-          </div>
-        </div>
+          <TablePagination {...taskPagination} noun="tasks" label="Eligible task pagination" />
+        </div>}
       </section>:null}
       <div>
         <label htmlFor="period-extension-deadline" className="form-label block">{extension?.target.kind==='event'?'New deadline (complete Malaysia day)':'New deadline (Malaysia time)'}</label>
@@ -446,7 +448,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
      {activeTab!=='MARKS'?<section id={`period-panel-${activeTab}`} tabIndex={-1} aria-label={activityName(activeTab)} className="space-y-5 outline-none">
       <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="section-heading">{activityName(activeTab)}</h2><p className="card-description mt-1">{activeTab==='SUPERVISOR_APPLICATION'?'When students may submit new Supervisor applications.':'When Supervisors may submit new Panel recommendations.'}</p></div><PortalButton id="add-submission-window" variant="primary" size="sm" disabled={interacting||!calendarEditable} onClick={()=>openPeriodForm(null)}>Add submission window</PortalButton></div>
       <div className="period-rules"><div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><h3 className="card-value">Submission rules</h3><StatusBadge tone={data.enforcement[activeTab]?'success':'warning'}>{data.enforcement[activeTab]?'Dates enforced':'Dates not enforced'}</StatusBadge></div><p className="card-description">{data.enforcement[activeTab]?'New submissions require an open window or approved extra time.':!data.periods.some(period=>period.activity===activeTab&&period.lifecycleStatus==='PUBLISHED')?'Dates are unrestricted. Publish a window to enable date restrictions.':'Dates are unrestricted until you enable date restrictions.'}</p></div><PortalButton size="sm" disabled={interacting||!calendarEditable||(!data.enforcement[activeTab]&&!data.periods.some(period=>period.activity===activeTab&&period.lifecycleStatus==='PUBLISHED'))} onClick={()=>openAction({kind:'enforcement',activity:activeTab,enabled:!data.enforcement[activeTab]})}>{data.enforcement[activeTab]?'Turn off date restrictions':'Review and enable'}</PortalButton></div>
-      {!data.periods.some(period=>period.activity===activeTab)?<div className="period-empty"><h3 className="card-value">No submission windows yet</h3><p className="card-description mt-1">Add a window, review its dates and programme scope, then publish it. Enable date restrictions separately when you are ready.</p></div>:<div className="period-window-table"><CoordinatorDataTable label={`${activityName(activeTab)} windows`} columns={['Window','Programmes','Opens','Closes','Status','Action']} rows={data.periods.filter(period=>period.activity===activeTab).map(period=>({key:period.id,cells:[
+      {!appointmentWindows.length?<EmptyState title="No submission windows yet" description="Add a window, review its dates and programme scope, then publish it. Enable date restrictions separately when you are ready." />:<div className="period-window-table"><CoordinatorDataTable label={`${activityName(activeTab)} windows`} columns={['Window','Programmes','Opens','Closes','Status','Action']} rows={pageAppointmentWindows.map(period=>({key:period.id,cells:[
        <div id={`operational-period-${period.id}`} tabIndex={-1}><p className="card-value">{period.name}</p></div>,
        <span className="card-description">{period.programmeScope==='ALL'?'All programmes':period.programmes.join(', ')}</span>,
        <WindowDateTime value={period.opensAt}/>,<WindowDateTime value={period.closesAt}/>,
@@ -454,17 +456,17 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
         {!data.enforcement[activeTab]?<span className="card-description">Dates unrestricted</span>:period.effectiveStatus==='ENDED'?<span className="card-description">Extra time if approved</span>:null}
        </div>,
        <PortalButton size="sm" disabled={interacting} onClick={()=>openManaged('appointment',period.id)}>Manage window</PortalButton>,
-      ]}))}/></div>}
+      ]}))}/><TablePagination {...appointmentPagination} noun="windows" label="Submission windows footer" /></div>}
       <p className="period-review-note">Existing applications and recommendations remain available for approval or rejection after the submission deadline.</p>
      </section>:<section id="period-panel-MARKS" tabIndex={-1} aria-label="Marks evaluations" className="space-y-5 outline-none">
       <div><h2 className="section-heading">Marks evaluations</h2><p className="card-description mt-1">Review evaluation deadlines, timeline links and extra time for this semester.</p></div>
       <div className="period-marks-context"><div><h3 className="card-value">Evaluation setup is in Marks Entry</h3><p className="card-description mt-1">Configure evaluation dates, rubrics and evaluator roles there. Published evaluation windows control when assigned lecturers may save and submit marks.</p></div><Link className="period-text-link shrink-0" to={marksConfigurationRoute(semesterId)}>Configure evaluation periods →</Link></div>
-      {!marks.length?<div className="period-empty"><h3 className="card-value">No evaluation periods for this semester</h3><p className="card-description mt-1">Use Configure evaluation periods to prepare the first period in Marks Entry.</p></div>:<div className="period-window-table"><CoordinatorDataTable label="Marks evaluation windows" columns={['Window','Programmes','Opens','Closes','Status','Action']} rows={marks.map(period=>({key:period.id,cells:[
+      {!marks.length?<EmptyState title="No evaluation periods for this semester" description="Use Configure evaluation periods to prepare the first period in Marks Entry." />:<div className="period-window-table"><CoordinatorDataTable label="Marks evaluation windows" columns={['Window','Programmes','Opens','Closes','Status','Action']} rows={pageMarks.map(period=>({key:period.id,cells:[
        <div id={`marks-period-${period.id}`} tabIndex={-1}><p className="card-value">{period.name}</p><p className="card-description mt-1">{period.evaluatorRoles.map(role=>role==='SUPERVISOR'?'Supervisor':'Panel').join(', ')}</p></div>,
        <span className="card-description">{period.programmeScope==='ALL'?'All programmes':period.programmes.join(', ')}</span>,
        <WindowDateTime value={period.opensAt}/>,<WindowDateTime value={period.closesAt}/>,<WindowScheduleStatus lifecycleStatus={period.lifecycleStatus} effectiveStatus={period.effectiveStatus}/>,
        <PortalButton size="sm" disabled={interacting} onClick={()=>openManaged('marks',period.id)}>Manage window</PortalButton>,
-      ]}))}/></div>}
+      ]}))}/><TablePagination {...marksPagination} noun="windows" label="Evaluation windows footer" /></div>}
      </section>}
      {!managed?historyContent:null}
     </PortalCard>
@@ -513,8 +515,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
 </div>
       {programmeScope==='SELECTED'?<fieldset className="space-y-2"><legend className="form-label mb-2">Programmes</legend>{programmes.length?programmes.map(programme=><label key={programme} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={selectedProgrammes.includes(programme)} onChange={event=>setSelectedProgrammes(values=>event.target.checked?[...values,programme]:values.filter(value=>value!==programme))}/>{programme}</label>):<p>No programme choices available.</p>}</fieldset>:null}
       </section>
-      {!editingPeriod?<section aria-label="Link during creation" className="space-y-4 border-t border-slate-200 pt-6"><h3 className="section-heading">Semester timeline <span className="font-normal text-slate-500">(optional)</span></h3>
-       {calendarStatus==='ready'?<><TimelineEventPicker id="submission-window-calendar-event" entries={linkableEntries} value={timelineEntryId} onChange={setTimelineEntryId}/>{selectedCalendarEvent?<div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3"><p className="card-description">Research Project {selectedCalendarEvent.level==='P1'?'1':'2'} · {formatMalaysiaDate(selectedCalendarEvent.deadlineStart)} – {formatMalaysiaDate(selectedCalendarEvent.deadlineEnd)}</p><EventDateImport key={`${selectedCalendarEvent.id}:${selectedCalendarEvent.deadlineStart}:${selectedCalendarEvent.deadlineEnd}`} entry={selectedCalendarEvent} opensAt={opensAt} closesAt={closesAt} onApply={dates=>{setOpensAt(dates.opensAt);setClosesAt(dates.closesAt);if(!dates.opensAt.split('T')[1])requestAnimationFrame(()=>document.getElementById('submission-opens-time')?.focus());}}/></div>:<p className="card-description">{linkableEntries.length?'Choose an unlinked event from this semester, or connect one later from Manage window.':'No unlinked events are available. Save without a link, then create a linked event from Manage window.'}</p>}</>:<p role={calendarStatus==='error'?'alert':'status'} className="card-description">{calendarStatus==='loading'?'Loading timeline events. You can create the draft without a link.':calendarStatus==='error'?'Timeline events could not be loaded. Retry below, or save without a link.':calendarStatus==='missing'?'No semester timeline exists. You can save a draft now and connect an event after setting up Academic calendar.':'No unlinked events are available. You can create a linked event after saving the draft.'}</p>}
+      {!editingPeriod?<section aria-label="Link during creation" className="space-y-4 border-t border-slate-200 pt-6"><h3 className="section-heading">Calendar event <span className="font-normal text-slate-500">(optional)</span></h3>
+       {calendarStatus==='ready'?<><TimelineEventPicker id="submission-window-calendar-event" entries={linkableEntries} value={timelineEntryId} onChange={setTimelineEntryId}/>{selectedCalendarEvent?<div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3"><p className="card-description">Research Project {selectedCalendarEvent.level==='P1'?'1':'2'} · {formatMalaysiaDate(selectedCalendarEvent.deadlineStart)} – {formatMalaysiaDate(selectedCalendarEvent.deadlineEnd)}</p><EventDateImport key={`${selectedCalendarEvent.id}:${selectedCalendarEvent.deadlineStart}:${selectedCalendarEvent.deadlineEnd}`} entry={selectedCalendarEvent} opensAt={opensAt} closesAt={closesAt} onApply={dates=>{setOpensAt(dates.opensAt);setClosesAt(dates.closesAt);if(!dates.opensAt.split('T')[1])requestAnimationFrame(()=>document.getElementById('submission-opens-time')?.focus());}}/></div>:<p className="card-description">{linkableEntries.length?'Choose an unlinked event from this semester, or connect one later from Manage window.':'No unlinked events are available. Save without a link, then create a linked event from Manage window.'}</p>}</>:<p role={calendarStatus==='error'?'alert':'status'} className="card-description">{calendarStatus==='loading'?'Loading calendar events. You can create the draft without a link.':calendarStatus==='error'?'Calendar events could not be loaded. Retry below, or save without a link.':calendarStatus==='missing'?'No calendar exists for this semester. You can save a draft now and connect an event after setting up the Calendar.':'No unlinked events are available. You can create a linked event after saving the draft.'}</p>}
        {timelineEntryId&&calendarStatus!=='ready'&&!formBlocked?<PortalButton size="sm" disabled={mutationBusy} onClick={()=>setTimelineEntryId('')}>Continue without timeline link</PortalButton>:null}
        {calendarStatus==='error'||timelineEntryId&&!selectedCalendarEvent?<PortalButton size="sm" disabled={mutationBusy} onClick={()=>void Promise.resolve(onTimelineRefresh()).catch(()=>{})}>Reload calendar events</PortalButton>:null}
       </section>:null}

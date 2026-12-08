@@ -1,3 +1,4 @@
+import { EmptyState } from './StateViews';
 import {clearAppointmentFilterParams} from '../utils/appointmentFilters';
 import { PortalSelect } from './PortalSelect';
 import React from 'react';
@@ -10,7 +11,7 @@ import { PortalButton, StatusBadge, getStatusBadgeTone } from './PortalPrimitive
 import { partitionSupervisorApplications } from '../utils/supervisorWorkspace';
 import { requestCalendarDay, requestStatusLabel, requestWaitingDays } from '../utils/lecturerRequests';
 import { recordFilterParams } from '../utils/recordNavigation';
-import { RequestFilters, RequestViewSwitch, WorkspacePagination, WorkspaceRecordTable, WorkspaceSectionHeader, workspacePageSize, type RequestListView } from './RequestWorkspacePrimitives';
+import { RequestFilters, RequestViewSwitch, TablePagination, WorkspaceRecordTable, WorkspaceSectionHeader, workspacePageSize, type RequestListView } from './RequestWorkspacePrimitives';
 
 type StudentApplicationListProps = {
   applications: StudentSupervisorApplication[];
@@ -67,8 +68,8 @@ function StudentApplicationWorkspace({ applications, onViewApplication }: Studen
       status: requestStatusLabel(app.workflowStatus ?? app.status), workflowStatus: app.workflowStatus ?? app.status, waitingDays: app.waitingDays ?? requestWaitingDays(app.waitingSince ?? ''), waitingApplicable: view !== 'history',
       actionLabel: 'View request', disabled: app.applicationId === undefined || !onViewApplication,
       onOpen: () => app.applicationId !== undefined && onViewApplication?.(String(app.applicationId)),
-    }))} /> : <p className="card-description rounded-lg bg-slate-50 p-4">{filtered ? 'No matching requests. Adjust the filters to see more records.' : view === 'history' ? 'No final request outcomes yet.' : 'No ongoing supervisor requests.'}</p>}
-    <WorkspacePagination page={page} pageCount={pageCount} total={visible.length} noun="requests" pageSize={pageSize} onPageSize={value => setFilter('size', String(value))} onPage={value => setFilter('page', String(value), false)} />
+    }))} /> : <EmptyState announce title={filtered ? 'No matching requests.' : view === 'history' ? 'No final request outcomes yet.' : 'No ongoing supervisor requests.'} description={filtered ? 'Change or clear the filters to see more results.' : undefined} />}
+    <TablePagination page={page} pageCount={pageCount} total={visible.length} noun="requests" pageSize={pageSize} onPageSize={value => setFilter('size', String(value))} onPage={value => setFilter('page', String(value), false)} />
   </section>;
 }
 

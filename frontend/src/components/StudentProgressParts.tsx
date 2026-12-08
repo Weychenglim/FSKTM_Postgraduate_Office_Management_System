@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowUpRight, History } from 'lucide-react';
-import type { StudentProgressTarget, SupervisorWorkflowEvent } from '../types';
+import type { SupervisorWorkflowEvent } from '../types';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { formatProgressStatus, resolveStudentProgressRecordRoute } from '../utils/studentProgress';
 import { PortalButton, getStatusBadgeTone } from './PortalPrimitives';
@@ -60,16 +60,16 @@ export const AuditTrail: React.FC<{ events?: SupervisorWorkflowEvent[]; collapsi
 };
 
 export const RecordAction: React.FC<{
-  target: StudentProgressTarget;
+  target: Parameters<typeof resolveStudentProgressRecordRoute>[0];
   onNavigate: (route: string) => void;
   label?: string;
-  route?: string;
-}> = ({ target, onNavigate, label = 'Open record', route }) => (
+  office?: boolean;
+}> = ({ target, onNavigate, label = 'Open record', office }) => (
   <PortalButton
     size="sm"
     variant="ghost"
     icon={ArrowUpRight}
-    onClick={() => onNavigate(route ?? resolveStudentProgressRecordRoute(target))}
+    onClick={() => onNavigate(resolveStudentProgressRecordRoute(target, office))}
   >
     {label}
   </PortalButton>

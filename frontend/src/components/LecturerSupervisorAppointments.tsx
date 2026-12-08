@@ -63,6 +63,7 @@ import { LecturerAppointmentRequests } from './LecturerAppointmentRequests';
 import { AppointmentSection, AppointmentMemberCard, AppointmentSummaryCard } from './AppointmentPrimitives';
 import { LecturerAppointmentGuidance } from './LecturerAppointmentGuidance';
 import { RecordPage } from './RecordPage';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { LecturerSuperviseesWorkspace } from './LecturerSuperviseesWorkspace';
 
 // ==================== REUSABLE DEFINITIONS & MOTIFS ====================
@@ -407,7 +408,7 @@ export const RequestCard: React.FC<RequestCardProps> = ({ request, onOpen, onVie
   </div>
 );
 
-export const EmptyStateCard: React.FC = () => <p className="card-description rounded-xl bg-slate-50 p-4">No pending supervisor requests.</p>;
+export const EmptyStateCard: React.FC = () => <EmptyState title="No pending supervisor requests." />;
 
 // ActiveSuperviseeRow now lives in src/types.
 
@@ -428,11 +429,15 @@ export const DataTable: React.FC<DataTableProps> = ({
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
   const visibleRows = data.filter(row => `${row.studentId} ${row.studentName} ${row.researchTitle}`.toLowerCase().includes(query));
+  const pagination = useTablePage(visibleRows, query);
   return (
     <AppointmentSection id="supervisees-table-block" title="Active Supervisees" description="Your active primary supervision appointments.">
       {data.length > 1 ? <label className="form-label block max-w-lg">Find a supervisee<input type="search" className="form-control form-control-sm mt-1" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name, student ID or research title" /></label> : null}
       {/* Main database layout listing */}
       <div className="bg-white rounded-2xl border border-[#e2e8f0]/80 overflow-hidden shadow-3xs">
+        {!visibleRows.length ? <EmptyState announce
+          title={query ? 'No matching supervisees.' : 'No active supervisees assigned yet.'}
+          description={query ? 'Try a different name, student ID or research title.' : undefined} /> : <>
         <div className="overflow-x-auto">
           <table className="data-table table-fixed min-w-[850px] text-xs">
             <colgroup>{[16,22,26,12,10,14].map(width => <col key={width} style={{width:`${width}%`}} />)}</colgroup>
@@ -447,14 +452,7 @@ export const DataTable: React.FC<DataTableProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-brand-navy">
-              {visibleRows.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="card-description py-12 text-center text-slate-400">
-                    {query ? 'No matching supervisees.' : 'No active supervisees assigned yet.'}
-                  </td>
-                </tr>
-              )}
-              {visibleRows.map((row) => {
+              {pagination.rows.map((row) => {
                 return (
                   <tr key={row.studentId} className="hover:bg-slate-50/50 transition-colors">
                     <td className="py-4 px-3 whitespace-nowrap font-mono font-bold text-slate-505 text-slate-500">
@@ -491,6 +489,8 @@ export const DataTable: React.FC<DataTableProps> = ({
             </tbody>
           </table>
         </div>
+        <TablePagination {...pagination} noun="supervisees" />
+        </>}
       </div>
     </AppointmentSection>
   );
@@ -505,6 +505,7 @@ interface LecturerSupervisorAppointmentsProps {
   initialSupportingId?: string;
   onNavigateToRequest?: (id: string, kind: 'primary' | 'supporting') => void;
   requestBackLabel?: string;
+  superviseeBackLabel?: string;
   routeView?: 'list' | 'supervisees' | 'research' | 'history' | 'superviseeDetail';
   routeSuperviseeStudentId?: string;
   onNavigateToList?: () => void;
@@ -525,7 +526,7 @@ interface LecturerSupervisorAppointmentsProps {
 
 export const LecturerSupervisorAppointments: React.FC<LecturerSupervisorAppointmentsProps> = ({
   lecturerId,
-  initialApplicationId, initialSupportingId, onNavigateToRequest, requestBackLabel, routeView = 'list', routeSuperviseeStudentId,
+  initialApplicationId, initialSupportingId, onNavigateToRequest, requestBackLabel, superviseeBackLabel = 'Back to My supervisees', routeView = 'list', routeSuperviseeStudentId,
   onNavigateToList, onNavigateToSupervisee, onNavigateToDossier,
   onNavigateToPanelRequest, onNavigateToPanelRecommendation, onNavigateToSupervisees, onNavigateToMarks,
   researchView = 'list', researchRequestId, researchBackLabel, onNavigateToResearchRequest, onNavigateToResearchList, onNavigateToResearchProfile,
@@ -572,7 +573,7 @@ export const LecturerSupervisorAppointments: React.FC<LecturerSupervisorAppointm
       onNavigateToRequest={onNavigateToResearchRequest} onNavigateToList={onNavigateToResearchList} onNavigateToProfile={onNavigateToResearchProfile}
       refreshVersion={researchRefresh} onChanged={() => { void loadData(); setTeamRefresh(value => value + 1); }} />
   </RecordPage>;
-  if (isSupervisionDetail) return <RecordPage title="Supervision details" backLabel="Back to My supervisees" onBack={onNavigateToSupervisees ?? (() => {})}>
+  if (isSupervisionDetail) return <RecordPage title="Supervision details" backLabel={superviseeBackLabel} onBack={onNavigateToSupervisees ?? (() => {})}>
     {loading ? <LoadingState message="Loading supervision details…" /> : error ? <ErrorState message={error} onRetry={loadData} /> : <>
       <SupervisoryTeamManagement key={routeSuperviseeStudentId} role="Lecturer" view="detail" routeStudentId={routeSuperviseeStudentId} detailContext={selectedSupervisee} onNavigateToApplication={onNavigateToRequest?id=>onNavigateToRequest(id,'primary'):undefined} onNavigateToDossier={onNavigateToDossier} onNavigateToPanelRequest={onNavigateToPanelRequest} onNavigateToPanelRecommendation={onNavigateToPanelRecommendation} onNavigateToMarks={onNavigateToMarks} showResearchChanges={false} showRefresh={false} onBusyChange={setWorkspaceBusy} refreshVersion={teamRefresh} onChanged={refresh} />
     </>}

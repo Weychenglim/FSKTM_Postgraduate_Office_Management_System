@@ -1,11 +1,14 @@
+import {MemoryRouter} from 'react-router';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import React from 'react';
-import {renderToStaticMarkup as render} from 'react-dom/server';
+import {renderToStaticMarkup as renderMarkup} from 'react-dom/server';
 import {buildPanelReviewWorkspace} from './panelReviewWorkspace';
 import {PanelBrowse,filterPanelBrowse} from '../components/PanelBrowse';
 import {ListState} from '../components/ListState';
 import type {PanelRecommendationDraft} from '../types';
+
+const render = (element: React.ReactElement) => renderMarkup(React.createElement(MemoryRouter, null, element));
 
 const pending:PanelRecommendationDraft={id:1,studentId:'PG1',studentName:'Needs review',programme:'Computing',proposedTopic:'Title',recommendedMember:'Dr Panel',recommendedMemberId:'L1',submittedDate:'2026-10-18',status:'SUBMITTED_TO_PANEL'};
 const accepted:PanelRecommendationDraft={...pending,id:2,studentName:'Accepted applicant',status:'PENDING_COORDINATOR',selectedPanelDecision:'ACCEPTED',panelDecisionAt:'2026-10-18T01:00:00Z'};

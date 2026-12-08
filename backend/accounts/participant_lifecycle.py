@@ -427,7 +427,7 @@ def _set_student_status(student, *, target, actor, reason, affected):
 
 
 @transaction.atomic
-def transition_student(*, matric_no, actor, target_status, reason, early_approved=False):
+def transition_student(*, matric_no, actor, target_status, reason, early_approved=False, details=None):
     assert_office_actor(actor)
     reason = str(reason or "").strip()
     if not reason:
@@ -517,6 +517,7 @@ def transition_student(*, matric_no, actor, target_status, reason, early_approve
         affected["cancelledAmendments"] = cancel_pending_amendments(
             student.pk, actor, f"Automatically cancelled on student {target.lower()}: {reason}"
         )
+    affected = {**(details or {}), **affected}
     _set_student_status(student, target=target, actor=actor, reason=reason, affected=affected)
     student.refresh_from_db()
     return student

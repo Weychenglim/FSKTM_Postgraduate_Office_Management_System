@@ -704,6 +704,34 @@ class DashboardTimelineApiTests(APITestCase):
         self.assertEqual(response.data["logs"][0]["actorName"], "Office Staff")
         self.assertTrue(any(log["action"] == "UPLOAD" for log in response.data["logs"]))
 
+    def test_timeline_audit_pages_reach_records_beyond_legacy_limit(self):
+        from dashboard.models import SemesterTimeline, TimelineAuditLog
+
+        self.authenticate(self.admin)
+        self.upload({"file": workbook_upload(self.valid_rows())}, format="multipart")
+        timeline = SemesterTimeline.objects.get(academic_semester=self.academic_semester)
+        TimelineAuditLog.objects.bulk_create(
+            [
+                TimelineAuditLog(
+                    actor=self.admin, timeline=timeline, action="ADD_ENTRY", summary=f"Event {index}"
+                )
+                for index in range(60)
+            ]
+        )
+        url = "/api/dashboard/timeline/audit-logs/"
+        scope = {"semesterId": self.academic_semester.pk}
+        legacy = self.client.get(url, scope)
+        first = self.client.get(url, {**scope, "page": 1, "pageSize": 50})
+        second = self.client.get(url, {**scope, "page": 2, "pageSize": 50})
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data["total"], timeline.audit_logs.count())
+        self.assertEqual(first.data["logs"], legacy.data["logs"])
+        self.assertEqual(len(second.data["logs"]), first.data["total"] - 50)
+        self.assertEqual(second.data["logs"][0]["summary"], "Event 9")
+        self.assertEqual(self.client.get(url, {**scope, "pageSize": "all"}).status_code, 400)
+
     def test_non_admin_cannot_create_delete_or_view_timeline_audit_logs(self):
         self.authenticate(self.admin)
         upload = self.upload(

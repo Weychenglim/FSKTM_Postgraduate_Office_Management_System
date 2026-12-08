@@ -4,7 +4,7 @@ import {PortalButton,PortalCard,StatusBadge} from './PortalPrimitives';
 import {PortalSelect} from './PortalSelect';
 import {DecisionDialog} from './DecisionDialog';
 import {EmptyState,ErrorState,LoadingState} from './StateViews';
-import {WorkspacePagination} from './RequestWorkspacePrimitives';
+import {TablePagination} from './RequestWorkspacePrimitives';
 import {RecordPage} from './RecordPage';
 import {cancelLecturerAvailability,createLecturerAvailability,getLecturerAvailability,type LecturerAvailabilityContext,type LecturerAvailabilityInput,type LecturerAvailabilityRole,type LecturerAvailabilityWindow} from '../services/lecturerAvailabilityApi';
 import {formatMalaysiaDate,formatMalaysiaDateTime} from '../utils/malaysiaDateTime';
@@ -137,7 +137,7 @@ function LecturerAvailabilityContent({onBack,onChanged}:{onBack:()=>void;onChang
             </li>;
           })}
         </ul>}
-        <WorkspacePagination page={page} pageCount={pageCount} total={total} noun="restrictions" pageSize={scope.limit} onPage={value=>setScope(previous=>({...previous,semesterId:selectedSemesterId??undefined,offset:(value-1)*previous.limit}))} onPageSize={limit=>setScope(previous=>({...previous,semesterId:selectedSemesterId??undefined,limit,offset:0}))}/>
+        <TablePagination page={page} pageCount={pageCount} total={total} noun="restrictions" pageSize={scope.limit} onPage={value=>setScope(previous=>({...previous,semesterId:selectedSemesterId??undefined,offset:(value-1)*previous.limit}))} onPageSize={limit=>setScope(previous=>({...previous,semesterId:selectedSemesterId??undefined,limit,offset:0}))}/>
       </PortalCard>
     </>:null}
     <DecisionDialog isOpen={!!confirmation} decisionKey={confirmation?.key} kind="confirmation" title={cancelConfirmation?'Cancel availability restriction':'Confirm availability restriction'}

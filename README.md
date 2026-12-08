@@ -91,7 +91,7 @@ Authentication uses short-lived access tokens held in frontend memory and rotati
 ### Prerequisites
 
 - Python 3.12 or newer
-- Node.js 22.22.0 or newer and npm (see `frontend/package.json`)
+- Node.js 22.23.5 and npm for release verification (see `frontend/.node-version`). The minimum supported Node.js version is 22.22.0.
 - PostgreSQL 16 or newer, running locally with an empty project database
 
 The commands below use PowerShell and start from the repository root. Use two terminals to run the backend and frontend.

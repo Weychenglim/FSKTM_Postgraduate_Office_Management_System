@@ -189,6 +189,8 @@ def _not_found(matric):
 
 def _graduate_one(student_id, last, actor, early_approved):
     student = Student.objects.select_for_update().select_related("user").get(pk=student_id)
+    if student.status != Student.Status.ACTIVE:
+        raise _Skip(f"Their status is {student.get_status_display()}.")
     rows = rows_of(student)
     semesters = [(row, from_parts(row.session, row.term)) for row in rows]
     if not any(semester == last for _, semester in semesters):
@@ -196,6 +198,12 @@ def _graduate_one(student_id, last, actor, early_approved):
     later = [row for row, semester in semesters if semester and semester.key > last.key]
     if any(row.outcome != STUDIED for row in later):
         raise _Skip("Has a later semester on record.")
+    removed = [row.pk for row in later]
+    removed_history = [
+        {"id": row.pk, "session": row.session, "term": row.term, "outcome": row.outcome,
+         "note": row.note, "createdById": row.created_by_id, "createdAt": row.created_at.isoformat(),
+         "updatedAt": row.updated_at.isoformat()} for row in later
+    ]
     for row in later:
         row.delete()
     sync_current(student)
@@ -222,6 +230,8 @@ def _graduate_one(student_id, last, actor, early_approved):
         target_status=GRADUATED,
         reason=f"Finished studies. Last semester: {last.label}.",
         early_approved=check["early"],
+        details={"lastSession": last.session, "lastTerm": last.term, "earlyApproved": check["early"],
+                 "removedSemesters": removed, "removedSemesterHistory": removed_history},
     )
 
 
@@ -232,9 +242,6 @@ def graduate(matrics, *, last, actor, early_approved=()):
     graduated, skipped = [], [_not_found(matric) for matric in missing]
     for student in found:
         name = student.user.full_name
-        if student.status != Student.Status.ACTIVE:
-            skipped.append({"matric": student.matric_no, "name": name, "why": f"Their status is {student.get_status_display()}."})
-            continue
         try:
             with transaction.atomic():
                 _graduate_one(student.pk, last, actor, student.matric_no.casefold() in approved)

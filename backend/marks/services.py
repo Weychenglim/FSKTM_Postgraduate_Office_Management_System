@@ -32,7 +32,7 @@ from .models import (
     Rubric,
     RubricComponent,
 )
-from .targeting import normalize_period_targeting, official_assignment_paused, period_recipients, profile_in_scope
+from .targeting import normalize_period_targeting, official_assignment_blocked, period_recipients, profile_in_scope
 from .stage_eligibility import profile_stage_eligibility
 
 
@@ -838,7 +838,7 @@ def ensure_period_tasks(period, *, actor=None):
         if row.key not in initial_keys:
             # A new candidate outside this lock set is picked up on the next run.
             continue
-        if official_assignment_paused(period, row.profile, row.role):
+        if official_assignment_blocked(period, row.profile, row.role):
             continue
         _, was_created = EvaluationTask.objects.get_or_create(
             profile=row.profile,
@@ -921,7 +921,7 @@ def retire_official_evaluation_tasks(
         replacement_task = None
         if (replacement_evaluator is not None and task.period.accepts_submissions
                 and profile_in_scope(task.period, profile, evaluator_role)
-                and not official_assignment_paused(task.period, profile, evaluator_role)
+                and not official_assignment_blocked(task.period, profile, evaluator_role)
                 and profile_stage_eligibility(task.period, profile).eligible):
             replacement_task, _ = EvaluationTask.objects.get_or_create(
                 profile=profile,
@@ -996,7 +996,7 @@ def ensure_replacement_evaluation_tasks(
             continue
         if not profile_stage_eligibility(old_task.period, profile).eligible:
             continue
-        if official_assignment_paused(old_task.period, profile, evaluator_role):
+        if official_assignment_blocked(old_task.period, profile, evaluator_role):
             continue
         replacement_task, created = EvaluationTask.objects.get_or_create(
             profile=profile,

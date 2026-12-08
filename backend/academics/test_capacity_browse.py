@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from . import test_capacity as fixtures
-from .models import LecturerAvailabilityWindow, LecturerCapacityAudit, SemesterCapacityPlan
+from .models import AcademicSemester, LecturerAvailabilityWindow, LecturerCapacityAudit, SemesterCapacityPlan
 
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -81,10 +81,18 @@ class CapacityBrowseTests(TestCase):
         today = timezone.localdate()
         self.window(today, today)
         self.window(today + timedelta(days=2), today + timedelta(days=3))
-        result = self.get_list("capacity-workspace")
-        row = next(item for item in result.data["lecturers"] if item["lecturerId"] == self.lecturer.pk)
-        self.assertEqual(row["availabilitySummary"], {"current": 1, "scheduled": 1})
-        self.assertNotIn("Research leave", str(result.data))
+        for lifecycle, expected in (
+            (AcademicSemester.Lifecycle.DRAFT, {"current": 0, "scheduled": 2}),
+            (AcademicSemester.Lifecycle.ACTIVE, {"current": 1, "scheduled": 1}),
+        ):
+            with self.subTest(lifecycle=lifecycle):
+                self.semester.lifecycle_status = lifecycle
+                self.semester.save(update_fields=["lifecycle_status"])
+                result = self.get_list("capacity-workspace")
+                self.assertEqual(result.status_code, 200)
+                row = next(item for item in result.data["lecturers"] if item["lecturerId"] == self.lecturer.pk)
+                self.assertEqual(row["availabilitySummary"], expected)
+                self.assertNotIn("Research leave", str(result.data))
 
     def test_activity_search_is_applied_before_count_and_page(self):
         for index in range(12):

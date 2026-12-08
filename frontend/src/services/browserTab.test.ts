@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { answerRollCall, claimTabName, rollCall } from './browserTab';
 
 const storageOver = (store: Map<string, string>) => ({
@@ -31,15 +32,32 @@ page.dispatchEvent(new Event('pagehide'));
 const reloaded = claimTabName(storage, new EventTarget(), () => false, makeName);
 assert.equal(reloaded, name, 'a reload keeps the name');
 
-const open = new BroadcastChannel('fsktm-tabs-test');
-const other = new BroadcastChannel('fsktm-tabs-test');
-const asking = new BroadcastChannel('fsktm-tabs-test');
-answerRollCall(open, 'tab-open-one');
-answerRollCall(other, 'tab-open-two');
-assert.deepEqual((await rollCall(asking, 100)).sort(), ['tab-open-one', 'tab-open-two'], 'open tabs answer the roll call');
-assert.deepEqual(await rollCall(null), [], 'without BroadcastChannel no tab is kept');
-open.close();
-other.close();
-asking.close();
+test('open tabs answer the roll call before its collection window closes', { timeout: 10_000 }, async t => {
+  const open = new BroadcastChannel('fsktm-tabs-test');
+  const other = new BroadcastChannel('fsktm-tabs-test');
+  const asking = new BroadcastChannel('fsktm-tabs-test');
+  t.after(() => {
+    open.close();
+    other.close();
+    asking.close();
+  });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
 
-console.log('Each tab keeps its own name and open tabs answer the roll call');
+  const expected = ['tab-open-one', 'tab-open-two'];
+  answerRollCall(open, expected[0]);
+  answerRollCall(other, expected[1]);
+  const received = new Set<string>();
+  const repliesDelivered = new Promise<void>(resolve => {
+    asking.addEventListener('message', event => {
+      if (event.data?.type !== 'here' || !expected.includes(event.data.tab)) return;
+      received.add(event.data.tab);
+      if (received.size === expected.length) resolve();
+    });
+  });
+
+  const result = rollCall(asking, 100);
+  await repliesDelivered;
+  t.mock.timers.tick(100);
+  assert.deepEqual((await result).sort(), expected);
+  assert.deepEqual(await rollCall(null), [], 'without BroadcastChannel no tab is kept');
+});

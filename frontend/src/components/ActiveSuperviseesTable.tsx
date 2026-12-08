@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { EmptyState } from './StateViews';
 import React from 'react';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 
 interface Supervisee {
   id: string;
@@ -18,6 +20,7 @@ interface ActiveSuperviseesTableProps {
 }
 
 export const ActiveSuperviseesTable: React.FC<ActiveSuperviseesTableProps> = ({ supervisees }) => {
+  const pagination = useTablePage(supervisees ?? []);
   return (
     <div id="active-supervisees-section" className="space-y-2 text-left font-sans">
       {/* Group Title */}
@@ -27,6 +30,7 @@ export const ActiveSuperviseesTable: React.FC<ActiveSuperviseesTableProps> = ({ 
 
       {/* Styled Table Container */}
       <div className="bg-white border border-[#e2e8f0] rounded-xl overflow-hidden">
+        {!pagination.total ? <EmptyState compact title="No active supervisees allocated." /> : <>
         <table className="data-table text-xs">
           <thead>
             <tr className="data-thead bg-[#f8fafc]">
@@ -35,8 +39,7 @@ export const ActiveSuperviseesTable: React.FC<ActiveSuperviseesTableProps> = ({ 
             </tr>
           </thead>
           <tbody className="divide-y divide-[#efecf6]/10 divide-slate-100">
-            {supervisees && supervisees.length > 0 ? (
-              supervisees.map((student) => (
+            {pagination.rows.map((student) => (
                 <tr key={student.id} className="hover:bg-slate-50/40 transition-colors">
                   {/* Student profile and ID */}
                   <td className="data-td font-sans text-left align-top">
@@ -51,16 +54,11 @@ export const ActiveSuperviseesTable: React.FC<ActiveSuperviseesTableProps> = ({ 
                     {student.topic}
                   </td>
                 </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={2} className="py-8 text-center text-slate-400 font-medium">
-                  No active supervisees allocated.
-                </td>
-              </tr>
-            )}
+              ))}
           </tbody>
         </table>
+        <TablePagination {...pagination} noun="supervisees" />
+        </>}
       </div>
     </div>
   );
