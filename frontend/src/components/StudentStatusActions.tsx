@@ -11,7 +11,6 @@ import { getStudentById } from '../services/studentsApi';
 import { EXIT_REASON_OPTIONS, LEAVE_OPTIONS, shortSemester } from '../utils/registrySemesters';
 import { shownStatus } from '../utils/registryStatus';
 import { DialogShell } from './DocumentDialogs';
-import { OverflowMenu } from './DocumentParts';
 import { PortalButton } from './PortalPrimitives';
 import { SelectMenu } from './SelectMenu';
 import { DateField } from './DateFields';
@@ -47,6 +46,9 @@ const field = 'flex flex-col gap-1.5 text-[13px] font-bold text-slate-700';
 
 export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged: (updated: StudentRecord, message: string) => void }> = ({ student, onChanged }) => {
   const titleId = useId();
+  const chooseId = useId();
+  const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState<Kind | null>(null);
   const status = shownStatus(student);
   const labelOf = (option: Kind) => (option === 'REINSTATE' && status === 'Passed away' ? 'Undo this record' : LABELS[option]);
   const [kind, setKind] = useState<Kind | null>(null);
@@ -136,17 +138,43 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
       : Boolean(reason.trim() && (kind !== 'TERMINATE' || exitReason));
   const lastOptions = (check?.lastSemesters ?? []).map(row => ({ value: `${row.session}|${row.term}`, label: shortSemester(row.label) }));
 
+  const choices = options ? [...options.main, ...options.more] : [];
+  const choice = (option: Kind) => (
+    <label key={option} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-4 text-[14px] font-semibold text-slate-800 hover:bg-slate-50 has-[:checked]:border-brand-navy has-[:checked]:bg-slate-50">
+      <input type="radio" name={chooseId} className="h-4 w-4 accent-[#0c1424]" checked={picked === option} onChange={() => setPicked(option)} />
+      {labelOf(option)}
+    </label>
+  );
+
+  if (!options) return <p className="text-[13px] text-slate-500">Withdrawal is final.</p>;
+
   return (
-    <section aria-label="Status actions" className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-      <h4 className="section-label">Status</h4>
-      {status === 'Graduated' && student.senateDate && <p className="text-[12.5px] font-semibold text-slate-600">Senate decision: {new Date(`${student.senateDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>}
-      {status === 'Terminated' && student.exitReasonLabel && <p className="text-[12.5px] font-semibold text-slate-600">{student.exitReasonLabel}</p>}
-      {options ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {options.main.map(option => <PortalButton key={option} size="sm" onClick={() => open(option)}>{labelOf(option)}</PortalButton>)}
-          {options.more.length > 0 && <OverflowMenu label="More status actions" triggerLabel="More" triggerSize="sm" actions={options.more.map(option => ({ label: labelOf(option), onSelect: () => open(option) }))} />}
-        </div>
-      ) : <p className="text-[12.5px] font-semibold text-slate-500">Withdrawal is final.</p>}
+    <>
+      {choices.length === 1 ? (
+        <PortalButton fullWidth onClick={() => open(choices[0])}>{labelOf(choices[0])}</PortalButton>
+      ) : (
+        <PortalButton fullWidth onClick={() => { setPicked(null); setChoosing(true); }}>Change status</PortalButton>
+      )}
+
+      <DialogShell
+        title="Change status"
+        titleId={chooseId}
+        isOpen={choosing}
+        busy={false}
+        onClose={() => setChoosing(false)}
+        footer={<>
+          <PortalButton onClick={() => setChoosing(false)}>Cancel</PortalButton>
+          <PortalButton variant="primary" disabled={!picked} onClick={() => { if (!picked) return; setChoosing(false); open(picked); }}>Continue</PortalButton>
+        </>}
+      >
+        <p className="text-[13.5px] text-slate-600">{student.name} is {status}.</p>
+        <fieldset className="space-y-2">
+          <legend className="sr-only">New status</legend>
+          {options.main.map(choice)}
+          {options.main.length > 0 && options.more.length > 0 && <hr className="border-slate-200" />}
+          {options.more.map(choice)}
+        </fieldset>
+      </DialogShell>
 
       <DialogShell
         title={kind ? labelOf(kind) : ''}
@@ -162,10 +190,7 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
         {kind === 'LEAVE' && (
           <label className={field}>
             Type of leave
-            <SelectMenu<LeaveOutcome> value={leave} options={LEAVE_OPTIONS} onChange={setLeave} disabled={busy} aria-label="Type of leave" showSelectedDescription={false} />
-            {LEAVE_OPTIONS.find((option) => option.value === leave)?.description && (
-              <span className="mt-1 block text-[12px] font-normal text-slate-500">{LEAVE_OPTIONS.find((option) => option.value === leave)?.description}</span>
-            )}
+            <SelectMenu<LeaveOutcome> value={leave} options={LEAVE_OPTIONS} onChange={setLeave} disabled={busy} aria-label="Type of leave" />
           </label>
         )}
         {kind === 'TERMINATE' && (
@@ -222,6 +247,6 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
         )}
         {problem && <p role="alert" className="text-[13px] font-semibold text-rose-700">{problem}</p>}
       </DialogShell>
-    </section>
+    </>
   );
 };

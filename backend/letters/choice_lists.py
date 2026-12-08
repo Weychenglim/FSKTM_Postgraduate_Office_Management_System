@@ -333,7 +333,7 @@ def reorder(choice_list, data):
         rows = {str(item.pk): item for item in choice_list.items.filter(group=group)}
         ids = [str(i) for i in data.get("itemIds") or []]
     if sorted(ids) != sorted(rows):
-        raise ListProblem("The list changed while you were ordering it. Refresh and try again.")
+        raise ListProblem("The list changed while you were ordering it. Reload the page and try again.")
     for order, pk in enumerate(ids):
         row = rows[pk]
         if row.order != order:

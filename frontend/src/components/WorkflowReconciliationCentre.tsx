@@ -287,7 +287,7 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
                 value={filters.search ?? ''} onChange={event => setFilter('search', event.target.value)} />
             </label>
             <label className="form-label">Module<PortalSelect className="form-control form-control-md mt-1" value={filters.module ?? ''} onChange={event => setFilter('module', event.target.value)}>
-              <option value="">All modules</option><option value="DASHBOARD">Dashboard / Timeline</option>
+              <option value="">All modules</option><option value="DASHBOARD">Dashboard / Calendar</option>
               <option value="SUPERVISOR_APPOINTMENTS">Supervisor appointments</option><option value="PANEL_APPOINTMENTS">Panel appointments</option>
               <option value="MARKS">Marks</option><option value="WORKFLOW_TRACKING">Workflow and capacity</option>
             </PortalSelect></label>

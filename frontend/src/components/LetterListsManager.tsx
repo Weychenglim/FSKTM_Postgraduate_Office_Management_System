@@ -16,7 +16,7 @@ import { PortalModal, useModalTitle } from './PortalModal';
 import { AppointmentIcon } from './AppointmentPrimitives';
 import { ToggleSwitch } from './ToggleSwitch';
 import { SelectMenu } from './SelectMenu';
-import { WorkspacePagination } from './RequestWorkspacePrimitives';
+import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
 import { LoadingState, ErrorState, EmptyState } from './StateViews';
 import type { ChoiceGroup, ChoiceItem, ChoiceListDetail, ChoiceListSummary } from '../types';
 import { COUNTRIES, MALAYSIA, MALAYSIAN_STATES, asksState } from '../utils/addressPlaces';
@@ -43,7 +43,6 @@ type ListForm = { id?: string; name: string; itemNoun: string; description: stri
 const EMPTY_ITEM: ItemForm = { name: '', nameMs: '', addressLine1: '', addressLine2: '', postcode: '', city: '', state: '', country: '' };
 const STATE_OPTIONS = [{ value: '', label: 'Choose state' }, ...MALAYSIAN_STATES.map((state) => ({ value: state, label: state }))];
 const COUNTRY_OPTIONS = [{ value: '', label: 'Choose country' }, ...COUNTRIES.map((country) => ({ value: country, label: country }))];
-const PAGE_SIZE = 15;
 const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 const addressLine = (item: ChoiceItem) =>
   [item.addressLine1, item.addressLine2, [item.postcode, item.city].filter(Boolean).join(' '), item.state, item.country === MALAYSIA ? '' : item.country].filter(Boolean).join(', ');
@@ -57,6 +56,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
   const [selection, setSelection] = useState<Selection | null>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
@@ -145,8 +145,8 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
   );
   const shown = entries.filter((item) => (showHidden || !item.hidden) && item.name.toLowerCase().includes(search.trim().toLowerCase()));
   const hiddenCount = entries.filter((item) => item.hidden).length;
-  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
-  const onPage = shown.slice((Math.min(page, pageCount) - 1) * PAGE_SIZE, Math.min(page, pageCount) * PAGE_SIZE);
+  const pageCount = Math.max(1, Math.ceil(shown.length / pageSize));
+  const onPage = shown.slice((Math.min(page, pageCount) - 1) * pageSize, Math.min(page, pageCount) * pageSize);
   const editing = itemForm?.id ? entries.find((item) => item.id === itemForm.id) ?? null : null;
   // Entries can be moved only while every one of them is on screen.
   const canOrder = !search.trim() && (showHidden || hiddenCount === 0);
@@ -208,7 +208,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
   };
 
   const toggleHidden = (item: ChoiceItem) =>
-    void run(() => updateChoiceItem(item.id, { hidden: !item.hidden }), item.hidden ? `"${item.name}" is offered again.` : `"${item.name}" is hidden from new requests.`).then(
+    void run(() => updateChoiceItem(item.id, { hidden: !item.hidden }), item.hidden ? `"${item.name}" is available again.` : `"${item.name}" is hidden from new requests.`).then(
       (ok) => ok && refresh(),
     );
 
@@ -340,7 +340,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
                 {isRecipients && group ? (
                   <>
                     <PortalButton size="sm" icon={Pencil} onClick={() => setGroupForm({ id: group.id, name: group.name, nameMs: group.nameMs, itemNoun: group.itemNoun, allowOther: group.allowOther })}>Edit</PortalButton>
-                    <PortalButton size="sm" icon={group.hidden ? Eye : EyeOff} disabled={busy} onClick={() => void run(() => updateChoiceGroup(group.id, { hidden: !group.hidden }), group.hidden ? `"${group.name}" is offered again.` : `"${group.name}" is hidden from new requests.`).then((ok) => ok && refresh())}>
+                    <PortalButton size="sm" icon={group.hidden ? Eye : EyeOff} disabled={busy} onClick={() => void run(() => updateChoiceGroup(group.id, { hidden: !group.hidden }), group.hidden ? `"${group.name}" is available again.` : `"${group.name}" is hidden from new requests.`).then((ok) => ok && refresh())}>
                       {group.hidden ? 'Show to students' : 'Hide from students'}
                     </PortalButton>
                     <PortalButton size="sm" variant="ghost" icon={Trash2} disabled={busy || entries.length > 0 || group.usedCount > 0} title={entries.length || group.usedCount ? 'Only a purpose with no entries and no letters can be deleted. Hide it instead.' : undefined} onClick={() => setDeleting({ kind: 'group', id: group.id, name: group.name })}>
@@ -453,9 +453,21 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
                   );
                 })}
               </ul>
-              {shown.length > PAGE_SIZE && (
-                <WorkspacePagination page={Math.min(page, pageCount)} pageCount={pageCount} total={shown.length} noun="in this list" onPage={setPage} pageSize={PAGE_SIZE} />
-              )}
+              <div className="leading-normal">
+                <WorkspacePagination
+                  showButtons
+                  page={Math.min(page, pageCount)}
+                  pageCount={pageCount}
+                  total={shown.length}
+                  noun="items"
+                  onPage={setPage}
+                  pageSize={pageSize}
+                  onPageSize={(size) => {
+                    setPageSize(workspacePageSize(size));
+                    setPage(1);
+                  }}
+                />
+              </div>
               </>
             )}
             {hiddenCount > 0 && !showHidden && <p className="card-caption">Show hidden ones to change the order.</p>}
@@ -592,7 +604,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
       <PortalConfirmModal
         isOpen={deleting !== null}
         title={`Delete "${deleting?.name ?? ''}"?`}
-        message={deleting?.kind === 'list' ? 'The list and all its entries are deleted for good.' : 'It is deleted for good. To keep it on record instead, hide it.'}
+        message={deleting?.kind === 'list' ? 'The list and all its entries will be deleted permanently.' : 'It will be deleted permanently. To keep it on record, hide it instead.'}
         confirmLabel="Delete"
         tone="danger"
         isLoading={busy}

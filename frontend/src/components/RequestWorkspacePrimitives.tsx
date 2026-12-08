@@ -51,11 +51,11 @@ export function WorkspaceFilterCard({ children, onReset, actions, leading, field
 }
 export const WORKSPACE_PAGE_SIZE = 10;
 export function workspacePageSize(value: unknown) { return [10, 25, 50].includes(Number(value)) ? Number(value) : WORKSPACE_PAGE_SIZE; }
-export function WorkspacePagination({ page, pageCount, total, noun, onPage, pageSize = WORKSPACE_PAGE_SIZE, onPageSize }: { page: number; pageCount: number; total: number; noun: string; onPage: (page: number) => void; pageSize?: number; onPageSize?: (size: number) => void }) {
+export function WorkspacePagination({ page, pageCount, total, noun, onPage, pageSize = WORKSPACE_PAGE_SIZE, onPageSize, showButtons = false }: { page: number; pageCount: number; total: number; noun: string; onPage: (page: number) => void; pageSize?: number; onPageSize?: (size: number) => void; showButtons?: boolean }) {
   return total > 0 && (pageCount > 1 || onPageSize) ? <div className="flex flex-wrap items-center justify-between gap-3">
-    {onPageSize ? <label className="card-description flex items-center gap-2">Rows per page<PortalSelect className="form-control form-control-sm w-20" value={pageSize} onChange={event => onPageSize(Number(event.target.value))}>{[10, 25, 50].map(size => <option key={size} value={size}>{size}</option>)}</PortalSelect></label> : null}
-    <p className="card-description">Page {page} of {pageCount} · {total} {total === 1 && noun.endsWith('s') ? noun.slice(0, -1) : noun}</p>
-    {pageCount > 1 ? <div className="flex gap-2"><PortalButton size="sm" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</PortalButton><PortalButton size="sm" disabled={page === pageCount} onClick={() => onPage(page + 1)}>Next</PortalButton></div> : null}
+    {onPageSize ? <label className={`card-description flex items-center gap-2 ${showButtons ? 'w-full sm:w-auto' : ''}`}>Rows per page<PortalSelect className="form-control form-control-sm w-20" value={pageSize} onChange={event => onPageSize(Number(event.target.value))}>{[10, 25, 50].map(size => <option key={size} value={size}>{size}</option>)}</PortalSelect></label> : null}
+    <p className={`card-description ${showButtons ? 'min-w-0 flex-1 sm:flex-none' : ''}`}>Page {page} of {pageCount} · {total} {total === 1 && noun.endsWith('s') ? noun.slice(0, -1) : noun}</p>
+    {pageCount > 1 || showButtons ? <div className="flex gap-2"><PortalButton size="sm" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</PortalButton><PortalButton size="sm" disabled={page === pageCount} onClick={() => onPage(page + 1)}>Next</PortalButton></div> : null}
   </div> : null;
 }
 

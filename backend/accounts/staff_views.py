@@ -35,6 +35,7 @@ from .staff_accounts import (
     filter_staff,
     find_account,
     link_kind,
+    programme_release,
     send_access_link,
     set_duties,
     set_sign_in,
@@ -55,7 +56,7 @@ CHANGED_ELSEWHERE = "That email or Staff ID was just taken by another account. P
 
 def _require_office(request):
     if getattr(request.user, "role", None) != OFFICE:
-        raise PermissionDenied("Only Office Staff/Admin may manage staff accounts.")
+        raise PermissionDenied("Only the PG office can manage staff accounts.")
 
 
 def _refused(exc):
@@ -75,6 +76,7 @@ def account_page(user, viewer):
         **to_staff_dict(user, viewer),
         "capacity": capacity_summary(user),
         "activeWork": active_work(user),
+        "programmeRelease": programme_release(user),
         "deletion": {"allowed": not reasons, "reasons": reasons},
     }
 
@@ -215,7 +217,7 @@ def staff_accounts_view(request):
     if role and role not in ROLE_FILTERS:
         problem = "Choose Office, Lecturer or Coordinator."
     elif account_status and account_status not in STATUSES:
-        problem = "Choose Active, Not activated yet or Sign-in off."
+        problem = "Choose Active, Not activated yet or Deactivated."
     try:
         page = _page_number(request.query_params.get("page"), 1)
         page_size = _page_number(request.query_params.get("pageSize"), DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)
@@ -375,7 +377,7 @@ def staff_programme_view(request, account_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def staff_sign_in_view(request, account_id):
-    """Turn sign-in off (with a reason) or back on."""
+    """Deactivate the account (with a reason) or reactivate it."""
     return _change(
         request,
         SignInSerializer,

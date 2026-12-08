@@ -26,8 +26,8 @@ assert.deepEqual(malaysiaParts(null), { date: '', time: '23:59' });
 assert.equal(defaultDueDate(now), '2027-01-15');
 
 assert.equal(afterDueText({ afterDue: 'CLOSE', lateUntil: null }), 'Closes at the due date');
-assert.equal(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: null }), 'Late work accepted');
-assert.match(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: '2027-01-11T23:59:00+08:00' }), /^Late work until 11 Jan 2027/);
+assert.equal(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: null }), 'Late submissions accepted');
+assert.match(afterDueText({ afterDue: 'ACCEPT_LATE', lateUntil: '2027-01-11T23:59:00+08:00' }), /^Late submissions accepted until 11 Jan 2027/);
 
 assert.equal(sentText(null, null), 'Not sent');
 assert.match(sentText('2027-01-08T22:42:00+08:00', null), /^Sent 8 Jan 2027, 22:42, on time$/);
@@ -45,7 +45,7 @@ assert.equal(routeForNotificationTarget({ targetModule: 'FILES', recordType: 'SU
 const repository = readFileSync(resolve('src/components/FileRepository.tsx'), 'utf8');
 const studentPage = readFileSync(resolve('src/components/StudentFileSubmission.tsx'), 'utf8');
 assert.match(repository, /options\?\.canSeeSubmissions \? \[\{ value: 'submissions' as const, label: 'Submissions'/);
-assert.match(repository, /filters\.view === 'submissions' && !filters\.student \? \(\s*<SubmissionsBoard \/>/);
+assert.match(repository, /filters\.view === 'submissions' && !filters\.student \? \(\s*options\?\.canSeeSubmissions \? <SubmissionsBoard \/> : null/);
 assert.match(studentPage, /documentSlots\(options\.types, options\.me\?\.stage \?\? '', files, submissions, serverNow\)/);
 assert.match(studentPage, /await sendSubmission\(target\.slot\.submission\.id, file\)/, 'A row with a due date sends to its submission');
 

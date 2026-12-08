@@ -1,4 +1,4 @@
-"""Preference-driven email, deadline reminders and the weekly summary (UC33)."""
+"""Preference-driven email and deadline reminders (UC33)."""
 
 import itertools
 from datetime import timedelta
@@ -17,9 +17,9 @@ from appointments.models import StudentResearchProfile
 from dashboard.models import SemesterTimeline, SemesterTimelineEntry
 from marks.models import EvaluationPeriod, EvaluationTask, MarkEntry, Rubric
 
-from .emails import ANNOUNCEMENT, DEADLINE, SUMMARY, email_users
-from .models import Notification, WeeklySummaryLog
-from .reminders import send_deadline_reminders, send_weekly_summaries
+from .emails import ANNOUNCEMENT, DEADLINE, LETTER, email_users
+from .models import Notification
+from .reminders import send_deadline_reminders
 
 User = get_user_model()
 PASSWORD = "Reminder-pass-4410!"
@@ -36,20 +36,12 @@ def inbox():
 class EmailPreferenceTests(TestCase):
     def test_every_switch_combination_is_respected(self):
         users = []
-        for index, (email_on, alerts, deadlines, summary) in enumerate(itertools.product([True, False], repeat=4)):
-            users.append(
-                make_user(
-                    f"combo{index}@example.test",
-                    email_notifications=email_on,
-                    announcement_alerts=alerts,
-                    deadline_reminders=deadlines,
-                    weekly_summary=summary,
-                )
-            )
+        for index, (email_on, deadlines) in enumerate(itertools.product([True, False], repeat=2)):
+            users.append(make_user(f"combo{index}@example.test", email_notifications=email_on, deadline_reminders=deadlines))
         rules = {
-            ANNOUNCEMENT: lambda u: u.email_notifications and u.announcement_alerts,
+            ANNOUNCEMENT: lambda u: u.email_notifications,
             DEADLINE: lambda u: u.email_notifications and u.deadline_reminders,
-            SUMMARY: lambda u: u.weekly_summary,
+            LETTER: lambda u: u.email_notifications,
         }
         for kind, rule in rules.items():
             with self.subTest(kind=kind):
@@ -60,8 +52,8 @@ class EmailPreferenceTests(TestCase):
                 self.assertEqual(sent, len(expected))
 
     def test_inactive_accounts_get_nothing(self):
-        user = make_user("gone@example.test", email_notifications=True, weekly_summary=True, is_active=False)
-        self.assertEqual(email_users([user], SUMMARY, "Subject", "Body"), 0)
+        user = make_user("gone@example.test", email_notifications=True, is_active=False)
+        self.assertEqual(email_users([user], ANNOUNCEMENT, "Subject", "Body"), 0)
         self.assertEqual(mail.outbox, [])
 
 
@@ -70,7 +62,6 @@ class AnnouncementEmailTests(APITestCase):
         self.office = make_user("office.mail@example.test", User.Role.OFFICE_ADMIN, email_notifications=False)
         self.emailed = make_user("emailed@example.test", email_notifications=True)
         self.feed_only = make_user("feedonly@example.test", email_notifications=False)
-        self.alerts_off = make_user("quiet@example.test", email_notifications=True, announcement_alerts=False)
         self.lecturer = make_user("lect.mail@example.test", User.Role.LECTURER, email_notifications=True)
         self.client.force_authenticate(self.office)
 
@@ -87,18 +78,14 @@ class AnnouncementEmailTests(APITestCase):
         self.assertIn("/notifications", mail.outbox[0].body)
 
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(f"/api/announcements/{notice['id']}/", {"content": "Room changes v2"}, format="json")
+            self.client.patch(f"/api/announcements/{notice['id']}/", {"target": "All"}, format="json")
         self.assertEqual(len(mail.outbox), 1)
 
-        with self.captureOnCommitCallbacks(execute=True):
-            self.client.patch(f"/api/announcements/{notice['id']}/", {"target": "All"}, format="json")
-        self.assertEqual(inbox(), ["emailed@example.test", "lect.mail@example.test"])
-
-    def test_urgent_notices_still_follow_the_email_switches(self):
+    def test_urgent_notices_still_follow_the_email_switch(self):
         self.publish(priority="Urgent", title="Fire drill")
         self.assertEqual(inbox(), ["emailed@example.test"])
         self.assertTrue(mail.outbox[0].subject.startswith("Urgent: "))
-        self.assertTrue(Notification.objects.filter(recipient=self.alerts_off, title="Fire drill").exists())
+        self.assertTrue(Notification.objects.filter(recipient=self.feed_only, title="Fire drill").exists())
 
     def test_a_scheduled_notice_is_emailed_when_released_not_when_saved(self):
         from .views import release_due_announcements
@@ -246,30 +233,3 @@ class DeadlineReminderTests(TestCase):
         call_command("send_deadline_reminders", "--days", "3", stdout=second)
         self.assertIn("Sent 1 timeline reminder(s) and 0 Marks reminder(s).", first.getvalue())
         self.assertIn("Sent 0 timeline reminder(s) and 0 Marks reminder(s).", second.getvalue())
-
-
-class WeeklySummaryTests(TestCase):
-    def setUp(self):
-        self.now = timezone.now()
-        self.opted_in = make_user("weekly@example.test", weekly_summary=True)
-        self.opted_out = make_user("noweekly@example.test")
-        self.nothing_unread = make_user("allread@example.test", weekly_summary=True)
-        for user in (self.opted_in, self.opted_out, self.nothing_unread):
-            for title in ("Viva rooms", "Letter ready"):
-                Notification.objects.create(recipient=user, title=title, is_read=user == self.nothing_unread)
-        old = Notification.objects.create(recipient=self.opted_in, title="Last month")
-        Notification.objects.filter(pk=old.pk).update(created_at=self.now - timedelta(days=30))
-
-    def test_only_opted_in_users_with_unread_items_get_one_summary_a_week(self):
-        self.assertEqual(send_weekly_summaries(now=self.now), 1)
-        self.assertEqual(inbox(), ["weekly@example.test"])
-        body = mail.outbox[0].body
-        self.assertIn("2 unread notifications", body)
-        self.assertIn("Viva rooms", body)
-        self.assertNotIn("Last month", body)
-        self.assertEqual(send_weekly_summaries(now=self.now), 0)
-        self.assertEqual(WeeklySummaryLog.objects.get(user=self.opted_in).notification_count, 2)
-
-        call_command("send_weekly_summary", stdout=StringIO())
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(send_weekly_summaries(now=self.now + timedelta(days=7)), 1)

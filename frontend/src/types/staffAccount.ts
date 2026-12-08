@@ -57,6 +57,7 @@ export interface StaffCapacityRow {
 export interface StaffAccountPage extends StaffAccount {
   capacity: { semester: string | null; duties: StaffCapacityRow[] } | null;
   activeWork: StaffWorkItem[];
+  programmeRelease?: { programme: string; waiting: number } | null;
   deletion: { allowed: boolean; reasons: string[] };
 }
 
@@ -65,6 +66,7 @@ export interface StaffAccountFilters {
   role: StaffRoleFilter;
   status: StaffStatusFilter;
   page: number;
+  pageSize?: number;
 }
 
 export interface StaffAccountList {

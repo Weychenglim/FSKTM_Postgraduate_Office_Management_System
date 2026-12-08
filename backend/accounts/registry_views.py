@@ -85,7 +85,7 @@ AVATAR_PALETTE = [
 def _require_office_admin(request):
     if getattr(request.user, "role", None) == User.Role.OFFICE_ADMIN:
         return
-    raise PermissionDenied("Only Office Staff/Admin may manage the student registry.")
+    raise PermissionDenied("Only the PG office can manage the student registry.")
 
 
 def _initials(full_name: str) -> str:
@@ -136,6 +136,26 @@ def _require_registry_reader(request):
     if scope is None:
         raise PermissionDenied("You do not have access to the student registry.")
     return scope
+
+
+def _find_readable_student(request, matric_no):
+    """One student record the user may open.
+
+    The registry scope, plus for lecturers any student the progress dossier
+    relates them to: an application, a supervision, a panel nomination or
+    appointment, or an evaluation. The list keeps the narrower scope.
+    """
+    student, error = _find_student(matric_no, _require_registry_reader(request))
+    if not error or error.status_code != status.HTTP_404_NOT_FOUND or request.user.role != User.Role.LECTURER:
+        return student, error
+    found, missing = _find_student(matric_no)
+    if missing:
+        return None, error
+    from dashboard.dossiers import _lecturer_relationships, _research_profile
+
+    if any(_lecturer_relationships(request.user, found, _research_profile(found)).values()):
+        return found, None
+    return None, error
 
 
 def _active_supervision():
@@ -844,7 +864,7 @@ def _record_detail(student):
 def student_record_detail_view(request, matric_no):
     """Retrieve one student's registry record, or correct it (Office only)."""
     if request.method == "GET":
-        student, error = _find_student(matric_no, _require_registry_reader(request))
+        student, error = _find_readable_student(request, matric_no)
         if error:
             return error
         return Response(_record_detail(student))
@@ -988,7 +1008,7 @@ def student_access_link_view(request, matric_no):
     user = student.user
     if not user.is_active:
         return Response(
-            {"error": "Reinstate this account before sending an access link."},
+            {"error": "Reactivate this account before sending a link."},
             status=status.HTTP_409_CONFLICT,
         )
 

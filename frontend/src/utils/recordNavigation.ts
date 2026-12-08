@@ -35,7 +35,7 @@ export function researchProfileRecordReturn(value: unknown, fallback: RecordRetu
 }
 
 export function supervisorResearchRecordReturn(value: unknown, fallback: RecordReturn): RecordReturn {
-  return recordReturn(value, fallback, APP_ROUTES.dashboardProgress);
+  return recordReturn(value, fallback, APP_ROUTES.registryStudents);
 }
 
 /** Student requests can be opened from the supervisory overview or the Applications list. */
@@ -60,15 +60,15 @@ export function panelRequestListReturn(search: string): RecordReturn {
   const params = new URLSearchParams(search);
   params.set('panelSection', 'requests');
   for (const key of ['panelLecturer', 'panelStudent', 'panelSource', 'panelRecords', 'student']) params.delete(key);
-  return { path: `${APP_ROUTES.panelAppointments}?${params}`, label: panelRequestListLabel('requests') };
+  return { path: `${APP_ROUTES.panelAppointments}?${params}`, label: panelRequestListLabel(params.get('view') === 'history' ? 'history' : 'requests') };
 }
 
 export function recordSourceLabel(path: string, search = ''): string {
-  if (path === APP_ROUTES.panelAppointmentReviewed) return panelRequestListLabel('history');
+  if (path === APP_ROUTES.panelAppointmentReviewed) return panelRequestListLabel(new URLSearchParams(search).get('view') === 'requests' ? 'requests' : 'history');
   if (path === APP_ROUTES.panelAppointments) {
     const params = new URLSearchParams(search);
     if (params.get('panelSection') === 'appointments') return params.has('panelLecturer') ? 'Panel students' : 'Panel assignments';
-    if (params.get('panelSection') === 'requests') return panelRequestListLabel('requests');
+    if (params.get('panelSection') === 'requests') return panelRequestListLabel(params.get('view') === 'history' ? 'history' : 'requests');
   }
   if (path.startsWith('/supervisor-appointments/student-')) return 'Supervisor appointment overview';
   if (path.startsWith('/panel-appointments/records/profile-')) return 'Panel appointment overview';

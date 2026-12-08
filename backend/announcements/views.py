@@ -5,7 +5,7 @@ Mounted under ``/api/`` by the project URLconf:
     GET  /api/announcements/                  list (senders: all, students: their feed)
     POST /api/announcements/                  publish/draft (senders only, multipart)
     GET  /api/announcements/<id>/             retrieve one
-    PATCH/DELETE /api/announcements/<id>/      edit / remove (senders only)
+    PATCH/DELETE /api/announcements/<id>/      edit before it is sent / remove (senders only)
     GET  /api/announcements/<id>/attachment/  download the file (recipients + senders)
     GET  /api/announcements/audience-options/ programmes and intakes to target (senders)
     GET  /api/announcements/recipient-count/  how many people a draft would reach (senders)
@@ -95,7 +95,7 @@ def _require_can_manage(request, announcement):
     if _is_office_admin(request.user):
         return
     if announcement.created_by_id != request.user.pk:
-        raise PermissionDenied("You can only modify announcements you created.")
+        raise PermissionDenied("You can only edit announcements that you created.")
 
 
 def _supervisee_ids(user):
@@ -292,14 +292,11 @@ def _fan_out(announcement):
     """Deliver one notification per targeted recipient. Returns the total.
 
     ``event_key`` makes delivery idempotent: the unique (recipient, event_key)
-    constraint means republishing after a retraction reuses the existing row
-    instead of appending a duplicate. Without it, toggling Draft/Active
-    multiplied every recipient's feed without limit.
+    constraint means delivering the same announcement again never gives anyone
+    a second copy.
     """
     event_key = f"ANN-{announcement.pk}"
     recipients = _recipients_for(announcement)
-    if announcement.priority != Announcement.Priority.URGENT:
-        recipients = recipients.filter(announcement_alerts=True)
     delivered = set(
         Notification.objects.filter(announcement=announcement).values_list("recipient_id", flat=True)
     )
@@ -349,8 +346,6 @@ def deliver_missed_announcements(user, now=None):
         .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
         .exclude(notifications__recipient=user)
     )
-    if not user.announcement_alerts:
-        missed = missed.filter(priority=Announcement.Priority.URGENT)
     missed = list(missed)
     if not missed:
         return 0
@@ -389,45 +384,8 @@ def _email_announcement(announcement, users):
     )
 
 
-def _retract(announcement):
-    """Withdraw an announcement from every recipient's feed.
-
-    Notifications carry a copy of the body, so leaving them in place would keep
-    a retracted announcement readable even though the announcement endpoints
-    correctly deny access to it.
-    """
-    Notification.objects.filter(announcement=announcement).delete()
-
-
-def _sync_delivery(announcement):
-    """Make delivered copies match a published announcement. Returns the total.
-
-    Rows of recipients who are no longer in the audience are removed (a
-    retarget or an Expired round trip must not leave the text with them), the
-    remaining copies get the current wording, and anyone missing is delivered
-    to (an upgrade to Urgent reaches people who turned alerts off). Untouched
-    rows keep their read state.
-    """
-    Notification.objects.filter(announcement=announcement).exclude(
-        recipient__in=_recipients_for(announcement)
-    ).delete()
-    _resync_notifications(announcement)
-    return _fan_out(announcement)
-
-
-def _resync_notifications(announcement):
-    """Push an edit of a still-published announcement into delivered rows."""
-    Notification.objects.filter(announcement=announcement).update(
-        title=announcement.title,
-        summary=announcement.summary,
-        message=announcement.content,
-        priority=PRIORITY_TO_NOTIFICATION.get(
-            announcement.priority, Notification.Priority.NORMAL
-        ),
-    )
-
-
 LIVE_STATUSES = (Announcement.Status.ACTIVE, Announcement.Status.SCHEDULED)
+SENT_STATUSES = (Announcement.Status.ACTIVE, Announcement.Status.EXPIRED)
 
 
 def _publishable(announcement):
@@ -436,7 +394,7 @@ def _publishable(announcement):
         announcement.status in LIVE_STATUSES
         and not (announcement.content or "").strip()
     ):
-        return {"content": "Announcement content is required to publish."}
+        return {"content": "Enter the message before publishing."}
     return None
 
 
@@ -444,7 +402,7 @@ def _targeting_errors(announcement):
     if (announcement.target_programmes or announcement.target_intakes) and (
         Announcement.Audience.STUDENTS not in announcement.audiences
     ):
-        return {"target": "Programme and intake targeting needs students in the audience."}
+        return {"target": "Add Students to the audience to choose programmes or intakes."}
     return None
 
 
@@ -556,26 +514,15 @@ def announcements_list(request):
     return Response(payload, status=status.HTTP_201_CREATED)
 
 
-@api_view(["GET", "PUT", "PATCH", "DELETE"])
-@permission_classes([IsAuthenticated])
-def announcement_detail(request, pk):
-    """Retrieve, edit, or delete one announcement."""
-    announcement = get_object_or_404(Announcement, pk=pk)
-
-    if request.method == "GET":
-        _require_can_read(request, announcement)
-        return Response(_present(announcement, request.user))
-
-    if not _can_read(request.user, announcement):
-        raise NotFound("Announcement not found.")
-    _require_can_manage(request, announcement)
-
-    if request.method == "DELETE":
-        stored_file = announcement.attachment.name if announcement.attachment else ""
-        with transaction.atomic():
-            announcement.delete()
-            _delete_file_after_commit(announcement.attachment, stored_file)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+@transaction.atomic
+def _update_announcement(request, pk):
+    """Save an edit, or publish a draft. A sent announcement stays as it was sent."""
+    announcement = get_object_or_404(Announcement.objects.select_for_update(), pk=pk)
+    if announcement.status in SENT_STATUSES:
+        return Response(
+            {"error": "This announcement has been sent and cannot be edited."},
+            status=status.HTTP_409_CONFLICT,
+        )
 
     attachment = request.FILES.get("attachment")
     errors = validate_attachment(attachment)
@@ -591,7 +538,6 @@ def announcement_detail(request, pk):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    was_active = announcement.status == Announcement.Status.ACTIVE
     was_live = announcement.status in LIVE_STATUSES
     previous_file = announcement.attachment.name if announcement.attachment else ""
     partial = request.method == "PATCH"
@@ -614,18 +560,37 @@ def announcement_detail(request, pk):
     if invalid:
         return Response(invalid, status=status.HTTP_400_BAD_REQUEST)
 
-    with transaction.atomic():
-        announcement.save()
-        if previous_file and previous_file != (announcement.attachment.name if announcement.attachment else ""):
-            _delete_file_after_commit(announcement.attachment, previous_file)
-        payload = _present(announcement, request.user)
-        if announcement.status == Announcement.Status.ACTIVE:
-            payload["deliveredTo"] = _sync_delivery(announcement)
-        elif was_active and announcement.status != Announcement.Status.EXPIRED:
-            # Back to Draft or Scheduled withdraws delivered copies. Expiring is
-            # the natural end of a notice, so recipients keep it in their history.
-            _retract(announcement)
+    announcement.save()
+    if previous_file and previous_file != (announcement.attachment.name if announcement.attachment else ""):
+        _delete_file_after_commit(announcement.attachment, previous_file)
+    payload = _present(announcement, request.user)
+    if announcement.status == Announcement.Status.ACTIVE:
+        payload["deliveredTo"] = _fan_out(announcement)
     return Response(payload)
+
+
+@api_view(["GET", "PUT", "PATCH", "DELETE"])
+@permission_classes([IsAuthenticated])
+def announcement_detail(request, pk):
+    """Retrieve, edit, or delete one announcement."""
+    announcement = get_object_or_404(Announcement, pk=pk)
+
+    if request.method == "GET":
+        _require_can_read(request, announcement)
+        return Response(_present(announcement, request.user))
+
+    if not _can_read(request.user, announcement):
+        raise NotFound("Announcement not found.")
+    _require_can_manage(request, announcement)
+
+    if request.method == "DELETE":
+        stored_file = announcement.attachment.name if announcement.attachment else ""
+        with transaction.atomic():
+            announcement.delete()
+            _delete_file_after_commit(announcement.attachment, stored_file)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    return _update_announcement(request, pk)
 
 
 @api_view(["GET"])
@@ -656,15 +621,13 @@ def audience_options(request):
 def recipient_count(request):
     """How many people an announcement with these settings would reach now.
 
-    Query: ``target`` or repeated ``audiences``, ``priority``, and repeated
-    ``programmes`` / ``intakes``.
-    Like delivery, a non-Urgent notice skips people who turned alerts off.
+    Query: ``target`` or repeated ``audiences``, and repeated ``programmes`` /
+    ``intakes``.
     """
     _require_sender(request)
     params = request.query_params
     fields = {
         "target": params.get("target") or Announcement.Audience.ALL,
-        "priority": params.get("priority") or Announcement.Priority.INFO,
         "targetProgrammes": params.getlist("programmes"),
         "targetIntakes": params.getlist("intakes"),
     }
@@ -676,10 +639,7 @@ def recipient_count(request):
     invalid = _apply_sender_scope(draft, request.user) or _targeting_errors(draft)
     if invalid:
         return Response(invalid, status=status.HTTP_400_BAD_REQUEST)
-    recipients = _recipients_for(draft)
-    if draft.priority != Announcement.Priority.URGENT:
-        recipients = recipients.filter(announcement_alerts=True)
-    return Response({"recipients": recipients.count()})
+    return Response({"recipients": _recipients_for(draft).count()})
 
 
 def _delete_file_after_commit(field_file, name):

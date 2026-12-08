@@ -44,7 +44,7 @@ class ParticipantLifecycleConflict(Exception):
 
 def assert_office_actor(actor):
     if not office_actor(actor):
-        raise PermissionError("Only Office Staff/Admin may manage participant lifecycles.")
+        raise PermissionError("Only the PG office can change a person's status.")
 
 
 def _profile_for_student(student):
@@ -431,7 +431,7 @@ def transition_student(*, matric_no, actor, target_status, reason, early_approve
     assert_office_actor(actor)
     reason = str(reason or "").strip()
     if not reason:
-        raise ValueError("A lifecycle reason is required.")
+        raise ValueError("Enter a reason.")
     target_map = {choice.value.upper(): choice.value for choice in Student.Status}
     if target_status not in target_map:
         raise ValueError("Select Active, Deferred, Graduated, Withdrawn, Terminated or Deceased.")
@@ -449,7 +449,7 @@ def transition_student(*, matric_no, actor, target_status, reason, early_approve
     }
     if target not in allowed[student.status]:
         raise ParticipantLifecycleConflict(
-            "This Student lifecycle transition is no longer available.",
+            "This status change is no longer available. Reload the page.",
             student_blockers(student),
         )
     affected = {}
@@ -477,7 +477,7 @@ def transition_student(*, matric_no, actor, target_status, reason, early_approve
         }
         if any(blocking.values()):
             raise ParticipantLifecycleConflict(
-                "Graduation is blocked by unresolved workflow or Marks records.",
+                "Graduation is blocked by unfinished requests or marks records.",
                 blockers,
             )
         problem = minimum_problem(student, early_approved=early_approved)
@@ -551,9 +551,9 @@ def transition_lecturer(*, staff_no, actor, target_status, reason):
     assert_office_actor(actor)
     reason = str(reason or "").strip()
     if not reason:
-        raise ValueError("A lifecycle reason is required.")
+        raise ValueError("Enter a reason.")
     if target_status not in Lecturer.Lifecycle.values:
-        raise ValueError("Select Active, Retiring, Retired, or Resigned.")
+        raise ValueError("Choose Active, Leaving, Retired or Resigned.")
     if target_status == Lecturer.Lifecycle.ACTIVE:
         from .staff_accounts import _lock_staff_accounts
 
@@ -575,7 +575,7 @@ def transition_lecturer(*, staff_no, actor, target_status, reason):
     }
     if target_status not in allowed[lecturer.lifecycle_status]:
         raise ParticipantLifecycleConflict(
-            "This Lecturer lifecycle transition is no longer available.",
+            "This status change is no longer available. Reload the page.",
             lecturer_blockers(lecturer),
         )
     affected = {}
@@ -645,15 +645,15 @@ def cancel_pending_work(*, participant, actor, record_type, record_id, reason):
     assert_office_actor(actor)
     reason = str(reason or "").strip()
     if not reason:
-        raise ValueError("A cancellation reason is required.")
+        raise ValueError("Enter a reason for cancelling.")
     if isinstance(participant, Student):
         if participant.status not in {Student.Status.DEFERRED, Student.Status.ACTIVE}:
-            raise ParticipantLifecycleConflict("This Student has no actionable lifecycle work.")
+            raise ParticipantLifecycleConflict("This student has no waiting requests to cancel.")
         allowed_student = participant
         allowed_lecturer = None
     else:
         if participant.lifecycle_status != Lecturer.Lifecycle.RETIRING:
-            raise ParticipantLifecycleConflict("The Lecturer must be Retiring first.")
+            raise ParticipantLifecycleConflict("Mark the lecturer as leaving first.")
         allowed_student = None
         allowed_lecturer = participant.user
     if record_type == "CO_SUPERVISOR_NOMINATION":
@@ -666,15 +666,15 @@ def cancel_pending_work(*, participant, actor, record_type, record_id, reason):
         )
         if allowed_student and nomination.student_id != allowed_student.pk:
             raise ParticipantLifecycleConflict(
-                "The workflow does not belong to this Student."
+                "This request does not belong to this student."
             )
         if allowed_lecturer and nomination.candidate_id != allowed_lecturer.pk:
             raise ParticipantLifecycleConflict(
-                "The workflow is not assigned to this Lecturer."
+                "This request is not assigned to this lecturer."
             )
         if nomination.status not in CoSupervisorNomination.PENDING_STATUSES:
             raise ParticipantLifecycleConflict(
-                "The co-supervisor workflow is no longer pending."
+                "This co-supervisor request is no longer waiting."
             )
         return cancel_locked(
             nomination,
@@ -685,29 +685,29 @@ def cancel_pending_work(*, participant, actor, record_type, record_id, reason):
     if record_type == "SUPERVISOR_APPLICATION":
         application = SupervisorApplication.objects.select_for_update().get(pk=record_id)
         if allowed_student and application.student_id != allowed_student.pk:
-            raise ParticipantLifecycleConflict("The workflow does not belong to this Student.")
+            raise ParticipantLifecycleConflict("This request does not belong to this student.")
         if allowed_lecturer and application.proposed_supervisor_id != allowed_lecturer.pk:
-            raise ParticipantLifecycleConflict("The workflow is not assigned to this Lecturer.")
+            raise ParticipantLifecycleConflict("This request is not assigned to this lecturer.")
         if application.status not in {
             SupervisorApplication.Status.SUBMITTED_TO_SUPERVISOR,
             SupervisorApplication.Status.PENDING_COORDINATOR,
         }:
-            raise ParticipantLifecycleConflict("The Supervisor workflow is no longer pending.")
+            raise ParticipantLifecycleConflict("This supervisor request is no longer waiting.")
         _cancel_supervisor_application(application, actor=actor, reason=reason)
         return application
     if record_type == "PANEL_RECOMMENDATION":
         recommendation = PanelRecommendation.objects.select_for_update().get(pk=record_id)
         if allowed_student and recommendation.profile.matric_no.casefold() != allowed_student.matric_no.casefold():
-            raise ParticipantLifecycleConflict("The workflow does not belong to this Student.")
+            raise ParticipantLifecycleConflict("This request does not belong to this student.")
         if allowed_lecturer and recommendation.recommended_member_id != allowed_lecturer.pk:
-            raise ParticipantLifecycleConflict("The workflow is not assigned to this Lecturer.")
+            raise ParticipantLifecycleConflict("This request is not assigned to this lecturer.")
         if recommendation.status not in {
             PanelRecommendation.Status.SUBMITTED_TO_PANEL,
             PanelRecommendation.Status.PENDING_COORDINATOR,
         }:
-            raise ParticipantLifecycleConflict("The Panel workflow is no longer pending.")
+            raise ParticipantLifecycleConflict("This panel request is no longer waiting.")
         _cancel_panel_recommendation(recommendation, actor=actor, reason=reason)
         return recommendation
     raise ValueError(
-        "Select Supervisor Application, Co-Supervisor Nomination, or Panel Recommendation."
+        "Choose the request to cancel."
     )

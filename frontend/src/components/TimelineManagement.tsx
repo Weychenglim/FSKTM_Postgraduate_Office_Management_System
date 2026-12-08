@@ -12,9 +12,8 @@ import {
   Plus, CalendarDays, ListChecks, History, Trash2, Send
 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { APP_ROUTES } from '../constants/routes';
-import { useListState } from './ListState';
 import {
   createTimelineEntry,
   deleteTimelineEntry,
@@ -67,9 +66,9 @@ const formatDisplayDate = (value?: string) => {
 const actionLabel = (action: TimelineAuditLog['action']) => {
   switch (action) {
     case 'UPLOAD':
-      return 'Uploaded timeline';
+      return 'Imported events';
     case 'REPLACE':
-      return 'Replaced timeline';
+      return 'Replaced calendar events';
     case 'PUBLISH':
       return 'Published calendar';
     case 'ADD_ENTRY':
@@ -160,8 +159,11 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   backLabel = 'Back to Dashboard',
   onManageSemesters,
 }) => {
-  const [searchParams,setSearchParams] = useSearchParams();
-  const [view,setView] = useListState<'calendar'|'entries'|'history'>('OfficeCalendar','view','calendar');
+  const {state} = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedView = searchParams.get('view');
+  const view = requestedView === 'entries' || requestedView === 'history' ? requestedView : 'calendar';
+  const requestedSemesterId = Number(searchParams.get('semester'));
   const feedback = useDecisionFeedback();
   const [savingEntry, setSavingEntry] = useState(false);
   const [completion, setCompletion] = useState<ReturnType<typeof savedDecisionFeedback> | null>(null);
@@ -173,18 +175,39 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
   const [timeline, setTimeline] = useState<ActiveSemesterTimeline | null>(null);
   const [semesters, setSemesters] = useState<AcademicSemester[]>([]);
-  const [selectedSemesterId, setSelectedSemesterId] = useState<number | null>(()=>{const value=Number(searchParams.get('semester')); return Number.isInteger(value)&&value>0?value:null;});
   const [loading, setLoading] = useState(true);
   const [semesterError, setSemesterError] = useState<string | null>(null);
   const [entriesError, setEntriesError] = useState<string | null>(null);
   const [entrySaveError, setEntrySaveError] = useState<string | null>(null);
   const error = semesterError ?? entriesError;
+  const selectedSemester = semesters.find(semester => semester.id === requestedSemesterId)
+    ?? semesters.find(semester => semester.effectiveStatus === 'ACTIVE')
+    ?? semesters[0];
+  const selectedSemesterId = selectedSemester?.id ?? null;
+
+  useEffect(() => {
+    if (selectedSemesterId === null || searchParams.get('semester') === String(selectedSemesterId)) return;
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      next.set('semester', String(selectedSemesterId));
+      if (view === 'calendar') next.delete('view');
+      return next;
+    }, { replace: true, preventScrollReset: true, state: {...state, preserveScroll: true} });
+  }, [searchParams, selectedSemesterId, setSearchParams, state, view]);
+
+  const setView = (nextView: typeof view) => setSearchParams(current => {
+    const next = new URLSearchParams(current);
+    if (nextView === 'calendar') next.delete('view');
+    else next.set('view', nextView);
+    if (selectedSemesterId !== null) next.set('semester', String(selectedSemesterId));
+    return next;
+  }, { preventScrollReset: true, state: {...state, preserveScroll: true} });
+
   const selectedSemesterRef = useRef(selectedSemesterId);
   selectedSemesterRef.current = selectedSemesterId;
   const loadVersion = useRef(0);
   const semesterLoadVersion = useRef(0);
 
-  const selectedSemester = semesters.find((semester) => semester.id === selectedSemesterId) ?? null;
   const calendarEditable = canEditTimelineSemester(selectedSemester?.lifecycleStatus) && !loading && !error && !publishing && !publishReview;
   const selectedSemesterLifecycleRef = useRef(selectedSemester?.lifecycleStatus);
   selectedSemesterLifecycleRef.current = selectedSemester?.lifecycleStatus;
@@ -212,7 +235,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
           : []);
       })
       .catch((e) => {
-        if (version === loadVersion.current) setEntriesError(e instanceof Error ? e.message : 'Failed to load timeline entries.');
+        if (version === loadVersion.current) setEntriesError(e instanceof Error ? e.message : 'Failed to load calendar events.');
         if (propagateError) throw e;
       })
       .finally(() => { if (version === loadVersion.current) setLoading(false); });
@@ -229,13 +252,6 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
           canManagePeriodSemester(semester.lifecycleStatus)
         ));
         setSemesters(editable);
-        setSelectedSemesterId((current) => (
-          current && editable.some((semester) => semester.id === current)
-            ? current
-            : editable.find((semester) => semester.effectiveStatus === 'ACTIVE')?.id
-              ?? editable[0]?.id
-              ?? null
-        ));
         if (editable.length === 0) setLoading(false);
       })
       .catch((loadError) => {
@@ -324,10 +340,10 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     savingEntryRef.current = true; setSavingEntry(true);
     try {
       const saved = await createTimelineEntry(newEntryVal, selectedSemesterId ?? undefined);
-      const message = `Timeline entry created: "${timelineEntryToLegacy(saved).event}". Saved to draft; publish after review.`;
+      const message = `Calendar event created: "${timelineEntryToLegacy(saved).event}". Saved to draft; publish after review.`;
       void refreshCommitted(message, true);
       return true;
-    } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to create timeline entry.'); return false;}
+    } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to create calendar event.'); return false;}
     finally {savingEntryRef.current = false; setSavingEntry(false);}
   };
   const handleEditEntry = async (updated: Omit<TimelineEntry, 'status'> & { extensionReason?: string; expectedDeadlineEnd?: string }) => {
@@ -338,7 +354,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
       await updateTimelineEntry(updated.id, updated, !!(editingEntry?.operationalPeriodId || editingEntry?.marksPeriodId));
       setEditDrawerOpen(false);
       void refreshCommitted('Changes saved. Click Publish calendar to make them visible to your selected audiences.');
-    } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to update timeline entry.');}
+    } catch (e) {setEntrySaveError(e instanceof Error ? e.message : 'Failed to update calendar event.');}
     finally {savingEntryRef.current = false; setSavingEntry(false);}
   };
 
@@ -401,7 +417,11 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
 
       <OfficeAcademicSemesterSelect id="timeline-academic-semester" dateId="timeline-semester-dates" semesters={semesters} selectedId={selectedSemesterId}
         disabled={savingEntry || deletingEntry || addDrawerOpen || editDrawerOpen || !!publishReview || publishing}
-        onChange={id=>{setSelectedSemesterId(id);setSearchParams({semester:String(id)},{replace:true});}}/>
+        onChange={id => setSearchParams(current => {
+          const next = new URLSearchParams(current);
+          next.set('semester', String(id));
+          return next;
+        }, { preventScrollReset: true, state: {...state, preserveScroll: true} })}/>
       <OfficeToolViews<typeof view> appearance="workspace" label="Calendar views" value={view} onChange={setView} options={[{value:'calendar',label:'Calendar',icon:CalendarDays},{value:'entries',label:'Entries',icon:ListChecks},{value:'history',label:'History',icon:History}]}/>
       {view==='calendar' && <SemesterTimeline timeline={timeline} loading={loading} error={error} onRetry={handleRetry} actions={<PortalButton variant="primary" size="sm" icon={Plus} disabled={!calendarEditable} onClick={handleOpenAddModal}>Add events</PortalButton>} />}
       <section hidden={view!=='entries'} id="timeline-records-box" className="timeline-workspace-table rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-5">
@@ -463,7 +483,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         entry={editingEntry}
         onSave={handleEditEntry}
         managePeriodUrl={editingEntry ? linkedWindowUrl(editingEntry, selectedSemesterId) : undefined}
-        timelineLabel={selectedSemester?.label ?? 'the active timeline'}
+        timelineLabel={selectedSemester?.label ?? 'the active calendar'}
       />
 
       {/* Delete Confirmation Modal */}
@@ -485,7 +505,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
           try {return await completeDecision(() => publishTimeline(publishReview.semesterId, publishReview.token), async () => {await loadEntries(true);});}
           finally {publishingRef.current = false; setPublishing(false);}
         }}/>
-      <DecisionDialog kind="confirmation" tone="danger" decisionKey={entryToDelete?.id} successMessage="Timeline entry removed from draft. Publish calendar to update audiences." onReload={async () => { await loadEntries(true); }} isOpen={!!entryToDelete} title="Delete Timeline Entry?" message={<>Remove <strong>{entryToDelete?.name}</strong> from the calendar draft? The published event remains visible until you publish this change.</>} confirmLabel="Delete Entry" busy={deletingEntry} onConfirm={confirmDeleteEntry} onClose={() => { if (!deletingEntryRef.current) setEntryToDelete(null); }} />
+      <DecisionDialog kind="confirmation" tone="danger" decisionKey={entryToDelete?.id} successMessage="Calendar event removed from draft. Publish calendar to update audiences." onReload={async () => { await loadEntries(true); }} isOpen={!!entryToDelete} title="Delete calendar event?" message={<>Remove <strong>{entryToDelete?.name}</strong> from the calendar draft? The published event remains visible until you publish this change.</>} confirmLabel="Delete event" busy={deletingEntry} onConfirm={confirmDeleteEntry} onClose={() => { if (!deletingEntryRef.current) setEntryToDelete(null); }} />
 
     </div>
   );

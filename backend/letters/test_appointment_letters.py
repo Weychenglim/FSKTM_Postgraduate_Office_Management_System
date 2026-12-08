@@ -225,6 +225,16 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         self.assertIn(f"/files/letters/{letter.pk}", mail.outbox[0].body)
         self.assertIn(letter.reference_number, mail.outbox[0].body)
 
+    def test_a_student_is_sent_to_my_letters(self):
+        User.objects.filter(pk=self.supervisor.pk).update(email_notifications=False)
+        User.objects.filter(pk=self.ali.user.pk).update(email_notifications=True)
+        self.make_template()
+        self.appoint_supervisor(self.ali, self.supervisor)
+
+        self.assertEqual([message.to for message in mail.outbox], [[self.ali.user.email]])
+        self.assertIn("/letters/my-letters", mail.outbox[0].body)
+        self.assertNotIn("/files/letters/", mail.outbox[0].body)
+
     def test_panel_letter_goes_to_the_panel_member_with_the_supervisor_in_copy(self):
         self.make_template(PANEL_LETTER)
         appointment = self.appoint_panel(self.ali, self.panel)
@@ -261,7 +271,7 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         self.assertFalse(GeneratedLetter.objects.exists())
         notices = Notification.objects.filter(recipient=self.office, record_type=MISSING_RECORD)
         self.assertEqual(notices.count(), 1)
-        self.assertIn("no active supervisor appointment letter template", notices.get().message)
+        self.assertIn("no active supervisor appointment letter type", notices.get().message)
 
         self.as_user(self.office)
         missing = self.client.get(MISSING)
@@ -269,7 +279,7 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         self.assertEqual(len(missing.data), 1)
         self.assertEqual(missing.data[0]["kind"], "supervisor")
         self.assertEqual(missing.data[0]["studentName"], "Ali Hassan")
-        self.assertIn("There is no active supervisor appointment letter template", missing.data[0]["problem"])
+        self.assertIn("There is no active supervisor appointment letter type", missing.data[0]["problem"])
 
         self.make_template()
         self.assertIsNone(self.client.get(MISSING).data[0]["problem"])

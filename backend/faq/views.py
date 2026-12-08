@@ -40,7 +40,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 def require_office(request):
     if getattr(request.user, "role", None) != User.Role.OFFICE_ADMIN:
-        raise PermissionDenied("Only Office Staff/Admin may manage the FAQ.")
+        raise PermissionDenied("Only the PG office can manage the FAQ.")
 
 
 def refused(exc):

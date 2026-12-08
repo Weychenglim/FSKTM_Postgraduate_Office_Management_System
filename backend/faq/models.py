@@ -43,7 +43,7 @@ class FaqEntry(models.Model):
     class PortalLink(models.TextChoices):
         SUPERVISOR_APPOINTMENTS = "SUPERVISOR_APPOINTMENTS", "Open Supervisor Appointments"
         PANEL_APPOINTMENTS = "PANEL_APPOINTMENTS", "Open Panel Appointments"
-        LETTERS = "LETTERS", "Open Letter Generation"
+        LETTERS = "LETTERS", "Open Letters"
         FILES = "FILES", "Open File Submission"
         ANNOUNCEMENTS = "ANNOUNCEMENTS", "Open Announcements"
 

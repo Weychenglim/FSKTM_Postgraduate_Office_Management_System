@@ -187,7 +187,7 @@ def _notify_ready(letter, event_key, replaced=()):
         message=(
             f"Your {letter.template_name} was approved on {letter.issued_on.strftime('%d %B %Y')} "
             f"with reference {letter.reference_number}. You can view, print or download it "
-            "from My Requests."
+            "from My letters."
             + (f" It replaces {', '.join(replaced)}, which is no longer valid." if replaced else "")
         ),
         record_type=LETTER_RECORD,
@@ -410,11 +410,11 @@ def _review(letter):
         f"{content}\n{content_ms}", known_fields(template) if template else [], template.purpose if template else LetterPurpose.REQUEST
     )
     if template is None:
-        problem = "The letter template was deleted."
+        problem = "This letter type was deleted."
     elif template.purpose != letter.purpose:
-        problem = "The template is no longer used for this kind of letter. Choose it again in the template."
+        problem = "This letter type is now used for a different purpose. Change it back in the letter type, or reject this request."
     elif unknown or malformed or not content.strip():
-        problem = "The template has placeholder problems. Fix the template first."
+        problem = "This letter type has details in square brackets that cannot be filled in. Fix the letter type first."
     elif letter.is_automatic and letter.appointment is None:
         problem = "The appointment for this letter no longer exists."
     elif letter.student is None:
@@ -631,7 +631,7 @@ def reject_request(request, pk):
                 letter,
                 event_key=f"letters:request-rejected:{letter.pk}",
                 title=f"Letter request not approved: {letter.template_name}",
-                summary="See the reason in My Requests",
+                summary="See the reason in My letters",
                 message=(
                     f"The postgraduate office did not approve your request for a {letter.template_name}. "
                     f"Reason: {reason} You can request it again when ready."

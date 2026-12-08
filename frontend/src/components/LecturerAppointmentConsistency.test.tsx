@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -40,7 +41,7 @@ assert.doesNotMatch(panelCard(true,true),/Select another supervisee/);
 console.log('Lecturer shared metrics, visible guidance and permission-aware Panel nomination cards pass');
 
 import {PanelSubmittedRecommendations} from './LecturerPanelAppointments';
-const outgoing=renderToStaticMarkup(<PanelSubmittedRecommendations records={[{id:9,studentId:'PG-OLD',studentName:'Former supervisee',programme:'Computing',proposedTopic:'Research',recommendedMember:'Panel candidate',recommendedMemberId:'P1',submittedDate:'2026-10-18',status:'PENDING_COORDINATOR'}]} onOpen={()=>{}}/>);
+const outgoing=renderToStaticMarkup(<MemoryRouter><PanelSubmittedRecommendations records={[{id:9,studentId:'PG-OLD',studentName:'Former supervisee',programme:'Computing',proposedTopic:'Research',recommendedMember:'Panel candidate',recommendedMemberId:'P1',submittedDate:'2026-10-18',status:'PENDING_COORDINATOR'}]} onOpen={()=>{}}/></MemoryRouter>);
 assert.match(outgoing,/Submitted recommendations/);
 assert.match(outgoing,/Former supervisee/);
 assert.match(outgoing,/Awaiting Coordinator/);

@@ -17,6 +17,7 @@ import { ListSearch, ListToolbar, ListToolbarRow } from './ListToolbar';
 import { ErrorState, LoadingState } from './StateViews';
 import { useListState } from './ListState';
 import { RegistryModuleTabs } from './RegistryModuleTabs';
+import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
 import { StaffAccountForm } from './StaffAccountForm';
 import { StaffAccountPage } from './StaffAccountPage';
 import { toastDuration } from '../utils/toastDuration';
@@ -36,7 +37,7 @@ const STATUS_OPTIONS: SelectMenuOption<StaffStatusFilter>[] = [
   { value: '', label: 'All statuses', triggerLabel: 'All' },
   { value: 'ACTIVE', label: 'Active' },
   { value: 'NOT_ACTIVATED', label: 'Not activated yet' },
-  { value: 'SIGN_IN_OFF', label: 'Sign-in off' },
+  { value: 'SIGN_IN_OFF', label: 'Deactivated' },
 ];
 
 const STATUS_CHIP: Record<string, string> = {
@@ -51,6 +52,7 @@ const StaffAccountList: React.FC = () => {
   const [role, setRole] = useListState<StaffRoleFilter>('StaffAccounts', 'role', '');
   const [status, setStatus] = useListState<StaffStatusFilter>('StaffAccounts', 'status', '');
   const [page, setPage] = useListState('StaffAccounts', 'page', 1);
+  const [pageSize, setPageSize] = useListState('StaffAccounts', 'pageSize', WORKSPACE_PAGE_SIZE);
   const [data, setData] = useState<StaffAccountList | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,9 +63,12 @@ const StaffAccountList: React.FC = () => {
     const id = ++latest.current;
     setLoading(true);
     setError(null);
-    getStaffAccounts({ search, role, status, page })
+    getStaffAccounts({ search, role, status, page, pageSize })
       .then(result => {
-        if (id === latest.current) setData(result);
+        if (id !== latest.current) return;
+        const lastPage = Math.max(1, Math.ceil(result.count / result.pageSize));
+        if (page > lastPage) setPage(lastPage);
+        else setData(result);
       })
       .catch(err => {
         if (id === latest.current) setError(errorText(err, 'Could not load the staff accounts.'));
@@ -71,7 +76,7 @@ const StaffAccountList: React.FC = () => {
       .finally(() => {
         if (id === latest.current) setLoading(false);
       });
-  }, [search, role, status, page]);
+  }, [search, role, status, page, pageSize, setPage]);
 
   useEffect(() => {
     const timer = setTimeout(load, 250);
@@ -84,8 +89,6 @@ const StaffAccountList: React.FC = () => {
 
   const filtered = Boolean(search.trim() || role || status);
   const rows = data?.results ?? [];
-  const first = data && data.count ? (data.page - 1) * data.pageSize + 1 : 0;
-  const last = data ? Math.min(data.page * data.pageSize, data.count) : 0;
   const pages = data ? Math.max(1, Math.ceil(data.count / data.pageSize)) : 1;
 
   return (
@@ -190,19 +193,19 @@ const StaffAccountList: React.FC = () => {
                 </tbody>
               </table>
             </div>
-            {data && data.count > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="card-description">
-                  Showing {first} to {last} of {data.count} account{data.count === 1 ? '' : 's'}
-                </span>
-                {pages > 1 && (
-                  <span className="flex gap-2">
-                    <PortalButton size="sm" disabled={data.page <= 1 || loading} onClick={() => setPage(data.page - 1)}>Previous</PortalButton>
-                    <PortalButton size="sm" disabled={data.page >= pages || loading} onClick={() => setPage(data.page + 1)}>Next</PortalButton>
-                  </span>
-                )}
-              </div>
-            )}
+            <WorkspacePagination
+              showButtons
+              page={Math.min(page, pages)}
+              pageCount={pages}
+              total={data?.count ?? 0}
+              noun="accounts"
+              onPage={setPage}
+              pageSize={pageSize}
+              onPageSize={size => {
+                setPageSize(workspacePageSize(size));
+                setPage(1);
+              }}
+            />
           </>
         )}
       </section>

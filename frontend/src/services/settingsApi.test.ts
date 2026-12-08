@@ -7,19 +7,19 @@ const calls: { url: string; method: string; body: unknown }[] = [];
 try {
   globalThis.fetch = (async (input, init) => {
     calls.push({ url: String(input), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null });
-    return new Response(JSON.stringify({ user: { phone: '0123456789' }, preferences: { announcementAlerts: false } }));
+    return new Response(JSON.stringify({ user: { phone: '0123456789' }, preferences: { emailNotifications: false } }));
   }) as typeof fetch;
   const loaded = await getSettings();
   assert.equal(loaded.user.phone, '0123456789');
   await saveContact('0123456789');
-  await savePreferences({ announcementAlerts: false });
+  await savePreferences({ emailNotifications: false });
   setAuthToken('existing-session');
   await changePassword(' old password ', ' new password ');
   assert.equal(getAuthToken(), null, 'successful password changes clear the local session');
   assert.deepEqual(calls, [
     { url: '/api/auth/settings/', method: 'GET', body: null },
     { url: '/api/auth/settings/', method: 'PATCH', body: { phone: '0123456789' } },
-    { url: '/api/auth/settings/', method: 'PATCH', body: { preferences: { announcementAlerts: false } } },
+    { url: '/api/auth/settings/', method: 'PATCH', body: { preferences: { emailNotifications: false } } },
     { url: '/api/auth/settings/password/', method: 'POST', body: { currentPassword: ' old password ', newPassword: ' new password ' } },
   ]);
   setAuthToken('keep-on-validation-failure');
@@ -28,7 +28,7 @@ try {
   assert.equal(getAuthToken(), 'keep-on-validation-failure');
   await assert.rejects(saveContact('bad'), /Current password is incorrect/);
   globalThis.fetch = (async () => { throw new Error('Network unavailable'); }) as typeof fetch;
-  await assert.rejects(savePreferences({ announcementAlerts: true }), /Network unavailable/);
+  await assert.rejects(savePreferences({ emailNotifications: true }), /Network unavailable/);
   const refreshCalls: string[] = [];
   setAuthToken('expired-access');
   globalThis.fetch = (async (input, init) => {

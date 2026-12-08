@@ -102,12 +102,6 @@ class LateJoinerTests(APITestCase):
         late = self.student("late", DATA_SCIENCE)
         self.assertEqual([row["title"] for row in self.feed(late)], [])
 
-    def test_announcement_alerts_off_still_gets_urgent_ones_only(self):
-        self.publish(title="General notice")
-        self.publish(title="Urgent notice", priority="Urgent")
-        quiet = self.student("quiet", DATA_SCIENCE, announcement_alerts=False)
-        self.assertEqual([row["title"] for row in self.feed(quiet)], ["Urgent notice"])
-
     def test_a_student_moved_into_a_targeted_programme_gets_it(self):
         self.publish(title="Cyber Security briefing", targetProgrammes=[CYBER_SECURITY])
         mover = self.student("mover", DATA_SCIENCE)

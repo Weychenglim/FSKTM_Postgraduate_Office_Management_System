@@ -86,10 +86,18 @@ for (const [component, handler] of [
   ['CoordinatorDashboard', 'navigate'],
   ['LecturerDashboard', 'navigate'],
   ['StudentDashboard', 'navigate'],
-  ['StudentProgressDossier', 'navigateFromDossier'],
 ]) {
-  assert.ok(componentOpening(component).includes(`onNavigateToRoute={${handler}}`), `${component} should receive ${handler}`);
+  assert.ok(
+    componentOpening(component).includes(`onNavigateToRoute={${handler}}`),
+    `${component} should use ${handler} for route navigation`,
+  );
 }
+
+assert.match(
+  appSource,
+  /isDashboardProgressRoute\s*\?\s*\(\s*<Navigate\s+to=\{progressRedirect\}\s+replace\s*\/>/,
+  'Legacy Dashboard progress links should redirect to the current student record',
+);
 assert.match(componentOpening('WorkflowReconciliationCentre'), /onNavigateToRoute=\{route =>[\s\S]*?openIndividualDeadline\(route,[\s\S]*?: navigate\(route\)\}/);
 assert.match(componentOpening('PanelAppointmentManagement'), /onOpenCapacity=/);
 assert.match(componentOpening('OfficeSupervisorWorkspace', 2400), /onOpenCapacity=/);

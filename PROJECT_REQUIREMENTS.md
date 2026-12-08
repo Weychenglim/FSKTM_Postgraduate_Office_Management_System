@@ -1,3 +1,7 @@
+## Staging integration with main (8 December 2026)
+
+My Profile must show the full upload total and let students reach older files through pagination. Staff progress links open the consolidated Student Record.
+
 ## Record consistency under review (7 December 2026)
 
 A submitted assessment stays attributable to its original evaluator after handover. Office sees that completion under the original evaluator, and the replacement has no follow-up for the completed role. A valid capacity plan can be used when Office activates its semester after the first day. The student dossier follows the published window through extensions and closure. Graduation decisions retain an auditable history, upload failures preserve the previous document version, and students can reach every visible upload from My Profile. See the [staging review handoff](docs/STAGING_REVIEW_HANDOFF_2026-12-07.md) for verification coverage before the review resumed.
@@ -31,6 +35,14 @@ Production builds must surface a failed data request to the user. Sample Registr
 Mark all as read confirms the bulk action. Marking an individual notification as read is quiet on success. Both actions report failures. This clarifies the earlier notification feedback requirement.
 
 The Office FAQ must distinguish tuition fees from application fees and course registration dates from course timetables. Imported question headings should carry enough context to identify the answer when shown outside their original category.
+## Student Record replaces the Student Progress Dossier (2 December 2026)
+
+FR-12 and UC05 place a student's linked records in the Student Registry, and FR-14 and UC06 give students their own profile. The separate Student Progress Dossier page is removed so each student has one staff record and one student page.
+
+- **Staff.** The Registry Student Record has four tabs: Overview, Supervisor & Panel, Marks and Documents. Overview adds the research title, the RP stage and the panel member or pending nominee. Overview also shows the semester summary, whose View all semesters opens every semester in a pop-up (the office corrects semesters and extensions there), and this semester's milestones when there are any. Supervisor & Panel shows the supervisory team, research amendments, and each supervisor and panel record grouped into active, pending and History. Marks shows period, status, evaluator and deadline. Documents shows files, and letters for the office. Tabs follow the dossier's visible sections: Coordinators and Lecturers never see Marks unless they evaluate the student, and a Lecturer sees only the parts they are related to. The selected tab is kept in the link (`?tab=`).
+- **Who can open a record.** Office Staff/Admin, the Programme Coordinators of the student's programme, Lecturers of that programme, and any Lecturer related to the student through an application, a supervision, a panel nomination or appointment, or an evaluation. The Registry list for a Lecturer still shows only their programme and the students they supervise.
+- **Students.** My Profile is the only student page. It shows the current semester, RP stage, supervisor, co-supervisor and panel records, and research amendments. It has no Marks tab, because students view results in the university's central system.
+- **Links.** Every View student record action opens the Student Record and its Back action returns to the page it came from. `/dashboard/progress/<id>` redirects to the Student Record (staff) or My Profile (students).
 
 ## Period details and staff student progress
 
@@ -1340,9 +1352,9 @@ Direction agreed on 8 October: routine Office users should perform their work in
 
 ## Account Settings Persistence (2026-10-01)
 
-- Authenticated users can update their own phone number and nonurgent in-app announcement preference. Email remains Office-managed; self-service Settings cannot change account identity, role, programme or another user's data.
+- Authenticated users can update their own phone number and two notification preferences: Email alerts and Deadline reminders. Email remains Office-managed; self-service Settings cannot change account identity, role, programme or another user's data.
 - Password changes require the current password and the configured Django password validation rules. Successful changes end existing access/refresh sessions and require sign-in again; passwords retain intentional whitespace.
-- Announcement preferences apply to future nonurgent announcement notifications. Urgent announcements, academic workflow notifications, existing notification history and authorized attachment access remain available. Email notifications, scheduled deadline reminders and weekly digests remain unavailable and must not appear to be configurable working services.
+- Announcements and academic workflow notifications always reach their audience in the portal and cannot be turned off. Email alerts covers the email copies of announcements, letters and deadlines. Deadline reminders covers deadline reminders in the portal and by email.
 - Settings must load persisted values, expose loading/failure states, prevent duplicate saves, and report success only after the backend accepts a write. A delayed request from an older login must not terminate a newer session.
 
 ## Release preparation (2026-09-29)
@@ -2417,3 +2429,18 @@ Students use the standard appointment questions and enter one project course cod
 ## Table pagination across the five modules
 
 Tables in Dashboard and Timeline, Supervisor Appointments, Panel Appointments, Marks, and Workflow and Approval Tracking use a common footer, including tables in detail pages, previews, drawers and dialogs. For results with at least one row, the footer provides a working Rows per page selector with 10, 25 and 50, the current page and filtered count, and Previous and Next. The default is 10 and changing the size starts at page one. Previous and Next are disabled at the first and last pages, respectively. Empty results use the same centered inbox, title and optional guidance as the Documents screen. Keep the filters and navigation available. Distinguish a view with no records from a search with no matches. Hide the result table and footer until rows are available. Use tighter vertical spacing inside drawers, dialogs and detail sections. The footer stacks when its container is narrow. Pagination applies to the displayed rows while counts, exports, selection, validation, totals and submitted values retain their workflow scope.
+## Calendar links and record list controls (7 December 2026)
+
+Use Calendar as the destination name on dashboards, in linked submission windows and in workflow summaries. An Office calendar link reopens the requested semester and the Calendar, Entries or History view. If the semester is unavailable, the page uses an available working semester.
+
+Panel appointment request, assignment and nomination record lists reopen the selected view, filters and results page from the page address. The Workflow Reports address restores the academic semester and date range. It also restores programme for Office, where that filter is offered. The report and XLSX use the same scope.
+
+Marks records, submission monitoring, period extensions, Supervisor request history and the Office Workflow attention list share pagination controls. Populated lists show page, result count and page size options of 10, 25 and 50. Changing the page size starts at page one.
+
+## Local UAT quick sign-in (7 December 2026)
+
+Starting the loopback-only UAT portal with `DEV_MODE=true` adds quick sign-in buttons for Office Staff and for a Coordinator, Lecturer and Student in each of the three programmes. The buttons fill the standard sign-in form with fictional UAT accounts. Testers submit the form to authenticate. The switch defaults to off.
+
+## Workspace navigation feedback (7 December 2026)
+
+When a sidebar or in-page link opens a workspace that is still loading, the portal shows a loading message while it prepares the destination. Unsaved edits still require the existing discard confirmation before leaving.

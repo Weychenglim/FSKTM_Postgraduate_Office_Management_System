@@ -36,26 +36,23 @@ const stageRecords: PanelPresentation[] = [
     appointmentLifecycle:{...record.appointmentLifecycle!, appointmentId:12}},
 ];
 for (const role of ['office','coordinator'] as const) {
-  const scope = `PanelAssignments:${role}`;
-  const memory = new Map<string, unknown>([[`${scope}:source`, {projectStage:'P2'}]]);
-  const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/panel-appointments?panelLecturer=staff%3Al001']}>
-    <ListState.Provider value={memory}><PanelAssignmentsWorkspace role={role} records={stageRecords} onOpen={()=>{}}/></ListState.Provider>
+  const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/panel-appointments?panelLecturer=staff%3Al001&studentAssignmentProjectStage=P2']}>
+    <PanelAssignmentsWorkspace role={role} records={stageRecords} onOpen={()=>{}}/>
   </MemoryRouter>);
   assert.match(html,/aria-label="Project stage"/);
   assert.match(html,/Student Two/);
   assert.doesNotMatch(html,/Student One/);
 }
 const lecturer = (view: string, rows: PanelPresentation[]) => {
-  const scope = 'PanelBrowse:lecturer-appointments';
-  const memory = new Map<string, unknown>([[`${scope}:view`,view],[`${scope}:projectStage`,'P1']]);
-  if(view==='requests') {
-    memory.set(`${scope}:programme`,'Old programme');
-    memory.set(`${scope}:semester`,'Old semester');
-    memory.set(`${scope}:from`,'2100-01-01');
+  const query = new URLSearchParams({panelStudentView:view,panelStudentProjectStage:'P1'});
+  if (view === 'requests') {
+    query.set('panelStudentProgramme','Old programme');
+    query.set('panelStudentSemester','Old semester');
+    query.set('panelStudentFrom','2100-01-01');
   }
-  return renderToStaticMarkup(<ListState.Provider value={memory}>
+  return renderToStaticMarkup(<MemoryRouter initialEntries={['/?' + query]}>
     <PanelBrowse scope="lecturer-appointments" title="My Panel students" appointments records={rows} onOpen={()=>{}}/>
-  </ListState.Provider>);
+  </MemoryRouter>);
 };
 const current = lecturer('requests',stageRecords);
 assert.match(current,/aria-label="Project stage"/);

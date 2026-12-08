@@ -62,7 +62,7 @@ export const StudentLetterGeneration: React.FC<StudentLetterGenerationProps> = (
   const [templatesLoading, setTemplatesLoading] = useState(true);
   const [templatesError, setTemplatesError] = useState<string | null>(null);
 
-  // The student's requests ("My requests").
+  // The student's letters and requests ("My letters").
   const [letters, setLetters] = useState<GeneratedLetter[]>([]);
   const [lettersLoading, setLettersLoading] = useState(true);
   const [lettersError, setLettersError] = useState<string | null>(null);
@@ -139,7 +139,7 @@ export const StudentLetterGeneration: React.FC<StudentLetterGenerationProps> = (
   if (blockedReason) {
     return (
       <div id="student-letter-generation-workspace" className="space-y-6 text-left font-sans text-xs pb-12">
-        <PageHeader title="Letter Generation" />
+        <PageHeader title="Letters" />
         <div role="alert" className="bg-white border border-amber-200 rounded-2xl p-8 text-center shadow-3xs max-w-xl mx-auto">
           <Info className="w-6 h-6 text-amber-500 mx-auto" />
           <p className="mt-3 text-sm font-black text-slate-800">Letter requests are not available</p>
@@ -194,16 +194,16 @@ export const StudentLetterGeneration: React.FC<StudentLetterGenerationProps> = (
 
   return (
     <div id="student-letter-generation-workspace" className="readable-list space-y-6 text-left font-sans text-xs pb-12">
-      <PageHeader title="Letter Generation" />
+      <PageHeader title="Letters" />
 
       <OfficeToolViews<StudentLetterView>
-        label="Letter Generation views"
+        label="Letters views"
         appearance="workspace"
         value={activeView}
         onChange={changeView}
         options={[
           { value: 'new', label: 'Request a letter', icon: FilePlus2 },
-          { value: 'history', label: waiting ? `My requests (${waiting} waiting)` : `My requests (${letters.length})`, icon: Inbox },
+          { value: 'history', label: waiting ? `My letters (${waiting} waiting)` : `My letters (${letters.length})`, icon: Inbox },
         ]}
       />
 

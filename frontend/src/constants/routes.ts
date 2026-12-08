@@ -126,11 +126,6 @@ export const routeForWorkflowReconciliation = (): string => APP_ROUTES.dashboard
 
 export const routeForLecturerCapacity = (): string => APP_ROUTES.dashboardLecturerCapacity;
 
-export const routeForStudentProgress = (studentId?: string): string =>
-  studentId
-    ? `${APP_ROUTES.dashboardProgress}/${encodeURIComponent(studentId)}`
-    : APP_ROUTES.dashboardProgress;
-
 export const routeForMarkRecord = (recordId: string): string =>
   `${APP_ROUTES.marksRecords}/${encodeURIComponent(recordId)}`;
 
@@ -164,6 +159,12 @@ export const routeForDocument = (documentId: number | string): string =>
 /** An appointment letter, opened in Files so its lecturers can reach it too. */
 export const routeForFileLetter = (letterId: number | string): string =>
   `${APP_ROUTES.filesLetters}/${encodeURIComponent(String(letterId))}`;
+
+export const routeForAnnouncement = (announcementId: string): string =>
+  `${APP_ROUTES.announcements}/${encodeURIComponent(announcementId)}`;
+
+export const routeForNotification = (notificationId: string): string =>
+  `${APP_ROUTES.notifications}/${encodeURIComponent(notificationId)}`;
 
 export const routeForLetterRequest = (requestId: string): string =>
   `${APP_ROUTES.lettersRequests}/${encodeURIComponent(requestId)}`;

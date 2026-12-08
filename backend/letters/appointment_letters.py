@@ -225,10 +225,10 @@ def active_template(purpose):
 
 def template_problem(template, kind):
     if template is None:
-        return f"There is no active {LABELS[kind]} template."
+        return f"There is no active {LABELS[kind]} type."
     unknown, malformed = placeholder_problems(template.content, template.custom_fields, template.purpose)
     if unknown or malformed or not (template.content or "").strip():
-        return f"The active {LABELS[kind]} template has placeholder problems."
+        return f"The active {LABELS[kind]} type has details in square brackets that cannot be filled in."
     return None
 
 
@@ -298,11 +298,11 @@ def notify_recipients(letter, *, replaces="", resend=0):
             record_id=letter.pk,
             reference=letter.reference_number,
         )
-        emails.append((user, title, message))
-    link = portal_link(f"/files/letters/{letter.pk}")
+        link = "/letters/my-letters" if relation(letter, user) == STUDENT else f"/files/letters/{letter.pk}"
+        emails.append((user, title, message, portal_link(link)))
 
     def send():
-        for user, title, message in emails:
+        for user, title, message, link in emails:
             email_users(
                 [user],
                 LETTER,

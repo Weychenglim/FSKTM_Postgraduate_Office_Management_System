@@ -10,8 +10,8 @@ import type { HistoryEntry, HistoryShow } from '../types';
 import { getDocumentHistory } from '../services/filesApi';
 import { APP_ROUTES, routeForDocument } from '../constants/routes';
 import { historyTime } from '../utils/documentDisplay';
-import { PortalButton } from './PortalPrimitives';
 import { RecordPage } from './RecordPage';
+import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
 import { SelectMenu } from './SelectMenu';
 import { ErrorState, LoadingState } from './StateViews';
 
@@ -35,45 +35,34 @@ export const FileHistory: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [count, setCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(search.trim()), 300);
+    const timer = window.setTimeout(() => {
+      if (search.trim() === query) return;
+      setQuery(search.trim());
+      setPage(1);
+    }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, query]);
 
   useEffect(() => {
     let cancelled = false;
-    setRows(null);
     setError(null);
-    setMoreError(false);
-    getDocumentHistory(show, query)
-      .then(page => {
+    getDocumentHistory(show, query, (page - 1) * pageSize, pageSize)
+      .then(found => {
         if (cancelled) return;
-        setRows(page.results);
-        setCount(page.count);
+        setRows(found.results);
+        setCount(found.count);
       })
       .catch(err => !cancelled && setError(errorText(err, 'Could not load the history.')));
     return () => {
       cancelled = true;
     };
-  }, [show, query, reload]);
+  }, [show, query, page, pageSize, reload]);
 
-  const loadMore = async () => {
-    if (!rows) return;
-    setLoadingMore(true);
-    setMoreError(false);
-    try {
-      const page = await getDocumentHistory(show, query, rows.length);
-      setRows(current => [...(current ?? []), ...page.results]);
-      setCount(page.count);
-    } catch {
-      setMoreError(true);
-    } finally {
-      setLoadingMore(false);
-    }
-  };
+  const pageCount = Math.max(1, Math.ceil(count / pageSize));
 
   return (
     <RecordPage
@@ -83,7 +72,7 @@ export const FileHistory: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     >
       <section aria-label="History" className="app-card">
         <div className="flex flex-wrap items-center gap-3 px-5 pb-4 pt-5 sm:px-6">
-          <SelectMenu<HistoryShow> variant="filter" size="sm" prefix="Show" aria-label="Show" value={show} options={SHOW_OPTIONS} onChange={setShow} />
+          <SelectMenu<HistoryShow> variant="filter" size="sm" prefix="Show" aria-label="Show" value={show} options={SHOW_OPTIONS} onChange={value => { setShow(value); setPage(1); }} />
           <div className="relative min-w-0 flex-1 basis-56">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input type="search" aria-label="Search the history" className="form-control form-control-md pl-10 text-[14px]" placeholder="Search by file, reference or person" value={search} onChange={event => setSearch(event.target.value)} />
@@ -118,9 +107,20 @@ export const FileHistory: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                 </li>
               ))}
             </ol>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-6">
-              <span className="text-[13px] text-slate-500">Showing {rows.length} of {count}{moreError ? '. Could not load more.' : ''}</span>
-              {rows.length < count && <PortalButton size="sm" isLoading={loadingMore} onClick={() => void loadMore()}>{moreError ? 'Try again' : 'Load more'}</PortalButton>}
+            <div className="border-t border-slate-100 px-5 pb-5 pt-4 sm:px-6">
+              <WorkspacePagination
+                showButtons
+                page={Math.min(page, pageCount)}
+                pageCount={pageCount}
+                total={count}
+                noun="changes"
+                onPage={setPage}
+                pageSize={pageSize}
+                onPageSize={size => {
+                  setPageSize(workspacePageSize(size));
+                  setPage(1);
+                }}
+              />
             </div>
           </>
         )}

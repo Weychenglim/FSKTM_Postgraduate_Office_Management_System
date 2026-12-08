@@ -106,12 +106,6 @@ interface CardStyle {
   text: string;
 }
 
-const STUDENT_STYLE: CardStyle = {
-  card: 'p-4 bg-white rounded-xl border border-slate-200 space-y-3',
-  title: 'text-[10px] uppercase font-black tracking-wider text-slate-450 block',
-  text: 'text-[12px]',
-};
-
 const STAFF_STYLE: CardStyle = {
   card: 'app-card space-y-3 p-5',
   title: 'section-label',
@@ -159,41 +153,71 @@ const WaitingRequests: React.FC<{
   );
 };
 
+const HistoryList: React.FC<{ record: ParticipantLifecycleRecord; text: string }> = ({ record, text }) => {
+  const label = record.participantType === 'LECTURER' ? lecturerStatusLabel : lifecycleLabel;
+  return (
+    <ol className="space-y-3">
+      {record.audits.map(audit => (
+        <li key={audit.id} className={`border-l-2 border-slate-200 pl-3 ${text}`}>
+          <span className="block font-bold text-slate-800">{label(audit.previousStatus)} to {label(audit.newStatus)}</span>
+          <span className="block whitespace-pre-wrap text-slate-700">{audit.reason}</span>
+          <span className="text-slate-500">{audit.actor}, {historyTime(audit.createdAt)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
 const StatusHistory: React.FC<{ record: ParticipantLifecycleRecord; style: CardStyle }> = ({ record, style }) => {
   if (record.audits.length === 0) return null;
-  const label = record.participantType === 'LECTURER' ? lecturerStatusLabel : lifecycleLabel;
   return (
     <section aria-label="Status history" className={style.card}>
       <h3 className={style.title}>Status history</h3>
-      <ol className="space-y-3">
-        {record.audits.map(audit => (
-          <li key={audit.id} className={`border-l-2 border-slate-200 pl-3 ${style.text}`}>
-            <span className="block font-bold text-slate-800">{label(audit.previousStatus)} to {label(audit.newStatus)}</span>
-            <span className="block whitespace-pre-wrap text-slate-700">{audit.reason}</span>
-            <span className="text-slate-500">{audit.actor}, {historyTime(audit.createdAt)}</span>
-          </li>
-        ))}
-      </ol>
+      <HistoryList record={record} text={style.text} />
     </section>
   );
 };
 
-/** The Student Record's waiting requests, which the office can cancel, and status history. */
-export const StudentStatusCards: React.FC<{ matric: string; version?: unknown; onChanged: (message: string) => void }> = ({ matric, version, onChanged }) => {
+/** The Student Record's status: what changed it, the action, and waiting requests the office can cancel. */
+export const StudentStatusCards: React.FC<{
+  matric: string;
+  version?: unknown;
+  badge: React.ReactNode;
+  notes?: React.ReactNode;
+  children?: React.ReactNode;
+  onChanged: (message: string) => void;
+}> = ({ matric, version, badge, notes, children, onChanged }) => {
   const { record, failed, refresh } = useParticipant('STUDENT', matric, version);
-  if (failed && !record) return <ErrorState message="Could not load the waiting requests." onRetry={refresh} />;
-  if (!record) return null;
-  const canCancel = record.lifecycleStatus === 'ACTIVE' || record.lifecycleStatus === 'DEFERRED';
+  const canCancel = record?.lifecycleStatus === 'ACTIVE' || record?.lifecycleStatus === 'DEFERRED';
   return (
     <>
-      <WaitingRequests
-        type="STUDENT"
-        identifier={matric}
-        work={canCancel ? record.pendingWork : []}
-        style={STUDENT_STYLE}
-        onChanged={message => { refresh(); onChanged(message); }}
-      />
-      <StatusHistory record={record} style={STUDENT_STYLE} />
+      <section aria-label="Status" className={STAFF_STYLE.card}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className={STAFF_STYLE.title}>Status</h2>
+          {badge}
+        </div>
+        {notes}
+        {failed && !record ? (
+          <p className="text-[13px] font-semibold text-rose-700">
+            The status history could not be loaded.{' '}
+            <button type="button" className="font-bold text-blue-700 hover:text-blue-900" onClick={refresh}>Try again</button>
+          </p>
+        ) : record && (
+          record.audits.length === 0
+            ? <p className="text-[13px] text-slate-500">No status changes recorded.</p>
+            : <HistoryList record={record} text={STAFF_STYLE.text} />
+        )}
+        {children}
+      </section>
+      {record && (
+        <WaitingRequests
+          type="STUDENT"
+          identifier={matric}
+          work={canCancel ? record.pendingWork : []}
+          style={STAFF_STYLE}
+          onChanged={message => { refresh(); onChanged(message); }}
+        />
+      )}
     </>
   );
 };
@@ -214,12 +238,12 @@ export const LecturerStatusCards: React.FC<{ staffId: string; name: string; onCh
   const prompt = target ? lecturerActionPrompt(name, status, target) : null;
   return (
     <>
-      <section aria-label="Employment" className={STAFF_STYLE.card}>
+      <section aria-label="Employment status" className={STAFF_STYLE.card}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className={STAFF_STYLE.title}>Employment</h2>
+          <h2 className={STAFF_STYLE.title}>Employment status</h2>
           <StatusBadge tone={STATUS_TONE[status] ?? 'neutral'}>{lecturerStatusLabel(status)}</StatusBadge>
         </div>
-        {work.length > 0 && <p className="text-[13px] text-slate-600">Open work: {work.map(workLabel).join(', ')}</p>}
+        {work.length > 0 && <p className="text-[13px] text-slate-600">Work in progress: {work.map(workLabel).join(', ')}</p>}
         <div className="flex flex-wrap gap-2">
           {allowedParticipantTransitions('LECTURER', status).map(next => (
             <PortalButton key={next} size="sm" onClick={() => setTarget(next)}>{lecturerAction(status, next)}</PortalButton>

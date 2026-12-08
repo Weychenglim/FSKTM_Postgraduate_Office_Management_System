@@ -158,7 +158,7 @@ export const StaffAccountPage: React.FC<{ accountId: string }> = ({ accountId })
   const canAddDuty = account?.status !== 'SIGN_IN_OFF' && account?.lifecycle === 'ACTIVE';
 
   const menu: MenuAction[] = account && !account.isYou ? [
-    ...(account.status !== 'SIGN_IN_OFF' ? [{ label: 'Turn off sign-in', onSelect: () => setDialog('signIn') }] : []),
+    ...(account.status !== 'SIGN_IN_OFF' ? [{ label: 'Deactivate account', onSelect: () => setDialog('signIn') }] : []),
     { label: 'Delete account', danger: true, onSelect: () => setDialog('delete') },
   ] : [];
 
@@ -189,19 +189,19 @@ export const StaffAccountPage: React.FC<{ accountId: string }> = ({ accountId })
           {(created === 'sent' || created === 'reopened') && (
             <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-[14px] font-semibold text-emerald-900">
               <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-              {reopened ? 'Coordinator account switched back on.' : 'Account created.'}
+              {reopened ? 'Coordinator account reactivated.' : 'Account created.'}
               {created === 'sent' && ` The activation email was sent to ${account.lecturerAccount?.email ?? account.email}.`}
               {account.lecturerAccount && ` ${account.name} signs in to it with ${account.email}.`}
             </div>
           )}
           {created === 'held' && (
             <div role="status" className="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 text-[14px] font-semibold text-blue-900">
-              {reopened ? 'Coordinator account switched back on.' : 'Account created.'} Send the activation email when you are ready.
+              {reopened ? 'Coordinator account reactivated.' : 'Account created.'} Send the activation email when you are ready.
             </div>
           )}
           {created === 'failed' && (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
-              <p className="text-[14px] font-semibold text-amber-900">{reopened ? 'Coordinator account switched back on' : 'Account created'}, but the activation email could not be sent.</p>
+              <p className="text-[14px] font-semibold text-amber-900">{reopened ? 'Coordinator account reactivated' : 'Account created'}, but the activation email could not be sent.</p>
               <div className="flex flex-wrap gap-2">
                 <PortalButton isLoading={busy === 'copy'} onClick={() => void copyLink()}>Copy the link</PortalButton>
                 <PortalButton variant="primary" isLoading={busy === 'link'} onClick={() => void sendLink()}>Try again</PortalButton>
@@ -228,14 +228,16 @@ export const StaffAccountPage: React.FC<{ accountId: string }> = ({ accountId })
                       <p className="text-[12px] text-slate-500">{account.role === 'Programme Coordinator' ? 'Programme they coordinate' : 'Programme'}</p>
                       <p className="text-[14px] font-semibold text-slate-800">{programmeName(account.programme) || 'No programme'}</p>
                     </div>
-                    <PortalButton size="sm" onClick={() => setDialog('programme')}>Change programme</PortalButton>
+                    {!(account.role === 'Programme Coordinator' && account.status === 'SIGN_IN_OFF') && (
+                      <PortalButton size="sm" onClick={() => setDialog('programme')}>Change programme</PortalButton>
+                    )}
                   </div>
                 )}
                 {account.lecturerAccount && (
                   <LinkedAccount
                     label="Lecturer account"
                     account={account.lecturerAccount}
-                    note="Name, email and Staff ID follow this account"
+                    note="Name, email and Staff ID are copied from this account"
                     onOpen={() => navigate(routeForStaffAccount(account.lecturerAccount!.id))}
                   />
                 )}
@@ -269,24 +271,24 @@ export const StaffAccountPage: React.FC<{ accountId: string }> = ({ accountId })
                           <span>
                             <span className="block text-[14px] font-bold text-slate-800">{DUTY_LABEL[duty]}</span>
                             <span className="block text-[13px] text-slate-500">
-                              {on ? dutyWorkLine(duty, account.activeWork) : canAddDuty ? 'Not given' : 'Can be added while they are active and can sign in.'}
+                              {on ? dutyWorkLine(duty, account.activeWork) : canAddDuty ? 'Not given' : 'Can be added only while the account is active.'}
                             </span>
                           </span>
                         </label>
                       );
                     })}
                   </div>
-                  <p className="text-[12px] text-slate-500">A duty can't be removed while it still has open work.</p>
+                  <p className="text-[12px] text-slate-500">A duty cannot be removed while it still has work in progress.</p>
                   {account.capacity?.semester && (
                     <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-[13px]">
                       {capacityLine(account.capacity) && (
                         <p><span className="text-slate-500">Capacity, {account.capacity.semester}:</span> <strong>{capacityLine(account.capacity)}</strong></p>
                       )}
                       {capacityNeedsLimit(account.capacity) && (
-                        <p className="font-semibold text-amber-800">Until the office sets a limit in Lecturer capacity, students can't pick {account.name} for a duty marked "no limit set yet".</p>
+                        <p className="font-semibold text-amber-800">Students cannot choose {account.name} for a duty marked "no limit set yet" until a limit is set in Lecturer capacity.</p>
                       )}
                       {leftoverLimits(account.capacity).map(duty => (
-                        <p key={duty} className="font-semibold text-amber-800">Lecturer capacity still has a {DUTY_LABEL[duty]} limit for {account.name}. Clear it there.</p>
+                        <p key={duty} className="font-semibold text-amber-800">Lecturer capacity still has a {DUTY_LABEL[duty]} limit for {account.name}. Remove it in Lecturer capacity.</p>
                       ))}
                       <Link to={APP_ROUTES.dashboardLecturerCapacity} className="inline-block font-bold text-blue-700 hover:text-blue-900">Change limits in Lecturer capacity</Link>
                     </div>
@@ -353,10 +355,10 @@ export const StaffAccountPage: React.FC<{ accountId: string }> = ({ accountId })
                 {account.status === 'SIGN_IN_OFF' && (
                   <>
                     <p className="text-[13px] text-slate-700">
-                      {left ? `${account.name} has left, so sign-in stays off.` : `${account.name} can't sign in.`}
+                      {left ? `${account.name} has retired or resigned, so the account stays deactivated.` : `This account is deactivated. ${account.name} can't sign in.`}
                     </p>
                     {!left && (
-                      <PortalButton variant="primary" fullWidth onClick={() => setDialog('signIn')}>Turn sign-in back on</PortalButton>
+                      <PortalButton variant="primary" fullWidth onClick={() => setDialog('signIn')}>Reactivate account</PortalButton>
                     )}
                   </>
                 )}

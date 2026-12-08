@@ -1,3 +1,7 @@
+## Staging integration with main (8 December 2026)
+
+Merged the latest main into the staging branch. The branch keeps its workflow export and paginated My Profile files alongside the consolidated Student Record from main.
+
 ## Staging verification resumed (7 December 2026)
 
 Local application verification passed. Staging sign-off remains open for disposition of the moderate dependency findings and checks on the intended host when deployment work resumes. The initial candidate snapshot `04e14a4a246b12ae` is based on `091e7e0f` and includes Appointments `0024–0026`, FAQ `0006`, and the pinned Node version. Backend files were identical in the reviewed snapshot.
@@ -103,6 +107,81 @@ During cleanup of the interrupted first test run, the cleanup call dropped the l
 ## Supporting supervisor request outcome (1 December 2026)
 
 The full supporting-supervisor request details now show a compact outcome when a closed request has no recorded review decisions. The outcome shows the recorded stage, actor and date when available, with the reason in the same card. Requests with recorded review decisions retain the approval timeline. TypeScript and the supporting request and supervisory team checks passed. Captured the desktop design using UAT fixture data.
+## Marks record cards show evaluator and deadline (7 December 2026)
+
+Office mark record cards display the assigned evaluator, role, deadline status and due date. Cards and table use the same Malaysia date for a deadline that crosses midnight locally.
+
+## Students keep their letters under Letters, not File Submission (5 December 2026)
+
+File Submission had a "Letters from the office" tab that listed the same issued letters as Letter Generation's My requests. File Submission is now only for handing in files: the tab is gone, so the page has no tabs at all. Every letter a student has, requested or issued automatically after an appointment, is in one place.
+
+- **Student names:** the sidebar says **Letters** (office staff keep Letter Generation), the page is titled Letters, and My requests is now **My letters**. Messages that pointed to My Requests now say My letters. The FAQ chatbot button is "Open Letters" (`faq.0006` changes the choice label only; no data changes).
+- **Links:** an old `/files?tab=letters` link and a student's `/files/letters/<id>` link open My letters. The student's appointment-letter email links to My letters; lecturers still get the letter's own page.
+- Lecturers keep the Appointment letters tab in File Management, since they have no Letter Generation.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), the `letters` and `faq` backend tests (a new one checks the student's email link), and a real-browser check on a database copy as Student, Office and Lecturer.
+
+## Settings keeps two notification switches (3 December 2026)
+
+Notification Preferences now has Email alerts and Deadline reminders only. Both are on by default.
+
+- **Announcement alerts is removed.** Someone who turned it off never saw normal announcements anywhere in the portal. Every announcement now reaches everyone it is for, so the New announcement form counts all of them and no longer mentions people who turned alerts off.
+- **Weekly summary is removed.** Nobody had turned it on and it had never been sent. The `send_weekly_summary` command and its log table are gone, so no weekly job needs scheduling.
+- Email alerts covers the emails for announcements, letters and deadlines. Urgent announcements are emailed only when it is on, as before.
+
+**Run `python manage.py migrate` after pulling.** `accounts.0027` drops `announcement_alerts` and `weekly_summary`, and `announcements.0010` drops the weekly summary log. Code from before this change cannot sign anyone in on a migrated database. To go back, run `python manage.py migrate accounts 0026` and `python manage.py migrate announcements 0009` while still on this code.
+
+Verified: the full backend suite (2,574 tests; the only failure, `academics.test_capacity_browse` roster summary, fails on main as well), TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Student, Lecturer, Coordinator and Office: both switches save and stay saved, and a student with both off still gets a normal announcement in the bell.
+
+## Notifications: the same list and page as Announcements (3 December 2026)
+
+The Notifications & Announcements page now looks and works like the Announcements list. One table replaces the two tabs of large cards, with the chips All (opens first), Unread, Announcements and Notifications. Each row shows the title, its category and the date received. A notification also has one line saying what it is about, and Urgent and the paperclip show only where they apply. Unread rows have a dot and bold title. Each row can be marked as read or unread, and Mark all as read shows while something is unread. The list has the shared footer and keeps its view and page when someone comes back to it.
+
+An announcement opens on its own page, `/notifications/<id>`, in the same letter-style card the sender sees (`AnnouncementLetter.tsx`, shared by both pages). It replaces the pop-up with its priority, module and reference boxes. Reloading stays on that page. A notification about a record still opens that record, and one without a record opens on its own page. If the sender removes an announcement while someone is reading it, the text stays until they leave, and its file is refused with a clear message.
+
+The bell shows the same rows in a smaller size: full titles, what each one is about, and the date. It has no inner scrollbar unless the screen is very short. The announcements in My Profile open the same page. There is no backend or database change. New files: `NotificationList.tsx`, `NotificationPage.tsx`, `AnnouncementLetter.tsx` and `utils/notificationList.ts`.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Lecturer, Student, Coordinator and Office, at 360, 390, 768, 1024 and 1440px.
+
+## Submissions are for coordinators only (3 December 2026)
+
+File Management no longer shows the Submissions tab to the office, which keeps All files and Staff files. The office used to have a read-only view of what coordinators set up. The server now refuses it as well (403), and an old `?view=submissions` link opens All files. A student file still names the submission it was sent for on its own page, and only coordinators get a link to it. Coordinators and students see no change. There is no database change.
+
+Verified: the backend documents tests, TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Office, Coordinator and Lecturer.
+
+## Announcements: a simple list and one page per announcement (3 December 2026)
+
+The Announcements list now works like Student Registry. Each row shows the title, audience and date, with an Urgent tag and a paperclip only where they apply. Chips replace the three tiles and the status filter: Published (opens first), Scheduled, Drafts, Expired and All. The Status column shows under All only. Audience and Priority sit behind Filters, and searching looks through All. Rows are in order of the date shown, and Scheduled starts with the next one to go out.
+
+A row opens the announcement on its own page, `/announcements/<id>`: who sent it and to whom, its status and dates, the full message, and the attachment with Download. Drafts and scheduled announcements have Edit, drafts also have Publish, and Remove is in the menu. Saving or leaving the form returns to that page. Expired announcements, and other senders' announcements, can now be opened and read in full; who may remove them is unchanged.
+
+**A sent announcement cannot be edited.** Edit shows for drafts and scheduled announcements only, and the API answers 409 to any change of a published or expired one. The confirmation before sending says so. To correct a sent announcement, remove it, which also takes it out of every recipient's notifications, and send a new one. If a scheduled announcement goes out while someone is editing it, the change is refused and the sent version is shown. The code that pushed edits into delivered notifications is gone (`_sync_delivery`, `_resync_notifications`, `_retract`).
+
+Two ways to send something by mistake are closed. A publish or expiry date without its time used to be ignored, so the announcement went out straight away; the form now asks for the time (`DateTimeField` has an opt-in `partial` prop, used only here). A draft open in the form no longer has its own Publish button under Saved drafts, which sent the text from before the edit. Saved drafts shows on the New announcement form only, not when one announcement is edited from its page.
+
+The New announcement form is unchanged, apart from Edit under Saved drafts, which went back to the list instead of opening the draft. It now opens the draft, and asks first when something has been typed. There is no database change. New files: `AnnouncementList.tsx`, `AnnouncementPage.tsx` and `utils/announcementList.ts`.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Office, Coordinator and Lecturer, at 390, 768, 1024, 1280 and 1440px. The backend announcement tests pass; the ones that edited a sent announcement now check that it is refused.
+
+## One table footer across the Registry, Files, Letters, Announcements, FAQ and My Profile screens (3 December 2026)
+
+Every paged list in these modules now ends with the File Management footer: Rows per page (10, 25 or 50), "Page 1 of 12 · 120 files", and Previous and Next. Student Registry, Staff & Lecturers, Announcements and File history had their own footers. FAQ answers, FAQ questions, Letter types and Letter lists lacked Rows per page. The student import check and the My Profile tables had no footer. Every list starts at 10 rows. Previous and Next always show, and are disabled when there is only one page, so the footer keeps the same shape on every table. Issued letters also shows the full replacement reference in its Status column. The remaining modules follow separately.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), and a real-browser check on a database copy as Office, Coordinator, Lecturer and Student. It compared each footer's size, font, colour and alignment with File Management, and tested Next, Previous and the row sizes, at 1440px; Student Registry, Announcements, Issued letters, Files, FAQ answers and Letter lists were also checked at 390px.
+
+## Student Record replaces the Student Progress Dossier (2 December 2026)
+
+The Dossier page is merged into the Registry Student Record (tabs Overview, Supervisor & Panel, Marks, Documents) and students keep My Profile only. Lecturers related to a student through an application, supervision, panel nomination or appointment, or evaluation can now open that Student Record; previously a panel nominee from another programme reached the dossier but not the Registry. The dossier API is unchanged.
+
+Verified: TypeScript, the production build, all frontend unit tests (the five that already fail on main are unchanged), `accounts`, `dashboard` and `appointments` backend tests including six new access tests, the office dashboard browser suite at four widths, the reporting race, privacy and reconciliation journeys at 1440px and 390px, and a real-browser check on a database copy as Office, Coordinator, a supervising Lecturer, a panel-nominee Lecturer from another programme, an unrelated Lecturer and a Student at desktop and 390px. The reporting `reports` journey stops at its Academic semester filter before reaching the Student Record, the same way on main.
+
+A former supervisor can now open a former supervisee's record by link, as the dossier allowed; `test_registry_scope` records this.
+
+Layout: the tabs run across the full width. Status and Access appear on Overview only, start level with Details and use the same label-above-value style; read-only viewers get one Status card with the account facts. The other tabs use the full width. Checked in a real browser as Office, Coordinator and a panel-nominee Lecturer at 1440px and 390px.
+
+The Documents tab no longer lists announcements; it shows files, and letters for the office. The links API drops its `announcements` field.
+
+The Semesters tab is removed: it repeated the Overview semester card. View all semesters on that card opens every semester in a pop-up, where the office changes a semester, adds one or sets an extension; Cancel and Save return to the list. This semester's milestones move to Overview and show only when there are any. Old `?tab=semesters` and dossier `?tab=timeline` links open Overview.
 
 ## UX cleanup readiness review (29 November 2026)
 
@@ -5708,3 +5787,20 @@ Applied the shared inbox layout to empty table results and their nested views ac
 The local UAT checks exercised unmatched searches at 1280 and 390 px across the five modules. The filtered empty views showed the shared design without pagination. Clearing searches restored rows in populated views and returned Past Appointments to its genuine empty state. Browser fixtures cover the empty Request Outcomes case, where UAT already had outcome records, and the recipient dialog search and recovery.
 
 TypeScript, the production build, 15 focused component checks and browser checks for appointments, Calendar, period history, Marks, research changes and reconciliation passed. The Marks visual checks exercised eight selected views at 1440, 390 and 320 px. Office Dashboard and Research Changes also passed on isolated reruns.
+## Calendar, Panel and report links and shared pagination (7 December 2026)
+
+Calendar uses one name across portal entry points. Office Calendar links restore the semester and tab and support browser Back. Panel request links restore the filtered history page for Office, Coordinator and Lecturer. Assignment links retain their page, and lecturer drilldowns preserve the original group filters. Workflow links apply the same semester and date range to the results and workbook. Programme is included where the UI offers it.
+
+The five identified lists now use the common pagination control. TypeScript and the production build passed. Mounted Chrome suites covered the Calendar, Panel and Workflow links, Marks records and monitoring, appointment history and individual extra time. The independent Dashboard action-route count assertion also fails on the main baseline and was outside this change.
+
+## Quick sign-in restored for local UAT (7 December 2026)
+
+The port-3003 launcher now enables the original ten-button panel with `DEV_MODE=true` using existing fictional UAT accounts. Chrome confirmed that the shortcuts are hidden with the switch off, all ten buttons fill the login form when enabled, and the Office shortcut signs in through Django. Both UAT health checks, seven launcher tests, the frontend config tests, TypeScript, and the production bundle and CSP checks passed. Local UAT is running with the switch enabled.
+
+## Workspace navigation feedback restored (7 December 2026)
+
+Chrome on the local UAT portal reproduced the stale Marks screen at the new URL when the destination module was delayed. After the router change, Supervisor Appointments and Mark Entry Periods showed the loading message during the delay and rendered their own screens when the requests completed. Rubric families, Evaluation Task Assignment, overdue Mark Entry Records, browser Back and Forward, and the unsaved Marks draft prompt passed in UAT. The Lecturer Marks routes and Marks period draft browser suites, TypeScript check and production build passed.
+
+## Dashboard route integration test corrected (7 December 2026)
+
+The Dashboard action-centre integration test now checks the navigation handler for each dashboard and Workflow Reports, the Student Record link from Reports, and the redirect from the former Dashboard progress route. The old assertion counted the standalone dossier callback after the dossier moved into Student Registry. The change is limited to the test.

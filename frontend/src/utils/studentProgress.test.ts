@@ -7,15 +7,14 @@ import {
 } from './studentProgress';
 import {
   APP_ROUTES,
-  routeForStudentProgress,
+  routeForStudentRecord,
 } from '../constants/routes';
 import type { StudentProgressDossier } from '../types';
 
 assert.equal(
-  routeForStudentProgress('DOSSIER / 001'),
-  '/dashboard/progress/DOSSIER%20%2F%20001',
+  routeForStudentRecord('DOSSIER / 001'),
+  '/registry/students/DOSSIER%20%2F%20001',
 );
-assert.equal(routeForStudentProgress(), APP_ROUTES.dashboardProgress);
 assert.equal(formatProgressStatus('FACULTY_PROCESSING'), 'Faculty Processing');
 assert.equal(formatProgressStatus(null), '-');
 

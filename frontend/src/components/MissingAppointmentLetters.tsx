@@ -43,13 +43,13 @@ export const MissingAppointmentLetters: React.FC<MissingAppointmentLettersProps>
       const result = await makeMissingAppointmentLetters();
       onMessage(
         result.made === 0
-          ? 'No letters could be made yet.'
-          : `Made ${result.made} appointment letter${result.made === 1 ? '' : 's'}. Everyone on them has been notified.`,
+          ? 'No letters could be created yet.'
+          : `Created ${result.made} appointment letter${result.made === 1 ? '' : 's'}. Everyone named on them has been notified.`,
       );
       onMade();
       load();
     } catch (err) {
-      onMessage(err instanceof Error ? err.message : 'Could not make the letters.', 'danger');
+      onMessage(err instanceof Error ? err.message : 'Could not create the letters.', 'danger');
     } finally {
       setMaking(false);
     }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import {renderToStaticMarkup} from 'react-dom/server';
 const nav=await import('./PanelWorkspaceNavigation').catch(()=>null);
 assert.ok(nav,'Panel roles need consistent purpose-specific navigation');
@@ -24,7 +25,7 @@ const closed={...active,id:2,status:'REJECTED_BY_PANEL'};
 assert.equal(filterPanelBrowse([active,closed],{view:'requests'}).length,1);
 assert.equal(filterPanelBrowse([active,closed],{view:'history'})[0].id,2);
 assert.equal(filterPanelBrowse([active],{view:'requests',q:'l1'})[0].id,1);
-const table=renderToStaticMarkup(<PanelBrowse scope="test" title="Appointment requests" records={[active,closed]} onOpen={()=>{}}/>);
+const table=renderToStaticMarkup(<MemoryRouter><PanelBrowse scope="test" title="Appointment requests" records={[active,closed]} onOpen={()=>{}}/></MemoryRouter>);
 assert.match(table,/Awaiting|Pending/);assert.match(table,/Rows per page/);assert.match(table,/Find a request/);assert.doesNotMatch(table,/>REJECTED_BY_PANEL<|>PENDING_COORDINATOR</);
 console.log('Panel role landing/navigation, request partition and shared browse rendering passed');
 

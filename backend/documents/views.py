@@ -134,7 +134,7 @@ def options_view(request):
         "maxBytes": max_upload_bytes(),
         "isOffice": scope.office,
         "canUploadStaffFiles": scope.office or is_staff_member(user),
-        "canSeeSubmissions": bool(scope.coordinated) or scope.office,
+        "canSeeSubmissions": bool(scope.coordinated),
         "canSeeArchived": bool(scope.coordinated) or scope.office,
     }
     if not student_view:
@@ -354,7 +354,7 @@ def _upload(request, scope):
         if student.status != Student.Status.ACTIVE:
             return Response(
                 {
-                    "detail": f"You can upload files while your status is Active. Your status is {student.status}; contact the PG office if you need to send a document.",
+                    "detail": f"Files can be uploaded only while your status is Active. Your status is {student.status}. Contact the PG office if you need to send a document.",
                     "code": INACTIVE_STUDENT_CODE,
                 },
                 status=status.HTTP_403_FORBIDDEN,
@@ -767,7 +767,7 @@ def _edit(request, scope, document):
     if "students" in data and not document.is_staff_file and user.role != User.Role.STUDENT:
         matrics = list(dict.fromkeys(_list(data, "students") if not isinstance(data.get("students"), list) else data.get("students")))
         if not matrics or len(matrics) > MAX_STUDENTS:
-            errors["students"] = [f"A file is about 1 to {MAX_STUDENTS} students."]
+            errors["students"] = [f"A file can be linked to 1 to {MAX_STUDENTS} students."]
         else:
             found = {s.matric_no.casefold(): s for s in taggable_students(user, scope).filter(
                 Q(*[Q(matric_no__iexact=m) for m in matrics], _connector=Q.OR)
@@ -802,7 +802,7 @@ def versions_view(request, pk):
     if user.role == User.Role.STUDENT:
         student = user._related_or_none("student")
         if student is None or student.status != Student.Status.ACTIVE:
-            return Response({"detail": "You can upload files while your status is Active.", "code": INACTIVE_STUDENT_CODE}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"detail": "Files can be uploaded only while your status is Active.", "code": INACTIVE_STUDENT_CODE}, status=status.HTTP_403_FORBIDDEN)
     note = str(request.data.get("note") or "").strip()
     if len(note) > 300:
         return Response({"note": ["Keep the note to 300 characters."]}, status=status.HTTP_400_BAD_REQUEST)
@@ -830,7 +830,7 @@ def _office_only(request):
         return scope, refused
     if not scope.office:
         return scope, Response(
-            {"detail": "Only the PG office reads the File Management history.", "code": "documents_office_only"},
+            {"detail": "Only the PG office can view the File Management history.", "code": "documents_office_only"},
             status=status.HTTP_403_FORBIDDEN,
         )
     return scope, None
@@ -891,7 +891,7 @@ def archive_view(request, pk):
         return Response({"detail": "This file is already archived.", "code": "already_archived"}, status=status.HTTP_409_CONFLICT)
     reason = " ".join(str(request.data.get("reason") or "").split())
     if not reason:
-        return Response({"reason": ["Say why it is archived."]}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"reason": ["Enter the reason for archiving."]}, status=status.HTTP_400_BAD_REQUEST)
     if len(reason) > 500:
         return Response({"reason": ["Keep the reason to 500 characters."]}, status=status.HTTP_400_BAD_REQUEST)
     if request.data.get("confirmed") is not True:

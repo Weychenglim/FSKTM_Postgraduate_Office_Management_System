@@ -4,42 +4,36 @@
  */
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { matchPath, useLocation, useNavigate } from 'react-router';
 import {
   AlertTriangle,
   Building2,
-  Calendar,
   CalendarClock,
   Check,
-  ChevronLeft,
-  ChevronRight,
   ClipboardCheck,
   FileText,
   GraduationCap,
   Info,
-  Lock,
-  Megaphone,
   Minus,
   Paperclip,
   Pencil,
-  Plus,
   Presentation,
-  Radio,
-  Search,
-  SearchX,
   Send,
   Trash2,
-  UserRound,
   Users,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { PageHeader, PortalButton, PortalConfirmModal, PortalToast, StatusBadge, StatusDot, getStatusBadgeTone, type BadgeTone } from './PortalPrimitives';
+import { AnnouncementList } from './AnnouncementList';
+import { AnnouncementLoading, AnnouncementPage } from './AnnouncementPage';
+import { useListState } from './ListState';
+import { PortalButton, PortalConfirmModal, PortalToast, StatusBadge, getStatusBadgeTone } from './PortalPrimitives';
 import { toastDuration } from '../utils/toastDuration';
-import { SelectMenu, type SelectMenuOption } from './SelectMenu';
 import { DateTimeField } from './DateFields';
 import { todayInMalaysia } from '../utils/dateFields';
 import { RecordPage } from './RecordPage';
 import { LoadingState, ErrorState } from './StateViews';
+import { APP_ROUTES, routeForAnnouncement } from '../constants/routes';
 import { AnnouncementAudienceOptions, AnnouncementItem } from '../types';
 import {
   fieldErrors,
@@ -49,12 +43,13 @@ import {
   createAnnouncement,
   updateAnnouncement,
   deleteAnnouncement,
+  downloadAnnouncementAttachment,
 } from '../services';
-import { formatScheduleMoment, isScheduledFor, scheduleProblem, scheduleTime } from '../utils/announcementSchedule';
+import { ApiError } from '../services/apiClient';
+import { formatScheduleMoment, isScheduledFor, scheduleProblem, scheduleTime, timeMissing } from '../utils/announcementSchedule';
 import { toMalaysiaDateTimeLocalValue } from '../utils/malaysiaDateTime';
-import { describeProgramme } from '../utils/programmeLabel';
-import { pageWindow } from '../utils/pageWindow';
 import { audiencesOf, toggleAudience } from '../utils/announcementAudience';
+import { AUDIENCE_LABEL, programmeName, type AnnouncementView } from '../utils/announcementList';
 
 // AnnouncementItem now lives in src/types.
 
@@ -107,123 +102,6 @@ const ChipToggleGroup: React.FC<{
   </div>
 );
 
-const programmeName = (programme: string) => describeProgramme(programme).field;
-
-// Who a targeted student announcement is narrowed to, e.g. "Data Science, Semester 1 2025/2026".
-const targetingSummary = (item: AnnouncementItem) =>
-  [...(item.targetProgrammes ?? []).map(programmeName), ...(item.targetIntakes ?? [])].join(', ');
-
-// List filters; 'any' turns a filter off.
-type StatusFilter = AnnouncementItem['status'] | 'any';
-type AudienceFilter = AnnouncementItem['target'] | 'any';
-type PriorityFilter = AnnouncementItem['priority'] | 'any';
-
-// How each status reads in the list. Recipients can see Active ones, so they show as Live.
-const STATUS_LOOK: Record<AnnouncementItem['status'], { label: string; tone: BadgeTone }> = {
-  Active: { label: 'Live', tone: 'success' },
-  Scheduled: { label: 'Scheduled', tone: 'info' },
-  Draft: { label: 'Draft', tone: 'warning' },
-  Expired: { label: 'Expired', tone: 'neutral' },
-};
-
-// The coloured edge on each row, as in the recipients' feed.
-const PRIORITY_EDGE: Record<AnnouncementItem['priority'], string> = {
-  Urgent: 'bg-rose-500',
-  Info: 'bg-blue-500',
-  General: 'bg-slate-300',
-};
-
-const AUDIENCE_LABEL: Record<AnnouncementItem['target'], string> = {
-  All: 'Everyone',
-  'All Students': 'All students',
-  Lecturers: 'Lecturers',
-  Staff: 'Staff',
-  Coordinators: 'Coordinators',
-};
-
-const LIST_HEADING: Record<StatusFilter, string> = {
-  any: 'All announcements',
-  Active: 'Live announcements',
-  Scheduled: 'Scheduled announcements',
-  Draft: 'Drafts',
-  Expired: 'Expired announcements',
-};
-
-const STATUS_FILTER_OPTIONS: SelectMenuOption<StatusFilter>[] = [
-  { value: 'any', label: 'All statuses', triggerLabel: 'All' },
-  ...(['Active', 'Scheduled', 'Draft', 'Expired'] as const).map((status) => ({
-    value: status,
-    label: STATUS_LOOK[status].label,
-    leading: <StatusDot tone={STATUS_LOOK[status].tone} className="w-2 h-2" />,
-  })),
-];
-
-const AUDIENCE_FILTER_OPTIONS: SelectMenuOption<AudienceFilter>[] = [
-  { value: 'any', label: 'All audiences', triggerLabel: 'All' },
-  ...(['All', 'All Students', 'Lecturers', 'Staff', 'Coordinators'] as const).map((target) => ({
-    value: target,
-    label: AUDIENCE_LABEL[target],
-  })),
-];
-
-const PRIORITY_FILTER_OPTIONS: SelectMenuOption<PriorityFilter>[] = [
-  { value: 'any', label: 'All priorities', triggerLabel: 'All' },
-  ...(['Urgent', 'Info', 'General'] as const).map((priority) => ({
-    value: priority,
-    label: priority,
-    leading: <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${PRIORITY_EDGE[priority]}`} />,
-  })),
-];
-
-// "Everyone", "All students · Lecturers", or "Students: Data Science, Semester 1 2025/2026" when narrowed.
-const audienceLine = (item: AnnouncementItem) => {
-  const narrowed = targetingSummary(item);
-  return audiencesOf(item)
-    .map((target) => {
-      if (target === 'All Students' && item.targetStudentCount) return `Supervised students (${item.targetStudentCount})`;
-      return target === 'All Students' && narrowed ? `Students: ${narrowed}` : AUDIENCE_LABEL[target] ?? target;
-    })
-    .join(' · ');
-};
-
-// When it went out (or goes out) and when it ends.
-const timingLine = (item: AnnouncementItem) => {
-  const ends = formatScheduleMoment(item.expiresAt);
-  if (item.status === 'Draft') return `Created ${item.dateCreated}${ends ? `, ends ${ends}` : ''}`;
-  if (item.status === 'Scheduled') return `Publishes ${formatScheduleMoment(item.publishAt) || 'at its set time'}${ends ? `, ends ${ends}` : ''}`;
-  const published = formatScheduleMoment(item.publishAt) || item.dateCreated;
-  return `Published ${published}${ends ? `, ${item.status === 'Expired' ? 'ended' : 'ends'} ${ends}` : ''}`;
-};
-
-// A summary count that also filters the list; pressing it again shows everything.
-const StatusTile: React.FC<{
-  label: string;
-  count: number;
-  caption: string;
-  icon: LucideIcon;
-  iconClass: string;
-  selected: boolean;
-  onClick: () => void;
-}> = ({ label, count, caption, icon: Icon, iconClass, selected, onClick }) => (
-  <button
-    type="button"
-    aria-pressed={selected}
-    onClick={onClick}
-    className={`relative w-full bg-white border rounded-2xl p-4 sm:p-5 text-left shadow-3xs select-none transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 ${
-      selected ? 'bg-slate-50 border-brand-navy ring-1 ring-brand-navy' : 'border-slate-200/80 hover:border-slate-300 hover:shadow-sm'
-    }`}
-  >
-    <span className={`absolute top-5 right-5 w-10 h-10 rounded-xl border hidden sm:flex items-center justify-center ${iconClass}`}>
-      <Icon aria-hidden="true" className="w-5 h-5" />
-    </span>
-    <span className={`block sm:pr-12 text-[10px] font-extrabold uppercase tracking-wider ${selected ? 'text-brand-navy' : 'text-slate-400'}`}>
-      {label}
-    </span>
-    <span className="block mt-2 text-2xl font-extrabold text-brand-navy tracking-tight leading-none tabular-nums">{count}</span>
-    <span className="hidden sm:block mt-2 pr-1 text-[11px] font-semibold text-slate-400 truncate">{caption}</span>
-  </button>
-);
-
 // Headline, audience, priority, content, publish time, programmes, intakes
 // and the attachment removal, in that order.
 const formSnapshot = (values: unknown[]) => JSON.stringify(values);
@@ -237,8 +115,13 @@ export const AnnouncementManagement: React.FC = () => {
   const showToast = (message: string) => setToast({ message, tone: 'success' });
   const showProblem = (message: string) => setToast({ message, tone: 'danger' });
 
-  // --- View state: 'create' (draft form) vs 'history' (broadcast records) ---
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const openId = matchPath(`${APP_ROUTES.announcements}/:announcementId`, pathname)?.params.announcementId ?? null;
+
+  // --- View state: 'create' (draft form) vs 'history' (the list, or one announcement) ---
   const [view, setView] = useState<'create' | 'history'>('history');
+  const [statusView, setStatusView] = useListState<AnnouncementView>('Announcements', 'view', 'Active');
 
   // --- 2. Live Broadcast History Data store (loaded from announcementsApi) ---
   const [historyItems, setHistoryItems] = useState<AnnouncementItem[]>([]);
@@ -277,7 +160,6 @@ export const AnnouncementManagement: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   // When set, the form edits an existing announcement (PATCH) instead of creating one.
   const [editingId, setEditingId] = useState<string | null>(null);
-  // A published announcement stays published when saved; a draft stays a draft.
   const [editingStatus, setEditingStatus] = useState<AnnouncementItem['status']>('Draft');
   // Publish time (datetime-local, Malaysia time; empty = publish when saved)
   // and registry targeting for student announcements.
@@ -294,6 +176,7 @@ export const AnnouncementManagement: React.FC = () => {
   const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<AnnouncementItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [pendingEdit, setPendingEdit] = useState<AnnouncementItem | null>(null);
   const [pendingPublish, setPendingPublish] = useState<PendingPublish | null>(null);
 
   // The office picks any group. Coordinators and lecturers always send to their own students.
@@ -303,14 +186,6 @@ export const AnnouncementManagement: React.FC = () => {
     () => (ownStudents ? ['All Students'] : targetAudiences),
     [ownStudents, targetAudiences],
   );
-
-  // --- 4. Search, filters and pagination for the list ---
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('any');
-  const [audienceFilter, setAudienceFilter] = useState<AudienceFilter>('any');
-  const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('any');
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
 
   useEffect(() => {
     getAnnouncementAudienceOptions().then(setAudienceOptions).catch(() => setAudienceOptions(null));
@@ -327,7 +202,6 @@ export const AnnouncementManagement: React.FC = () => {
       getAnnouncementRecipientCount({
         target: sendTo[0],
         audiences: sendTo,
-        priority: priorityLevel,
         targetProgrammes,
         targetIntakes,
       })
@@ -338,7 +212,7 @@ export const AnnouncementManagement: React.FC = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [sendTo, priorityLevel, targetProgrammes, targetIntakes]);
+  }, [sendTo, targetProgrammes, targetIntakes]);
 
   // --- 5. Handlers ---
   const handleAudienceClick = (audience: AnnouncementItem['target']) => {
@@ -372,6 +246,26 @@ export const AnnouncementManagement: React.FC = () => {
       return;
     }
     setRemoveExistingAttachment(true);
+  };
+
+  // Show what was saved straight away, under the status it now has.
+  const keepSaved = (saved: AnnouncementItem) => {
+    setHistoryItems(current => (current.some(item => item.id === saved.id)
+      ? current.map(item => (item.id === saved.id ? saved : item))
+      : [saved, ...current]));
+    if (!openId) setStatusView(saved.status);
+  };
+
+  // It went out while it was open here, so show it as it was sent.
+  const alreadySent = (err: unknown, id: string | null) => {
+    if (!(err instanceof ApiError) || err.status !== 409) return false;
+    showProblem(err.message);
+    if (editingId === id) {
+      resetForm();
+      setView('history');
+    }
+    loadAnnouncements();
+    return true;
   };
 
   // Shared submit: creates a new announcement, or updates the draft being edited.
@@ -412,31 +306,22 @@ export const AnnouncementManagement: React.FC = () => {
         targetProgrammes: forStudents ? targetProgrammes : [],
         targetIntakes: forStudents ? targetIntakes : [],
       };
-      const wasPublished = editingId !== null && editingStatus === 'Active';
       const saved = editingId
         ? await updateAnnouncement(editingId, payload)
         : await createAnnouncement(payload);
       const reach = saved.deliveredTo ?? 0;
       if (saved.status === 'Scheduled') {
-        const when = formatScheduleMoment(saved.publishAt);
-        showToast(
-          wasPublished
-            ? `Rescheduled for ${when}. Recipients no longer see it until then.`
-            : `Scheduled for ${when}. It will be delivered then.`,
-        );
+        showToast(`Scheduled for ${formatScheduleMoment(saved.publishAt)}. It will be delivered then.`);
       } else if (status === 'Active') {
-        showToast(
-          wasPublished
-            ? `Changes saved. ${reach} recipient${reach === 1 ? '' : 's'} see the updated announcement.`
-            : `Announcement published and delivered to ${reach} recipient${reach === 1 ? '' : 's'}.`,
-        );
+        showToast(`Announcement published and delivered to ${reach} recipient${reach === 1 ? '' : 's'}.`);
       } else {
         showToast(editingId ? 'Draft updated and saved.' : 'Announcement saved as a draft.');
       }
+      keepSaved(saved);
       resetForm();
       setView('history');
-      loadAnnouncements();
     } catch (err) {
+      if (alreadySent(err, editingId)) return;
       const fields = fieldErrors(err);
       setScheduleError(fields.publishAt ?? fields.expiresAt ?? null);
       showProblem(err instanceof Error ? err.message : 'The announcement could not be saved.');
@@ -446,7 +331,7 @@ export const AnnouncementManagement: React.FC = () => {
     }
   };
 
-  // Load a draft, or a published announcement, back into the form for editing.
+  // Load a draft or a scheduled announcement back into the form.
   const handleEditDraft = (draft: AnnouncementItem) => {
     setView('create');
     setEditingId(draft.id);
@@ -477,22 +362,14 @@ export const AnnouncementManagement: React.FC = () => {
     ]);
     if (fileInputRef.current) fileInputRef.current.value = '';
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    showToast(
-      draft.status === 'Active'
-        ? `Editing published announcement: "${draft.title}"`
-        : draft.status === 'Scheduled'
-          ? `Editing scheduled announcement: "${draft.title}"`
-          : `Editing draft: "${draft.title}"`,
-    );
   };
 
-  // Publish a draft straight from the list, after saying how many people it reaches.
+  // Publish a draft as it is, after saying how many people it reaches.
   const handlePublishDraft = async (draft: AnnouncementItem) => {
     const audiences = audiencesOf(draft);
     const count = await getAnnouncementRecipientCount({
       target: audiences[0],
       audiences,
-      priority: draft.priority,
       targetProgrammes: draft.targetProgrammes ?? [],
       targetIntakes: draft.targetIntakes ?? [],
     }).catch(() => null);
@@ -517,14 +394,22 @@ export const AnnouncementManagement: React.FC = () => {
           : `Draft published and delivered to ${reach} recipient${reach === 1 ? '' : 's'}.`,
       );
       if (editingId === draft.id) resetForm();
-      loadAnnouncements();
+      keepSaved(saved);
     } catch (err) {
+      if (alreadySent(err, draft.id)) return;
       showProblem(err instanceof Error ? err.message : 'The draft could not be published.');
     }
   };
 
-  const handleCancelEdit = () => {
-    resetForm();
+  // A date without its time would otherwise be ignored and the announcement sent straight away.
+  const askForTime = () => {
+    const missingIn = timeMissing(publishAtInput) ? 'publish' : timeMissing(expiresAtInput) ? 'expires' : null;
+    if (!missingIn) return false;
+    const problem = missingIn === 'publish' ? 'Choose the publish time.' : 'Choose the expiry time.';
+    setScheduleError(problem);
+    showProblem(problem);
+    document.getElementById(`announcement-${missingIn}-at-time`)?.focus();
+    return true;
   };
 
   // Submit flow: Publish Now
@@ -541,11 +426,7 @@ export const AnnouncementManagement: React.FC = () => {
       showProblem('Choose who it is for.');
       return;
     }
-    // Saving changes to a published notice doesn't send it again, so only a first send is confirmed.
-    if (editingId && editingStatus === 'Active') {
-      void submitAnnouncement('Active');
-      return;
-    }
+    if (askForTime()) return;
     setPendingPublish({ draft: null, count: recipientCount, schedule: willSchedule });
   };
 
@@ -570,6 +451,7 @@ export const AnnouncementManagement: React.FC = () => {
       showProblem('Choose who it is for.');
       return;
     }
+    if (askForTime()) return;
     void submitAnnouncement('Draft');
   };
 
@@ -615,6 +497,10 @@ export const AnnouncementManagement: React.FC = () => {
     setDeleting(true);
     try {
       await deleteAnnouncement(id);
+      if (openId === id) {
+        removedId.current = id;
+        navigate(APP_ROUTES.announcements, { replace: true });
+      }
       setHistoryItems(prev => prev.filter(item => item.id !== id));
       if (editingId === id) resetForm();
       showToast(`Removed announcement: "${title}"`);
@@ -627,69 +513,39 @@ export const AnnouncementManagement: React.FC = () => {
   };
 
   // The main button follows the publish time: a future time schedules instead.
-  const willSchedule = isScheduledFor(publishAtInput);
+  const willSchedule = timeMissing(publishAtInput) || isScheduledFor(publishAtInput);
   const publishLabel = !editingId
     ? (willSchedule ? 'Schedule' : 'Publish Now')
-    : editingStatus === 'Active'
-      ? (willSchedule ? 'Reschedule' : 'Save & Keep Published')
-      : editingStatus === 'Scheduled'
-        ? (willSchedule ? 'Save Schedule' : 'Publish Now')
-        : (willSchedule ? 'Schedule Draft' : 'Publish Draft');
+    : editingStatus === 'Scheduled'
+      ? (willSchedule ? 'Save Schedule' : 'Publish Now')
+      : (willSchedule ? 'Schedule Draft' : 'Publish Draft');
 
-  // --- 6. The list holds every announcement, drafts included ---
   // Drafts also keep their own section under the composer.
   const drafts = historyItems.filter(item => item.status === 'Draft');
 
-  // Counts on the status tiles, over everything loaded whatever the filters.
-  const countOf = (status: AnnouncementItem['status']) =>
-    historyItems.filter(item => item.status === status).length;
-  const activeCount = countOf('Active');
-  const urgentCount = historyItems.filter(
-    item => item.status === 'Active' && item.priority === 'Urgent',
-  ).length;
-  const scheduledCount = countOf('Scheduled');
-  const draftCount = drafts.length;
+  const openItem = openId ? historyItems.find(item => item.id === openId) ?? null : null;
+  const removedId = useRef<string | null>(null);
+  const missingItem = Boolean(openId) && !openItem && !loading && !error && removedId.current !== openId;
+  const backToList = () => navigate(APP_ROUTES.announcements);
 
-  const term = searchQuery.trim().toLowerCase();
-  const filteredAnnouncements = historyItems.filter(item =>
-    (statusFilter === 'any' || item.status === statusFilter) &&
-    (audienceFilter === 'any' || audiencesOf(item).includes(audienceFilter)) &&
-    (priorityFilter === 'any' || item.priority === priorityFilter) &&
-    (!term || [
-      item.title,
-      item.content || item.summary || '',
-      audienceLine(item),
-      item.priority,
-      item.createdBy || '',
-      STATUS_LOOK[item.status]?.label ?? item.status,
-    ].some(text => text.toLowerCase().includes(term))),
-  );
-  const filtersOn =
-    term !== '' || statusFilter !== 'any' || audienceFilter !== 'any' || priorityFilter !== 'any';
+  useEffect(() => {
+    if (!missingItem) return;
+    showProblem('This announcement could not be found.');
+    navigate(APP_ROUTES.announcements, { replace: true });
+  }, [missingItem, navigate]);
 
-  const toggleStatus = (status: Exclude<StatusFilter, 'any'>) => {
-    setStatusFilter(current => (current === status ? 'any' : status));
-    setCurrentPage(1);
-  };
-
-  const clearFilters = () => {
-    setSearchQuery('');
-    setStatusFilter('any');
-    setAudienceFilter('any');
-    setPriorityFilter('any');
-    setCurrentPage(1);
+  const downloadAttachment = async (item: AnnouncementItem) => {
+    try {
+      await downloadAnnouncementAttachment(item.id, item.attachmentName ?? '');
+    } catch (err) {
+      showProblem(err instanceof Error ? err.message : 'The attachment could not be downloaded.');
+    }
   };
 
   const openComposer = () => {
     resetForm();
     setView('create');
   };
-
-  // Pagination bounds (a shrinking result never leaves an empty page)
-  const totalPages = Math.ceil(filteredAnnouncements.length / itemsPerPage) || 1;
-  const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * itemsPerPage;
-  const displayedAnnouncements = filteredAnnouncements.slice(startIndex, startIndex + itemsPerPage);
 
   return (
     <div id="announcement-module" className="text-left font-sans text-brand-navy text-xs pb-16 animate-fade-in">
@@ -701,23 +557,19 @@ export const AnnouncementManagement: React.FC = () => {
       <RecordPage
         title={
             editingId
-              ? editingStatus === 'Active'
-                ? 'Edit Published Announcement'
-                : editingStatus === 'Scheduled' ? 'Edit Scheduled Announcement' : 'Edit Draft Announcement'
+              ? editingStatus === 'Scheduled' ? 'Edit Scheduled Announcement' : 'Edit Draft Announcement'
               : 'New Announcement'
           }
         subtitle={
             editingId
-              ? editingStatus === 'Active'
-                ? 'Changes reach recipients as soon as you save.'
-                : editingStatus === 'Scheduled'
-                  ? 'It publishes at the time below. Clear the time to publish it now.'
-                  : 'Update the draft below, then save it or publish it.'
+              ? editingStatus === 'Scheduled'
+                ? 'It publishes at the time below. Clear the time to publish it now.'
+                : 'Update the draft below, then save it or publish it.'
               : ''
           }
-        backLabel="Back to Announcements"
+        backLabel={openId ? 'Back to Announcement' : 'Back to Announcements'}
         onBack={() => { resetForm(); setView('history'); }}
-        pageKey={`announcement:${editingId ?? 'new'}`}
+        pageKey="announcement-form"
         dirty={formDirty}
         busy={submitting}
       >
@@ -953,10 +805,11 @@ export const AnnouncementManagement: React.FC = () => {
                 <DateTimeField
                   id="announcement-publish-at"
                   label="Publish at"
+                  partial
                   value={publishAtInput}
                   min={todayInMalaysia()}
                   clearable
-                  invalid={Boolean(scheduleError)}
+                  invalid={Boolean(scheduleError) && (timeMissing(publishAtInput) || !timeMissing(expiresAtInput))}
                   onChange={(value) => { setPublishAtInput(value); setScheduleError(null); }}
                 />
                 <p className="text-[12px] text-slate-500 font-semibold">Leave empty to publish now.</p>
@@ -968,10 +821,11 @@ export const AnnouncementManagement: React.FC = () => {
                 <DateTimeField
                   id="announcement-expires-at"
                   label="Expires at"
+                  partial
                   value={expiresAtInput}
                   min={todayInMalaysia()}
                   clearable
-                  invalid={Boolean(scheduleError)}
+                  invalid={Boolean(scheduleError) && (timeMissing(expiresAtInput) || !timeMissing(publishAtInput))}
                   onChange={(value) => { setExpiresAtInput(value); setScheduleError(null); }}
                 />
                 <p className="text-[12px] text-slate-500 font-semibold">Leave empty if it does not expire.</p>
@@ -989,9 +843,7 @@ export const AnnouncementManagement: React.FC = () => {
                   ? 'Choose who it is for.'
                   : recipientCount === null
                   ? 'Recipient count unavailable.'
-                  : `${willSchedule ? 'Would reach' : 'Reaches'} ${recipientCount} ${recipientCount === 1 ? 'person' : 'people'} right now${
-                      priorityLevel === 'Urgent' ? '.' : ', skipping anyone who turned alerts off.'
-                    }`}
+                  : `${willSchedule ? 'Would reach' : 'Reaches'} ${recipientCount} ${recipientCount === 1 ? 'person' : 'people'} right now.`}
               </p>
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                 {(!editingId || editingStatus === 'Draft') && (
@@ -1025,7 +877,7 @@ export const AnnouncementManagement: React.FC = () => {
         {!loading && error && <ErrorState message={error} onRetry={loadAnnouncements} />}
 
         {/* ==================== SAVED DRAFTS (below the form, not in history) ==================== */}
-        {drafts.length > 0 && (
+        {!openId && drafts.length > 0 && (
           <div className="bg-white border border-slate-200/80 rounded-2xl p-6 md:p-8 space-y-4 text-left shadow-3xs">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -1073,14 +925,14 @@ export const AnnouncementManagement: React.FC = () => {
                     )}
                   </div>
 
-                  {draft.canManage !== false && (
+                  {draft.canManage !== false && editingId !== draft.id && (
                   <div className="flex items-center gap-2 shrink-0">
                     <PortalButton
                       type="button"
                       variant="secondary"
                       size="sm"
                       icon={Pencil}
-                      onClick={() => handleEditDraft(draft)}
+                      onClick={() => (formDirty ? setPendingEdit(draft) : handleEditDraft(draft))}
                     >
                       Edit
                     </PortalButton>
@@ -1113,297 +965,29 @@ export const AnnouncementManagement: React.FC = () => {
 
       </fieldset>
       </RecordPage>
-      ) : (
-      /* ==================== ANNOUNCEMENTS LIST VIEW ==================== */
-      <div id="announcements-history-view" className="space-y-6">
-
-        <PageHeader
-          title="Announcements"
-          actions={(
-            <PortalButton variant="primary" icon={Plus} onClick={openComposer}>
-              New announcement
-            </PortalButton>
-          )}
+      ) : openItem ? (
+        <AnnouncementPage
+          key={openItem.id}
+          item={openItem}
+          onBack={backToList}
+          onEdit={() => handleEditDraft(openItem)}
+          onPublish={() => void handlePublishDraft(openItem)}
+          onRemove={() => setPendingDelete(openItem)}
+          onDownload={() => downloadAttachment(openItem)}
         />
-
-        <div className="grid grid-cols-3 gap-3 md:gap-4">
-          <StatusTile
-            label="Live"
-            count={activeCount}
-            caption={urgentCount > 0 ? `${urgentCount} urgent` : 'Visible to recipients'}
-            icon={Radio}
-            iconClass="bg-emerald-50 text-emerald-600 border-emerald-100"
-            selected={statusFilter === 'Active'}
-            onClick={() => toggleStatus('Active')}
-          />
-          <StatusTile
-            label="Scheduled"
-            count={scheduledCount}
-            caption="Waiting to publish"
-            icon={CalendarClock}
-            iconClass="bg-blue-50 text-blue-600 border-blue-100"
-            selected={statusFilter === 'Scheduled'}
-            onClick={() => toggleStatus('Scheduled')}
-          />
-          <StatusTile
-            label="Drafts"
-            count={draftCount}
-            caption="Not published yet"
-            icon={Pencil}
-            iconClass="bg-amber-50 text-amber-600 border-amber-100"
-            selected={statusFilter === 'Draft'}
-            onClick={() => toggleStatus('Draft')}
-          />
-        </div>
-
-        <section
-          aria-labelledby="announcement-list-heading"
-          className="bg-white border border-slate-200/80 rounded-2xl shadow-3xs overflow-hidden"
-        >
-
-          {/* Search and filters */}
-          <div className="p-4 bg-slate-50 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center gap-3">
-            <div className="relative flex-1 min-w-0">
-              <span className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-slate-400">
-                <Search className="w-4 h-4" />
-              </span>
-              <input
-                type="text"
-                aria-label="Search announcements"
-                placeholder="Search title, message, audience or author..."
-                value={searchQuery}
-                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                className="form-control form-control-sm pl-10 pr-4 shadow-3xs"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <SelectMenu
-                variant="filter"
-                prefix="Status"
-                aria-label="Filter by status"
-                value={statusFilter}
-                options={STATUS_FILTER_OPTIONS}
-                onChange={(status) => { setStatusFilter(status); setCurrentPage(1); }}
-              />
-              <SelectMenu
-                variant="filter"
-                prefix="Audience"
-                aria-label="Filter by audience"
-                value={audienceFilter}
-                options={AUDIENCE_FILTER_OPTIONS}
-                onChange={(audience) => { setAudienceFilter(audience); setCurrentPage(1); }}
-              />
-              <SelectMenu
-                variant="filter"
-                prefix="Priority"
-                aria-label="Filter by priority"
-                value={priorityFilter}
-                options={PRIORITY_FILTER_OPTIONS}
-                onChange={(priority) => { setPriorityFilter(priority); setCurrentPage(1); }}
-              />
-              {filtersOn && (
-                <PortalButton variant="ghost" icon={X} onClick={clearFilters}>
-                  Clear
-                </PortalButton>
-              )}
-            </div>
-          </div>
-
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
-            <h2 id="announcement-list-heading" className="section-label">
-              {LIST_HEADING[statusFilter]}
-            </h2>
-            {!loading && !error && (
-              <span className="text-[12px] font-medium text-slate-500 text-right">
-                {filteredAnnouncements.length} {filteredAnnouncements.length === 1 ? 'announcement' : 'announcements'}, newest first
-              </span>
-            )}
-          </div>
-
-          {loading ? (
-            <LoadingState message="Loading announcements…" />
-          ) : error ? (
-            <ErrorState message={error} onRetry={loadAnnouncements} />
-          ) : displayedAnnouncements.length === 0 ? (
-            <div className="px-6 py-14 flex flex-col items-center text-center gap-3">
-              <span className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400">
-                {filtersOn ? <SearchX className="w-5 h-5" /> : <Megaphone className="w-5 h-5" />}
-              </span>
-              <div className="space-y-1">
-                <p className="section-label">
-                  {filtersOn ? 'No announcements match' : 'No announcements yet'}
-                </p>
-                <p className="card-description">
-                  {filtersOn
-                    ? 'Try a different search, or clear the filters to see everything.'
-                    : 'Announcements you create will appear here.'}
-                </p>
-              </div>
-              {filtersOn && (
-                <PortalButton size="sm" icon={X} onClick={clearFilters}>
-                  Clear filters
-                </PortalButton>
-              )}
-            </div>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {displayedAnnouncements.map((item) => {
-                const look = STATUS_LOOK[item.status] ?? { label: item.status, tone: 'neutral' as BadgeTone };
-                const name = item.title || 'Untitled draft';
-                const preview = (item.content || item.summary || '').replace(/\s+/g, ' ').trim();
-                return (
-                  <li
-                    key={item.id}
-                    className="relative pl-6 pr-5 py-4 flex flex-col md:flex-row md:items-start gap-3 md:gap-6 hover:bg-slate-50/60 transition-colors"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`absolute left-0 inset-y-0 w-1 ${PRIORITY_EDGE[item.priority] ?? 'bg-slate-300'}`}
-                    />
-
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="section-label leading-snug [overflow-wrap:anywhere]">{name}</h3>
-                        <StatusBadge
-                          tone={look.tone}
-                          dot={item.status === 'Active'}
-                          pulse={item.status === 'Active'}
-                          className="px-2 py-0.5"
-                        >
-                          {look.label}
-                        </StatusBadge>
-                        <StatusBadge tone={getStatusBadgeTone(item.priority)} className="px-2 py-0.5">
-                          {item.priority}
-                        </StatusBadge>
-                      </div>
-
-                      <p className="card-description line-clamp-2 [overflow-wrap:anywhere]">
-                        {preview || 'No message yet.'}
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[12px] font-medium text-slate-500">
-                        <span className="inline-flex items-center gap-1.5 min-w-0">
-                          <Users aria-hidden="true" className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span className="sr-only">Audience:</span>
-                          <span className="[overflow-wrap:anywhere]">{audienceLine(item)}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          {item.status === 'Scheduled' ? (
-                            <CalendarClock aria-hidden="true" className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          ) : (
-                            <Calendar aria-hidden="true" className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          )}
-                          {timingLine(item)}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <UserRound aria-hidden="true" className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          By {item.createdBy || 'Postgraduate Office'}
-                        </span>
-                        {item.attachmentName && (
-                          <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
-                            <Paperclip aria-hidden="true" className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="sr-only">Attachment:</span>
-                            <span className="truncate">{item.attachmentName}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {item.canManage !== false ? (
-                      <div className="flex items-center gap-2 shrink-0 md:w-32 md:justify-end">
-                        {item.status !== 'Expired' && (
-                          <PortalButton
-                            size="sm"
-                            icon={Pencil}
-                            aria-label={`Edit "${name}"`}
-                            onClick={() => handleEditDraft(item)}
-                          >
-                            Edit
-                          </PortalButton>
-                        )}
-                        <button
-                          type="button"
-                          aria-label={`Remove "${name}"`}
-                          title="Remove"
-                          onClick={() => setPendingDelete(item)}
-                          className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/30"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="card-caption inline-flex items-center gap-1.5 text-slate-400 shrink-0 md:w-32 md:justify-end md:pt-2">
-                        <Lock aria-hidden="true" className="w-3.5 h-3.5" />
-                        View only
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {!loading && !error && filteredAnnouncements.length > 0 && (
-            <div className="px-5 py-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 select-none">
-              <p className="card-caption text-slate-500">
-                Showing <strong className="font-bold text-slate-700">{startIndex + 1}</strong> to{' '}
-                <strong className="font-bold text-slate-700">
-                  {Math.min(startIndex + itemsPerPage, filteredAnnouncements.length)}
-                </strong>{' '}
-                of <strong className="font-bold text-slate-700">{filteredAnnouncements.length}</strong>
-              </p>
-
-              {totalPages > 1 && (
-                <nav aria-label="Announcement pages" className="flex flex-wrap items-center justify-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="Previous page"
-                    disabled={safePage === 1}
-                    onClick={() => setCurrentPage(Math.max(safePage - 1, 1))}
-                    className="w-8 h-8 flex items-center justify-center border border-slate-200 bg-white text-slate-600 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  {pageWindow(safePage, totalPages).map((pageNum, index) =>
-                    pageNum === null ? (
-                      <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-[11px] font-black text-slate-400">
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={pageNum}
-                        type="button"
-                        aria-label={`Page ${pageNum}`}
-                        aria-current={pageNum === safePage ? 'page' : undefined}
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={`w-8 h-8 text-[11px] font-black rounded-lg transition flex items-center justify-center cursor-pointer ${
-                          pageNum === safePage
-                            ? 'border border-blue-600 bg-blue-50 text-blue-600'
-                            : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    ),
-                  )}
-                  <button
-                    type="button"
-                    aria-label="Next page"
-                    disabled={safePage === totalPages}
-                    onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))}
-                    className="w-8 h-8 flex items-center justify-center border border-slate-200 bg-white text-slate-600 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </nav>
-              )}
-            </div>
-          )}
-
-        </section>
-
-      </div>
-
+      ) : openId ? (
+        <AnnouncementLoading error={error} onRetry={loadAnnouncements} onBack={backToList} />
+      ) : (
+        <AnnouncementList
+          items={historyItems}
+          loading={loading}
+          error={error}
+          view={statusView}
+          onView={setStatusView}
+          onRetry={loadAnnouncements}
+          onOpen={(item) => navigate(routeForAnnouncement(item.id))}
+          onCreate={openComposer}
+        />
       )}
 
       <PortalConfirmModal
@@ -1424,13 +1008,26 @@ export const AnnouncementManagement: React.FC = () => {
       />
 
       <PortalConfirmModal
+        isOpen={pendingEdit !== null}
+        title="Discard unsaved changes?"
+        message="Your changes have not been saved. Open this draft and discard them?"
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        onConfirm={() => {
+          if (pendingEdit) handleEditDraft(pendingEdit);
+          setPendingEdit(null);
+        }}
+        onCancel={() => setPendingEdit(null)}
+      />
+
+      <PortalConfirmModal
         isOpen={pendingPublish !== null}
         title={
           pendingPublish?.count == null
             ? (pendingPublish?.schedule ? 'Schedule this announcement?' : 'Send this announcement now?')
             : `${pendingPublish.schedule ? 'Schedule for' : 'Send to'} ${pendingPublish.count} ${pendingPublish.count === 1 ? 'person' : 'people'}?`
         }
-        message={`"${pendingPublish?.draft?.title ?? headline.trim()}"`}
+        message={`"${pendingPublish?.draft?.title ?? headline.trim()}"${pendingPublish?.schedule ? '' : ' cannot be edited after it is sent.'}`}
         confirmLabel={pendingPublish?.schedule ? 'Schedule' : 'Send'}
         tone="info"
         icon={pendingPublish?.schedule ? CalendarClock : Send}

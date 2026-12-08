@@ -240,10 +240,8 @@ def change_password_view(request):
 
 
 PREFERENCE_FIELDS = {
-    "announcementAlerts": "announcement_alerts",
     "emailNotifications": "email_notifications",
     "deadlineReminders": "deadline_reminders",
-    "weeklySummary": "weekly_summary",
 }
 
 
@@ -254,7 +252,6 @@ def _settings_payload(user):
         "capabilities": {
             "emailNotifications": True,
             "deadlineReminders": True,
-            "weeklySummary": True,
         },
     }
 
@@ -287,7 +284,7 @@ def settings_password_view(request):
     with transaction.atomic():
         user = User.objects.select_for_update().get(pk=request.user.pk)
         if not user.is_active:
-            raise PermissionDenied("This account is disabled.")
+            raise PermissionDenied("This account is deactivated.")
         serializer = SettingsPasswordSerializer(data=request.data, context={"user": user})
         serializer.is_valid(raise_exception=True)
         if not user.check_password(serializer.validated_data["currentPassword"]):

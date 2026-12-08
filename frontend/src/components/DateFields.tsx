@@ -762,7 +762,9 @@ export const DateTimeField: React.FC<{
   describedBy?: string;
   className?: string;
   label: string;
-}> = ({ id, value, onChange, min, disabled = false, required = false, clearable = false, invalid = false, describedBy, className = '', label }) => {
+  /** Reports a date that still has no time as "YYYY-MM-DDT", so a form can ask for the time. */
+  partial?: boolean;
+}> = ({ id, value, onChange, min, disabled = false, required = false, clearable = false, invalid = false, describedBy, className = '', label, partial = false }) => {
   const [parts, setParts] = useState<[string, string]>(() => splitDateTime(value));
   const sent = useRef(value);
 
@@ -775,7 +777,7 @@ export const DateTimeField: React.FC<{
 
   const update = (date: string, time: string) => {
     setParts([date, time]);
-    const next = date && time ? `${date}T${time}` : '';
+    const next = date && (time || partial) ? `${date}T${time}` : '';
     sent.current = next;
     onChange(next);
   };

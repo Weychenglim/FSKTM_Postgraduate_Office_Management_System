@@ -25,7 +25,7 @@ export const ROLE_LABEL: Record<StaffRole, string> = {
 export const STATUS_LABEL: Record<StaffAccountStatus, string> = {
   ACTIVE: 'Active',
   NOT_ACTIVATED: 'Not activated yet',
-  SIGN_IN_OFF: 'Sign-in off',
+  SIGN_IN_OFF: 'Deactivated',
 };
 
 export const DUTY_LABEL: Record<StaffDuty, string> = {
@@ -56,10 +56,10 @@ const WORK: Record<string, (count: number) => string> = {
   pendingPanelRecommendations: n => plural(n, 'panel nomination waiting', 'panel nominations waiting'),
   unfinishedMarksTasks: n => plural(n, 'marks task not submitted', 'marks tasks not submitted'),
   coordinatorDelegations: n => plural(n, 'coordinator delegation', 'coordinator delegations'),
-  managedProgrammes: () => 'The programme they coordinate',
+  managedProgrammes: () => 'Still coordinates a programme',
 };
 
-export const workLabel = (item: StaffWorkItem): string => (WORK[item.key] ?? (n => `${n} open item${n === 1 ? '' : 's'}`))(item.count);
+export const workLabel = (item: StaffWorkItem): string => (WORK[item.key] ?? (n => `${n} item${n === 1 ? '' : 's'} in progress`))(item.count);
 
 const DUTY_WORK: Record<StaffDuty, string[]> = {
   Supervisor: ['activeSupervisorAppointments', 'pendingSupervisorApplications', 'activeCoSupervisorAppointments', 'pendingCoSupervisorNominations'],
@@ -69,7 +69,7 @@ const DUTY_WORK: Record<StaffDuty, string[]> = {
 /** The open work a duty carries, as one line for the Duties box. */
 export function dutyWorkLine(duty: StaffDuty, work: StaffWorkItem[]): string {
   const items = work.filter(item => DUTY_WORK[duty].includes(item.key));
-  return items.length ? items.map(workLabel).join(', ') : 'No open work';
+  return items.length ? items.map(workLabel).join(', ') : 'No work in progress';
 }
 
 export const dutyHasWork = (duty: StaffDuty, work: StaffWorkItem[]): boolean =>
@@ -113,6 +113,9 @@ const duties = (value: unknown): string => {
   return names.length ? names.join(', ') : 'none';
 };
 
+export const programmeReleaseLine = ({ programme, waiting }: { programme: string; waiting: number }): string =>
+  `${programmeName(programme)} will have no coordinator until a new one is appointed.${waiting ? ` ${waiting} approval${waiting === 1 ? ' is' : 's are'} waiting.` : ''}`;
+
 /** One history row in words: what happened, and the detail under it. */
 export function historyLine(change: StaffAccountChange): { title: string; detail: string } {
   const details = change.details ?? {};
@@ -133,9 +136,9 @@ export function historyLine(change: StaffAccountChange): { title: string; detail
     case 'PROGRAMME_CHANGED':
       return { title: 'Programme changed', detail: `now ${programmeName(text(details.to)) || 'no programme'}` };
     case 'SIGN_IN_OFF':
-      return { title: 'Sign-in turned off', detail: text(details.reason) ? `"${text(details.reason)}"` : '' };
+      return { title: 'Account deactivated', detail: text(details.reason) ? `"${text(details.reason)}"` : '' };
     case 'SIGN_IN_ON':
-      return { title: 'Sign-in turned back on', detail: text(details.reason) ? `"${text(details.reason)}"` : '' };
+      return { title: 'Account reactivated', detail: text(details.reason) ? `"${text(details.reason)}"` : '' };
     case 'LINK_SENT': {
       const what = details.kind === 'reset' ? 'Password reset link' : 'Activation email';
       return { title: details.sent === false ? `${what} could not be sent` : `${what} sent`, detail: '' };

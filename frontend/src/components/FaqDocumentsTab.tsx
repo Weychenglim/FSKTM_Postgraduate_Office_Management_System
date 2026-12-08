@@ -113,7 +113,7 @@ export const FaqDocumentsTab: React.FC = () => {
       if (fileInput.current) fileInput.current.value = '';
       setToast(
         added.status === 'READY'
-          ? { message: `Uploaded. ${added.passages} passages are ready for the chatbot.`, tone: 'success' }
+          ? { message: `Uploaded. The chatbot can now quote ${added.passages} sections of this document.`, tone: 'success' }
           : { message: 'Uploaded, but no text was found in it. A scanned PDF needs a text version.', tone: 'danger' },
       );
     } catch (err) {
@@ -131,7 +131,7 @@ export const FaqDocumentsTab: React.FC = () => {
     setBusy(target.id);
     try {
       const updated = await replaceFaqDocument(target.id, chosen);
-      changed(updated, updated.status === 'READY' ? `Replaced. ${updated.passages} passages are ready.` : 'Replaced, but no text was found in the new file.');
+      changed(updated, updated.status === 'READY' ? `Replaced. The chatbot can now quote ${updated.passages} sections of this document.` : 'Replaced, but no text was found in the new file.');
     } catch (err) {
       setToast({ message: problemOf(err, 'Could not replace the file.'), tone: 'danger' });
     } finally {

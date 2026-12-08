@@ -1,7 +1,7 @@
 import { pickDate, requiredPickerValue } from './datePickerFixture';
 import React from 'react';
 import {createRoot, type Root} from 'react-dom/client';
-import {MemoryRouter} from 'react-router';
+import {MemoryRouter, useLocation} from 'react-router';
 import {DashboardHeader} from '../src/components/DashboardHeader';
 import {ActiveSemesterContext} from '../src/components/ActiveSemesterContext';
 import {OfficeSemesterContext} from '../src/components/OfficeSemesterContext';
@@ -77,10 +77,11 @@ window.fetch = async (url, options = {}) => {
   if (path.endsWith('/apply/')) { writes++; return response({error: 'This record has changed. Review latest state.'}, 409); }
   throw Error('Unexpected fixture request ' + path);
 };
-const mount = async (nextMode: string, component: React.ReactNode) => {
+const ReadSearch = () => <output id="fixture-search" hidden>{useLocation().search}</output>;
+const mount = async (nextMode: string, component: React.ReactNode, path = '/') => {
   root?.unmount(); mode = nextMode; semesterReads = timelineReads = writes = previews = 0;
   root = createRoot(document.getElementById('root')!);
-  root.render(<MemoryRouter initialEntries={['/?semester=2']}><OfficeDashboardLayout enabled>{component}</OfficeDashboardLayout></MemoryRouter>);
+  root.render(<MemoryRouter initialEntries={[path]}><ReadSearch/><OfficeDashboardLayout enabled>{component}</OfficeDashboardLayout></MemoryRouter>);
   await pause();
 };
 const calendar = <TimelineManagement onBack={() => {}} onManageSemesters={() => {}} />;
@@ -90,6 +91,25 @@ const scenario = async (name: string, work: () => Promise<void>) => { try { awai
 
 const preview=new URL(parent.location.href).searchParams.get('preview');
 if(!preview){
+await scenario('Workflow links restore export scope and keep it in sync', async () => {
+  reportReads = []; exportReads = [];
+  const scope = new URLSearchParams({semester:'all',programme:'Computer Science',startDate:'2026-10-01',endDate:'2026-10-31'});
+  await mount('export-success', reports, '/?' + scope + '&source=dashboard');
+  await until(() => button('Download XLSX') && !button('Download XLSX').disabled);
+  const containsScope = (query: URLSearchParams) => [...scope].every(([key, value]) => query.get(key) === value);
+  check(containsScope(reportReads.at(-1)!.searchParams), 'The copied link did not restore the report API filters');
+  await click('Download XLSX');
+  await until(() => exportReads.length);
+  check(containsScope(exportReads.at(-1)!.searchParams), 'The workbook lost the copied filter scope');
+  await pickDate('workflow-start-date','2026-10-03');
+  const url = () => new URLSearchParams(document.getElementById('fixture-search')?.textContent ?? '');
+  check(url().get('startDate') === '2026-10-03' && url().get('programme') === 'Computer Science', 'Changing one date lost other filters from the page link');
+  await click('Clear filters');
+  check(url().get('source') === 'dashboard' && [...scope.keys()].every(key => !url().has(key)), 'Clear filters did not preserve unrelated navigation context');
+  await mount('', <WorkflowReports currentUserRole="Programme Coordinator" onBack={() => {}} />, '/?' + scope);
+  await until(() => button('Download XLSX') && !button('Download XLSX').disabled);
+  check(!reportReads.at(-1)!.searchParams.has('programme') && reportReads.at(-1)!.searchParams.get('semester') === 'all', 'A role without a programme filter sent it to the report API');
+});
 await scenario('dashboard semester dates remain visible without a timeline for office and other roles', async () => {
   for (const timelineMode of ['', 'dashboard-no-timeline']) {
     await mount(timelineMode, <><DashboardHeader context={<ActiveSemesterContext/>}/><DashboardHeader context={<OfficeSemesterContext compact onNavigate={() => {}}/>}/><DashboardTimeline showManageTimeline={false}/></>);
@@ -107,12 +127,12 @@ await scenario('dashboard semester dates remain visible without a timeline for o
     check(headers.length === 2 && headers.every(header => header.querySelector('h1')?.textContent === 'Dashboard' && header.textContent?.includes('Your academic overview, tasks and upcoming dates.')), 'Role header wording differs');
     check(headers.every(header => header.scrollWidth <= header.clientWidth + 1), 'Dashboard header overflows');
     const heading = document.getElementById('timeline-title-meta')!;
-    check(heading.textContent?.trim() === 'Semester timeline', 'Timeline repeats the session or upload date');
+    check(heading.textContent?.trim() === 'Calendar', 'Timeline repeats the session or upload date');
     check(!document.body.textContent?.includes('Uploaded'), 'Dashboard exposes upload metadata');
   }
 });
 await scenario('semester Retry rereads semesters even with a semester URL', async () => {
-  await mount('semester-failure', calendar); await until(() => button('Retry')); mode = ''; await click('Retry'); await until(() => semesterReads === 2 && timelineReads === 1); check(!document.querySelector('[role="alert"]'), 'Retry did not recover calendar');
+  await mount('semester-failure', calendar, '/?semester=2'); await until(() => button('Retry')); mode = ''; await click('Retry'); await until(() => semesterReads === 2 && timelineReads === 1); check(!document.querySelector('[role="alert"]'), 'Retry did not recover calendar');
 });
 await scenario('timeline Retry reloads timeline for the selected semester', async () => {
   await mount('timeline-failure', calendar); await until(() => button('Retry')); mode = ''; await click('Retry'); await until(() => timelineReads === 2 && !document.querySelector('[role="alert"]')); check(semesterReads === 1, 'Timeline Retry reread wrong source');
@@ -218,7 +238,7 @@ await scenario('timeline controls filter immediately, reset and paginate in both
   const actionCell = rows()[0].querySelector('td:last-child')!;
   check(actionCell.querySelectorAll('button').length === 2 && !actionCell.querySelector('a'), 'Row actions are not shared buttons');
   (actionCell.querySelector('button[aria-label]') as HTMLButtonElement).click(); await pause();
-  check(document.querySelector('dialog[open]')?.textContent?.includes('Delete Timeline Entry?'), 'Delete skipped its confirmation');
+  check(document.querySelector('dialog[open]')?.textContent?.includes('Delete calendar event?'), 'Delete skipped its confirmation');
   await click('Cancel'); check(writes === 0, 'Cancelling delete wrote data');
   (actionCell.querySelector('button') as HTMLButtonElement).click(); await pause();
   const savedEnd = requiredPickerValue('edit-timeline-end');

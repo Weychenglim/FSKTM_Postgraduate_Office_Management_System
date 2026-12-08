@@ -98,11 +98,10 @@ export async function getAnnouncementAudienceOptions(): Promise<AnnouncementAudi
 export async function getAnnouncementRecipientCount(input: {
   target: AnnouncementItem['target'];
   audiences?: AnnouncementItem['target'][];
-  priority: AnnouncementItem['priority'];
   targetProgrammes?: string[];
   targetIntakes?: string[];
 }): Promise<number> {
-  const params = new URLSearchParams({ target: input.target, priority: input.priority });
+  const params = new URLSearchParams({ target: input.target });
   for (const audience of input.audiences ?? []) params.append('audiences', audience);
   for (const programme of input.targetProgrammes ?? []) params.append('programmes', programme);
   for (const intake of input.targetIntakes ?? []) params.append('intakes', intake);

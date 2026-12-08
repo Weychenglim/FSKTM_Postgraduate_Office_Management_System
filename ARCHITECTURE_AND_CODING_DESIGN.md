@@ -1,3 +1,7 @@
+## Staging integration with main (8 December 2026)
+
+Legacy Dashboard progress links resolve through the consolidated Student Record. My Profile requests uploaded files by page and uses the API total. FAQ migration 0007 joins both 0006 migrations.
+
 ## Working-tree record consistency changes (7 December 2026)
 
 The staging candidate checks submitted evaluations by profile, period and role before generating replacement tasks. Dossiers use linked-period dates and status. Graduation actions recheck the student under a row lock and capture removed semester details in lifecycle history. Document notices share the version-write transaction. My Profile reads document pages and total counts from the API. Verification status is recorded in the [staging review handoff](docs/STAGING_REVIEW_HANDOFF_2026-12-07.md).
@@ -43,6 +47,17 @@ FAQ imports use subject-specific titles for the Office tuition-fee and course-re
 Regression checks verify each dashboard and workflow route handler individually, including dossier return navigation. The reporting check covers both shared date pickers and role-specific selects. Appointment checks cover the research summary and the wizard's grouped review edit links. The capacity API fixture covers both Draft and Active semesters and checks that private availability reasons stay out of the roster response.
 
 The mounted Calendar draft runner keeps a separate Chrome profile for each viewport and uses Chrome's virtual clock for fixture timing. The fixture delivers its 33 results through the local HTTP server. The runner bounds the wait for results, reports failures with the viewport width, and closes Chrome before removing the temporary profile.
+## Shared table footer (3 December 2026)
+
+Paged lists use `WorkspacePagination` from `RequestWorkspacePrimitives.tsx` with `onPageSize`, `showButtons`, `WORKSPACE_PAGE_SIZE` and `workspacePageSize`; screens do not draw their own page controls. `showButtons` is optional: it keeps Previous and Next (disabled) on a single page and fixes the positions on phones. Screens that do not pass it are unchanged. A flush table wraps it in a `border-t` strip with the card's side padding. Where the page root sets `text-xs`, the wrapper adds `leading-normal` so the buttons keep their height. Student Registry, Staff & Lecturers and FAQ answers keep the chosen row size in `useListState`. Staff accounts, FAQ answers and File history page on the server through their existing `pageSize` or `limit` parameters. `utils/pageWindow` is removed with the numbered page buttons.
+
+## Student Record merge (2 December 2026)
+
+`StudentProgressDossier.tsx` and `StudentLifecycleSummary.tsx` are removed. `StudentRecordPage` loads `GET /api/dashboard/progress/<id>/` once per student, guarded against late responses, and renders the moved staff parts: `StudentSupervisionTab` (supervisory team, `ResearchChanges`, `StaffAppointmentLifecycle` for supervisor and panel records), `StudentMarksTab` and `StudentMilestones`. Shared helpers (`dateText`, `statusTone`, `AuditTrail`, `RecordAction`, `RecordDisclosure`) live in `StudentProgressParts`. Tabs come from the dossier's `visibleSections`; a 403 or 404 hides them and any other failure shows a retry. Phones get one Section dropdown instead of the tab row.
+
+`dashboard/dossiers.py` is unchanged and remains the single aggregation and authorisation boundary for supervisor, panel, marks and milestones. `accounts/student_links.py` now returns files and letters only. `accounts/registry_views._find_readable_student` serves the record, semesters and links reads: the registry scope, plus for Lecturers any student `dossiers._lecturer_relationships` relates them to. The list query keeps `_registry_scope`.
+
+`App.tsx` `openStudentRecord` replaces `openDossier` for every `onNavigateToDossier`/`onOpenDossier` caller and passes `studentRecordReturn` state; `StudentRegistry` turns it into the record's Back action. Research amendment details opened from the record return to it through `supervisorResearchRecordReturn`, which now accepts `/registry/students/`. `/dashboard/progress/:id` redirects with `supervisor`/`panel` mapped to `supervision` and `timeline` to `semesters`. My Profile adds co-supervisor rows and `ResearchChanges`, and drops the Marks tab.
 
 ## Period details and staff student progress presentation
 
@@ -1445,7 +1460,7 @@ The [pending-work register](docs/PENDING_WORK_REGISTER_2026-10-08.md) consolidat
 
 ## Account Settings Architecture (2026-10-01)
 
-- `GET/PATCH /api/auth/settings/` returns the caller's public account, notification preferences and delivery capabilities. PATCH accepts only phone and strictly boolean `preferences.announcementAlerts`; protected or unknown fields are rejected. Existing `User.phone` persists contact information; additive Accounts migration `0006_user_announcement_alerts` defaults current and future accounts to receiving announcements.
+- `GET/PATCH /api/auth/settings/` returns the caller's public account, notification preferences and delivery capabilities. PATCH accepts only phone and strictly boolean `preferences.emailNotifications` and `preferences.deadlineReminders`; protected or unknown fields are rejected. Existing `User.phone` persists contact information; both preferences are on by default.
 - `POST /api/auth/settings/password/` locks the caller's user row, rechecks account eligibility/current password, applies user-aware Django validators, clears the temporary-password flag, and blacklists outstanding refresh tokens. Existing password-hash JWT revocation invalidates prior access tokens. Responses clear the refresh cookie; a per-user throttle permits five attempts per hour.
 - Announcement fan-out filters opt-outs for nonurgent announcements only. It does not delete historical notifications, change attachment authorization, or suppress workflow events.
 - Typed Settings API calls are always backend-backed. The existing Settings component disables writes during load, load failure and save; App synchronizes returned contact data. Password changes use authenticated refresh/retry and route back to login with feedback. An authentication session version guards delayed password-change and refresh responses against replacing or clearing a newer login.
@@ -2492,3 +2507,18 @@ The five modules render the controlled `TablePagination` from `frontend/src/comp
 ## Shared table empty states
 
 The five modules reuse the Documents inbox layout from `frontend/src/components/StateViews.tsx`. The optional compact spacing fits nested previews and record history. Empty filter results can opt into status feedback. Table owners supply copy based on their own view and filters and render the empty state after loading and error handling. Keep controls outside the result branch so users can change or clear filters. Render rows and pagination when results return. Cell placeholders within populated records retain their own meaning.
+## Calendar and records query state (7 December 2026)
+
+Calendar reads the selected semester and view from the router search params. Existing semester links default to Calendar. The Calendar view is the default and can omit the view key. Invalid semester IDs use the active or first manageable semester. View and semester changes create history entries.
+
+Panel record lists read and update their own set of query parameters. Staff assignment groups and lecturer detail use different keys so opening a group can seed the student filters without losing the original group page. The lists validate the page size and clamp the rendered page to available results. Navigation query values do not grant access to records.
+
+Workflow report filters come from the route and feed the existing report and workbook query builder. Programme is read for Office only. The five paginated lists use WorkspacePagination with controlled page sizes and retain their existing filter and mutation logic.
+
+## Local UAT quick sign-in configuration (7 December 2026)
+
+The UAT launcher reads `DEV_MODE=true`, selects ten expected fictional accounts from the existing ignored sandbox configuration and supplies them to the loopback Vite process through `VITE_QUICK_LOGINS` and `VITE_ENABLE_DEMO_LOGIN`. The existing `QuickLoginPanel` fills the standard login form and uses Django authentication on submit. Vite's development guard excludes the panel and its credentials from production builds.
+
+## Workspace route loading (7 December 2026)
+
+The root `RouterProvider` disables router-managed React transitions so the authenticated workspace's shared `Suspense` boundary displays its loading fallback as soon as a route changes and needs a lazy module. The same data router continues to manage browser history and unsaved-draft blockers.

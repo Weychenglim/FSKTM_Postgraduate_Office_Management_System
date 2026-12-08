@@ -4,32 +4,26 @@
  */
 
 // A student's File Submission: one row for each document they hand in, grouped
-// by research project stage with their own stage first, and the letters the
-// office has issued to them. Each row sends its file in one step.
+// by research project stage with their own stage first. Each row sends its file
+// in one step.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ChevronDown, FileText, FolderOpen, Loader2, Mail, Plus, Upload } from 'lucide-react';
-import type { DocumentOptions, DocumentTypeOption, GeneratedLetter, PortalDocument } from '../types';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { ChevronDown, FileText, FolderOpen, Loader2, Plus, Upload } from 'lucide-react';
+import type { DocumentOptions, DocumentTypeOption, PortalDocument } from '../types';
 import { addDocumentVersion, deleteDocument, downloadDocument, getDocumentOptions, getDocuments, uploadDocument } from '../services/filesApi';
 import { fieldErrors } from '../services/apiClient';
-import { getMyLetterRequests } from '../services/lettersApi';
 import type { MySubmission } from '../services/submissionsApi';
 import { getMySubmissions, sendSubmission } from '../services/submissionsApi';
 import { APP_ROUTES, routeForDocument } from '../constants/routes';
-import { shortDocumentDate } from '../utils/documentDisplay';
 import { addLabel, documentSlots, type DocumentSlot, type SlotTone } from '../utils/documentSlots';
 import { acceptAttribute, acceptedKinds, fileProblem, titleFromFileName } from '../utils/documentUpload';
 import { durationText } from '../utils/submissions';
-import { isAppointmentLetter } from '../utils/letterDocument';
 import { PageHeader, PortalButton, PortalConfirmModal, PortalToast } from './PortalPrimitives';
 import { toastDuration } from '../utils/toastDuration';
-import { OfficeToolViews } from './OfficeToolPrimitives';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { OverflowMenu, type MenuAction } from './DocumentParts';
-import { LetterView, useLetterOutput } from './IssuedLetters';
 
-type StudentFilesView = 'documents' | 'letters';
 type Target = { slot: DocumentSlot | null; type: DocumentTypeOption };
 
 const TONE: Record<SlotTone, string> = {
@@ -50,15 +44,13 @@ const keyOf = (target: Target) => target.slot?.key ?? `add-${target.type.code}`;
 export const StudentFileSubmission: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const [options, setOptions] = useState<DocumentOptions | null>(null);
   const [files, setFiles] = useState<PortalDocument[]>([]);
   const [submissions, setSubmissions] = useState<MySubmission[]>([]);
-  const [letters, setLetters] = useState<GeneratedLetter[]>([]);
   const [serverNow, setServerNow] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lettersError, setLettersError] = useState(false);
   const [reload, setReload] = useState(0);
   const [sending, setSending] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
@@ -71,7 +63,6 @@ export const StudentFileSubmission: React.FC = () => {
     typeof location.state?.message === 'string' ? { message: location.state.message, tone: 'success' } : null,
   );
   const showError = useCallback((message: string) => setToast({ message, tone: 'danger' }), []);
-  const { viewLetter, printLetter, downloadPdf, isBusy, viewing, closeView } = useLetterOutput(showError);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,24 +81,11 @@ export const StudentFileSubmission: React.FC = () => {
       })
       .catch(err => !cancelled && setError(errorText(err, 'Could not load your documents.')))
       .finally(() => !cancelled && setLoading(false));
-    getMyLetterRequests()
-      .then(found => {
-        if (cancelled) return;
-        setLetters(found.filter(letter => letter.status === 'Issued'));
-        setLettersError(false);
-      })
-      .catch(() => !cancelled && setLettersError(true));
     return () => {
       cancelled = true;
     };
   }, [reload]);
 
-  const view: StudentFilesView = params.get('tab') === 'letters' ? 'letters' : 'documents';
-  const changeView = (next: StudentFilesView) => {
-    const updated = new URLSearchParams(params);
-    updated.set('tab', next);
-    setParams(updated, { replace: true });
-  };
   const from = `${location.pathname}${location.search}`;
   const openFile = (id: number) => navigate(routeForDocument(id), { state: { from } });
 
@@ -262,20 +240,11 @@ export const StudentFileSubmission: React.FC = () => {
     );
   };
 
+  if (params.get('tab') === 'letters') return <Navigate to={APP_ROUTES.lettersMine} replace />;
+
   return (
     <div className="space-y-6 pb-12 text-left font-sans">
       <PageHeader title="File Submission" />
-
-      <OfficeToolViews<StudentFilesView>
-        label="File Submission views"
-        appearance="workspace"
-        value={view}
-        onChange={changeView}
-        options={[
-          { value: 'documents', label: 'Documents', icon: FolderOpen },
-          { value: 'letters', label: `Letters from the office (${letters.length})`, icon: Mail },
-        ]}
-      />
 
       <input
         ref={picker}
@@ -295,76 +264,44 @@ export const StudentFileSubmission: React.FC = () => {
         <LoadingState message="Loading your documents..." />
       ) : error ? (
         <ErrorState message={error} onRetry={() => setReload(value => value + 1)} />
-      ) : view === 'documents' ? (
-        !groups.length ? (
-          <section className="app-card">
-            <EmptyState icon={FolderOpen} title="Nothing to hand in right now" />
-          </section>
-        ) : (
-          <div className="space-y-7">
-            {groups.map(group => {
-              const add = group.addType ? { slot: null, type: group.addType } : null;
-              const addKey = add ? keyOf(add) : '';
-              return (
-                <section key={group.key} aria-labelledby={`documents-${group.key}`} className="space-y-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <h2 id={`documents-${group.key}`} className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500">{group.label}</h2>
-                    {group.now && <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11.5px] font-bold text-indigo-800">Now</span>}
-                  </div>
-                  <div className="app-card overflow-hidden">
-                    {group.rows.length > 0 && <ul className="divide-y divide-slate-100">{group.rows.map(row)}</ul>}
-                    {add && (
-                      <button
-                        type="button"
-                        disabled={Boolean(sending)}
-                        onClick={() => choose(add)}
-                        className={`flex min-h-18 w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 disabled:cursor-default disabled:opacity-60 sm:px-5 ${group.rows.length ? 'border-t border-slate-100' : ''} ${dropOn === addKey ? 'bg-indigo-50 ring-2 ring-inset ring-brand-navy' : ''}`}
-                        {...dropZone(addKey, add)}
-                      >
-                        <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-blue-700 sm:h-11 sm:w-11 sm:rounded-xl sm:border sm:border-dashed sm:border-blue-300 sm:bg-blue-50">
-                          {sending === addKey ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}
-                        </span>
-                        <span className="text-[14.5px] font-bold text-blue-700">{addLabel(add.type)}</span>
-                      </button>
-                    )}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        )
-      ) : (
-        <section aria-labelledby="letters-title" className="app-card overflow-hidden">
-          <div className="px-5 pb-3 pt-5 sm:px-6">
-            <h2 id="letters-title" className="section-label">Letters from the office</h2>
-          </div>
-          {lettersError ? (
-            <p className="border-t border-slate-100 px-5 py-4 text-[13px] text-slate-600 sm:px-6">Could not load your letters. <button type="button" className="text-blue-700 text-[11px] font-extrabold uppercase tracking-wider" onClick={() => setReload(value => value + 1)}>Try again</button></p>
-          ) : !letters.length ? (
-            <p className="border-t border-slate-100 px-5 py-4 text-[13px] text-slate-600 sm:px-6">No approved letters yet. <Link to={APP_ROUTES.letters} className="font-bold text-blue-700">Request a letter</Link></p>
-          ) : (
-            <ul className="divide-y divide-slate-100 border-t border-slate-100">
-              {letters.map(letter => (
-                <li key={letter.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
-                  <div className="min-w-0">
-                    <p className="text-[14px] font-bold text-slate-800">{letter.templateName}</p>
-                    <p className="text-[12px] text-slate-500">
-                      {letter.referenceNumber} · {isAppointmentLetter(letter.purpose) ? 'issued' : 'approved'} {shortDocumentDate(letter.decidedAt ?? letter.issuedAt)}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <PortalButton size="sm" isLoading={isBusy(letter, 'view')} onClick={() => void viewLetter(letter)}>View</PortalButton>
-                    <PortalButton size="sm" isLoading={isBusy(letter, 'print')} onClick={() => void printLetter(letter)}>Print</PortalButton>
-                    <PortalButton size="sm" isLoading={isBusy(letter, 'pdf')} onClick={() => void downloadPdf(letter)}>Download</PortalButton>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+      ) : !groups.length ? (
+        <section className="app-card">
+          <EmptyState icon={FolderOpen} title="Nothing to submit right now" />
         </section>
+      ) : (
+        <div className="space-y-7">
+          {groups.map(group => {
+            const add = group.addType ? { slot: null, type: group.addType } : null;
+            const addKey = add ? keyOf(add) : '';
+            return (
+              <section key={group.key} aria-labelledby={`documents-${group.key}`} className="space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  <h2 id={`documents-${group.key}`} className="text-[12.5px] font-bold uppercase tracking-wider text-slate-500">{group.label}</h2>
+                  {group.now && <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11.5px] font-bold text-indigo-800">Now</span>}
+                </div>
+                <div className="app-card overflow-hidden">
+                  {group.rows.length > 0 && <ul className="divide-y divide-slate-100">{group.rows.map(row)}</ul>}
+                  {add && (
+                    <button
+                      type="button"
+                      disabled={Boolean(sending)}
+                      onClick={() => choose(add)}
+                      className={`flex min-h-18 w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 disabled:cursor-default disabled:opacity-60 sm:px-5 ${group.rows.length ? 'border-t border-slate-100' : ''} ${dropOn === addKey ? 'bg-indigo-50 ring-2 ring-inset ring-brand-navy' : ''}`}
+                      {...dropZone(addKey, add)}
+                    >
+                      <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-blue-700 sm:h-11 sm:w-11 sm:rounded-xl sm:border sm:border-dashed sm:border-blue-300 sm:bg-blue-50">
+                        {sending === addKey ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}
+                      </span>
+                      <span className="text-[14.5px] font-bold text-blue-700">{addLabel(add.type)}</span>
+                    </button>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
       )}
 
-      {viewing && <LetterView letter={viewing} onClose={closeView} />}
       <PortalConfirmModal
         isOpen={deleting !== null}
         title={`Delete "${deleting?.title ?? ''}"?`}

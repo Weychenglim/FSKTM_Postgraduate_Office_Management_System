@@ -65,5 +65,5 @@ export const submissionDueLine = (link: Pick<SubmissionLink, 'dueAt' | 'open'>):
 /** What archiving does to each submission the file was sent for, one line each. */
 export const archiveWarnings = (links: SubmissionLink[] | undefined): string[] =>
   (links ?? []).map(link => (link.open
-    ? `This file was sent for "${link.title}", due ${historyTime(link.dueAt)}. ${link.student} keeps the sent time and can send a new file before the due date.`
-    : `This file was sent for "${link.title}", which is closed. ${link.student} keeps the sent time.`));
+    ? `This file was sent for "${link.title}", due ${historyTime(link.dueAt)}. The submission record for ${link.student} is kept, and ${link.student} can send a new file before the due date.`
+    : `This file was sent for "${link.title}", which is closed. The submission record for ${link.student} is kept.`));

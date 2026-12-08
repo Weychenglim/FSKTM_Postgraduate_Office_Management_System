@@ -2,6 +2,7 @@ export interface RouteScrollSnapshot {
   pathname: string;
   search: string;
   hash: string;
+  preserveScroll?: boolean;
 }
 
 export const shouldResetWindowScroll = (
@@ -9,5 +10,5 @@ export const shouldResetWindowScroll = (
   next: RouteScrollSnapshot,
 ): boolean => {
   if (previous === null) return true;
-  return previous.pathname !== next.pathname || previous.search !== next.search;
+  return previous.pathname !== next.pathname || (!next.preserveScroll && previous.search !== next.search);
 };

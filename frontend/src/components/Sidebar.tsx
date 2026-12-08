@@ -17,7 +17,7 @@ import {
   Settings as SettingsIcon,
   LucideIcon
 } from 'lucide-react';
-import { SIDEBAR_ITEMS, SIDEBAR_MENU_ORDER, resolveSidebarItem } from '../constants/navigation';
+import { SIDEBAR_ITEMS, SIDEBAR_MENU_ORDER, STUDENT_SIDEBAR_LABELS, resolveSidebarItem } from '../constants/navigation';
 import { allowedModulesFor } from '../auth/permissions';
 
 /** A number on a menu item, and what it means for screen readers, e.g. "1 document to hand in". */
@@ -97,9 +97,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeItem, onNavigate, isOpen
         {filteredMenuItems.map((item) => {
           const Icon = item.icon;
           const isActive = mappedActiveItem === item.id;
-          const displayLabel = item.id === SIDEBAR_ITEMS.FILE_MANAGEMENT && userRole === 'Student'
-            ? 'File Submission'
-            : item.label;
+          const displayLabel = (userRole === 'Student' && STUDENT_SIDEBAR_LABELS[item.id]) || item.label;
           const badge = badges?.[item.id];
           const showBadge = Boolean(badge && badge.count > 0);
           return (

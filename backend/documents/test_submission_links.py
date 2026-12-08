@@ -23,7 +23,7 @@ class SubmissionLinkTests(SubmissionBase):
         pk, document_id = self.sent()
         link = {"id": pk, "title": "RP2 final report", "dueAt": self.due.isoformat(), "open": True, "student": "Bella Tan"}
         self.assertEqual(self.links(self.coordinator, document_id), [{**link, "canOpen": True}])
-        self.assertEqual(self.links(self.office, document_id), [{**link, "canOpen": True}])
+        self.assertEqual(self.links(self.office, document_id), [{**link, "canOpen": False}])
         self.assertEqual(self.links(self.supervisor, document_id), [{**link, "canOpen": False}])
 
     def test_the_student_is_not_shown_the_links(self):

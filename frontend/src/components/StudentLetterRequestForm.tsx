@@ -235,8 +235,8 @@ export const StudentLetterRequestForm: React.FC<StudentLetterRequestFormProps> =
         <AlertMessage
           type="info"
           title="This letter is already waiting for the office"
-          message={`You asked for it on ${shortDate(pending.requestedAt)}. You can ask again once it is decided, or withdraw it from My requests.`}
-          actions={<PortalButton size="sm" onClick={onSeeRequests}>See my requests</PortalButton>}
+          message={`You asked for it on ${shortDate(pending.requestedAt)}. You can ask again once it is decided, or withdraw it from My letters.`}
+          actions={<PortalButton size="sm" onClick={onSeeRequests}>See my letters</PortalButton>}
         />
       ) : formLoading ? (
         <LoadingState message="Loading the form…" />

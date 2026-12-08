@@ -100,7 +100,7 @@ const iconForEntry = (entry: SemesterTimelineEntry): LucideIcon => {
 
 export const TimelineNextActions: React.FC<TimelineNextActionsProps> = ({
   title,
-  subtitle = 'Important semester timeline events assigned to your role.',
+  subtitle = 'Important calendar events assigned to your role.',
   visibleRoles,
   onNavigateToTab,
 }) => {
@@ -149,21 +149,21 @@ export const TimelineNextActions: React.FC<TimelineNextActionsProps> = ({
       </div>
 
       {loading ? (
-        <LoadingState message="Loading timeline actions..." className="py-10" />
+        <LoadingState message="Loading calendar actions..." className="py-10" />
       ) : error ? (
         <ErrorState message={error} onRetry={loadTimeline} className="py-10" />
       ) : !timeline?.available ? (
         <EmptyState
           icon={ClipboardList}
-          title="No active semester timeline"
-          description={timeline?.message || 'No timeline actions can be shown until office staff upload the semester timeline.'}
+          title="No active semester calendar"
+          description={timeline?.message || 'No calendar actions can be shown until office staff set up the semester calendar.'}
           className="py-10"
         />
       ) : actions.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
-          title="No timeline actions assigned"
-          description="There are no semester timeline events assigned to this role yet."
+          title="No calendar actions assigned"
+          description="There are no calendar events assigned to this role yet."
           className="py-10"
         />
       ) : (

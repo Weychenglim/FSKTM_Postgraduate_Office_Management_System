@@ -79,6 +79,10 @@ export const FileRepository: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (options && !options.canSeeSubmissions && filters.view === 'submissions') update({ view: 'all' });
+  }, [options, filters.view, update]);
+
+  useEffect(() => {
     getDocumentSummary().then(setSummary).catch(() => setSummary(null));
   }, [reload]);
 
@@ -283,7 +287,7 @@ export const FileRepository: React.FC = () => {
       )}
 
       {filters.view === 'submissions' && !filters.student ? (
-        <SubmissionsBoard />
+        options?.canSeeSubmissions ? <SubmissionsBoard /> : null
       ) : filters.view === 'letters' && !filters.student ? (
         lecturerView ? <ReceivedAppointmentLetters /> : null
       ) : (
@@ -492,6 +496,7 @@ export const FileRepository: React.FC = () => {
                 </tbody>
               </table>
               <WorkspacePagination
+                showButtons
                 page={Math.min(page, pageCount)}
                 pageCount={pageCount}
                 total={count}

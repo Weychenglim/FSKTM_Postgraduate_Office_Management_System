@@ -7,7 +7,7 @@ import type { FaqChangeRow, FaqPortalLink, FaqQuestionGroup, FaqStatus } from '.
 import { FAQ_PORTAL_LINKS } from './faqText';
 
 export const FAQ_STATUS_LABEL: Record<FaqStatus, string> = {
-  PUBLISHED: 'Live',
+  PUBLISHED: 'Published',
   DRAFT: 'Draft',
   NEEDS_CHECKING: 'Needs checking',
   ARCHIVED: 'Archived',
@@ -86,8 +86,8 @@ export const percent = (value: number | null) => (value === null ? 'None yet' : 
 /** A reference document's state, as the Documents tab shows it. */
 export function documentState(document: { status: 'READY' | 'NO_TEXT'; passages: number; archived: boolean }): { label: string; className: string } {
   if (document.archived) return { label: 'Archived', className: 'bg-slate-100 text-slate-600' };
-  if (document.status === 'NO_TEXT') return { label: 'No text found (scanned PDF?)', className: 'bg-amber-50 text-amber-800' };
-  return { label: `Ready, ${plural(document.passages, 'passage', 'passages')}`, className: 'bg-emerald-50 text-emerald-800' };
+  if (document.status === 'NO_TEXT') return { label: 'No text found. It may be a scanned PDF.', className: 'bg-amber-50 text-amber-800' };
+  return { label: `Ready, ${plural(document.passages, 'section', 'sections')}`, className: 'bg-emerald-50 text-emerald-800' };
 }
 
 /** "From Postgraduate Handbook 2026, page 12" above a passage in the chat. */

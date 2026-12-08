@@ -199,12 +199,12 @@ export const RecordGraduations: React.FC = () => {
     );
   }
 
-  const tooEarly = overview.tooEarly > 0 && <p className="text-[13px] text-slate-500">{studentCount(overview.tooEarly)} too early to finish.</p>;
+  const tooEarly = overview.tooEarly > 0 && <p className="text-[13px] text-slate-500">Not yet at the minimum number of semesters: {studentCount(overview.tooEarly)}.</p>;
   const tabs: Array<[Tab, string, number]> = [['finished', 'Finished studies', everyone.length], ['senate', 'Senate decision', waiting.length]];
   const pills: Array<[View, string, number]> = [
     ['all', 'All', matching.length],
     ['ready', 'Ready', matching.filter(student => student.group === 'ready').length],
-    ['check', 'Check first', matching.filter(student => student.group === 'check').length],
+    ['check', 'Needs review', matching.filter(student => student.group === 'check').length],
   ];
   const canRecord = tab === 'finished' ? Boolean(lastValue) : Boolean(senateDate);
 
@@ -241,15 +241,15 @@ export const RecordGraduations: React.FC = () => {
                   checked={picked.has(student.matric)}
                   onChange={on => toggle(student.matric, on)}
                   detail={student.group === 'check' ? <ItemLines matric={student.matric} items={student.items} tone="amber" /> : undefined}
-                  badge={student.onP2 ? <StatusBadge tone="info">On P2</StatusBadge> : <StatusBadge tone={student.group === 'ready' ? 'success' : 'warning'}>{student.group === 'ready' ? 'Ready' : 'Check first'}</StatusBadge>}
+                  badge={student.onP2 ? <StatusBadge tone="info">In RP2</StatusBadge> : <StatusBadge tone={student.group === 'ready' ? 'success' : 'warning'}>{student.group === 'ready' ? 'Ready' : 'Needs review'}</StatusBadge>}
                 />
               ))}
             </ul>
-          ) : <p className="px-6 py-10 text-center text-[13px] font-semibold text-slate-400">Nobody here.</p>}
+          ) : <p className="px-6 py-10 text-center text-[13px] font-semibold text-slate-400">No students.</p>}
           {stopped.length > 0 && (
             <div className="border-t border-slate-200">
               <button type="button" aria-expanded={showStopped} onClick={() => setShowStopped(value => !value)} className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left text-[13px] font-bold text-brand-navy hover:bg-slate-50 sm:px-6 cursor-pointer">
-                {studentCount(stopped.length)} can't finish yet
+                {studentCount(stopped.length)} cannot be marked as finished yet
                 <ChevronDown className={`h-4 w-4 transition ${showStopped ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
               {showStopped && (

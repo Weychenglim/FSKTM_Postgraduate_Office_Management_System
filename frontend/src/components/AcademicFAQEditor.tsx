@@ -40,7 +40,7 @@ import { OfficeToolViews } from './OfficeToolPrimitives';
 import { AppointmentSection } from './AppointmentPrimitives';
 import { ToggleSwitch } from './ToggleSwitch';
 import { ListChips, ListSearch, ListToolbar, ListToolbarRow } from './ListToolbar';
-import { WorkspacePagination, WorkspaceSectionHeader } from './RequestWorkspacePrimitives';
+import { WORKSPACE_PAGE_SIZE, WorkspacePagination, WorkspaceSectionHeader, workspacePageSize } from './RequestWorkspacePrimitives';
 import { ContactBox } from './FaqChatParts';
 import { FaqText } from './FaqText';
 import { FaqEntryPage } from './FaqEntryPage';
@@ -56,14 +56,13 @@ const TAB_ROUTES: Record<Tab, string> = {
   settings: APP_ROUTES.faqSettings,
 };
 const VIEWS: readonly FaqStatus[] = ['PUBLISHED', 'NEEDS_CHECKING', 'DRAFT', 'ARCHIVED'];
-const VIEW_LABEL: Record<FaqStatus, string> = { PUBLISHED: 'Live', NEEDS_CHECKING: 'To check', DRAFT: 'Drafts', ARCHIVED: 'Archived' };
+const VIEW_LABEL: Record<FaqStatus, string> = { PUBLISHED: 'Published', NEEDS_CHECKING: 'To check', DRAFT: 'Drafts', ARCHIVED: 'Archived' };
 const VIEW_HEADING: Record<FaqStatus, { title: string; empty: string }> = {
-  PUBLISHED: { title: 'Live answers', empty: 'No live answers yet.' },
+  PUBLISHED: { title: 'Published answers', empty: 'No published answers yet.' },
   NEEDS_CHECKING: { title: 'Imported answers to check', empty: 'Nothing left to check.' },
   DRAFT: { title: 'Drafts', empty: 'No drafts.' },
   ARCHIVED: { title: 'Archived', empty: 'Nothing archived.' },
 };
-const PAGE_SIZE = 25;
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
@@ -73,6 +72,7 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
   const [search, setSearch] = useListState('FaqEntries', 'search', '');
   const [category, setCategory] = useListState('FaqEntries', 'category', '');
   const [page, setPage] = useListState('FaqEntries', 'page', 1);
+  const [pageSize, setPageSize] = useListState('FaqEntries', 'pageSize', WORKSPACE_PAGE_SIZE);
   const [data, setData] = useState<FaqEntryList | null>(null);
   const [categories, setCategories] = useState<FaqCategorySummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,11 +94,16 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
     const id = ++latest.current;
     setLoading(true);
     setError(null);
-    getFaqEntries({ search, category, status: view, page, pageSize: PAGE_SIZE })
-      .then(result => id === latest.current && setData(result))
+    getFaqEntries({ search, category, status: view, page, pageSize })
+      .then(result => {
+        if (id !== latest.current) return;
+        const lastPage = Math.max(1, Math.ceil(result.count / result.pageSize));
+        if (page > lastPage) setPage(lastPage);
+        else setData(result);
+      })
       .catch(err => id === latest.current && setError(errorText(err, 'Could not load the answers.')))
       .finally(() => id === latest.current && setLoading(false));
-  }, [search, category, view, page]);
+  }, [search, category, view, page, pageSize, setPage]);
 
   useEffect(() => {
     const timer = setTimeout(load, 250);
@@ -122,7 +127,7 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
   const open = (entry: FaqEntrySummary) => navigate(routeForFaqEntry(entry.id));
   const usage = (entry: FaqEntrySummary) =>
     entry.status !== 'PUBLISHED'
-      ? 'Not live'
+      ? 'Not published'
       : entry.notHelpfulThisMonth > 0
         ? `${entry.askedThisMonth} · ${entry.notHelpfulThisMonth} didn't help`
         : String(entry.askedThisMonth);
@@ -222,7 +227,19 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
               ))}
             </tbody>
           </table>
-          <WorkspacePagination page={Math.min(page, pageCount)} pageCount={pageCount} total={data?.count ?? 0} noun="answers" onPage={setPage} pageSize={PAGE_SIZE} />
+          <WorkspacePagination
+            showButtons
+            page={Math.min(page, pageCount)}
+            pageCount={pageCount}
+            total={data?.count ?? 0}
+            noun="answers"
+            onPage={setPage}
+            pageSize={pageSize}
+            onPageSize={size => {
+              setPageSize(workspacePageSize(size));
+              setPage(1);
+            }}
+          />
         </>
       )}
       <PortalToast message={toast?.message ?? null} tone={toast?.tone ?? 'success'} durationMs={toastDuration(toast?.tone)} onClose={() => setToast(null)} />
@@ -308,6 +325,9 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'danger' } | null>(null);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
+  const pageCount = Math.max(1, Math.ceil((groups?.length ?? 0) / pageSize));
+  const currentPage = Math.min(page, pageCount);
 
   const load = useCallback(() => {
     setError(null);
@@ -329,7 +349,7 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
     setBusy(group.key);
     try {
       await reviewFaqQuestions({ ids: group.ids, action: 'dismiss' });
-      settled('Dismissed. It no longer shows here.');
+      settled('Dismissed. It is removed from this list.');
     } catch (err) {
       setToast({ message: errorText(err, 'Could not dismiss it.'), tone: 'danger' });
     } finally {
@@ -348,11 +368,11 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
       ) : !groups ? (
         <LoadingState message="Loading student questions..." />
       ) : groups.length === 0 ? (
-        <EmptyState title="Nothing to look at right now." description="New questions the chatbot can't answer will appear here." />
+        <EmptyState title="No questions to review." description="New questions the chatbot can't answer will appear here." />
       ) : (
         <>
         <ul className="space-y-3">
-          {groups.slice((Math.min(page, Math.ceil(groups.length / QUESTIONS_PAGE_SIZE)) - 1) * QUESTIONS_PAGE_SIZE, Math.min(page, Math.ceil(groups.length / QUESTIONS_PAGE_SIZE)) * QUESTIONS_PAGE_SIZE).map(group => (
+          {groups.slice((currentPage - 1) * pageSize, currentPage * pageSize).map(group => (
             <li key={group.key} className="space-y-3 rounded-2xl border border-slate-200 p-5">
               <div className="space-y-1">
                 <p className="text-[15px] font-bold text-brand-navy [overflow-wrap:anywhere]">"{group.text}"</p>
@@ -379,15 +399,25 @@ const QuestionsTab: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
             </li>
           ))}
         </ul>
-        <WorkspacePagination page={Math.min(page, Math.ceil(groups.length / QUESTIONS_PAGE_SIZE))} pageCount={Math.ceil(groups.length / QUESTIONS_PAGE_SIZE)} total={groups.length} noun="questions" onPage={setPage} pageSize={QUESTIONS_PAGE_SIZE} />
+        <WorkspacePagination
+          showButtons
+          page={currentPage}
+          pageCount={pageCount}
+          total={groups.length}
+          noun="questions"
+          onPage={setPage}
+          pageSize={pageSize}
+          onPageSize={size => {
+            setPageSize(workspacePageSize(size));
+            setPage(1);
+          }}
+        />
         </>
       )}
       <PortalToast message={toast?.message ?? null} tone={toast?.tone ?? 'success'} durationMs={toastDuration(toast?.tone)} onClose={() => setToast(null)} />
     </section>
   );
 };
-
-const QUESTIONS_PAGE_SIZE = 10;
 
 const NO_QUESTION = '';
 
@@ -444,7 +474,7 @@ const SettingsTab: React.FC = () => {
 
   const questionOptions = (current: string): SelectMenuOption<string>[] => [
     { value: NO_QUESTION, label: 'None' },
-    ...(current && !live.includes(current) ? [{ value: current, label: current, description: 'Not a live answer, so students do not see it. Choose another.' }] : []),
+    ...(current && !live.includes(current) ? [{ value: current, label: current, description: 'This answer is not published, so students cannot see it. Choose another.' }] : []),
     ...live.filter(question => question === current || !common.includes(question)).map(question => ({ value: question, label: question })),
   ];
 
@@ -488,28 +518,28 @@ const SettingsTab: React.FC = () => {
                 aria-labelledby={`${ids}-common-${index}`}
                 value={value}
                 placeholder="None"
-                searchPlaceholder="Search the live answers"
+                searchPlaceholder="Search published answers"
                 options={questionOptions(value)}
                 onChange={chosen => setCommon(current => current.map((item, at) => (at === index ? chosen : item)))}
               />
               {value && !live.includes(value) && (
-                <p className="text-[12px] font-semibold text-amber-700">Not a live answer, so students do not see it. Choose another.</p>
+                <p className="text-[12px] font-semibold text-amber-700">This answer is not published, so students cannot see it. Choose another.</p>
               )}
             </div>
           ))}
         </div>
       </AppointmentSection>
 
-      <AppointmentSection title="AI replies" description="Short replies written only from the live answers." icon={Sparkles}>
+      <AppointmentSection title="AI replies" description="Short replies written by AI, using only the published answers." icon={Sparkles}>
         {settings.aiConfigured ? (
           <div className="flex items-center justify-between gap-4">
             <div>
               <p id={`${ids}-ai`} className="text-[14px] font-bold text-slate-800">Reply with AI</p>
               <p id={`${ids}-ai-use`} className="text-[12px] text-slate-500">Used today: {settings.aiUsedToday} of {settings.aiDailyLimit}</p>
               {aiOn && settings.aiUsedToday >= settings.aiDailyLimit ? (
-                <p className="text-[12px] font-semibold text-amber-700">Today's AI replies are used up. Students get the search answers until tomorrow.</p>
+                <p className="text-[12px] font-semibold text-amber-700">The daily limit for AI replies has been reached. Students receive the standard FAQ answers until tomorrow.</p>
               ) : aiOn && settings.aiPaused ? (
-                <p className="text-[12px] font-semibold text-amber-700">Paused for a few minutes because the AI service limited requests. Students get the search answers meanwhile.</p>
+                <p className="text-[12px] font-semibold text-amber-700">AI replies are paused for a few minutes because the AI service is limiting requests. Students receive the standard FAQ answers in the meantime.</p>
               ) : null}
             </div>
             <ToggleSwitch id={`${ids}-ai-switch`} checked={aiOn} onChange={setAiOn} labelledBy={`${ids}-ai`} describedBy={`${ids}-ai-use`} className="shrink-0 py-0" />
@@ -568,7 +598,7 @@ export const AcademicFAQEditor: React.FC<{ view?: Tab | 'entry' | 'new' | 'test'
 
       {searchStatus?.mode === 'keywords' && (
         <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-[13px] font-semibold text-amber-900">
-          Meaning search isn't available, so the chatbot is matching keywords only.
+          Search by meaning is unavailable, so the chatbot is matching by keywords only.
         </p>
       )}
 

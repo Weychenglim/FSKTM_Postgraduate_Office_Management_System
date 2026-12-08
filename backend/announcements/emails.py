@@ -1,10 +1,8 @@
 """Notification email that follows each person's Settings switches.
 
-- announcement: needs "Email alerts" and "Announcement alerts"
+- announcement: needs "Email alerts"
 - deadline: needs "Email alerts" and "Deadline reminders"
-- summary: needs "Weekly summary"
 - letter: needs "Email alerts" (a decision on the person's own letter request)
-- document: needs "Email alerts" (the office accepted or returned the person's file)
 
 Sending never raises: a mail outage must not undo the in-app notification.
 Pages pass ``wait=False`` so a real mail server sends in the background and
@@ -23,21 +21,15 @@ REAL_INBOX_BACKEND = "accounts.mail_backend.RealInboxBackend"
 
 ANNOUNCEMENT = "announcement"
 DEADLINE = "deadline"
-SUMMARY = "summary"
 LETTER = "letter"
-DOCUMENT = "document"
 
 SIGN_OFF = "Regards,\nFSKTM Postgraduate Office"
 
 
 def allows(user, kind):
-    if kind == ANNOUNCEMENT:
-        return user.email_notifications and user.announcement_alerts
     if kind == DEADLINE:
         return user.email_notifications and user.deadline_reminders
-    if kind == SUMMARY:
-        return user.weekly_summary
-    if kind in (LETTER, DOCUMENT):
+    if kind in (ANNOUNCEMENT, LETTER):
         return user.email_notifications
     raise ValueError(f"Unknown email kind: {kind}")
 

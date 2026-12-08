@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import React from 'react';
-import { renderToStaticMarkup as render } from 'react-dom/server';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
 import { PanelBrowse, filterPanelBrowse } from './PanelBrowse';
-import { ListState } from './ListState';
 import type { PanelPresentation } from '../utils/panelPresentation';
+
+const render = (node: React.ReactNode, search = '') => renderToStaticMarkup(<MemoryRouter initialEntries={['/' + search]}>{node}</MemoryRouter>);
 
 const active: PanelPresentation = {
   id: 1, studentId: 'PG1', studentName: 'Student One', programme: 'Computing', proposedTopic: 'Research',
@@ -31,17 +33,15 @@ test('every Panel context retains explicit history controls and visible common f
 test('Lecturer request filters match Supervisor while distinguishing Panel replacement from nomination',()=>{
   const nomination:PanelPresentation={...active,status:'SUBMITTED_TO_PANEL'};
   const replacement:PanelPresentation={...nomination,id:2,studentName:'Replacement student',replacesAppointmentId:10};
-  const memory = new Map<string, unknown>([['PanelBrowse:lecturer-reviews:type','replacement'],['PanelBrowse:lecturer-reviews:programme','Old programme']]);
-  const html=render(<ListState.Provider value={memory}><PanelBrowse scope="lecturer-reviews" title="Appointment requests"
-    records={[nomination,replacement]} requestViewForRecord={()=>'requests'} onOpen={()=>{}}/></ListState.Provider>);
+  const html=render(<PanelBrowse scope="lecturer-reviews" title="Appointment requests"
+    records={[nomination,replacement]} requestViewForRecord={()=>'requests'} onOpen={()=>{}}/>, '?type=replacement&programme=Old+programme');
   for(const label of ['Find a request','Semester','Request type','Status','Submitted on or after','Clear filters']) assert.ok(html.includes(label),label);
   assert.doesNotMatch(html,/All programmes|Sort by|Student One/);
   assert.match(html,/Replacement student/);
 });
 
 test('assignment history shows ending date and outcome while active assignments stay out', () => {
-  const memory = new Map<string, unknown>([['PanelBrowse:flat-history:view', 'history'],['PanelBrowse:flat-history:sort','name']]);
-  const html = render(<ListState.Provider value={memory}><PanelBrowse scope="flat-history" title="My Panel students" records={[active, ended]} appointments onOpen={() => {}} /></ListState.Provider>);
+  const html = render(<PanelBrowse scope="flat-history" title="My Panel students" records={[active, ended]} appointments onOpen={() => {}} />, '?panelStudentView=history&panelStudentSort=name');
   assert.match(html, /Former Student/);
   assert.doesNotMatch(html, /Student One/);
   assert.match(html, /18 Oct 2026/);
