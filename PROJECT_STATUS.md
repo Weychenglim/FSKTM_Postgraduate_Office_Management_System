@@ -5650,3 +5650,7 @@ The port-3003 launcher now enables the original ten-button panel with `DEV_MODE=
 ## Workspace navigation feedback restored (7 December 2026)
 
 Chrome on the local UAT portal reproduced the stale Marks screen at the new URL when the destination module was delayed. After the router change, Supervisor Appointments and Mark Entry Periods showed the loading message during the delay and rendered their own screens when the requests completed. Rubric families, Evaluation Task Assignment, overdue Mark Entry Records, browser Back and Forward, and the unsaved Marks draft prompt passed in UAT. The Lecturer Marks routes and Marks period draft browser suites, TypeScript check and production build passed.
+
+## Dashboard route integration test corrected (7 December 2026)
+
+The Dashboard action-centre integration test now checks the navigation handler for each dashboard and Workflow Reports, the Student Record link from Reports, and the redirect from the former Dashboard progress route. The old assertion counted the standalone dossier callback after the dossier moved into Student Registry. The change is limited to the test.
