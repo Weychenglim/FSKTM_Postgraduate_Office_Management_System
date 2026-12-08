@@ -1,3 +1,4 @@
+import { EmptyState } from './StateViews';
 import { appointmentRequestStatusLabel } from '../utils/appointmentRequestStatus';
 import { ClosurePreviewSession } from '../utils/closurePreview';
 import React, { useEffect, useRef, useState } from 'react';
@@ -5,9 +6,13 @@ import type { ClosureApproval, ClosurePreview } from '../types/marks';
 import { getClosurePreview } from '../services/marksCompletionApi';
 import { ApiError } from '../services/apiClient';
 import { PortalButton } from './PortalPrimitives';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { AlertTriangle } from 'lucide-react';
 
 export function ClosureSummary({ preview, retireUnfinished = false }: { preview: ClosurePreview; retireUnfinished?: boolean }) {
+  const { rows, ...pagination } = useTablePage(preview.periods, preview.previewToken);
+  const counts = (row: ClosurePreview['totals']) => [row.submitted, row.notStarted, row.draft, row.paused, row.activeWindows, row.unfinished]
+    .map((count, index) => <td className="data-td p-2" key={index}>{count}</td>);
   return <section aria-label="Closure preview" className="space-y-3 text-xs">
     <h3 className="section-label">Unfinished marks review</h3>
     {retireUnfinished ? <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-5 text-rose-900">
@@ -15,16 +20,20 @@ export function ClosureSummary({ preview, retireUnfinished = false }: { preview:
       <div className="space-y-2"><h4 className="text-sm font-bold">Closing this period retires all unfinished evaluation tasks</h4>
         <p className="text-sm leading-6">Lecturers will no longer be able to complete these tasks. Any extra-time windows for them will end. Submitted marks, saved drafts and history will be preserved.</p></div>
     </div> : <p className="card-description">Closing preserves existing marks. Only separately granted completion windows allow eligible unfinished tasks to continue.</p>}
+    {!preview.periods.length ? <EmptyState compact title="No evaluation periods in this closure preview." /> : <>
     <div className="overflow-auto"><table className="data-table"><thead><tr>{['Period','Submitted','Not started','Draft','Paused','Active windows','Unfinished'].map(label=><th className="data-th p-2" key={label}>{label}</th>)}</tr></thead>
-    <tbody>{[...preview.periods, { ...preview.totals, periodId: -1, name: 'Total' }].map(row=><tr key={row.periodId}><th className="data-td-strong p-2">{row.name}</th>{[row.submitted,row.notStarted,row.draft,row.paused,row.activeWindows,row.unfinished].map((count,i)=><td className="data-td p-2" key={i}>{count}</td>)}</tr>)}</tbody></table></div>
+    <tbody>{rows.map(row => <tr key={row.periodId}><th scope="row" className="data-td-strong p-2">{row.name}</th>{counts(row)}</tr>)}</tbody>
+    <tfoot><tr><th scope="row" className="data-td-strong p-2">Total</th>{counts(preview.totals)}</tr></tfoot></table></div>
+    <TablePagination {...pagination} noun="periods" label="Closure preview periods pagination" />
+    </>}
   </section>;
 }
 export function AppointmentExpiryReview({ preview }: { preview: ClosurePreview }) {
-  const rows = preview.expiringAppointments;
-  if (!rows?.length) return null;
+  const { rows, ...pagination } = useTablePage(preview.expiringAppointments ?? [], preview.previewToken);
+  if (!pagination.total) return null;
 
   return <section aria-label="Appointment requests that will expire" className="space-y-2">
-    <h3 className="section-label">{rows.length} pending appointment {rows.length === 1 ? 'request' : 'requests'} will expire</h3>
+    <h3 className="section-label">{pagination.total} pending appointment {pagination.total === 1 ? 'request' : 'requests'} will expire</h3>
     <p className="card-description">Semester closure ends these requests and releases their reserved places. Existing appointments follow the RP stage rules.</p>
     <div className="max-h-60 overflow-auto">
       <table className="data-table">
@@ -36,6 +45,7 @@ export function AppointmentExpiryReview({ preview }: { preview: ClosurePreview }
         </tr>)}</tbody>
       </table>
     </div>
+    <TablePagination {...pagination} noun="requests" label="Expiring appointment requests pagination" />
   </section>;
 }
 

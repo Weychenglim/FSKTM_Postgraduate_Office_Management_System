@@ -1,3 +1,4 @@
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { IconHeading } from './IconHeading';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
@@ -376,6 +377,8 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
     [dossier],
   );
 
+  const { rows: evaluationTasks, ...evaluationPage } = useTablePage(dossier?.marks?.tasks ?? [], studentId);
+
   if (loading || loadedStudentId !== studentId) return <div className="space-y-5"><PageHeader title={pageTitle} backLabel={backLabel} onBack={onBack} /><LoadingState message={currentUserRole === 'Student' ? 'Loading your academic record…' : 'Loading student progress dossier…'} /></div>;
   if (notFound) {
     return (
@@ -587,7 +590,7 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {dossier.marks.tasks.map((task, index) => (
+                  {evaluationTasks.map((task, index) => (
                     <tr key={task.taskId ?? `${task.period}-${index}`} className="data-row">
                       <td className="data-td-strong">{task.period}<span className="card-caption block text-slate-400">{task.semester}</span></td>
                       <td className="data-td">
@@ -611,6 +614,7 @@ export const StudentProgressDossier: React.FC<StudentProgressDossierProps> = ({
               </table>
             </div>
           )}
+          <TablePagination {...evaluationPage} noun="tasks" label="Student evaluation tasks footer" />
         </section>
       )}
 

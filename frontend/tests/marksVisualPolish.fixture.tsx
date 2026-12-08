@@ -39,7 +39,7 @@ const submissionRows = page === 'history-empty' ? [] : page === 'history-retaine
 const lecturerTasks = page === 'lecturer-empty' ? [] : page === 'lecturer-panel-only' ? [panelTask] : page === 'lecturer-mixed' ? [task, submitted, panelTask, panelSubmitted] : [task, submitted];
 const records = ['Submitted', 'Overdue', 'Not Started'].map((status, index) => ({ id: `REC-${index + 1}`, taskId: index + 1, studentId: `DEMO-00${index + 1}`, studentName: `Fictional Student ${index + 1}`, panelMember: 'Fictional Evaluator', programme: index === 2 ? 'Master of Data Science' : 'Master of Computer Science', semester: period.semester, researchTitle: task.researchTitle, totalMark: index === 0 ? '78' : null, status, submittedDate: index === 0 ? '20 Oct 2026' : null, evaluatorRole: 'PANEL', evaluatorRoleLabel: 'Panel', deadlineState: index === 1 ? 'OVERDUE' : 'UPCOMING', daysUntilDue: index === 1 ? -7 : null, taskLifecycleStatus: 'ACTIVE' }));
 const detail = { recordId: 'REC-1', taskId: 4, student: { studentId: task.studentId, name: task.studentName, programme: 'Master of Computer Science', semester: task.semester, researchTitle: task.researchTitle }, evaluator: { userId: 2, name: 'Fictional Evaluator', email: 'fictional@example.invalid', staffId: 'DEMO-STAFF', department: 'Computing', role: 'SUPERVISOR', roleLabel: 'Supervisor' }, assignment: { lifecycleStatus: 'ACTIVE', assignedAt: period.opensAt, assignedBy: 'Office', pausedAt: null, pausedBy: null, pauseReason: null, retiredAt: null, retiredBy: null, retirementReason: null }, period, rubric, entry: { status: 'SUBMITTED', totalMark: '78', comments: submitted.comments, submittedAt: submitted.submittedAt, updatedAt: submitted.submittedAt, isLocked: true }, correctionHistory: [], handoverHistory: [], officeActions: { canCorrect: false, canReopen: false, version: null } };
-const recordRows = records.map((row, index) => ({ ...row, semester: index === 2 ? 'Semester II 2026/2027' : row.semester, panelMember: index === 2 ? 'Fictional Evaluator Two' : row.panelMember }));
+const recordRows = records.map((row, index) => ({ ...row, semester: index === 2 ? 'Semester II 2026/2027' : row.semester, panelMember: index === 2 ? 'Fictional Evaluator Two' : row.panelMember, dueAt: index === 1 ? '2026-11-19T17:30:00Z' : null }));
 const empty = page === 'overview-empty' || page === 'periods-empty' || page === 'rubrics-empty' || page === 'rubrics-create' || page === 'assignment-empty' || page === 'records-empty';
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 window.fetch = async (input, options = {}) => {
@@ -125,7 +125,7 @@ function Preview() {
 const listMemory = new Map<string, unknown>();
 if (page === 'records-legacy') listMemory.set('MarkEntryRecords:appliedFilters', { search: '', programme: 'All Programmes', semester: 'All Semesters', status: 'Overdue', panelMember: 'All Members' });
 if (page === 'records-legacy') listMemory.set('MarkEntryRecords:currentPage', 99);
-createRoot(document.getElementById('root')!).render(<ListState.Provider value={listMemory}><MemoryRouter initialEntries={[page === 'records-task-header' ? '/marks/records?view=lecturers&lecturer=20' : page === 'records-monitoring-empty' ? '/marks/records?monitor=incomplete' : page === 'history-retained' || page === 'history-error' ? '/marks/history' : '/marks']}><OfficeMonitoringProvider enabled={page === 'records-monitoring-empty'}><Preview /></OfficeMonitoringProvider></MemoryRouter></ListState.Provider>);
+createRoot(document.getElementById('root')!).render(<ListState.Provider value={listMemory}><MemoryRouter useTransitions={false} initialEntries={[page === 'records-task-header' ? '/marks/records?view=lecturers&lecturer=20' : page === 'records-monitoring-empty' ? '/marks/records?monitor=incomplete' : page === 'history-retained' || page === 'history-error' ? '/marks/history' : '/marks']}><OfficeMonitoringProvider enabled={page === 'records-monitoring-empty'}><Preview /></OfficeMonitoringProvider></MemoryRouter></ListState.Provider>);
 const pause = (ms = 25) => new Promise(resolve => setTimeout(resolve, ms));
 const assert = (value: unknown, label: string) => { if (!value) throw Error(label); checks.push(label); };
 const until = async (test: () => unknown) => { for (let i = 0; i < 180; i++) { if (test()) return; await pause(); } throw Error('Fixture did not settle after ' + checks.slice(-4).join(', ') + ': ' + document.body.textContent?.slice(-500)); };
@@ -134,7 +134,7 @@ try {
   await until(() => !!document.querySelector('#root')?.firstElementChild);
   await until(() => !document.body.textContent?.includes('Loading '));
   await pause(250);
-  if (page.startsWith('lecturer')) await until(() => !!document.querySelector('#mark-entry-tasks-list-block > p[role="status"], #mark-entry-tasks-list-block [role="alert"]'));
+  if (page.startsWith('lecturer')) await until(() => !!document.querySelector('#mark-entry-tasks-list-block p[role="status"], #mark-entry-tasks-list-block [role="alert"]'));
   if (page.startsWith('history')) await until(() => !!document.querySelector('#submitted-evaluation-results [role="alert"], #marks-entry-history p[role="status"]'));
   if (page.startsWith('assignment')) {
     const workspace = document.querySelector('#eval-assignment-workspace')!;
@@ -372,7 +372,15 @@ try {
       await enter('no matching student');
       assert(document.body.textContent?.includes(history ? 'No submissions match your filters' : 'No tasks match your filters'), 'typing automatically produces a distinct filtered empty state');
       button('Clear filters')!.click(); await pause();
-      assert(search.value === '' && document.querySelectorAll('tbody tr').length === (history ? 1 : page.endsWith('-only') ? 1 : 2), 'reset restores lecturer results');
+      const expectedRows = history || page.endsWith('-only') ? 1 : 2;
+      assert(search.value === '' && document.querySelectorAll('tbody tr').length === expectedRows, 'reset restores lecturer results');
+      const footer = document.querySelector(history ? 'nav[aria-label="Submitted Marks footer"]' : 'nav[aria-label="Evaluation tasks footer"]')!;
+      const pageButtons = [...footer.querySelectorAll('button')]
+        .filter(control => ['Previous', 'Next'].includes(control.textContent?.trim() ?? ''));
+      assert(footer.querySelector('[role="status"]')?.textContent?.includes(`Page 1 of 1 · ${expectedRows} of ${expectedRows}`)
+        && footer.querySelector<HTMLSelectElement>('select[aria-label="Rows per page"]')?.value === '10'
+        && pageButtons.length === 2 && pageButtons.every(control => control.disabled),
+      'the footer reports all matching rows on one page and disables navigation');
       if (!history && !page.endsWith('-only')) {
         const status = panel.querySelector<HTMLSelectElement>('select[aria-label="Task status"]')!;
         status.value = 'SUBMITTED'; status.dispatchEvent(new Event('change', { bubbles: true })); await pause();
@@ -382,7 +390,7 @@ try {
         assert(![...document.querySelectorAll('button')].some(node => node.textContent?.trim() === '1'), 'lecturer results do not show inert pagination');
         button('View submission history')!.click(); await until(() => !!document.querySelector('#marks-entry-history p[role="status"]'));
         assert(document.body.textContent?.includes('Marks Entry History'), 'submission history remains reachable');
-        button('Back to Marks Entry')!.click(); await until(() => !!document.querySelector('#mark-entry-tasks-list-block > p[role="status"]'));
+        button('Back to Marks Entry')!.click(); await until(() => !!document.querySelector('#mark-entry-tasks-list-block p[role="status"]'));
         assert(document.querySelectorAll('#mark-entry-tasks-list-block tbody tr').length === 2, 'returning from history restores the task list');
       }
     }
@@ -409,7 +417,7 @@ try {
       assert(roleButton('My panel students').getAttribute('aria-current') === 'page', 'returning from a marking record retains role selection');
       button('View submission history')!.click(); await until(() => !!document.querySelector('#marks-entry-history p[role="status"]'));
       assert(document.body.textContent?.includes('as Panel member') && document.querySelector('tbody')?.textContent?.includes('Fictional Panel Submission') && !document.querySelector('tbody')?.textContent?.includes(task.studentName), 'history keeps the chosen marking responsibility');
-      button('Back to Marks Entry')!.click(); await until(() => !!document.querySelector('#mark-entry-tasks-list-block > p[role="status"]'));
+      button('Back to Marks Entry')!.click(); await until(() => !!document.querySelector('#mark-entry-tasks-list-block p[role="status"]'));
       assert(roleButton('My panel students').getAttribute('aria-current') === 'page', 'returning preserves the selected responsibility');
       roleButton('My supervisees').click(); await pause();
     }
@@ -614,13 +622,37 @@ try {
       button('Clear filters')!.click(); await pause();
       assert(surface.querySelectorAll('tbody tr').length === 3, 'reset clears legacy status state');
     } else if (page === 'records-paged') {
-      assert(surface.querySelectorAll('tbody tr').length === 5, 'records retain five rows per page');
+      assert(surface.querySelectorAll('tbody tr').length === 10, 'records default to ten rows per page');
       assert(document.querySelectorAll('#records-pagination-footer button').length <= 7, 'pagination stays bounded for many records');
-      for (let pageNumber = 1; pageNumber < 24; pageNumber++) { document.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.click(); await pause(); }
-      assert(document.querySelector('.mark-record-page-count')?.textContent?.trim() === 'Page 24 of 24', 'last page remains accessible');
-      assert(document.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.disabled, 'last page disables next');
+      const footer = document.querySelector<HTMLElement>('#records-pagination-footer')!;
+      const summary = footer.querySelector<HTMLElement>('[aria-live]')!;
+      const next = [...footer.querySelectorAll('button')].find(control => control.textContent?.trim() === 'Next')!;
+      const navigation = next.parentElement!;
+      const footerBox = footer.getBoundingClientRect();
+      const summaryBox = summary.getBoundingClientRect();
+      assert(Math.abs((footerBox.left + footerBox.right) / 2 - (summaryBox.left + summaryBox.right) / 2) < 2, 'footer summary stays centred');
+      assert(navigation.getBoundingClientRect().right <= footerBox.right, 'footer navigation fits its container');
+      assert(window.innerWidth >= 800
+        ? navigation.getBoundingClientRect().left > summaryBox.right
+        : navigation.getBoundingClientRect().top >= summaryBox.bottom, 'pagination reflows within the table card');
+      const rowsPerPage = footer.querySelector<HTMLSelectElement>('select[aria-label="Rows per page"]')!;
+      assert([...rowsPerPage.options].map(option => option.value).join(',') === '10,25,50', 'page size offers 10, 25 and 50 rows');
+      const choosePageSize = async (size: string) => {
+        footer.querySelector<HTMLButtonElement>('button[aria-label="Rows per page"]')!.click(); await pause();
+        [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option => option.textContent?.trim() === size)!.click(); await pause();
+      };
+      next.click(); await pause();
+      await choosePageSize('25');
+      assert(summary.textContent?.trim() === 'Page 1 of 5 · 120 records', 'changing page size returns to the first page');
+      assert(surface.querySelectorAll('tbody tr').length === 25, '25 rows are visible');
+      await choosePageSize('50');
+      assert(surface.querySelectorAll('tbody tr').length === 50, '50 rows are visible');
+      for (let pageNumber = 1; pageNumber < 3; pageNumber++) { next.click(); await pause(); }
+      assert(summary.textContent?.trim() === 'Page 3 of 3 · 120 records', 'last page remains accessible');
+      assert(surface.querySelectorAll('tbody tr').length === 20, 'last page shows the remaining records');
+      assert(next.disabled, 'last page disables next');
       recordStatus.value = 'Overdue'; recordStatus.dispatchEvent(new Event('change', { bubbles: true })); await pause();
-      assert(document.querySelector('.mark-record-page-count')?.textContent?.startsWith('Page 1 of '), 'filtering resets pagination');
+      assert(document.querySelector('#records-pagination-footer [aria-live]')?.textContent?.startsWith('Page 1 of '), 'filtering resets pagination');
     } else {
       assert(surface.querySelectorAll('tbody tr').length === 3, 'initial records are visible');
       const statusControl = filterPanel.querySelector<HTMLButtonElement>('button[aria-label="Record status"]')!;
@@ -661,11 +693,19 @@ try {
         assert(table.parentElement!.scrollWidth <= table.parentElement!.clientWidth + 1, 'desktop results fit the table region');
         const overdue = [...table.querySelectorAll('.table-primary')].find(node => node.textContent === 'Overdue by 7 days');
         assert(overdue, 'overdue deadline includes the age');
+        assert(overdue?.parentElement?.querySelector('time')?.textContent === '20 Nov 2026', 'table shows the same Malaysia due date as the card');
         const label = document.createRange();
         label.selectNodeContents(overdue!);
         assert(label.getClientRects().length === 1, 'a short overdue deadline fits on one line');
       } else {
         assert(!!surface.querySelector('.mark-record-cards')?.getClientRects().length, 'record cards replace the table when space is limited');
+        const overdueCard = [...surface.querySelectorAll('.mark-record-card')].find(card => card.textContent?.includes('DEMO-002'))!;
+        const value = (label: string) => [...overdueCard.querySelectorAll('dt')].find(term => term.textContent === label)?.nextElementSibling;
+        assert(value('Evaluator')?.textContent?.includes('Fictional Evaluator'), 'record card identifies the assigned evaluator');
+        assert(value('Evaluator')?.textContent?.includes('Panel'), 'record card shows the evaluator role');
+        assert(value('Deadline')?.textContent?.includes('Overdue by 7 days'), 'record card retains the overdue age');
+        assert(value('Deadline')?.querySelector('time')?.textContent === '20 Nov 2026', 'record card shows the due date in Malaysia');
+        assert(value('Deadline')?.querySelector('time')?.getAttribute('datetime') === '2026-11-19T17:30:00Z', 'record card retains the exact deadline timestamp');
       }
       const openRecord = [...surface.querySelectorAll<HTMLButtonElement>('button[aria-label^="Open mark record REC-1"]')].find(button => button.getClientRects().length);
       assert(openRecord, 'the active layout exposes the record action');

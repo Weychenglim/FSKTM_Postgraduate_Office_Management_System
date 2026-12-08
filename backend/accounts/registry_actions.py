@@ -110,6 +110,7 @@ def student_status_action_view(request, matric_no):
     action, reason = data["action"], data["reason"]
     try:
         with transaction.atomic():
+            student = Student.objects.select_for_update().get(pk=student.pk)
             if action == LEAVE:
                 _record_leave(student, data["outcome"], request.user, reason)
             elif action == END_LEAVE:

@@ -106,6 +106,26 @@ class UploadRuleTests(DocumentPeople, DocumentClient, APITestCase):
         self.assertEqual(stored_files(), before)
         self.assertFalse(Document.objects.exists())
 
+    def test_notice_failure_rolls_back_upload_and_preserves_previous_version(self):
+        before = stored_files()
+        with mock.patch("documents.services.send_upload_notices", side_effect=RuntimeError("notice failed")):
+            with self.assertRaisesRegex(RuntimeError, "notice failed"):
+                self.send(self.ali.user, "supporting-document")
+        self.assertFalse(Document.objects.exists())
+        self.assertEqual(stored_files(), before)
+
+        first = self.made(self.ali.user, "supporting-document", "Evidence")
+        before = stored_files()
+        from .fixtures import upload
+        with mock.patch("documents.services.send_upload_notices", side_effect=RuntimeError("notice failed")):
+            with self.assertRaisesRegex(RuntimeError, "notice failed"):
+                self.client.post(f"/api/documents/{first['id']}/versions/",
+                                 {"file": upload("revision.pdf", pdf_bytes(2))}, format="multipart")
+        document = Document.objects.get(pk=first["id"])
+        self.assertEqual(document.current_version.number, 1)
+        self.assertEqual(document.versions.count(), 1)
+        self.assertEqual(stored_files(), before)
+
 
 @TEST_MEDIA
 class NoticeTests(DocumentPeople, DocumentClient, APITestCase):

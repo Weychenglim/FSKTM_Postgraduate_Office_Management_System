@@ -6,17 +6,68 @@ import {mkdtemp, readFile, rm, access, realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, relative, isAbsolute, basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {execFile} from 'node:child_process';
-import {promisify} from 'node:util';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
 
 const viewportWidths = [1440, 390, 320];
 const browserTimeoutMs = 45_000;
-const setupAndCleanupTimeoutMs = 15_000;
+const browserShutdownMs = 5_000;
+const setupTimeoutMs = 15_000;
+
+async function runViewport(executable, profile, url, width, results) {
+  const browser = spawn(executable, [
+    '--headless=new', '--disable-gpu', '--disable-background-networking', '--disable-component-update',
+    '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0',
+    '--dump-dom', '--virtual-time-budget=15000',
+    `--user-data-dir=${profile}`, url,
+  ], {stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true});
+  let stderr = '';
+  let debuggerUrl;
+  browser.stderr.setEncoding('utf8').on('data', chunk => {
+    stderr = (stderr + chunk).slice(-4000);
+    debuggerUrl ??= stderr.match(/DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/\S+)/)?.[1];
+  });
+  const exited = once(browser, 'exit');
+  try {
+    return await Promise.race([
+      results,
+      exited.then(([code, signal]) => {
+        throw new Error(`Chrome exited before reporting calendar results at ${width}px (${signal ?? code}).\n${stderr}`);
+      }),
+      delay(browserTimeoutMs, null, {ref: false}).then(() => {
+        throw new Error(`Calendar fixture did not report results at ${width}px within ${browserTimeoutMs}ms.\n${stderr}`);
+      }),
+    ]);
+  } finally {
+    // Close the isolated browser and its subprocesses before removing its profile.
+    let socket;
+    try {
+      if (debuggerUrl && browser.exitCode === null && browser.signalCode === null) {
+        const signal = AbortSignal.timeout(browserShutdownMs);
+        socket = new WebSocket(debuggerUrl);
+        await once(socket, 'open', {signal});
+        socket.send(JSON.stringify({id: 1, method: 'Browser.close'}));
+        await Promise.race([exited, once(signal, 'abort')]);
+      }
+    } catch (error) {
+      // Chrome can exit while opening the shutdown connection.
+      if (browser.exitCode === null && browser.signalCode === null) {
+        console.warn(`Chrome needed forced shutdown at ${width}px: ${error.message}`);
+      }
+    } finally {
+      socket?.close();
+      if (browser.exitCode === null && browser.signalCode === null) browser.kill('SIGKILL');
+      // The result race already reports a browser launch error.
+      await exited.catch(() => {});
+    }
+  }
+}
 
 // Run with: node --test tests/calendarDrafts.browser.test.mjs
 // Uses an isolated headless profile and mocked HTTP responses; no live portal APIs.
 test('mounted calendar draft regressions', {
-  timeout: viewportWidths.length * browserTimeoutMs + setupAndCleanupTimeoutMs,
+  timeout: viewportWidths.length * (browserTimeoutMs + browserShutdownMs) + setupTimeoutMs,
 }, async()=>{
   const browsers=[process.env.CHROME_PATH,
     join(process.env.PROGRAMFILES||'C:/Program Files','Google/Chrome/Application/chrome.exe'),
@@ -27,13 +78,31 @@ test('mounted calendar draft regressions', {
   assert.ok(executable,'Install Chrome/Edge or set CHROME_PATH to run the mounted browser regressions.');
   const directory=await mkdtemp(join(tmpdir(),'calendar-drafts-browser-'));
   const bundle=join(directory,'fixture.js');
+  let viewport;
   const server=createServer(async(req,res)=>{
-    if(req.url==='/fixture.js') {
+    const url = new URL(req.url, 'http://localhost');
+    const currentViewport = viewport;
+    if (req.method === 'POST' && url.pathname === '/results' && url.searchParams.get('width') === String(currentViewport?.width)) {
+      req.setEncoding('utf8');
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      res.writeHead(204).end();
+      currentViewport.resolve(body);
+    } else if(req.url==='/fixture.js') {
       res.setHeader('Content-Type','application/javascript');res.end(await readFile(bundle));
     } else {
       res.setHeader('Content-Type','text/html');
-      if(req.url.startsWith('/frame')) res.end('<!doctype html><html><body><div id="root"></div><pre id="test-results">RUNNING</pre><script type="module" src="/fixture.js"></script></body></html>');
-      else res.end('<!doctype html><html><body><iframe style="border:0;width:'+Number(new URL(req.url,'http://localhost').searchParams.get('width'))+'px;height:1200px" src="/frame"></iframe><pre id="test-results">RUNNING</pre><script>addEventListener("message",event=>{if(event.origin===location.origin&&event.data.type==="calendar-fixture-results")document.getElementById("test-results").textContent=JSON.stringify(event.data.results)});</script></body></html>');
+      if(req.url.startsWith('/frame')) res.end('<!doctype html><html><body><div id="root"></div><script type="module" src="/fixture.js"></script></body></html>');
+      else res.end(`<!doctype html><html><body>
+        <iframe style="border:0;width:${Number(url.searchParams.get('width'))}px;height:1200px" src="/frame"></iframe>
+        <script>
+          addEventListener('message', event => {
+            if (event.origin === location.origin && event.source === document.querySelector('iframe').contentWindow &&
+                event.data.type === 'calendar-fixture-results') {
+              navigator.sendBeacon('/results' + location.search, JSON.stringify(event.data.results));
+            }
+          });
+        </script></body></html>`);
     }
   });
   try {
@@ -48,19 +117,15 @@ test('mounted calendar draft regressions', {
         return {contents:await readFile(fileURLToPath(new URL(`../../.superpowers/sdd/phase-four-setup/task1-baseline/${name}`,import.meta.url)),'utf8'),loader:'tsx',resolveDir:join(fileURLToPath(new URL('../src/components/',import.meta.url)))};
       });}}]:[]});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    for(const width of viewportWidths){
-    const {stdout}=await promisify(execFile)(executable,[
-      '--headless=new','--disable-gpu','--disable-background-networking','--disable-component-update','--no-first-run','--no-default-browser-check',
-      `--user-data-dir=${join(directory,'profile-'+width)}`,'--dump-dom','--virtual-time-budget=15000',
-      `http://127.0.0.1:${server.address().port}/?width=${width}`,
-    ],{timeout:browserTimeoutMs,maxBuffer:2*1024*1024,windowsHide:true});
-    const result=stdout.match(/<pre id="test-results">([\s\S]*?)<\/pre>/)?.[1];
-    assert.ok(result && result!=='RUNNING',`Browser tests did not finish: ${stdout.slice(-3000)}`);
-    const decoded=result.replaceAll('&quot;','"').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');
-    const checks=JSON.parse(decoded);
-    assert.equal(checks.length,33,'Every mounted scenario must finish');
-    console.log(checks.map(check=>`${check.error?'FAIL':'PASS'} ${check.name}${check.error?`: ${check.error}`:''}`).join('\n'));
-    assert.deepEqual(checks.filter(check=>check.error),[],'Mounted browser regression failures');
+    for (const width of viewportWidths) {
+      const {promise, resolve} = Promise.withResolvers();
+      viewport = {width, resolve};
+      const url = `http://127.0.0.1:${server.address().port}/?width=${width}`;
+      const result = await runViewport(executable, join(directory, 'profile-' + width), url, width, promise);
+      const checks = JSON.parse(result);
+      assert.equal(checks.length, 33, `Every mounted scenario must finish at ${width}px`);
+      console.log(checks.map(check => `${check.error ? 'FAIL' : 'PASS'} ${width}px ${check.name}${check.error ? `: ${check.error}` : ''}`).join('\n'));
+      assert.deepEqual(checks.filter(check => check.error), [], `Mounted browser regression failures at ${width}px`);
     }
   } finally {
     await new Promise(resolve=>server.close(resolve));

@@ -16,6 +16,7 @@ import os
 
 from .production_security import (
     DEVELOPMENT_SECRET_KEY,
+    validate_account_link_url,
     validate_production_environment,
 )
 
@@ -89,6 +90,8 @@ if not DEBUG:
 # Demo fixtures are opt-in even during local development. Passwords intentionally
 # have no fallback so seed_users cannot create known credentials by accident.
 ENABLE_DEMO_ACCOUNTS = env_bool("ENABLE_DEMO_ACCOUNTS", False)
+if not DEBUG and ENABLE_DEMO_ACCOUNTS:
+    raise ImproperlyConfigured("ENABLE_DEMO_ACCOUNTS must be false in production.")
 DEMO_ADMIN_PASSWORD = os.getenv("DEMO_ADMIN_PASSWORD", "")
 DEMO_COORDINATOR_PASSWORD = os.getenv("DEMO_COORDINATOR_PASSWORD", "")
 DEMO_LECTURER_PASSWORD = os.getenv("DEMO_LECTURER_PASSWORD", "")
@@ -97,6 +100,8 @@ DEMO_LEGACY_EMAIL_MAP = os.getenv("DEMO_LEGACY_EMAIL_MAP", "")
 
 # Where the React app is served. Used to build password-reset links.
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
+if not DEBUG:
+    validate_account_link_url(FRONTEND_URL)
 
 # The PG office's one contact, printed on every letter.
 OFFICE_PHONE = os.getenv("OFFICE_PHONE", "+603-7967 6316")
@@ -165,7 +170,7 @@ DATABASES = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.getenv("PGDATABASE", "fsktm_pg_office"),
         "USER": os.getenv("PGUSER", "postgres"),
-        "PASSWORD": os.getenv("PGPASSWORD", "postgres"),
+        "PASSWORD": os.getenv("PGPASSWORD", ""),
         "HOST": os.getenv("PGHOST", "localhost"),
         "PORT": os.getenv("PGPORT", "5432"),
     }
@@ -332,6 +337,9 @@ CORS_ALLOW_CREDENTIALS = True
 # Email (real SMTP when creds are set, console backend otherwise)
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+
+if not DEBUG and not (EMAIL_HOST_USER and EMAIL_HOST_PASSWORD):
+    raise ImproperlyConfigured("Set EMAIL_HOST_USER and EMAIL_HOST_PASSWORD for production email delivery.")
 
 if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
     REAL_EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

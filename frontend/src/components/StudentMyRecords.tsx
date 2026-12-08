@@ -13,7 +13,8 @@ import { ClipboardCheck, FolderOpen, MailOpen, Megaphone, Users } from 'lucide-r
 import { PageHeader, SegmentedControl, StatusBadge } from './PortalPrimitives';
 import { useDecisionFeedback, type FeedbackTone } from './DecisionFeedback';
 import { StatCard } from './StatCard';
-import { LoadingState, ErrorState } from './StateViews';
+import { EmptyState, LoadingState, ErrorState } from './StateViews';
+import { TablePagination, useTablePage, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
 import { StudentLetterRequests } from './IssuedLetters';
 import { DemoUser, GeneratedLetter, PortalDocument, StudentProgressDossier } from '../types';
 import { getMyLetterRequests, getStudentProgressDossier, inactiveStudentReason } from '../services';
@@ -47,12 +48,6 @@ const TAB_LABELS: Record<RecordCategory, string> = {
 
 const shownDate = (value: string | null) => (value ? formatMalaysiaDate(value) : '-');
 
-const NoRecords: React.FC<{ colSpan: number; text?: string }> = ({ colSpan, text = 'No records found.' }) => (
-  <tr>
-    <td colSpan={colSpan} className="px-5 py-12 text-center text-slate-400 font-semibold">{text}</td>
-  </tr>
-);
-
 const ProfileField: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
   <div className="min-w-0">
     <span className="form-label block">{label}</span>
@@ -73,6 +68,10 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
   const [lettersLoading, setLettersLoading] = useState(true);
   const [lettersError, setLettersError] = useState<string | null>(null);
   const [files, setFiles] = useState<PortalDocument[]>([]);
+  const [fileCount, setFileCount] = useState(0);
+  const [filePage, setFilePage] = useState(1);
+  const [filePageSize, setFilePageSize] = useState(WORKSPACE_PAGE_SIZE);
+  const [fileAttempt, setFileAttempt] = useState(0);
   const [filesLoading, setFilesLoading] = useState(true);
   const [filesError, setFilesError] = useState<string | null>(null);
 
@@ -99,25 +98,42 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
       .finally(() => setLettersLoading(false));
   }, []);
 
-  const loadFiles = useCallback(() => {
+  useEffect(() => {
+    let active = true;
     setFilesLoading(true);
     setFilesError(null);
-    getDocuments({ view: 'all' }, 0, 100)
-      .then((page) => setFiles(page.results))
-      .catch((err) => setFilesError(err instanceof Error ? err.message : 'Failed to load your files.'))
-      .finally(() => setFilesLoading(false));
-  }, []);
+    getDocuments({ view: 'all' }, (filePage - 1) * filePageSize, filePageSize)
+      .then(({ results, count }) => {
+        if (!active) return;
+        setFileCount(count);
+        setFiles(results);
+        setFilePage(Math.min(filePage, Math.max(1, Math.ceil(count / filePageSize))));
+      })
+      .catch((err) => {
+        if (active) setFilesError(err instanceof Error ? err.message : 'Failed to load your files.');
+      })
+      .finally(() => { if (active) setFilesLoading(false); });
+    return () => { active = false; };
+  }, [currentUser.studentId, filePage, filePageSize, fileAttempt]);
 
   useEffect(() => {
     loadDossier();
     loadLetters();
-    loadFiles();
-  }, [loadDossier, loadLetters, loadFiles]);
+  }, [loadDossier, loadLetters]);
 
   const counts = recordCounts({ dossier, letters, notifications });
   const appointments = appointmentRows(dossier);
   const marks = marksRows(dossier);
   const announcements = announcementItems(notifications);
+  const { rows: appointmentPageRows, ...appointmentPage } = useTablePage(appointments);
+  const { rows: markPageRows, ...markPage } = useTablePage(marks);
+  const { rows: announcementPageRows, ...announcementPage } = useTablePage(announcements);
+  const footer = tab === 'appointments' ? <TablePagination {...appointmentPage} noun="appointments" />
+    : tab === 'marks' ? <TablePagination {...markPage} noun="evaluations" />
+    : tab === 'announcements' ? <TablePagination {...announcementPage} noun="announcements" />
+    : tab === 'files' && !filesError ? <TablePagination page={filePage} pageCount={Math.max(1, Math.ceil(fileCount / filePageSize))}
+        total={fileCount} pageSize={filePageSize} onPage={setFilePage} disabled={filesLoading} noun="files"
+        onPageSize={(size) => { setFilePageSize(size); setFilePage(1); }} /> : null;
   const profile = dossier?.student;
 
   return (
@@ -164,7 +180,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
         <StatCard label="Marks" value={counts.marks} caption="Evaluation tasks" icon={ClipboardCheck} tone="green" />
         <StatCard label="Letters" value={counts.letters} caption="Issued to you" icon={MailOpen} tone="purple" />
         <StatCard label="Announcements" value={counts.announcements} caption="Received" icon={Megaphone} tone="amber" />
-        <StatCard label="Files" value={filesLoading || filesError ? '-' : files.length} caption="Uploaded by you" icon={FolderOpen} tone="slate" />
+        <StatCard label="Files" value={filesLoading || filesError ? '-' : fileCount} caption="Uploaded by you" icon={FolderOpen} tone="slate" />
       </div>
 
       <SegmentedControl<RecordCategory>
@@ -191,9 +207,9 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
               filesLoading ? (
                 <LoadingState message="Loading your files…" />
               ) : filesError ? (
-                <ErrorState message={filesError} onRetry={loadFiles} />
+                <ErrorState message={filesError} onRetry={() => setFileAttempt(n => n + 1)} />
               ) : (
-                <table className="data-table text-xs">
+                !files.length ? <EmptyState announce title="You have not uploaded any files yet." /> : <table className="data-table text-xs">
                   <thead>
                     <tr className="data-thead bg-[#f8fafc]">
                       <th className="data-th">File</th>
@@ -202,10 +218,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {files.length === 0 ? (
-                      <NoRecords colSpan={3} text="You have not uploaded any files yet." />
-                    ) : (
-                      files.map((file) => (
+                    {files.map((file) => (
                         <tr key={file.id} className="hover:bg-slate-50/50 transition">
                           <td className="data-td">
                             <button
@@ -219,13 +232,12 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                           <td className="data-td">{file.type.label}</td>
                           <td className="data-td whitespace-nowrap">{shownDate(file.uploadedAt)}</td>
                         </tr>
-                      ))
-                    )}
+                      ))}
                   </tbody>
                 </table>
               )
             ) : tab === 'announcements' ? (
-              <table className="data-table text-xs">
+              !announcements.length ? <EmptyState announce title="No announcements yet." /> : <table className="data-table text-xs">
                 <thead>
                   <tr className="data-thead bg-[#f8fafc]">
                     <th className="data-th">Announcement</th>
@@ -235,10 +247,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {announcements.length === 0 ? (
-                    <NoRecords colSpan={4} />
-                  ) : (
-                    announcements.map((item) => (
+                  {announcementPageRows.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50/50 transition">
                         <td className="data-td">
                           <button
@@ -255,8 +264,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                           <StatusBadge tone={item.isUnread ? 'info' : 'neutral'}>{item.isUnread ? 'Unread' : 'Read'}</StatusBadge>
                         </td>
                       </tr>
-                    ))
-                  )}
+                    ))}
                 </tbody>
               </table>
             ) : dossierLoading ? (
@@ -264,7 +272,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
             ) : dossierError ? (
               <ErrorState message={dossierError} onRetry={loadDossier} />
             ) : tab === 'appointments' ? (
-              <table className="data-table text-xs">
+              !appointments.length ? <EmptyState announce title="No appointment records yet." /> : <table className="data-table text-xs">
                 <thead>
                   <tr className="data-thead bg-[#f8fafc]">
                     <th className="data-th">Type</th>
@@ -275,10 +283,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {appointments.length === 0 ? (
-                    <NoRecords colSpan={5} />
-                  ) : (
-                    appointments.map((row) => (
+                  {appointmentPageRows.map((row) => (
                       <tr key={row.key} className="hover:bg-slate-50/50 transition">
                         <td className="data-td-strong">{row.kind}</td>
                         <td className="data-td">{row.person}</td>
@@ -294,12 +299,11 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                           </button>
                         </td>
                       </tr>
-                    ))
-                  )}
+                    ))}
                 </tbody>
               </table>
             ) : (
-              <table className="data-table text-xs">
+              !marks.length ? <EmptyState announce title="No evaluations yet." /> : <table className="data-table text-xs">
                 <thead>
                   <tr className="data-thead bg-[#f8fafc]">
                     <th className="data-th">Evaluation Period</th>
@@ -310,10 +314,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {marks.length === 0 ? (
-                    <NoRecords colSpan={5} />
-                  ) : (
-                    marks.map((row) => (
+                  {markPageRows.map((row) => (
                       <tr key={row.key} className="hover:bg-slate-50/50 transition">
                         <td className="data-td-strong">{row.period}</td>
                         <td className="data-td">{row.semester}</td>
@@ -321,12 +322,12 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                         <td className="data-td">{row.status}</td>
                         <td className="data-td whitespace-nowrap">{shownDate(row.dueAt)}</td>
                       </tr>
-                    ))
-                  )}
+                    ))}
                 </tbody>
               </table>
             )}
           </div>
+          {footer}
         </div>
       )}
     </div>

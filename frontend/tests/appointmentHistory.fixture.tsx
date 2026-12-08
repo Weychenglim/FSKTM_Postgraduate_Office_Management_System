@@ -21,7 +21,7 @@ const change = (field: HTMLInputElement | HTMLSelectElement, value: string) => {
   field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input', {bubbles: true}));
 };
 const search = () => container.querySelector<HTMLInputElement>('input[type="search"]')!;
-const status = (message: string) => [...container.querySelectorAll('[role="status"]')].some(el => el.textContent?.trim() === message);
+const status = (message: string) => [...container.querySelectorAll('[role="status"] h3')].some(el => el.textContent?.trim() === message);
 function BrowserNavigation() {
   const navigate = useNavigate();
   return <div hidden><button data-browser-back onClick={() => navigate(-1)}>Browser Back</button>

@@ -1,3 +1,4 @@
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { MarksHeading } from './MarksPrimitives';
 import { CalendarClock } from 'lucide-react';
 import { DecisionDialog } from './DecisionDialog';
@@ -8,7 +9,7 @@ import { grantCompletionWindows, getCompletionWindows, revokeCompletionWindow } 
 import { PortalButton } from './PortalPrimitives';
 import {PortalConfirmModal} from './PortalPrimitives';
 import {DraftNavigationGuard} from './DraftNavigationGuard';
-import {ErrorState} from './StateViews';
+import { EmptyState, ErrorState } from './StateViews';
 import { malaysiaDeadline, formatMalaysiaDateTime as date } from '../utils/malaysiaDateTime';
 import { DateTimeField } from './DateFields';
 import { todayInMalaysia } from '../utils/dateFields';
@@ -21,7 +22,7 @@ export function CompletionWindowHistory({ windows, onRevoke }: { windows: Comple
     {window.supersedesId ? <p className="card-description">Replaces window #{window.supersedesId}</p> : null}
     {window.revokedAt ? <p className="card-description">Revoked {date(window.revokedAt)} · {window.revocationReason}</p> : null}
     {window.canRevoke ? <PortalButton onClick={() => onRevoke(window)}>Revoke window</PortalButton> : null}
-  </article>) : <p className="card-description">No completion windows for this task.</p>}</div>;
+  </article>) : <EmptyState compact title="No completion windows for this task." />}</div>;
 }
 export function MarksCompletionWindows({ tasks, onChanged }: { tasks: EvaluationPreviewTask[]; onChanged: () => Promise<void> }) {
   const [confirmationKey,setConfirmationKey] = useState('');
@@ -44,6 +45,8 @@ export function MarksCompletionWindows({ tasks, onChanged }: { tasks: Evaluation
   const grantDirty=selected.length>0||!!deadline||!!reason.trim();
   const revokeDirty=!!revokeReason.trim();
   const eligibleSelected=selected.length>0&&selected.every(id=>tasks.some(task=>task.taskId===id&&task.canGrantCompletionWindow));
+  const tableTasks = tasks.filter(task => task.taskId);
+  const { rows: visibleTasks, ...taskPagination } = useTablePage(tableTasks);
   const selectedTasks=selected.map(id=>tasks.find(task=>task.taskId===id)).filter((task):task is EvaluationPreviewTask=>!!task);
   const historyIdentity=tasks.find(task=>task.taskId===historyTask);
   const taskIdentity=(task:EvaluationPreviewTask)=>`${task.studentName} · ${task.studentId} · Task #${task.taskId} · ${task.panelMember} · ${task.evaluatorRoleLabel||task.evaluatorRole||'Evaluator'} · ${task.semester}`;
@@ -92,8 +95,9 @@ export function MarksCompletionWindows({ tasks, onChanged }: { tasks: Evaluation
     {awaitingLatest?<div role="alert" className="space-y-2"><p>The change was saved, but the latest data could not be loaded. Review latest data before another change.</p><PortalButton disabled={busy} onClick={async()=>{setBusy(true);try{await refresh();setAwaitingLatest(false);setError('');}catch(failure){setError(failure instanceof Error?failure.message:'Unable to load latest data.');}finally{setBusy(false);}}}>Review latest data</PortalButton></div>:null}
     {notice?<p role="status" className="card-description text-green-700">{notice}</p>:null}
     <div role="region" aria-label="Task completion eligibility" tabIndex={0} className="max-h-72 overflow-auto focus-visible:outline-2 focus-visible:outline-blue-600"><table className="w-full min-w-[560px] text-left text-sm"><caption className="sr-only">Evaluation tasks and eligibility for extra time</caption><thead><tr><th scope="col" className="p-2 text-[10px] font-extrabold">Select</th><th scope="col" className="text-[10px] font-extrabold">Task</th><th scope="col" className="text-[10px] font-extrabold">Status</th><th scope="col" className="text-[10px] font-extrabold">History</th></tr></thead><tbody>
-      {tasks.filter(task=>task.taskId).map(task=><tr key={task.taskId} className="border-t border-slate-100"><td className="p-2 text-xs font-semibold"><input type="checkbox" aria-label={`Select ${task.studentName}, ${task.panelMember}, Task #${task.taskId}`} disabled={busy||(!task.canGrantCompletionWindow&&!selected.includes(task.taskId!))} checked={selected.includes(task.taskId!)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,task.taskId!]:ids.filter(id=>id!==task.taskId))}/></td><td className="text-xs font-semibold">{task.studentName} · {task.panelMember}<span className="card-description block">Task #{task.taskId} · {task.studentId} · {task.evaluatorRoleLabel || task.evaluatorRole} · {task.semester}</span></td><td className="text-xs font-semibold">{task.status}{task.completionWindow?<span className="card-description block">Window: {task.completionWindow.status}</span>:null}</td><td className="text-xs font-semibold"><PortalButton disabled={busy} onClick={()=>resolveRevoke(()=>void loadHistory(task.taskId!))}>History</PortalButton></td></tr>)}
+      {visibleTasks.map(task=><tr key={task.taskId} className="border-t border-slate-100"><td className="p-2 text-xs font-semibold"><input type="checkbox" aria-label={`Select ${task.studentName}, ${task.panelMember}, Task #${task.taskId}`} disabled={busy||(!task.canGrantCompletionWindow&&!selected.includes(task.taskId!))} checked={selected.includes(task.taskId!)} onChange={e=>setSelected(ids=>e.target.checked?[...ids,task.taskId!]:ids.filter(id=>id!==task.taskId))}/></td><td className="text-xs font-semibold">{task.studentName} · {task.panelMember}<span className="card-description block">Task #{task.taskId} · {task.studentId} · {task.evaluatorRoleLabel || task.evaluatorRole} · {task.semester}</span></td><td className="text-xs font-semibold">{task.status}{task.completionWindow?<span className="card-description block">Window: {task.completionWindow.status}</span>:null}</td><td className="text-xs font-semibold"><PortalButton disabled={busy} onClick={()=>resolveRevoke(()=>void loadHistory(task.taskId!))}>History</PortalButton></td></tr>)}
     </tbody></table></div>
+    <TablePagination {...taskPagination} noun="tasks" label="Completion eligibility footer" />
     <div className="grid gap-3 md:grid-cols-2"><div><label htmlFor="marks-completion-deadline" className="form-label">Deadline (Malaysia, UTC+08:00)</label><DateTimeField id="marks-completion-deadline" label="Deadline" min={todayInMalaysia()} value={deadline} onChange={setDeadline} disabled={busy} className="mt-1"/></div><label className="form-label">Reason<textarea value={reason} onChange={e=>setReason(e.target.value)} disabled={busy} className="form-control mt-1"/></label></div>
     {!eligibleSelected&&selected.length>0?<p role="alert" className="card-description text-amber-800">A selected task is no longer eligible or loaded. Remove it before granting.</p>:null}
     <PortalButton variant="primary" disabled={busy||awaitingLatest||!eligibleSelected||!deadline||!reason.trim()} onClick={()=>{committed.current=false;setConfirmationKey(selected.join(','));setConfirmation('grant');}}>Grant to {selected.length} selected task(s)</PortalButton>

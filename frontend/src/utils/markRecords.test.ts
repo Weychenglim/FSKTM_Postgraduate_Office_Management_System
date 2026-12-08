@@ -1,4 +1,4 @@
-import type { MarkRecord, MarkRecordPeriod } from '../types';
+import type { EvaluationRecipientPreview, MarkRecord, MarkRecordPeriod } from '../types';
 import assert from 'node:assert/strict';
 import { buildLecturerMarkProgress, lecturerTaskCounts } from './markLecturerProgress';
 import { filterMarkRecordsByStatusTab, getMarkRecordSummary, getOperationalMarkRecords, getMarkMonitoringSemesterLabel } from './markRecords';
@@ -116,3 +116,35 @@ assert.deepEqual([...lecturerTasks.values()].map(task => [task.recordId, task.st
 ]);
 assert.equal(lecturerTaskCounts([...lecturerTasks.values()]).review, 1);
 assert.equal(lecturerTaskCounts([...lecturerTasks.values()]).total, 1);
+
+const openPeriod: MarkRecordPeriod = { ...period, lifecycleStatus: 'PUBLISHED', effectiveStatus: 'OPEN' };
+const roles = ['SUPERVISOR', 'PANEL'] as const;
+const retainedRecords = roles.map(role => ({
+  ...explicitActive, id: `retained-${role}`, periodId: openPeriod.id, evaluatorRole: role, evaluatorId: 20,
+}));
+const handoverPreview: EvaluationRecipientPreview = {
+  periodId: openPeriod.id,
+  generatedAt: '2026-12-07T01:00:00Z',
+  recipients: roles.map(role => ({
+    studentId: 1, matricNo: explicitActive.studentId, studentName: explicitActive.studentName,
+    programme: explicitActive.programme, evaluatorId: 30, evaluatorName: 'Incoming evaluator',
+    evaluatorRole: role, taskStatus: 'ALREADY_SUBMITTED',
+  })),
+  totals: { students: 1, supervisor: 1, panel: 1, total: 2, existing: 2, new: 0 },
+  missingAppointments: { supervisor: 0, panel: 0 },
+};
+const handoverProgress = buildLecturerMarkProgress([openPeriod], retainedRecords, [handoverPreview]);
+assert.deepEqual(handoverProgress.map(lecturer => lecturer.id), ['20'],
+  'An already marked role remains with the original evaluator and creates no stage review for the replacement.');
+const retainedTasks = [...handoverProgress[0].periods.get(openPeriod.id)!.tasks.values()];
+assert.deepEqual(retainedTasks.map(task => [task.role, task.status]), [
+  ['SUPERVISOR', 'Submitted'], ['PANEL', 'Submitted'],
+]);
+const blockedRecipient: EvaluationRecipientPreview['recipients'][number] = {
+  ...handoverPreview.recipients[0], studentId: 2, matricNo: 'S002', taskStatus: 'BLOCKED',
+};
+const withBlocked = buildLecturerMarkProgress([openPeriod], retainedRecords, [
+  { ...handoverPreview, recipients: [...handoverPreview.recipients, blockedRecipient] },
+]);
+const incomingTasks = [...withBlocked.find(lecturer => lecturer.id === '30')!.periods.get(openPeriod.id)!.tasks.values()];
+assert.deepEqual(incomingTasks.map(task => [task.studentId, task.status]), [['S002', 'Stage review']]);

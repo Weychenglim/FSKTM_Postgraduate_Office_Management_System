@@ -673,8 +673,23 @@ def timeline_audit_logs_view(request):
         if semester is None:
             return timeline_locked_response()
         logs = logs.filter(timeline__academic_semester=semester)
-    logs = logs.order_by("-created_at", "-id")[:50]
-    return Response({"logs": TimelineAuditLogSerializer(logs, many=True).data})
+    logs = logs.order_by("-created_at", "-id")
+    if not {"page", "pageSize"}.intersection(request.query_params):
+        return Response({"logs": TimelineAuditLogSerializer(logs[:50], many=True).data})
+    try:
+        page = int(request.query_params.get("page", 1))
+        page_size = int(request.query_params.get("pageSize", 10))
+        if page < 1 or page_size not in {10, 25, 50}:
+            raise ValueError
+    except (TypeError, ValueError):
+        return Response(
+            {"error": "Select a valid page and a page size of 10, 25 or 50."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    total = logs.count()
+    start = (page - 1) * page_size
+    page_logs = logs[start : start + page_size] if start < total else []
+    return Response({"logs": TimelineAuditLogSerializer(page_logs, many=True).data, "total": total})
 
 
 @api_view(["GET"])

@@ -1,3 +1,4 @@
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { MarksHeading, MarksIcon } from './MarksPrimitives';
 import { ApiError } from '../services/apiClient';
 import { RecordPage } from './RecordPage';
@@ -23,7 +24,7 @@ import {
   StatusBadge,
   getStatusBadgeTone,
 } from './PortalPrimitives';
-import { ErrorState, LoadingState } from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { SubmittedMarksActions, MarkCorrectionHistoryView } from './SubmittedMarksActions';
 import { assessmentLabel } from '../utils/assessment';
 import { officeMarksDeadlineRoute } from '../utils/officeDashboard';
@@ -80,6 +81,8 @@ export const MarkEntryRecordDetail: React.FC<MarkEntryRecordDetailProps> = ({
     void loadRecord();
     return () => {loadGeneration.current += 1;};
   }, [loadRecord]);
+
+  const { rows: visibleComponents, ...componentPagination } = useTablePage(record?.rubric.components ?? [], recordId);
 
   if (loading && !record) {
     return <RecordPage title="Mark Entry Record Detail" backLabel={backLabel} onBack={onBack}><LoadingState message="Loading mark record..." /></RecordPage>;
@@ -217,6 +220,13 @@ export const MarkEntryRecordDetail: React.FC<MarkEntryRecordDetailProps> = ({
               <div className="flex items-center gap-3"><MarksIcon icon={ClipboardCheck}/><h2 className="section-label">Assessment results</h2></div>
               {record.entry.isLocked ? <StatusBadge tone="neutral" icon={Lock}>Read-only</StatusBadge> : null}
             </div>
+            {!componentPagination.total ? <>
+              <EmptyState compact title="No assessment components recorded." />
+              <dl className="flex flex-wrap justify-end gap-x-6 gap-y-2 border-t border-slate-200 bg-slate-50 px-6 py-4 text-sm">
+                <div><dt className="card-caption">Maximum</dt><dd>{record.rubric.targetMark}</dd></div>
+                <div><dt className="card-caption">Total mark</dt><dd>{totalMark}</dd></div>
+              </dl>
+            </> : <>
             <div className="overflow-x-auto">
               <table className="w-full table-fixed text-left">
                 <caption className="sr-only">Component marks and evaluator feedback</caption>
@@ -224,7 +234,7 @@ export const MarkEntryRecordDetail: React.FC<MarkEntryRecordDetailProps> = ({
                   <tr><th className="w-[56%] px-6 py-4">Component</th><th className="w-[22%] px-3 py-4 text-right">Maximum</th><th className="w-[22%] px-6 py-4 text-right">Awarded</th></tr>
                 </thead>
                 <tbody>
-                  {record.rubric.components.map(component => <React.Fragment key={component.id}>
+                  {visibleComponents.map(component => <React.Fragment key={component.id}>
                     <tr className="border-t border-slate-200 align-top">
                       <th scope="row" className="px-6 pt-5 pb-2 text-sm font-semibold text-slate-800">{component.name}
                         {component.description ? <p className="mt-1 text-[13px] font-normal leading-5 text-slate-500 break-words">{component.description}</p> : null}
@@ -246,6 +256,8 @@ export const MarkEntryRecordDetail: React.FC<MarkEntryRecordDetailProps> = ({
                 </tfoot>
               </table>
             </div>
+            <TablePagination {...componentPagination} noun="components" label="Recorded assessment components pagination" />
+            </>}
           </PortalCard>
           <PortalCard padding="lg" className="rounded-lg">
             <MarksHeading icon={MessageSquare}>Overall comments</MarksHeading>
@@ -303,7 +315,7 @@ export const MarkEntryRecordDetail: React.FC<MarkEntryRecordDetailProps> = ({
                     <p className="mt-1 text-[13px] font-normal leading-5 text-slate-600">{displayDateTime(event.date)}</p>
                     {event.detail ? <p className="mt-1 text-[13px] font-normal leading-5 text-slate-500">{event.detail}</p> : null}
                   </li>)}
-                </ol> : <p className="mt-3 text-[13px] text-slate-500">No activity recorded.</p>}
+                </ol> : <EmptyState compact title="No activity recorded." />}
               </div>
             </details>
             <SubmittedMarksActions key={record.recordId} record={record}

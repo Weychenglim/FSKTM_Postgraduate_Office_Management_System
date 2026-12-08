@@ -1,3 +1,4 @@
+import { TablePagination } from './RequestWorkspacePrimitives';
 import {assessmentLabel} from '../utils/assessment';
 import React from 'react';
 import type {EvaluationPeriodOption} from '../types';
@@ -6,7 +7,7 @@ import {PortalSelect} from './PortalSelect';
 import {EmptyState} from './StateViews';
 import {WindowScheduleStatus} from './WindowScheduleStatus';
 
-type Filters = {search: string; status: string; page: number};
+type Filters = {search: string; status: string; page: number; pageSize: number};
 
 export function MarkEntryPeriodList({periods, filters, busy, onManage, onFiltersChange}: {
   periods: EvaluationPeriodOption[]; filters: Filters; busy: boolean;
@@ -16,7 +17,8 @@ export function MarkEntryPeriodList({periods, filters, busy, onManage, onFilters
   const rows = periods.filter(period =>
     (filters.status === 'all' || (filters.status === 'archived' ? period.lifecycleStatus === 'ARCHIVED' : period.lifecycleStatus !== 'ARCHIVED')) &&
     `${period.name} ${assessmentLabel(period.assessment)} ${period.semester} ${period.rubricName}`.toLowerCase().includes(filters.search.trim().toLowerCase()));
-  const pages = Math.max(1, Math.ceil(rows.length / 10));
+  const { pageSize } = filters;
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const page = Math.min(filters.page, pages);
   return <PortalCard padding="none" className="overflow-hidden" data-period-list>
     <div className="grid gap-4 border-b border-slate-200 p-6 sm:grid-cols-[minmax(0,1fr)_200px]">
@@ -27,7 +29,7 @@ export function MarkEntryPeriodList({periods, filters, busy, onManage, onFilters
       <table className="data-table min-w-[760px] [&_th]:px-6 [&_th]:py-4 [&_td]:px-6 [&_td]:py-5">
         <colgroup><col style={{width: '24%'}} /><col style={{width: '20%'}} /><col style={{width: '22%'}} /><col style={{width: '14%'}} /><col style={{width: '20%'}} /></colgroup>
         <thead><tr>{['Period', 'Academic semester', 'Rubric', 'Status', 'Action'].map(label => <th key={label} className="data-th">{label}</th>)}</tr></thead>
-        <tbody>{rows.slice((page - 1) * 10, page * 10).map(period => <tr key={period.id}>
+        <tbody>{rows.slice((page - 1) * pageSize, page * pageSize).map(period => <tr key={period.id}>
           <td className="data-td"><span className="card-value">{period.name}</span><span className="card-description block mt-1">{assessmentLabel(period.assessment)}</span></td>
           <td className="data-td">{period.semester}</td><td className="data-td">{period.rubricName}</td>
           <td className="data-td"><WindowScheduleStatus {...period}/></td>
@@ -36,7 +38,9 @@ export function MarkEntryPeriodList({periods, filters, busy, onManage, onFilters
           </div></td>
         </tr>)}</tbody>
       </table>
-    </div> : <EmptyState title="No matching periods" description="Change the search or status filter." />}
-    <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-6 py-4"><span className="card-description">{rows.length} {rows.length === 1 ? 'period' : 'periods'} · Page {page} of {pages}</span><div className="flex gap-2"><PortalButton disabled={page <= 1} onClick={() => onFiltersChange({...filters, page: page - 1})}>Previous</PortalButton><PortalButton disabled={page >= pages} onClick={() => onFiltersChange({...filters, page: page + 1})}>Next</PortalButton></div></footer>
+    </div> : <EmptyState announce title="No matching periods" description="Change the search or status filter." />}
+    <TablePagination page={page} pageCount={pages} total={rows.length} noun="periods"
+      pageSize={pageSize} onPage={page => onFiltersChange({ ...filters, page })}
+      onPageSize={size => onFiltersChange({ ...filters, page: 1, pageSize: size })} />
   </PortalCard>;
 }

@@ -35,8 +35,8 @@ import { ResearchAmendments } from './ResearchAmendments';
 import type { UserRole } from '../types/auth';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { AppointmentMemberCard, appointmentDetailTypography } from './AppointmentPrimitives';
-import { RequestFilters, WorkspaceSectionHeader, WorkspaceRecordTable, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
-import { ApprovalProcess, formatRequestRecordedAt } from './ApprovalProcess';
+import { RequestFilters, WorkspaceSectionHeader, WorkspaceRecordTable, TablePagination, workspacePageSize } from './RequestWorkspacePrimitives';
+import { ApprovalProcess, formatRequestDisplayDate, formatRequestRecordedAt } from './ApprovalProcess';
 import { PrimaryRequestDecisionButtons, RequestAuditHistory, RequestDetailCard, RequestMetadata, RequestSection, RequestField } from './RequestDetailPrimitives';
 import { buildSupervisorApprovalProcess, type ApprovalEvent } from '../utils/approvalProcess';
 import type {ActiveSuperviseeRow} from '../types';
@@ -106,6 +106,12 @@ export function CoSupervisorNominationCard({ nomination: row, busy, onAction, ac
       <PortalButton key={action} size="sm" disabled={busy} variant={action==='accept'||action==='approve'?'primary':'secondary'} onClick={()=>onAction(row,action)}>{labels[action]}</PortalButton>)}</div> : null;
   const actionSlot=<>{actionButtons}{actions}</>;
   const steps=buildSupervisorApprovalProcess({kind:'supporting',status:row.status,submittedAt:row.submittedAt,events,waitingDays:row.waitingDays,waitingOn:row.responsibleStage}).map(step=>({...step,reason:step.reason===row.reason?undefined:step.reason}));
+  const outcome = steps.find(step => step.id === 'outcome');
+  const hasRecordedReview = steps.some(step => step.id !== 'submitted' && step.id !== 'outcome' && (step.actorName || step.occurredAt));
+  const summaryOutcome = outcome && ['completed', 'rejected', 'cancelled'].includes(outcome.state) && !hasRecordedReview ? outcome : null;
+  const recordedAt = formatRequestDisplayDate(summaryOutcome?.occurredAt);
+  const reason = row.reason || summaryOutcome?.reason;
+  const cancelledOutcome = row.status === 'CANCELLED';
   return <div className="space-y-4">
     {!hideMetadata?<RequestMetadata {...supportingRequestMetadata(row)}/>:null}
     {detailView ? <>
@@ -120,10 +126,28 @@ export function CoSupervisorNominationCard({ nomination: row, busy, onAction, ac
           <p className={`${supervisionDetailBody} whitespace-pre-wrap`}>{row.justification||'No reason was provided with this request.'}</p>
           {row.replacesAppointmentId?<p className={`${supervisionDetailBody} mt-3 text-slate-600`}>This request replaces an existing supporting appointment.</p>:null}
         </RequestSection></div>
-        {row.reason?<div className="border-t border-slate-100 pt-6"><RequestSection title={row.status==='CANCELLED'?'Cancellation reason':'Decision reason'}><p className="card-description whitespace-pre-wrap">{row.reason}</p></RequestSection></div>:null}
       </SupervisionDetailSection>
-      <SupervisionDetailSection title="Review and outcome" icon={ListChecks}>
-        <ApprovalProcess steps={steps} headingAs="h3" />
+      <SupervisionDetailSection title="Review and outcome" icon={ListChecks} contentClassName={summaryOutcome ? 'mt-4 min-w-0 space-y-4' : undefined}>
+        {summaryOutcome ? <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <StatusBadge tone={supportingRequestMetadata(row).statusTone}>{statusLabels[row.status] ?? row.status}</StatusBadge>
+            <p className={supervisionDetailBody}>{summaryOutcome.description?.replace(/ (Cancellation|Deciding) stage: Not recorded\./, '')}</p>
+          </div>
+          {summaryOutcome.actorName || recordedAt !== 'Not recorded' ? <dl className="grid gap-x-8 gap-y-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+            {summaryOutcome.actorName && <div>
+              <dt className={supervisionDetailLabel}>{cancelledOutcome ? 'Cancelled by' : 'Recorded by'}</dt>
+              <dd className={supervisionDetailBody}>{[summaryOutcome.actorName, summaryOutcome.actorRole].filter(Boolean).join(' · ')}</dd>
+            </div>}
+            {recordedAt !== 'Not recorded' && <div>
+              <dt className={supervisionDetailLabel}>{cancelledOutcome ? 'Cancelled on' : 'Recorded on'}</dt>
+              <dd className={supervisionDetailBody}><time dateTime={summaryOutcome.occurredAt}>{recordedAt}</time></dd>
+            </div>}
+          </dl> : <p className="card-description">Detailed approval history is unavailable for this record.</p>}
+        </div> : <ApprovalProcess steps={steps} headingAs="h3" />}
+        {reason && <div className="border-t border-slate-100 pt-4">
+          <h3 className={supervisionDetailLabel}>{cancelledOutcome ? 'Cancellation reason' : 'Decision reason'}</h3>
+          <p className={`${supervisionDetailBody} whitespace-pre-wrap`}>{reason}</p>
+        </div>}
         {row.allowedActions.length||actions ? <div className="border-t border-slate-100 pt-5">
           <div className="flex flex-wrap justify-end gap-2 [&>div]:justify-end">{actionButtons}{actions}</div>
         </div> : null}
@@ -531,8 +555,8 @@ export function SupervisoryTeamRouteContent({ workspace, view, routeStudentId, s
       actionLabel: 'View supervision', disabled: !onNavigateToStudent || busy,
       onOpen: () => onNavigateToStudent?.(team.matricNo), actionAriaLabel: `View supervision for ${team.studentName}`,
     }))} />
-    </section> : staffView ? <EmptyState title={query || stage ? 'No matching supervisees' : 'No current supervisees'} description="Students in your current primary and supporting supervisory teams will appear here." /> : <p role="status" className="card-description py-6 text-center">{query || stage ? 'No supervisees match your filters.' : 'No current supervisees.'}</p>}
-    <WorkspacePagination page={currentPage} pageCount={pageCount} total={teams.length} noun={staffView ? 'teams' : 'supervisees'} onPage={onPage} pageSize={pageSize} onPageSize={onPageSize} />
+    </section> : staffView ? <EmptyState title={query || stage ? 'No matching supervisees' : 'No current supervisees'} description="Students in your current primary and supporting supervisory teams will appear here." /> : <EmptyState announce title={query || stage ? 'No supervisees match your filters.' : 'No current supervisees.'} description={query || stage ? 'Change or clear the filters to see more results.' : undefined} />}
+    <TablePagination page={currentPage} pageCount={pageCount} total={teams.length} noun={staffView ? 'teams' : 'supervisees'} onPage={onPage} pageSize={pageSize} onPageSize={onPageSize} />
   </div>;
 }
 

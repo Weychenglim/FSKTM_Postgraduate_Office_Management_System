@@ -25,6 +25,7 @@ from marks.models import EvaluationTask, MarkEntry
 from marks.stage_eligibility import stage_monitoring_tasks
 
 from .models import SemesterTimeline
+from .serializers import timeline_entry_status
 
 
 User = get_user_model()
@@ -507,17 +508,7 @@ def _marks_records(profile, user, visibility, now):
     }
 
 
-def _timeline_status(entry, today):
-    if today < entry.deadline_start:
-        return "UPCOMING"
-    if today > entry.deadline_end:
-        return "COMPLETED"
-    if entry.deadline_start == entry.deadline_end:
-        return "DEADLINE"
-    return "ACTIVE"
-
-
-def _timeline_section(today, *, academic_semester, project):
+def _timeline_section(now, *, academic_semester, project):
     if academic_semester is None:
         return {
             "semester": None,
@@ -531,7 +522,6 @@ def _timeline_section(today, *, academic_semester, project):
             is_published=True,
             academic_semester=academic_semester,
         )
-        .prefetch_related("entries")
         .first()
     )
     if timeline is None:
@@ -542,22 +532,24 @@ def _timeline_section(today, *, academic_semester, project):
             "semesterCode": academic_semester.code,
             "entries": [],
         }
-    entries_for_student = timeline.entries.all() if project.state == ON_PROJECT and project.stage else []
-    entries = [
-        {
-            "recordId": str(entry.pk),
-            "title": entry.title or entry.detail,
-            "detail": entry.detail,
-            "level": entry.level,
-            "status": _timeline_status(entry, today),
-            "deadlineStart": entry.deadline_start.isoformat(),
-            "deadlineEnd": entry.deadline_end.isoformat(),
-            "targetModule": "DASHBOARD",
-            "recordType": "TIMELINE_ENTRY",
-        }
-        for entry in entries_for_student
-        if entry.level == project.stage and "STUDENT" in entry.target_roles
-    ]
+    entries = []
+    if project.state == ON_PROJECT and project.stage:
+        rows = timeline.entries.filter(level=project.stage).select_related("operational_period", "marks_period")
+        for entry in rows:
+            if "STUDENT" not in entry.target_roles:
+                continue
+            start, end = entry.projected_dates
+            entries.append({
+                "recordId": str(entry.pk),
+                "title": entry.title or entry.detail,
+                "detail": entry.detail,
+                "level": entry.level,
+                "status": timeline_entry_status(entry, now=now).upper(),
+                "deadlineStart": start.isoformat(),
+                "deadlineEnd": end.isoformat(),
+                "targetModule": "DASHBOARD",
+                "recordType": "TIMELINE_ENTRY",
+            })
     return {
         "semester": timeline.semester,
         "session": timeline.session,
@@ -687,7 +679,7 @@ def build_student_progress_dossier(user, student_id, now=None):
     academic_semester = current_effective_semester()
     project = project_stages(academic_semester, [student.pk])[student.pk] if academic_semester else None
     timeline = (
-        _timeline_section(timezone.localdate(now), academic_semester=academic_semester, project=project)
+        _timeline_section(now, academic_semester=academic_semester, project=project)
         if SECTION_TIMELINE in visible_set
         else None
     )

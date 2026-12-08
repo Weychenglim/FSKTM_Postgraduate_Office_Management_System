@@ -25,7 +25,7 @@ const parseNumberEnv = (value: string | undefined, fallback: number): number => 
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 };
 
-export const USE_MOCKS = parseBooleanEnv(import.meta.env?.VITE_USE_MOCKS, true);
+export const USE_MOCKS = !import.meta.env?.PROD && parseBooleanEnv(import.meta.env?.VITE_USE_MOCKS, true);
 export const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL?.trim() || '/api';
 const authSession = new AuthSession(
   (input, init) => fetch(input, init),

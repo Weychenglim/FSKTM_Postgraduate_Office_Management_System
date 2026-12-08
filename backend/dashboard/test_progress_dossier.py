@@ -7,6 +7,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import Coordinator, Lecturer, OfficeStaff, ProjectRegistration, StudentSemester, Student, Supervisor
 from academics.models import AcademicSemester
+from academics.operational_periods import create_period, mutate_period
 from academics.test_capacity_helpers import publish_test_capacity_plan
 from appointments.models import (
     AppointmentWorkflowEvent,
@@ -300,6 +301,30 @@ class StudentProgressDossierTests(APITestCase):
     def dossier_url(self, student=None):
         target = student or self.student
         return f"/api/dashboard/progress/{target.matric_no}/"
+
+    def test_dossier_follows_published_linked_window_extension_and_closure(self):
+        from .calendar_publication import publication_state, publish_calendar
+
+        window = create_period(actor=self.office, semester=self.academic_semester,
+            values={"name": "Proposal submission", "activity": "SUPERVISOR_APPLICATION",
+                    "opens_at": self.now - timedelta(days=5), "closes_at": self.now - timedelta(days=1)},
+            timeline_entry_id=self.student_timeline_entry.source_entry_id)
+        window = mutate_period(actor=self.office, period=window, action="PUBLISH")
+        publish_calendar(self.academic_semester, self.office,
+            publication_state(self.active_timeline, self.office)["reviewToken"])
+        deadline = self.now + timedelta(days=2)
+        window = mutate_period(actor=self.office, period=window, action="EXTEND",
+            expected_revision=window.revision, values={"closes_at": deadline}, reason="Faculty extension")
+        self.authenticate(self.student_user)
+        response = self.client.get(self.dossier_url())
+        self.assertEqual(response.status_code, 200)
+        entry, = response.data["timeline"]["entries"]
+        self.assertEqual(entry["deadlineEnd"], timezone.localdate(deadline).isoformat())
+        self.assertEqual(entry["status"], "ACTIVE")
+
+        mutate_period(actor=self.office, period=window, action="CLOSE", reason="Submissions reviewed")
+        entry, = self.client.get(self.dossier_url()).data["timeline"]["entries"]
+        self.assertEqual(entry["status"], "ENDED")
 
     def test_office_receives_complete_dossier_and_ordered_attention(self):
         self.authenticate(self.office)

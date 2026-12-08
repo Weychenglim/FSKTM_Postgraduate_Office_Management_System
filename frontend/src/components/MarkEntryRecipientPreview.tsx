@@ -1,9 +1,19 @@
+import { EmptyState } from './StateViews';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import React, { useId, useMemo, useState } from 'react';
-import { PortalButton, StatusBadge } from './PortalPrimitives';
+import { StatusBadge } from './PortalPrimitives';
 import { PortalSelect } from './PortalSelect';
 import type { EvaluationRecipientPreview } from '../types';
 import { formatMalaysiaDateTime as displayDateTime } from '../utils/malaysiaDateTime';
 import { APP_ROUTES } from '../constants/routes';
+
+const taskStatusLabels: Record<EvaluationRecipientPreview['recipients'][number]['taskStatus'], string> = {
+  NEW: 'New',
+  EXISTING: 'Existing',
+  PAUSED: 'Paused',
+  BLOCKED: 'Existing work needs review',
+  ALREADY_SUBMITTED: 'Role already marked',
+};
 
 const exclusionLabels: Record<string, [string, string]> = {
   NOT_CONFIRMED: ['Stage needs review', 'Check Project Stages in Student Registry.'],
@@ -30,20 +40,18 @@ const fallbackReason = ['Registration needs review', 'Ask Office to review this 
 const matchesStudent = (row: EligibilityRow, query: string) =>
   `${row.studentName} ${row.matricNo} ${row.programme}`.toLowerCase().includes(query);
 
-function EligibilityRows({ rows, showReason = false }: { rows: EligibilityRow[]; showReason?: boolean }) {
-  const [page, setPage] = useState(1);
-  const pages = Math.max(1, Math.ceil(rows.length / 10));
-  const current = Math.min(page, pages);
+function EligibilityRows({ rows, query, showReason = false }: { rows: EligibilityRow[]; query: string; showReason?: boolean }) {
+  const { rows: visibleStudents, ...studentPagination } = useTablePage(rows, query);
   return <>
-    {rows.length === 0 ? <p role="status">No students match this search.</p> :
-      <ul className="divide-y divide-slate-100">{rows.slice((current - 1) * 10, current * 10).map(row => {
+    {rows.length === 0 ? <EmptyState compact announce title="No students match this search." description="Try a different name, matric number, or programme." /> :
+      <ul className="divide-y divide-slate-100">{visibleStudents.map(row => {
         const [label, action] = exclusionLabels[row.reason] ?? fallbackReason;
         return <li key={`${row.studentId ?? 'profile'}-${row.matricNo}-${row.reason}`} className="py-2.5">
           <p className="font-semibold text-slate-900">{row.studentName} <span className="font-normal text-slate-600">{row.matricNo}</span></p>
           {showReason ? <><p>{label}</p><p className="text-xs text-slate-600">{action}</p></> : null}
         </li>;
       })}</ul>}
-    {pages > 1 ? <div className="flex flex-wrap items-center gap-3"><PortalButton size="sm" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</PortalButton><span className="text-xs" role="status">Page {current} of {pages}</span><PortalButton size="sm" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</PortalButton></div> : null}
+    <TablePagination {...studentPagination} noun="students" label="Eligibility students pagination" />
   </>;
 }
 
@@ -55,7 +63,7 @@ function EligibilityStudents({ preview, missing = false }: { preview: Evaluation
   const rows = source.filter(row => matchesStudent(row, search));
   const { supervisor, panel } = preview.missingAppointments;
   if (missing ? supervisor + panel === 0 : source.length === 0) {
-    return <p className="rounded-lg bg-slate-50 px-4 py-4">{missing ? 'No eligible students are missing appointments or research profiles.' : 'No students were excluded from this preview.'}</p>;
+    return <EmptyState compact title={missing ? 'No eligible students are missing appointments or research profiles.' : 'No students were excluded from this preview.'} />;
   }
 
   const searchLabel = missing ? 'Search students with missing requirements' : 'Search excluded students';
@@ -77,15 +85,15 @@ function EligibilityStudents({ preview, missing = false }: { preview: Evaluation
     </> : <p>These students won’t receive tasks for this period and are outside the missing appointment counts.</p>}
     <a href={missing ? APP_ROUTES.registry : `${APP_ROUTES.registryProjectStages}${preview.semesterId ? `?semester=${preview.semesterId}` : ''}`} className="inline-block font-semibold text-blue-700 underline underline-offset-4">{missing ? 'Review Student Registry' : 'Review Project Stages'}</a>
     {source.length > 0 ? <label className="block text-xs font-semibold">{searchLabel}<input aria-label={searchLabel} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Student name, matric number or programme" className="form-control mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal" /></label> : null}
-    {missing && source.length > 0 ? <EligibilityRows key={search} rows={rows} showReason /> : null}
-    {!missing && rows.length === 0 ? <p role="status">No students match this search.</p> : null}
+    {missing && source.length > 0 ? <EligibilityRows query={search} rows={rows} showReason /> : null}
+    {!missing && rows.length === 0 ? <EmptyState compact announce title="No students match this search." description="Try a different name, matric number, or programme." /> : null}
     {[...groups.entries()].sort(([, a], [, b]) => b.length - a.length).map(([reason, students]) => {
       const [label, action] = exclusionLabels[reason] ?? fallbackReason;
       return <details key={reason} name={groupName} className="rounded-lg border border-slate-200">
         <summary className="min-h-11 cursor-pointer rounded-lg px-4 py-3 font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600">{label} <span className="ml-2 text-xs font-medium text-slate-600">({students.length} {students.length === 1 ? 'student' : 'students'})</span></summary>
         <div className="space-y-2 border-t border-slate-200 px-4 pb-3 pt-3">
           <p className="text-xs text-slate-600">{action}</p>
-          <EligibilityRows key={search} rows={students} />
+          <EligibilityRows query={search} rows={students} />
         </div>
       </details>;
     })}
@@ -104,15 +112,12 @@ export function MarkEntryRecipientPreview({ preview }: { preview: EvaluationReci
   };
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('ALL');
-  const [page, setPage] = useState(1);
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return preview.recipients.filter(row => (role === 'ALL' || row.evaluatorRole === role)
       && (!query || `${row.studentName} ${row.matricNo} ${row.evaluatorName}`.toLocaleLowerCase().includes(query)));
   }, [preview, search, role]);
-  const pages = Math.max(1, Math.ceil(filtered.length / 10));
-  const currentPage = Math.min(page, pages);
-  const offset = (currentPage - 1) * 10;
+  const { rows: visibleRecipients, ...recipientPagination } = useTablePage(filtered, JSON.stringify([preview.periodId, search, role]));
   const showProgramme = new Set(preview.recipients.map(row => row.programme)).size > 1;
 
   return <section aria-label="Recipient preview" className="space-y-6 text-sm text-slate-700">
@@ -134,33 +139,32 @@ export function MarkEntryRecipientPreview({ preview }: { preview: EvaluationReci
       {previewTabs.map(view => <button key={view} id={`${id}-tab-${view}`} type="button" role="tab" aria-selected={tab === view} aria-controls={`${id}-panel-${view}`} tabIndex={tab === view ? 0 : -1} onClick={() => setTab(view)} className={`min-h-11 rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${tab === view ? 'bg-brand-navy text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{tabs[view]}</button>)}
     </div>
     <div role="tabpanel" id={`${id}-panel-tasks`} aria-labelledby={`${id}-tab-tasks`} hidden={tab !== 'tasks'} tabIndex={0} className="space-y-4">
-      {preview.totals.total === 0 ? <p className="rounded-lg bg-slate-50 px-4 py-4">No marking tasks currently match this period.</p> : <>
+      {preview.totals.total === 0 ? <EmptyState compact title="No marking tasks currently match this period." /> : <>
         <div className="flex flex-wrap items-end gap-4">
           <label className="min-w-0 flex-1 text-xs font-semibold">Search recipients
-            <input aria-label="Search recipients" type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Student name, ID or evaluator" className="form-control mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal" />
+            <input aria-label="Search recipients" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Student name, ID or evaluator" className="form-control mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal" />
           </label>
           <label className="text-xs font-semibold">Evaluator role
-            <PortalSelect aria-label="Preview evaluator role" value={role} onChange={event => { setRole(event.target.value); setPage(1); }} className="form-control mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm">
+            <PortalSelect aria-label="Preview evaluator role" value={role} onChange={event => setRole(event.target.value)} className="form-control mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm">
               <option value="ALL">All roles</option><option value="SUPERVISOR">Supervisor</option><option value="PANEL">Panel</option>
             </PortalSelect>
           </label>
         </div>
+        {!filtered.length ? <EmptyState compact announce title="No recipients match these filters." description="Change the search or evaluator role." /> : <>
         <div role="region" aria-label="Recipient preview results" tabIndex={0} className="overflow-x-auto rounded-lg border border-slate-200 focus-visible:outline-2 focus-visible:outline-blue-600">
           <table className="w-full min-w-[640px] text-left text-sm">
             <caption className="sr-only">Estimated evaluation recipients before publication</caption>
             <thead className="bg-slate-50 text-xs text-slate-600"><tr>{['Student', ...(showProgramme ? ['Programme'] : []), 'Evaluator', 'Role', 'Task'].map(label => <th scope="col" key={label} className="px-4 py-3 font-semibold">{label}</th>)}</tr></thead>
-            <tbody>{filtered.slice(offset, offset + 10).map((row, index) => <tr key={`${row.matricNo}-${row.evaluatorId}-${row.evaluatorRole}-${index}`} className="border-t border-slate-100">
+            <tbody>{visibleRecipients.map((row, index) => <tr key={`${row.matricNo}-${row.evaluatorId}-${row.evaluatorRole}-${index}`} className="border-t border-slate-100">
               <td className="px-4 py-4 align-top"><p className="font-semibold text-slate-900">{row.studentName}</p><p className="mt-1 text-xs text-slate-500">{row.matricNo}</p></td>
               {showProgramme ? <td className="max-w-64 px-4 py-4 align-top">{row.programme || 'Unspecified'}</td> : null}
               <td className="px-4 py-4 align-top">{row.evaluatorName}</td><td className="px-4 py-4 align-top">{row.evaluatorRole === 'SUPERVISOR' ? 'Supervisor' : 'Panel'}</td>
-              <td className="px-4 py-4 align-top"><StatusBadge tone={row.taskStatus === 'NEW' ? 'info' : 'neutral'}>{row.taskStatus === 'NEW' ? 'New' : row.taskStatus === 'PAUSED' ? 'Paused' : row.taskStatus === 'BLOCKED' ? 'Existing work needs review' : 'Existing'}</StatusBadge></td>
-            </tr>)}{filtered.length === 0 ? <tr><td colSpan={showProgramme ? 5 : 4} className="px-4 py-8 text-center text-slate-500">No recipients match these filters.</td></tr> : null}</tbody>
+              <td className="px-4 py-4 align-top"><StatusBadge tone={row.taskStatus === 'NEW' ? 'info' : 'neutral'}>{taskStatusLabels[row.taskStatus]}</StatusBadge></td>
+            </tr>)}</tbody>
           </table>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p role="status" className="text-xs text-slate-500">Showing {filtered.length ? offset + 1 : 0}–{Math.min(offset + 10, filtered.length)} of {filtered.length} tasks</p>
-          {pages > 1 ? <div className="flex items-center gap-3"><PortalButton size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</PortalButton><span className="text-xs">Page {currentPage} of {pages}</span><PortalButton size="sm" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Next</PortalButton></div> : null}
-        </div>
+        <TablePagination {...recipientPagination} noun="tasks" label="Recipient task pagination" />
+        </>}
       </>}
     </div>
     <div role="tabpanel" id={`${id}-panel-missing`} aria-labelledby={`${id}-tab-missing`} hidden={tab !== 'missing'} tabIndex={0}>

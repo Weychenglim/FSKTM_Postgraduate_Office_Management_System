@@ -280,11 +280,23 @@ class PeriodTargetingTests(APITestCase):
         self.publish(period)
         task = EvaluationTask.objects.create(period=period, profile=profile, evaluator=self.panel, evaluator_role="PANEL")
         entry = MarkEntry.objects.create(task=task, status=MarkEntry.Status.SUBMITTED, comments="Final feedback", submitted_at=timezone.now())
-        ensure_replacement_evaluation_tasks(
-            old_appointment=PanelAppointment.objects.get(profile=profile),
-            replacement_appointment=SimpleNamespace(panel_member=self.backup),
-            actor=self.office, reason="Panel handover",
+        old = PanelAppointment.objects.get(profile=profile)
+        old.status = PanelAppointment.Status.ENDED
+        old.save(update_fields=["status"])
+        recommendation = PanelRecommendation.objects.create(
+            profile=profile, supervisor=self.supervisor, recommended_member=self.backup,
+            status=PanelRecommendation.Status.APPROVED,
         )
+        replacement = PanelAppointment.objects.create(
+            recommendation=recommendation, profile=profile, supervisor=self.supervisor,
+            panel_member=self.backup, approved_by=self.office,
+        )
+        ensure_replacement_evaluation_tasks(old_appointment=old, replacement_appointment=replacement,
+                                            actor=self.office, reason="Panel handover")
+        preview = self.preview(period)
+        self.assertEqual(preview["totals"]["new"], 0)
+        self.assertEqual([r["taskStatus"] for r in preview["recipients"]], ["ALREADY_SUBMITTED"])
+        ensure_period_tasks(period)
         task.refresh_from_db()
         entry.refresh_from_db()
         self.assertEqual(task.lifecycle_status, EvaluationTask.Lifecycle.ACTIVE)

@@ -46,7 +46,7 @@ try {
   check(tasks.length === 2 && tasks.some(task => task.evaluatorRole === 'SUPERVISOR') && tasks.some(task => task.evaluatorRole === 'PANEL'), 'One lecturer receives only their Supervisor and Panel tasks');
   check((await getSubmittedEvaluations()).length === 0, 'Unsubmitted tasks do not appear in history');
   mount(<LecturerMarksEntry />);
-  await until(() => !!document.querySelector('#mark-entry-tasks-list-block > p[role="status"]'));
+  await until(() => !!document.querySelector('#mark-entry-tasks-list-block p[role="status"]'));
   const rows = () => document.querySelector('#mark-entry-tasks-list-block tbody')?.textContent || '';
   check(rows().includes('JOURNEY-SUPERVISEE') && !rows().includes('JOURNEY-PANEL'), 'Supervisee workspace excludes panel students');
   await click('Start marking'); await until(() => !!document.querySelector('#mark-entry-detail-page'));

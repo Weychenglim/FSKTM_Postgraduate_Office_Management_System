@@ -154,7 +154,7 @@ export interface EvaluationRecipientPreview {
     evaluatorId: number;
     evaluatorName: string;
     evaluatorRole: 'SUPERVISOR' | 'PANEL';
-    taskStatus: 'EXISTING' | 'NEW' | 'PAUSED' | 'BLOCKED';
+    taskStatus: 'EXISTING' | 'NEW' | 'PAUSED' | 'BLOCKED' | 'ALREADY_SUBMITTED';
   }>;
   totals: { students: number; supervisor: number; panel: number; total: number; existing: number; new: number };
   missingAppointments: { supervisor: number; panel: number };

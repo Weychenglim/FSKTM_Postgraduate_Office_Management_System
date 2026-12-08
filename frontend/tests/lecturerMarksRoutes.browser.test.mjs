@@ -24,7 +24,7 @@ test('Lecturer task and history routes preserve navigation and draft protection'
     const encoded=stdout.match(/<pre id="test-results"[^>]*>([\s\S]*?)<\/pre>/)?.[1];assert.ok(encoded&&encoded!=='RUNNING',stdout.slice(-2000));
     const results=JSON.parse(encoded.replaceAll('&quot;','"').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&'));
     for(const row of results)console.log(`${row.error?'FAIL':'PASS'} ${row.name}${row.error?`: ${row.error}`:''}`);
-    assert.equal(results.length,6);assert.deepEqual(results.filter(row=>row.error),[]);
+    assert.equal(results.length,7);assert.deepEqual(results.filter(row=>row.error),[]);
   }finally{
     await server.close();const resolved=await realpath(directory);const within=relative(await realpath(tmpdir()),resolved);
     assert.ok(!isAbsolute(within)&&!within.startsWith('..')&&basename(resolved).startsWith('lecturer-marks-routes-'));

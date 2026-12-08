@@ -1,3 +1,4 @@
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { DateField } from './DateFields';
 import { PortalSelect } from './PortalSelect';
 import { RecordPage } from './RecordPage';
@@ -13,7 +14,6 @@ import {
   Eye, 
   CheckCircle, 
   XCircle, 
-  ChevronLeft, 
   ChevronRight, 
   Calendar,
   ExternalLink,
@@ -23,7 +23,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { StatusChip } from './LecturerSupervisorAppointments';
 import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
-import { LoadingState, ErrorState } from './StateViews';
+import { EmptyState, LoadingState, ErrorState } from './StateViews';
 import { SupervisorRequestHistoryRow } from '../types';
 import { getSupervisorRequestHistory } from '../services';
 
@@ -68,10 +68,6 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
   const [appliedSemester, setAppliedSemester] = useState('All');
   const [appliedDate, setAppliedDate] = useState('');
 
-  // Pagination State
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
-
   // Selected Row Details Popup Modal Custom State
   const [selectedRecord, setSelectedRecord] = useState<SupervisorRequestHistoryRow | null>(null);
 
@@ -115,20 +111,14 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
     });
   }, [allHistoryRecords, appliedSearch, appliedDecision, appliedSemester, appliedDate]);
 
-  // Paginated partition
-  const paginatedRecords = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredRecords.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredRecords, currentPage]);
-
-  const totalPages = Math.ceil(filteredRecords.length / itemsPerPage) || 1;
+  const pagination = useTablePage(filteredRecords);
 
   const handleApplyFilters = () => {
     setAppliedSearch(searchQuery);
     setAppliedDecision(decisionFilter);
     setAppliedSemester(semesterFilter);
     setAppliedDate(dateFilter);
-    setCurrentPage(1); // Reset page to first on filter
+    pagination.onPage(1);
   };
 
   return (
@@ -286,6 +276,9 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
       {/* FILTERED DATA TABLE BOX */}
       <div id="history-table-container" className="space-y-4">
         <div className="bg-white rounded-2xl border border-[#e2e8f0]/80 overflow-hidden shadow-3xs">
+          {!loading && !error && !pagination.total ? <EmptyState announce
+            title={allHistoryRecords.length ? 'No request history matches the selected filters.' : 'No final request outcomes yet.'}
+            description={allHistoryRecords.length ? 'Change the filters to see more records.' : undefined} /> :
           <div className="overflow-x-auto">
             <table className="data-table min-w-[850px] text-xs">
               <thead>
@@ -312,14 +305,8 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
                       <ErrorState message={error} onRetry={loadHistory} />
                     </td>
                   </tr>
-                ) : paginatedRecords.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="text-center py-10 font-bold text-slate-400 uppercase tracking-wider">
-                      No request history matches the selected filters.
-                    </td>
-                  </tr>
                 ) : (
-                  paginatedRecords.map((row) => {
+                  pagination.rows.map((row) => {
                     const initials = row.studentName
                       .split(' ')
                       .slice(0, 2)
@@ -376,48 +363,9 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
                 )}
               </tbody>
             </table>
-          </div>
+          </div>}
 
-          {/* PAGINATION PANEL CONTROLS MATCHING EXACTLY */}
-          <div className="bg-slate-50/55 border-t border-slate-100 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 font-sans text-xs select-none">
-            <span className="text-slate-400 font-bold">
-              Showing {filteredRecords.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(filteredRecords.length, currentPage * itemsPerPage)} of {filteredRecords.length} entries
-            </span>
-            <div className="flex items-center gap-1.5">
-              {/* Prev icon */}
-              <button
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                disabled={currentPage === 1}
-                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100 text-slate-500 disabled:opacity-40 transition-colors cursor-pointer border border-slate-200/70"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-
-              {/* Page numbers mapped */}
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => (
-                <button
-                  key={pg}
-                  onClick={() => setCurrentPage(pg)}
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold font-sans transition-all cursor-pointer ${
-                    currentPage === pg 
-                      ? 'bg-brand-navy text-white' 
-                      : 'hover:bg-slate-100 text-slate-650'
-                  }`}
-                >
-                  {pg}
-                </button>
-              ))}
-
-              {/* Next icon */}
-              <button
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                disabled={currentPage === totalPages}
-                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100 text-slate-500 disabled:opacity-40 transition-colors cursor-pointer border border-slate-200/70"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          {!loading && !error && <TablePagination {...pagination} noun="entries" singularNoun="entry" label="Supervisor request history pagination" />}
         </div>
       </div>
 

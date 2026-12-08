@@ -168,8 +168,8 @@ await scenario('First-semester students see no declaration when Registry returns
   check(!studentCard(), 'Declaration shown without a question');
 });
 for (const [answer, label, savedText] of [
-  ['YES', 'Yes, I have registered', 'Registered: WQD7025'],
-  ['NO', 'No, not this semester', 'Not registered for the Research Project this semester'],
+  ['YES', 'Yes, I have registered', 'Registered'],
+  ['NO', 'No, not this semester', 'Not registered'],
 ] as const) {
   await scenario(`Eligible coursework student can answer ${answer} once and see the saved answer`, async () => {
     studentQuestion = { ...unanswered };
@@ -183,14 +183,16 @@ for (const [answer, label, savedText] of [
     await until(() => button('Request a correction'));
     check(studentAnswers.length === before + 1 && studentAnswers.at(-1) === answer, 'Wrong answer submitted');
     check(!button('Yes, I have registered') && !button('No, not this semester'), 'Question still available after answering');
-    check(studentCard()?.textContent?.includes(savedText), 'Saved answer missing');
+    const hasSavedAnswer = () => studentCard()?.querySelector('.card-metric')?.textContent === savedText
+      && studentCard()?.textContent?.includes('WQD7025 Data Science Research Project');
+    check(hasSavedAnswer(), 'Saved answer or course missing');
     const stage = () => document.querySelector('header[aria-label="Dashboard overview"] [aria-label="Project stage"]');
     await until(() => stage()?.textContent?.includes(answer === 'YES' ? 'RP1' : 'Not started'));
     const deadline = document.querySelector('[aria-label="Next deadline"]');
     check(answer === 'YES' ? deadline?.textContent?.includes('RP1 proposal') : !deadline, 'Wrong deadline for saved answer');
     showStudentDashboard(`${answer}-reopened`);
     await until(() => button('Request a correction'));
-    check(studentCard()?.textContent?.includes(savedText) && !button(label), 'Reopening showed an editable answer');
+    check(hasSavedAnswer() && !button(label), 'Reopening did not preserve the read-only answer');
   });
 }
 await scenario('RP2 shows its next deadline and both timeline tabs stay available', async () => {

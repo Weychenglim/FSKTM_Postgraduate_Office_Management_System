@@ -3,8 +3,8 @@ import {useLocation, useSearchParams} from 'react-router';
 import {getResearchProfiles, type ResearchProfileDirectory as Directory, type ResearchProfileQuery} from '../services/researchAmendmentsApi';
 import {PortalButton} from './PortalPrimitives';
 import {PortalSelect} from './PortalSelect';
-import {ErrorState, LoadingState} from './StateViews';
-import {WorkspaceFilterCard, WorkspacePagination, WorkspaceSectionHeader, workspacePageSize} from './RequestWorkspacePrimitives';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
+import {WorkspaceFilterCard, TablePagination, WorkspaceSectionHeader, workspacePageSize} from './RequestWorkspacePrimitives';
 
 const filterKeys = ['profileQ', 'profileProgramme', 'profileSort', 'profilePage', 'profileSize'];
 export function researchProfileDirectoryParams(current: URLSearchParams, key: string, value: string) {
@@ -61,8 +61,9 @@ export function ResearchProfileDirectory({onOpen, refreshVersion = 0}: {onOpen: 
             </td>)}
           </tr>)}</tbody>
         </table>
-        <WorkspacePagination {...data.pagination} total={data.pagination.total} noun="students" onPage={value => change('profilePage', String(value))} onPageSize={value => change('profileSize', String(value))} />
-      </div> : <div className="space-y-2 rounded-xl bg-slate-50 p-5"><p className="section-label">{search || programme ? 'No matching students' : 'No research profiles available'}</p><p className="card-description">{search || programme ? 'Try another name, matric number or research title, or clear the filters.' : 'Students will appear here when a research profile is saved within your access.'}</p></div>}
+        <TablePagination {...data.pagination} total={data.pagination.total} noun="students" onPage={value => change('profilePage', String(value))} onPageSize={value => change('profileSize', String(value))} />
+      </div> : <EmptyState announce title={search || programme ? 'No matching students' : 'No research profiles available'}
+        description={search || programme ? 'Try another name, matric number or research title, or clear the filters.' : 'Students will appear here when a research profile is saved within your access.'} />}
     </div>
   </section>;
 }

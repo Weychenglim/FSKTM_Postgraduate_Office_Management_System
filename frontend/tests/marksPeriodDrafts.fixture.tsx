@@ -99,16 +99,26 @@ await scenario('large recipient preview paginates searches and filters without w
  check(!document.body.innerText.includes('Excluded Student 0'),'Excluded rows appear in the task view');
  check(document.body.innerText.includes('Page 1 of 13'),'Missing preview pagination');
  await click('Next');check(document.body.innerText.includes('Page 2 of 13'),'Next page failed');
+ const pageSize=document.querySelector<HTMLSelectElement>('nav[aria-label="Recipient task pagination"] select[aria-label="Rows per page"]')!;
+ pageSize.value='25';pageSize.dispatchEvent(new Event('change',{bubbles:true}));
+ await until(()=>document.querySelectorAll('tbody tr').length===25);
+ check(document.body.innerText.includes('Page 1 of 5'),'Changing page size should reset the preview to page one');
+ pageSize.value='10';pageSize.dispatchEvent(new Event('change',{bubbles:true}));
+ await until(()=>document.querySelectorAll('tbody tr').length===10);
  const search=document.querySelector<HTMLInputElement>('[aria-label="Search recipients"]')!;
  search.id='preview-search-test'; input(search.id,'PG124');
  await until(()=>document.querySelectorAll('tbody tr').length===1);
  check(document.querySelector('tbody')?.textContent?.includes('Student 124'),'Search failed');
- check(![...document.querySelectorAll('[role="tabpanel"]:not([hidden]) button')].some(control=>['Next','Previous'].includes(control.textContent?.trim()??'')),'Single-page results retain pagination');
+ check(![...document.querySelectorAll<HTMLButtonElement>('[role="tabpanel"]:not([hidden]) button')].some(control=>!control.disabled&&['Next','Previous'].includes(control.textContent?.trim()??'')),'Single-page results have enabled navigation');
+ input(search.id,'no recipient matches');
+ await until(()=>document.querySelector('[role="tabpanel"]:not([hidden]) [role="status"] h3')?.textContent==='No recipients match these filters.');
+ check(!document.querySelector('[role="tabpanel"]:not([hidden]) table, [role="tabpanel"]:not([hidden]) nav'), 'Empty recipient preview exposes table or pagination');
  input(search.id,'');await until(()=>document.querySelectorAll('tbody tr').length===10);
+ check(document.body.innerText.includes('Page 1 of 13'),'Clearing recipient search did not restore pagination');
  const role=document.querySelector<HTMLButtonElement>('[aria-label="Preview evaluator role"]');
  check(role,'Missing role filter'); role!.click(); await wait();
  const option=[...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node=>node.textContent?.trim()==='Panel');
- check(option,'Missing Panel option'); option!.click();await until(()=>document.body.innerText.includes('of 62 tasks'));
+ check(option,'Missing Panel option'); option!.click();await until(()=>document.body.innerText.includes('Page 1 of 7 · 62 tasks'));
  check([...document.querySelectorAll('tbody tr')].every(row=>row.textContent?.includes('Panel')),'Role filter failed');
  tabs[0].focus(); tabs[0].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
  await until(()=>tabs[1].getAttribute('aria-selected')==='true');
@@ -129,7 +139,7 @@ await scenario('large recipient preview paginates searches and filters without w
  await until(()=>document.querySelectorAll('[role="tabpanel"] details').length===1);
  check(document.body.innerText.includes('Different project stage')&&!document.body.innerText.includes('Project not started'),'Search failed across exclusion reasons');
  tabs[0].click(); await until(()=>tabs[0].getAttribute('aria-selected')==='true');
- check(document.body.innerText.includes('of 62 tasks'),'Switching tabs lost the marking task filter');
+ check(document.body.innerText.includes('Page 1 of 7 · 62 tasks'),'Switching tabs lost the marking task filter');
  check(writes.length===0,'Preview wrote changes');
 });
 

@@ -5,7 +5,6 @@ const app = fs.readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const routes = fs.readFileSync(new URL('../constants/routes.ts', import.meta.url), 'utf8');
 const dossier = fs.readFileSync(new URL('./StudentProgressDossier.tsx', import.meta.url), 'utf8');
 const studentDashboard = fs.readFileSync(new URL('./StudentDashboard.tsx', import.meta.url), 'utf8');
-const reports = fs.readFileSync(new URL('./WorkflowReports.tsx', import.meta.url), 'utf8');
 const supervisor = fs.readFileSync(
   new URL('./SupervisorAppointmentManagement.tsx', import.meta.url),
   'utf8',
@@ -37,7 +36,6 @@ assert.match(routes, /routeForStudentProgress/);
 assert.match(app, /StudentProgressDossier/);
 assert.match(app, /dashboardProgressMatch/);
 assert.match(studentDashboard, /View My Academic Record/);
-assert.match(reports, /View student record/);
 assert.match(supervisor, /View student record/);
 assert.match(panel, /onOpenStudent=\{onNavigateToDossier\}/);
 assert.doesNotMatch(fs.readFileSync(new URL('./PanelBrowse.tsx', import.meta.url),'utf8'), /View student record/, 'Panel tables keep one record action; student navigation lives inside details');

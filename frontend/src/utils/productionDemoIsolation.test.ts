@@ -108,6 +108,8 @@ try {
   }
   assert.equal(bundleText.includes('click any character role'), false);
   assert.equal(bundleText.includes('DEMO-STUDENT-001'), false);
+  assert.equal(bundleText.includes('syazwan.ahmad@mail.um.edu.my'), false,
+    'production bundle contains the development registry fixture');
   for (const marksCanary of [
     'MOCK_MARK_RECORDS',
     'MOCK_MARK_RUBRIC_BREAKDOWN',

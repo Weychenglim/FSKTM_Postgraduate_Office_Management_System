@@ -368,7 +368,7 @@ export default function App() {
   };
   const dossierReturn = recordReturn(location.state?.dossierReturn, { path: APP_ROUTES.dashboard, label: 'Dashboard' }, '');
   const openDossier = (studentId: string) => navigate(routeForStudentProgress(studentId), { state: {
-    dossierReturn: { path: pathname + location.search, label: currentUser?.role==='Office Staff/Admin'&&pathname===APP_ROUTES.dashboardReports?'Reports':currentUser?.role==='Office Staff/Admin'&&pathname===APP_ROUTES.supervisorAppointments?'Needs attention':recordSourceLabel(pathname), historyIndex: window.history.state?.idx },
+    dossierReturn: { path: pathname + location.search, label: currentUser?.role==='Office Staff/Admin'&&pathname===APP_ROUTES.supervisorAppointments?'Needs attention':recordSourceLabel(pathname), historyIndex: window.history.state?.idx },
     recordReturn: location.state?.recordReturn,
   } });
   const returnFromDossier = () => {
@@ -894,10 +894,7 @@ export default function App() {
               ) : isDashboardReportsRoute ? (
                 <WorkflowReports
                   currentUserRole={currentUser.role}
-                  onOpenDossier={openDossier}
                   onBack={() => navigate(APP_ROUTES.dashboard)}
-                  onNavigateToRoute={navigate}
-                  onOpenReconciliation={() => navigate(APP_ROUTES.dashboardWorkflowReconciliation)}
                 />
               ) : (isDashboardTimelineRoute || isDashboardSemestersRoute) && currentUser.role !== 'Office Staff/Admin' ? (
                 <Navigate to={APP_ROUTES.dashboard} replace />

@@ -13,7 +13,7 @@ import { PortalSelect } from './PortalSelect';
 import { OverflowMenu } from './DocumentParts';
 import { OfficeToolSection } from './OfficeToolPrimitives';
 import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
-import { WorkspacePagination, WorkspaceFilterCard } from './RequestWorkspacePrimitives';
+import { TablePagination, useTablePage, WorkspaceFilterCard } from './RequestWorkspacePrimitives';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { CapacityPolicySummary } from './CapacityPolicySummary';
 import {CapacityBulkDialog} from './CapacityBulkDialog';
@@ -134,7 +134,9 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
   const drafts = plans.filter(row => row.lifecycleStatus === 'DRAFT');
   const rows = useMemo(() => capacityWorkspaceRows(workspace?.lecturers ?? [], inspecting ? selected : null), [workspace, selected, inspecting]);
   const visible = useMemo(() => rows.filter(row => (!search.trim() || `${row.lecturerName} ${row.staffNo}`.toLowerCase().includes(search.trim().toLowerCase())) && (role === 'ALL' || capacityHasRole(row,role,inspecting)) && (!needsSetup || capacityRowIssues(row, selected).length > 0)), [rows, search, role, needsSetup, selected, inspecting]);
-  const pages = Math.max(1, Math.ceil(visible.length / size)), shown = visible.slice((Math.min(page, pages) - 1) * size, Math.min(page, pages) * size);
+  const pageCount = Math.max(1, Math.ceil(visible.length / size));
+  const currentPage = Math.min(page, pageCount);
+  const shown = visible.slice((currentPage - 1) * size, currentPage * size);
   const eligibleMatching = visible.filter(canBulkConfigure), eligiblePage = shown.filter(canBulkConfigure);
   const selectedRows = rows.filter(row => selectedLecturers.includes(row.lecturerId) && canBulkConfigure(row));
   useEffect(() => {setSelectedLecturers([]);}, [search, role, needsSetup, semesterId, selectedPlanId]);
@@ -142,7 +144,7 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
   const overviewPage = useRef(1);
   const [draftsOnly,setDraftsOnly] = useState(false);
   const changeView = (next: View) => {
-    if (view === 'overview' && next !== 'overview') { overviewTop.current = window.scrollY; overviewPage.current = page; }
+    if (view === 'overview' && next !== 'overview') { overviewTop.current = window.scrollY; overviewPage.current = currentPage; }
     if (next === 'overview') setPage(overviewPage.current);
     setView(next);
   };
@@ -253,6 +255,10 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
     finally { if (token === copyGeneration.current) setCompareLoading(false); }
   };
   const compare = plans.find(plan => plan.id === comparePlanId) ?? null;
+  const { rows: comparisonRows, ...comparisonPagination } = useTablePage(
+    drawer === 'compare' && selected && compare ? capacityComparisonRows(workspace?.lecturers ?? [], selected, compare) : [],
+    `${selected?.id ?? ''}:${compare?.id ?? ''}`,
+  );
   const roleValues = (row: CapacityWorkspaceLecturer) => {
     const limits = ([
       {label: 'Supervision', resolution: row.supervisor, saved: row.supervisorLimit},
@@ -283,7 +289,6 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
       ? [`${role === 'SUPERVISOR' ? 'Supervisor' : 'Panel'} limit ${proposed} is below committed workload ${minimum}.`]
       : [];
   }) : [];
-  const footer = (total: number, current: number, onPage: (value: number) => void, noun: string) => <WorkspacePagination total={total} page={Math.min(current, Math.max(1, Math.ceil(total / size)))} pageCount={Math.max(1, Math.ceil(total / size))} pageSize={size} onPage={onPage} onPageSize={value => { setSize(value); setPage(1); }} noun={noun} />;
   const entryDirty = drawer === 'entry' && !!entry && (supervisorLimit !== String(entry.supervisorLimit ?? '') || panelLimit !== String(entry.panelLimit ?? ''));
   const workspaceDirty = entryDirty || drawer === 'bulk' && bulkDirty || drawer === 'publish' && (!!publishReason.trim() || publishConfirmed) || discardPlan !== null && !!discardReason.trim();
   const workspaceBusy = saving && drawer !== 'prepare' && drawer !== 'compare';
@@ -324,7 +329,7 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
           </div>
           <PortalButton size="sm" variant="primary" disabled={!ready || saving || !mutable || !eligibleMatching.length} onClick={() => setDrawer('bulk')}>Set limits in bulk</PortalButton>
         </div>}
-        <div className="capacity-table p-4 sm:p-5">{!visible.length ? <EmptyState title="No matching lecturers" description="Adjust the search or filters." /> : <CoordinatorDataTable label="Lecturer capacity roster" columns={['Lecturer', 'Current workload', editing ? 'Draft limits' : inspecting ? 'Version limits' : 'Published limits', 'Availability', 'Action']} rows={shown.map(row => ({
+        <div className="capacity-table p-4 sm:p-5">{!visible.length ? <EmptyState announce title={rows.length ? 'No matching lecturers' : 'No lecturers in this capacity roster'} description={rows.length ? 'Adjust the search or filters.' : undefined} /> : <CoordinatorDataTable label="Lecturer capacity roster" columns={['Lecturer', 'Current workload', editing ? 'Draft limits' : inspecting ? 'Version limits' : 'Published limits', 'Availability', 'Action']} rows={shown.map(row => ({
           key: row.lecturerId, cells: [
             <div className="flex items-start gap-3">
               {editing && <input className="mt-1 shrink-0" type="checkbox" aria-label={`Select ${row.staffNo}`} disabled={saving || !canBulkConfigure(row)} checked={selectedLecturers.includes(row.lecturerId)} onChange={event => setSelectedLecturers(current => event.target.checked ? [...new Set([...current, row.lecturerId])] : current.filter(id => id !== row.lecturerId))} />}
@@ -340,7 +345,8 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
             <CapacityRosterWorkload row={row}/>, roleValues(row), availability(row),
             editing ? <PortalButton size="sm" disabled={!ready || !mutable || row.participantLifecycle !== 'ACTIVE' || row.canConfigure === false || saving} onClick={() => editEntry(row)}>Edit limits</PortalButton> : <PortalButton size="sm" onClick={() => { setEntry(row); setDrawer('details'); }}>View</PortalButton>,
           ]
-        }))} />}<div className="mt-4">{footer(visible.length, Math.min(page, pages), setPage, 'lecturers')}</div></div>
+        }))} />}<div className="mt-4"><TablePagination total={visible.length} page={currentPage} pageCount={pageCount} pageSize={size}
+          onPage={setPage} onPageSize={value => { setSize(value); setPage(1); }} noun="lecturers" /></div></div>
         {editing && selected && <footer className="capacity-publication-footer" aria-label="Publication readiness">
           {selected.readinessErrors.length > 0 ? <details className="capacity-readiness min-w-0">
             <summary>{selected.readinessErrors.length} {selected.readinessErrors.length === 1 ? 'issue prevents' : 'issues prevent'} publication</summary>
@@ -358,7 +364,13 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
       {drawerError && <AlertMessage type="error" className="mb-5" title="Capacity action wasn’t completed" message={drawerError}/>}
       {drawer === 'prepare' && <CapacityPreparationForm baseline={workspace?.baseline} drafts={drafts} published={published} previous={copySource} checkingPrevious={copyLoading} disabled={!ready || !mutable || saving} busy={saving} onCheckPrevious={() => void beginCopy()} onContinue={plan => openPlan(plan, 'editor')} onCurrent={() => { if (published) void revise(published); }} onCreate={source => void create(source)} />}
       {drawer === 'compare' && compareLoading && <LoadingState message="Loading comparison versions…" />}
-      {drawer === 'compare' && !compareLoading && selected && <div className="space-y-5"><label className="form-label block">Compare version {selected.version} with<PortalSelect className="form-control form-control-md mt-1" value={comparePlanId ?? ''} onChange={event => setComparePlanId(Number(event.target.value))}>{plans.filter(plan => plan.id !== selected.id).map(plan => <option key={plan.id} value={plan.id}>Version {plan.version} · {plan.lifecycleStatus}</option>)}</PortalSelect></label>{compare ? <CoordinatorDataTable label="Capacity version comparison" columns={['Lecturer', `Version ${selected.version}`, `Version ${compare.version}`]} rows={capacityComparisonRows(workspace?.lecturers ?? [], selected, compare).map(row => { const other = compare.entries.find(item => item.lecturerId === row.lecturerId); return { key: row.lecturerId, cells: [row.lecturerName, <p>Supervisor: {row.supervisorLimit ?? 'Not set'}<br />Panel: {row.panelLimit ?? 'Not set'}</p>, <p>Supervisor: {other?.supervisorLimit ?? 'Not set'}<br />Panel: {other?.panelLimit ?? 'Not set'}</p>] }; })} /> : <EmptyState title="No comparison version" />}</div>}
+      {drawer === 'compare' && !compareLoading && selected && <div className="space-y-5"><label className="form-label block">Compare version {selected.version} with<PortalSelect className="form-control form-control-md mt-1" value={comparePlanId ?? ''} onChange={event => setComparePlanId(Number(event.target.value))}>{plans.filter(plan => plan.id !== selected.id).map(plan => <option key={plan.id} value={plan.id}>Version {plan.version} · {plan.lifecycleStatus}</option>)}</PortalSelect></label>{compare ? <>
+        <CoordinatorDataTable label="Capacity version comparison" columns={['Lecturer', `Version ${selected.version}`, `Version ${compare.version}`]} rows={comparisonRows.map(row => {
+          const other = compare.entries.find(item => item.lecturerId === row.lecturerId);
+          return { key: row.lecturerId, cells: [row.lecturerName, <p>Supervisor: {row.supervisorLimit ?? 'Not set'}<br />Panel: {row.panelLimit ?? 'Not set'}</p>, <p>Supervisor: {other?.supervisorLimit ?? 'Not set'}<br />Panel: {other?.panelLimit ?? 'Not set'}</p>] };
+        })} />
+        <TablePagination {...comparisonPagination} noun="lecturers" label="Capacity version comparison pagination" />
+      </> : <EmptyState title="No comparison version" />}</div>}
 
     </RightDrawer>
     {drawer === 'bulk' && selected && <CapacityBulkDialog plan={selected} matching={eligibleMatching} selected={selectedRows} busy={saving} onClose={close} onSave={saveBulk} onDraftChange={setBulkDirty}

@@ -5,8 +5,8 @@ from zoneinfo import ZoneInfo
 from .models import SemesterTimelineEntry
 
 
-def derive_entry_status(deadline_start, deadline_end):
-    today = timezone.localdate(timezone=ZoneInfo("Asia/Kuala_Lumpur"))
+def derive_entry_status(deadline_start, deadline_end, *, now=None):
+    today = timezone.localdate(now, timezone=ZoneInfo("Asia/Kuala_Lumpur"))
     if today < deadline_start:
         return SemesterTimelineEntry.Status.UPCOMING
     if today > deadline_end:
@@ -14,6 +14,19 @@ def derive_entry_status(deadline_start, deadline_end):
     if deadline_start == deadline_end:
         return SemesterTimelineEntry.Status.DEADLINE
     return SemesterTimelineEntry.Status.ACTIVE
+
+
+def timeline_entry_status(entry, *, now):
+    period = entry.linked_period
+    if period:
+        if period.lifecycle_status in {"CLOSED", "ARCHIVED"}:
+            return SemesterTimelineEntry.Status.ENDED
+        if period.lifecycle_status == "DRAFT" or (period.opens_at and now < period.opens_at):
+            return SemesterTimelineEntry.Status.UPCOMING
+        if period.closes_at and now > period.closes_at:
+            return SemesterTimelineEntry.Status.ENDED
+        return SemesterTimelineEntry.Status.ACTIVE
+    return derive_entry_status(*entry.projected_dates, now=now)
 
 
 class RejectUnknownFieldsMixin:
@@ -86,16 +99,7 @@ class TimelineEntrySerializer(serializers.ModelSerializer):
                 'scheduleStatus':schedule, 'datesEnforced':enforced}
 
     def get_status(self, obj):
-        period = obj.linked_period
-        if period:
-            if period.lifecycle_status in {"CLOSED", "ARCHIVED"}:
-                return SemesterTimelineEntry.Status.ENDED
-            if period.lifecycle_status == "DRAFT" or (period.opens_at and timezone.now() < period.opens_at):
-                return SemesterTimelineEntry.Status.UPCOMING
-            if period.closes_at and timezone.now() > period.closes_at:
-                return SemesterTimelineEntry.Status.ENDED
-            return SemesterTimelineEntry.Status.ACTIVE
-        return derive_entry_status(*obj.projected_dates)
+        return timeline_entry_status(obj, now=timezone.now())
 
 
 class TimelinePeriodLinkMixin:

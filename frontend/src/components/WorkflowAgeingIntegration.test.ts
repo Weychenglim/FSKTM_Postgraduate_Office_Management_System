@@ -35,8 +35,10 @@ const studentGuidance = readComponent('StudentAppointmentGuidance.tsx');
 assert.doesNotMatch(studentGuidance, /7-10 working days|within 7 days|turnaround/i);
 
 const marksMonitoring = readComponent('MarkEntryRecords.tsx');
-assert.match(marksMonitoring, /formatDeadlineText\(rec\)/);
-assert.match(marksMonitoring, /rec\.deadlineState === 'OVERDUE'/);
+assert.match(marksMonitoring, /formatDeadlineText\(record\)/);
+assert.match(marksMonitoring, /record\.deadlineState === 'OVERDUE'/);
+assert.match(marksMonitoring, /<MarkRecordDeadline record=\{rec\} \/>/);
+assert.match(marksMonitoring, /<MarkRecordDeadline record=\{rec\} card \/>/);
 
 const lecturerMarks = readComponent('LecturerMarksEntry.tsx');
 assert.match(lecturerMarks, /task\.deadlineState === 'OVERDUE'/);

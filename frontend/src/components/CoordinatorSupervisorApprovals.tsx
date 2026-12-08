@@ -16,7 +16,7 @@ import {
 } from '../services';
 import { type AppointmentEndOutcome, type SupervisorApplicationRecord } from '../types';
 import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
-import { ErrorState, LoadingState } from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { SupervisorRequestDetail, supervisorRequestMetadata, toSupervisorRequestPresentation } from './SupervisorRequestDetail';
 import { PrimaryRequestDecisionButtons, RequestMetadata, ViewStudentRecordAction, readableRecordStatus } from './RequestDetailPrimitives';
 import { SupervisorAppointmentRecordCard, toCoordinatorAppointmentPresentation } from './SupervisorAppointmentRecordCard';
@@ -25,7 +25,7 @@ import { CoSupervisorNominationCard, supportingRequestMetadata, SupervisoryTeamM
 import { decideCoSupervisor, getSupervisoryWorkspace } from '../services/coSupervisionApi';
 import type { CoSupervisorAction, CoSupervisorNomination } from '../types/coSupervision';
 import { requestGroup, requestStatusLabel, requestWaitingDays } from '../utils/lecturerRequests';
-import { RequestViewSwitch, RequestFilters, WorkspaceSectionHeader, WorkspaceRecordTable, WorkspacePagination, workspacePageSize, type RequestListView } from './RequestWorkspacePrimitives';
+import { RequestViewSwitch, RequestFilters, WorkspaceSectionHeader, WorkspaceRecordTable, TablePagination, workspacePageSize, type RequestListView } from './RequestWorkspacePrimitives';
 import { SupervisorWorkspaceNavigation } from './SupervisorWorkspaceNavigation';
 import { useListState } from './ListState';
 import { nextCoordinatorRequest, type NextCoordinatorRequest } from '../utils/coordinatorQueue';
@@ -87,8 +87,8 @@ export function CoordinatorAppointmentRequestList({ queue, history, nominations,
       submittedAt: row.submittedAt, status: requestStatusLabel(row.status, row.canDecide), workflowStatus: row.status, waitingDays: row.waitingDays, waitingApplicable: view !== 'history',
       actionLabel: row.canDecide ? 'Review request' : 'View request', onOpen: () => onOpen(row.id, row.kind), disabled,
       actionAriaLabel: `${row.canDecide ? 'Review' : 'View'} ${row.kind} request for ${row.studentName}`,
-    }))} /> : <p className="card-description py-6 text-center">{search || status || type !== 'all' ? 'No matching requests.' : view === 'history' ? 'No final request outcomes are recorded.' : 'No ongoing appointment requests.'}</p>}
-    <WorkspacePagination page={currentPage} pageCount={pageCount} total={visible.length} noun="requests" pageSize={size} onPage={onPage} onPageSize={onPageSize} />
+    }))} /> : <EmptyState announce title={search || status || type !== 'all' ? 'No matching requests.' : view === 'history' ? 'No final request outcomes are recorded.' : 'No ongoing appointment requests.'} description={search || status || type !== 'all' ? 'Change or clear the filters to see more results.' : undefined} />}
+    <TablePagination page={currentPage} pageCount={pageCount} total={visible.length} noun="requests" pageSize={size} onPage={onPage} onPageSize={onPageSize} />
   </section>;
 }
 
@@ -104,7 +104,7 @@ export function CoordinatorAppointmentLifecycleRecords({records,detail=false,onO
       <div><div className="flex items-center gap-2 flex-wrap"><p className="card-value text-brand-navy">{record.studentName}</p><StatusBadge tone={record.appointmentLifecycle?.status==='ACTIVE'?'success':'neutral'}>{record.appointmentLifecycle?.status==='ACTIVE'?'Active':readableRecordStatus(record.appointmentLifecycle?.endOutcome||'ENDED')}</StatusBadge></div>
         <p className="card-description mt-1">{record.studentId} · {record.proposedSupervisor}</p>{record.appointmentLifecycle?.endReason?<p className="card-description mt-2">{record.appointmentLifecycle.endReason}</p>:null}</div>
       <PortalButton onClick={()=>onOpen(record.id)}>View appointment</PortalButton>
-    </div>)}</div>:<p className="card-description rounded-xl border border-slate-200 bg-white p-6">No approved Supervisor appointments are recorded for this programme.</p>}
+    </div>)}</div>:<EmptyState title="No approved Supervisor appointments are recorded for this programme." />}
   </section>;
 }
 

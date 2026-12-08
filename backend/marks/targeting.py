@@ -9,7 +9,7 @@ from accounts.eligibility import student_is_workflow_eligible, user_is_assignabl
 from accounts.models import Student
 from accounts.semester_rules import active_semester
 from appointments.models import PanelAppointment, StudentResearchProfile, SupervisorAppointment
-from .models import EvaluationTask
+from .models import EvaluationTask, MarkEntry
 from .stage_eligibility import period_stage_eligibility
 
 
@@ -89,10 +89,14 @@ class Recipient:
         return self.profile.pk, self.evaluator.pk, self.role
 
 
-def official_assignment_paused(period, profile, role):
-    """A new evaluator must not bypass paused work for the same official role."""
+def submitted_assignments(period):
+    return EvaluationTask.objects.filter(period=period, mark_entry__status=MarkEntry.Status.SUBMITTED)
+
+
+def official_assignment_blocked(period, profile, role):
+    """A replacement must not duplicate a submission or bypass held work for this role."""
     from .stage_corrections import assignment_stage_review_pending
-    return EvaluationTask.objects.filter(
+    return submitted_assignments(period).filter(profile=profile, evaluator_role=role).exists() or EvaluationTask.objects.filter(
         period=period, profile=profile, evaluator_role=role, lifecycle_status='PAUSED',
     ).exists() or assignment_stage_review_pending(period, profile, role)
 
@@ -148,6 +152,20 @@ def recipient_preview(period):
     paused_roles.update((task.profile_id, task.evaluator_role) for task in
         EvaluationTask.objects.filter(period=period, lifecycle_audits__action='STAGE_REVIEW')
         .distinct().prefetch_related('lifecycle_audits') if stage_review_pending(task))
+    completed_roles = set(submitted_assignments(period).values_list('profile_id', 'evaluator_role'))
+
+    def task_status(row):
+        if existing.get(row.key) == 'PAUSED':
+            return 'PAUSED'
+        if row.key in existing:
+            return 'EXISTING'
+        role_key = (row.profile.pk, row.role)
+        if role_key in paused_roles:
+            return 'BLOCKED'
+        if role_key in completed_roles:
+            return 'ALREADY_SUBMITTED'
+        return 'NEW'
+
     rows = [{
         "studentId": row.student.pk if row.student else None,
         "matricNo": row.profile.matric_no,
@@ -156,8 +174,7 @@ def recipient_preview(period):
         "evaluatorId": row.evaluator.pk,
         "evaluatorName": row.evaluator.full_name,
         "evaluatorRole": row.role,
-        "taskStatus": "PAUSED" if existing.get(row.key) == 'PAUSED' else "EXISTING" if row.key in existing
-            else "BLOCKED" if (row.profile.pk, row.role) in paused_roles else "NEW",
+        "taskStatus": task_status(row),
     } for row in recipients]
     # Include eligible students without a research profile so the preview explains
     # why selecting their programme does not yet generate any evaluation tasks.
@@ -214,7 +231,7 @@ def recipient_preview(period):
             "supervisor": sum(row.role == "SUPERVISOR" for row in recipients),
             "panel": sum(row.role == "PANEL" for row in recipients),
             "total": len(rows),
-            "existing": sum(row["taskStatus"] in {"EXISTING", "PAUSED"} for row in rows),
+            "existing": sum(row["taskStatus"] in {"EXISTING", "PAUSED", "ALREADY_SUBMITTED"} for row in rows),
             "new": sum(row["taskStatus"] == "NEW" for row in rows),
         },
         "missingAppointments": missing,

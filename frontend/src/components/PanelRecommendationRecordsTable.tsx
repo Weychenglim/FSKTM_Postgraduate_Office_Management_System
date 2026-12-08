@@ -1,8 +1,9 @@
+import { EmptyState } from './StateViews';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { PortalSelect } from './PortalSelect';
-import React, { useEffect, useMemo, useState } from 'react';
-import { UserRound, ChevronLeft, ChevronRight, Eye, Search } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { UserRound, Eye, Search } from 'lucide-react';
 import { PanelRecommendationDraft } from '../types';
-import { clampPage, paginate, paginationRange } from '../utils/pagination';
 import {
   filterPanelRecommendationRecords,
   PanelRecommendationRecordGroup,
@@ -32,22 +33,12 @@ export const PanelRecommendationRecordsTable: React.FC<PanelRecommendationRecord
 }) => {
   const [query, setQuery] = useState('');
   const [statusGroup, setStatusGroup] = useState<PanelRecommendationRecordGroup>('All');
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
 
   const filteredRecords = useMemo(
     () => filterPanelRecommendationRecords(records, query, statusGroup),
     [records, query, statusGroup],
   );
-  const pageRecords = useMemo(
-    () => paginate(filteredRecords, currentPage, pageSize),
-    [filteredRecords, currentPage],
-  );
-  const range = paginationRange(currentPage, filteredRecords.length, pageSize);
-
-  useEffect(() => {
-    setCurrentPage((page) => clampPage(page, filteredRecords.length, pageSize));
-  }, [filteredRecords.length]);
+  const pagination = useTablePage(filteredRecords, JSON.stringify([query, statusGroup]));
 
   return (
     <section className="space-y-4">
@@ -63,20 +54,14 @@ export const PanelRecommendationRecordsTable: React.FC<PanelRecommendationRecord
             <input
               type="search"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setCurrentPage(1);
-              }}
+              onChange={(event) => setQuery(event.target.value)}
               placeholder="Search student, topic, panel or supervisor"
               className="form-control form-control-sm pl-10"
             />
           </div>
           <PortalSelect
             value={statusGroup}
-            onChange={(event) => {
-              setStatusGroup(event.target.value as PanelRecommendationRecordGroup);
-              setCurrentPage(1);
-            }}
+            onChange={(event) => setStatusGroup(event.target.value as PanelRecommendationRecordGroup)}
             className="form-control form-control-sm"
           >
             <option value="All">All statuses</option>
@@ -88,6 +73,9 @@ export const PanelRecommendationRecordsTable: React.FC<PanelRecommendationRecord
           </PortalSelect>
         </div>
 
+        {!filteredRecords.length ? <EmptyState announce
+          title={query.trim() || statusGroup !== 'All' ? 'No recommendation records match the current filters.' : 'No recommendation records yet.'}
+          description={query.trim() || statusGroup !== 'All' ? 'Change the search or status filter.' : undefined} /> :
         <div className="overflow-x-auto">
           <table className="data-table min-w-[820px] text-xs">
             <thead>
@@ -102,13 +90,7 @@ export const PanelRecommendationRecordsTable: React.FC<PanelRecommendationRecord
               </tr>
             </thead>
             <tbody>
-              {pageRecords.length === 0 ? (
-                <tr>
-                  <td colSpan={showSupervisor ? 7 : 6} className="py-10 text-center text-slate-400 font-bold">
-                    No recommendation records match the current filters.
-                  </td>
-                </tr>
-              ) : pageRecords.map((record) => (
+              {pagination.rows.map((record) => (
                 <tr key={String(record.id ?? `${record.studentId}-${record.updatedAt}`)} className="data-row">
                   <td className="data-td">
                     <span className="font-bold text-brand-navy block">{record.studentName}</span>
@@ -165,47 +147,9 @@ export const PanelRecommendationRecordsTable: React.FC<PanelRecommendationRecord
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
 
-        <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <span className="text-slate-450 font-medium">
-            Showing {range.start} to {range.end} of {range.total} records
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-label="Previous page"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              className="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center disabled:opacity-40"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            {Array.from({ length: range.totalPages }, (_, index) => index + 1).map((page) => (
-              <button
-                key={page}
-                type="button"
-                onClick={() => setCurrentPage(page)}
-                className={`w-8 h-8 rounded-lg text-xs font-black ${
-                  currentPage === page
-                    ? 'bg-brand-navy text-white'
-                    : 'border border-slate-200 bg-white text-slate-600'
-                }`}
-              >
-                {page}
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-label="Next page"
-              disabled={currentPage === range.totalPages}
-              onClick={() => setCurrentPage((page) => Math.min(range.totalPages, page + 1))}
-              className="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center disabled:opacity-40"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+        <TablePagination {...pagination} noun="records" label="Panel recommendation records pagination" />
       </div>
     </section>
   );

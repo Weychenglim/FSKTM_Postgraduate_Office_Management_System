@@ -24,15 +24,18 @@ const reports = fs.readFileSync(new URL('./WorkflowReports.tsx', import.meta.url
 assert.match(routes, /dashboardReports:\s*'\/dashboard\/reports'/);
 assert.match(app, /WorkflowReports/);
 assert.match(app, /isDashboardReportsRoute/);
-assert.match(adminDashboard, /onClick=\{\(\)=>navigate\(APP_ROUTES.dashboardReports\)\}>View Workflow Reports/);
+assert.match(adminDashboard, /onClick=\{\(\)=>navigate\(APP_ROUTES.dashboardReports\)\}>Export workflow records/);
 assert.doesNotMatch(adminDashboard, /label:'Workflow reports'/);
 assert.doesNotMatch(adminDashboard, /Manage Participants/);
-assert.match(lecturerDashboard, /View Workflow Reports/);
-assert.match(coordinatorDashboard, /View Workflow Reports/);
-assert.doesNotMatch(studentDashboard, /View Workflow Reports/);
-assert.match(reports, /Workflow Analytics/);
+assert.doesNotMatch(lecturerDashboard, /APP_ROUTES.dashboardReports/);
+assert.match(lecturerDashboard, /Lecturer Action Centre/);
+assert.doesNotMatch(coordinatorDashboard, /APP_ROUTES.dashboardReports/);
+assert.match(coordinatorDashboard, /Coordinator Action Centre/);
+assert.doesNotMatch(studentDashboard, /Export workflow records/);
+assert.match(reports, /Export workflow records/);
+assert.match(adminDashboard, /View all attention/);
 assert.match(reports, /Download XLSX/);
-assert.match(reports, /Current persisted state/);
+assert.match(reports, /current status/);
 assert.doesNotMatch(reports, /\bSLA\b|due soon/i);
 
 console.log('Workflow Reports integration tests passed');

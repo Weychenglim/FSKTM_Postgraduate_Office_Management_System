@@ -9,7 +9,7 @@ import { useReturnToFocusReload } from '../utils/returnToFocus';
 import { formatRequestStageWaiting } from '../utils/requestStageWaiting';
 import {useListState} from './ListState';
 import {PortalButton} from './PortalPrimitives';
-import {LoadingState,ErrorState} from './StateViews';
+import { EmptyState, LoadingState, ErrorState } from './StateViews';
 import {WorkspaceSectionHeader} from './RequestWorkspacePrimitives';
 import {CoordinatorDataTable,CoordinatorFiltersBar,CoordinatorPageFooter,useCoordinatorFilters,useCoordinatorPage} from './CoordinatorBrowsePrimitives';
 import {officeSupervisorApi,type OfficeAttentionCategory,type OfficeAttentionSummary,type OfficeAttentionRow,type OfficeAttentionStudent,type OfficeAttentionRequest,type OfficeAttentionWorkload} from '../services/staffSupervisorWorkspaceApi';
@@ -107,7 +107,7 @@ function OfficeAttentionBrowse({category,refreshVersion,capacitySemester,rp1Coun
       statusLabel={officeAttentionStatusLabel}
       sortOptions={category==='students'?[['no_request','No ongoing application first'],['name','Student name']]:undefined} actions={exportAction} />}
     {exportError?<p role="alert" className="card-description text-rose-700">{exportError}</p>:null}{exportNotice?<p role="status" className="card-description">{exportNotice}</p>:null}
-    {result.loading?<LoadingState message="Loading attention records…"/>:result.error?<ErrorState message={result.error} onRetry={result.reload}/>:!result.data?.results.length?<p role="status" className="card-description py-6 text-center">{hasFilters ? `No ${noun} match your filters.` : info.empty}</p>:<OfficeAttentionTable category={category} rows={result.data.results} onStudent={onStudent} onRequest={onRequest} onWorkload={onWorkload}/>}
+    {result.loading?<LoadingState message="Loading attention records…"/>:result.error?<ErrorState message={result.error} onRetry={result.reload}/>:!result.data?.results.length?<EmptyState announce title={hasFilters ? `No ${noun} match your filters.` : info.empty} description={hasFilters ? 'Change or clear the filters to see more results.' : undefined} />:<OfficeAttentionTable category={category} rows={result.data.results} onStudent={onStudent} onRequest={onRequest} onWorkload={onWorkload}/>}
     {!result.loading&&!result.error?<CoordinatorPageFooter data={result.data} filters={f} noun={noun}/>:null}
   </section>;
 }

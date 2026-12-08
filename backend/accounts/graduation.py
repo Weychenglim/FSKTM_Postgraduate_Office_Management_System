@@ -219,6 +219,10 @@ def _not_found(matric):
 
 def _finish_one(student_id, last, actor, early_approved):
     student = Student.objects.select_for_update().select_related("user").get(pk=student_id)
+    if student.status != Student.Status.ACTIVE:
+        raise _Skip(f"Their status is {student.get_status_display()}.")
+    if is_waiting(student):
+        raise _Skip("Already waiting for the Senate.")
     rows = rows_of(student)
     semesters = [(row, from_parts(row.session, row.term)) for row in rows]
     if not any(semester == last for _, semester in semesters):
@@ -227,6 +231,11 @@ def _finish_one(student_id, last, actor, early_approved):
     if any(row.outcome != STUDIED for row in later):
         raise _Skip("Has a later semester on record.")
     removed = [row.pk for row in later]
+    removed_history = [
+        {"id": row.pk, "session": row.session, "term": row.term, "outcome": row.outcome,
+         "note": row.note, "createdById": row.created_by_id, "createdAt": row.created_at.isoformat(),
+         "updatedAt": row.updated_at.isoformat()} for row in later
+    ]
     for row in later:
         row.delete()
     sync_current(student)
@@ -254,7 +263,8 @@ def _finish_one(student_id, last, actor, early_approved):
         previous_status="ACTIVE",
         new_status=WAITING,
         reason=f"Finished studies. Last semester: {last.label}.",
-        affected_records={"removedSemesters": removed},
+        affected_records={"lastSession": last.session, "lastTerm": last.term, "earlyApproved": check["early"],
+                          "removedSemesters": removed, "removedSemesterHistory": removed_history},
     )
 
 
@@ -265,12 +275,6 @@ def mark_finished(matrics, *, last, actor, early_approved=()):
     finished, skipped = [], [_not_found(matric) for matric in missing]
     for student in found:
         name = student.user.full_name
-        if student.status != Student.Status.ACTIVE:
-            skipped.append({"matric": student.matric_no, "name": name, "why": f"Their status is {student.get_status_display()}."})
-            continue
-        if is_waiting(student):
-            skipped.append({"matric": student.matric_no, "name": name, "why": "Already waiting for the Senate."})
-            continue
         try:
             with transaction.atomic():
                 _finish_one(student.pk, last, actor, student.matric_no.casefold() in approved)
@@ -294,11 +298,12 @@ def record_senate_decision(matrics, *, decided_on, reference, actor):
     reason = senate_reason(decided_on, reference)
     for student in found:
         name = student.user.full_name
-        if not is_waiting(student):
-            skipped.append({"matric": student.matric_no, "name": name, "why": "Not waiting for the Senate."})
-            continue
         try:
             with transaction.atomic():
+                student = Student.objects.select_for_update().get(pk=student.pk)
+                if not is_waiting(student):
+                    skipped.append({"matric": student.matric_no, "name": name, "why": "Not waiting for the Senate."})
+                    continue
                 transition_student(
                     matric_no=student.matric_no,
                     actor=actor,
@@ -322,10 +327,11 @@ def return_to_active(matrics, *, actor, reason):
     returned, skipped = [], [_not_found(matric) for matric in missing]
     for student in found:
         name = student.user.full_name
-        if not is_waiting(student):
-            skipped.append({"matric": student.matric_no, "name": name, "why": "Not waiting for the Senate."})
-            continue
         with transaction.atomic():
+            student = Student.objects.select_for_update().get(pk=student.pk)
+            if not is_waiting(student):
+                skipped.append({"matric": student.matric_no, "name": name, "why": "Not waiting for the Senate."})
+                continue
             StudentCompletion.objects.filter(pk=student.pk).delete()
             ParticipantLifecycleAudit.objects.create(
                 student=student, actor=actor, previous_status=WAITING, new_status="ACTIVE", reason=reason,
@@ -348,7 +354,8 @@ def correct_graduation(matric, *, actor, reason):
             raise ParticipantLifecycleConflict("Add this student's semesters first.", {})
         defaults.update(last_session=latest[0].session, last_term=latest[0].term, marked_by=actor)
     StudentCompletion.objects.update_or_create(student=student, defaults=defaults)
-    _set_student_status(student, target=Student.Status.ACTIVE, actor=actor, reason=reason, affected={"correction": True})
+    _set_student_status(student, target=Student.Status.ACTIVE, actor=actor, reason=reason,
+                        affected={"correction": True, "previousSenateDecisionId": completion.senate_decision_id if completion else None})
     student.refresh_from_db()
     return student
 

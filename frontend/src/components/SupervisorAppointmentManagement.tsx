@@ -50,7 +50,7 @@ import { useExcelExport } from '../utils/useExcelExport';
 import { SupervisoryTeamManagement } from './SupervisoryTeamManagement';
 import { SupervisorWorkspaceNavigation } from './SupervisorWorkspaceNavigation';
 import { AppointmentSummaryCard } from './AppointmentPrimitives';
-import { WorkspaceSectionHeader, RequestFilters, WorkspacePagination } from './RequestWorkspacePrimitives';
+import { WorkspaceSectionHeader, RequestFilters, TablePagination } from './RequestWorkspacePrimitives';
 import { requestStatusLabel } from '../utils/lecturerRequests';
 import { formatRequestStageWaiting } from '../utils/requestStageWaiting';
 import { RequestMetadata, ViewStudentRecordAction } from './RequestDetailPrimitives';
@@ -363,7 +363,7 @@ const SupervisorAppointmentManagementContent: React.FC<SupervisorAppointmentMana
         </RequestFilters>
         {loading ? <LoadingState message="Loading appointment records…" /> : error ? <ErrorState message={error} onRetry={loadRecords} /> : <>
           {paginatedRecords.length ? <OfficeSupervisorRecordTable records={paginatedRecords} onOpen={record => onNavigateToRecord?.(record.applicationId!=null?`request-${record.applicationId}`:supervisorRecordRouteKey(record))} onDossier={record => onNavigateToDossier?.(record.studentId)} /> : <EmptyState title="No matching records" description="Adjust the filters to see more records." />}
-          <WorkspacePagination page={currentPage} pageCount={totalPages} total={filteredRecords.length} noun="records" pageSize={itemsPerPage} onPage={setCurrentPage} onPageSize={value => { setItemsPerPage(value); setCurrentPage(1); }} />
+          <TablePagination page={currentPage} pageCount={totalPages} total={filteredRecords.length} noun="records" pageSize={itemsPerPage} onPage={setCurrentPage} onPageSize={value => { setItemsPerPage(value); setCurrentPage(1); }} />
         </>}
       </section>
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Records needing attention"><WorkspaceSectionHeader title="Records needing attention" description={`Longest waiting: ${longestWaitingText}`} /><div className="flex flex-wrap gap-2">{(['No Supervisor','Pending','Workload Alert'] as const).map(value => <PortalButton key={value} size="sm" onClick={() => { setActiveTab(value); setCurrentPage(1); }}>{value === 'No Supervisor' ? 'View students without supervisor' : value === 'Pending' ? 'View pending records' : 'View workload alerts'}</PortalButton>)}</div></section>

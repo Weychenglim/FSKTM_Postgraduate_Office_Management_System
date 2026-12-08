@@ -3,11 +3,12 @@ import {useLocation,useSearchParams} from 'react-router';
 import {getOfficeAttention} from '../services/officeAttentionApi';
 import {officeAttentionRecordRoute} from '../utils/officeAttention';
 import {formatWaitingText} from '../utils/workflowAgeing';
+import {formatMalaysiaDate} from '../utils/malaysiaDateTime';
 import {PageHeader,PortalButton,StatusBadge} from './PortalPrimitives';
 import {PortalSelect} from './PortalSelect';
 import {OfficeToolSection} from './OfficeToolPrimitives';
 import {CoordinatorDataTable} from './CoordinatorBrowsePrimitives';
-import {WorkspacePagination,WorkspaceFilterActions} from './RequestWorkspacePrimitives';
+import {TablePagination,WorkspaceFilterActions} from './RequestWorkspacePrimitives';
 import {LoadingState,ErrorState,EmptyState} from './StateViews';
 import {useOfficeRead} from './useOfficeRead';
 import {useListState} from './ListState';
@@ -44,6 +45,7 @@ export function OfficeAttentionPage({onBack,onOpen}:{onBack:()=>void;onOpen:(rou
     setParams(next,{replace:true});
   };
   const data=result.data;
+  const hasFilters = Boolean(values.get('q')?.trim() || values.get('responsibility') || values.get('category') || values.get('programme'));
   const categoryLabel=(key:string)=>data?.categories.find(category=>category.value===key)?.label||key;
   return <div className="space-y-6" id="office-attention-workspace">
     <PageHeader className="office-tool-heading" title="Needs attention" subtitle="Review outstanding issues and monitor records waiting on others." backLabel="Back to Dashboard" onBack={onBack}/>
@@ -64,19 +66,58 @@ export function OfficeAttentionPage({onBack,onOpen}:{onBack:()=>void;onOpen:(rou
         <div className="sm:col-span-2 lg:col-span-3"><WorkspaceFilterActions onReset={()=>setParams({view:'all'},{replace:true})}/></div>
       </div>
       <div className="p-4 sm:p-5 space-y-5">
-        {result.loading||searchPending?<LoadingState message="Loading attention records…"/>:result.error?<ErrorState message={result.error} onRetry={result.reload}/>:!data?.results.length?<EmptyState title="No matching attention records" description="Try another category or clear the filters."/>:<>
+        {result.loading||searchPending?<LoadingState message="Loading attention records…"/>:result.error?<ErrorState message={result.error} onRetry={result.reload}/>:!data?.results.length?<EmptyState announce title={hasFilters ? 'No matching attention records' : 'No records need attention'} description={hasFilters ? 'Try another category or clear the filters.' : undefined}/>:<>
           <div className="office-attention-records"><CoordinatorDataTable label="Office attention records" columns={['Record','Reason for attention','Responsibility','Programme','Action']} rows={data.results.map(row=>{
             const isWaiting = row.responsibility === 'waiting';
             const waitingText = formatWaitingText(row);
-            return {key:row.id,cells:[
-            <><p>{row.name}</p>{row.category!=='documents'&&<p className="card-caption mt-1">{row.semester||'Faculty-wide'}{row.recordId&&row.recordType!=='RECONCILIATION_ISSUE'?` · ${row.category==='capacity'?'Staff':'Record'} ${row.recordId}`:''}</p>}</>,
-            row.category==='documents'
-              ? <div className="space-y-2"><p>No active document requirements.</p><StatusBadge tone="warning">Setup required</StatusBadge></div>
-              : <div className="space-y-2"><p>{row.needsLateSubmissionDecision?'Decide whether to allow late submission':categoryLabel(row.category)}</p>{(row.urgency!=='normal'||!isWaiting)&&<StatusBadge tone={row.urgency==='overdue'||row.urgency==='blocking'?'danger':row.urgency==='due'?'warning':'neutral'}>{row.urgency==='overdue'?'Overdue':row.urgency==='due'?'Due today':row.urgency==='blocking'?'Blocking issue':row.category==='calendar'?'Setup required':row.statusText||'Review required'}</StatusBadge>}</div>,
-            isWaiting ? <p>{waitingText === 'Not waiting' ? 'Waiting on others' : waitingText}</p> : <><p>For Office review</p>{row.waitingOn&&<p className="card-description mt-1">{waitingText}</p>}</>,row.programme,
-            <PortalButton size="sm" onClick={()=>onOpen(officeAttentionRecordRoute(row))}>Open</PortalButton>,
-          ]};})}/></div>
-          <WorkspacePagination page={data.page} pageCount={data.pageCount} total={data.total} pageSize={data.pageSize} noun="attention records" onPage={page=>change('page',String(page))} onPageSize={size=>change('size',String(size))}/>
+            const evaluation = row.recordType === 'EVALUATION_TASK';
+            const deadline = evaluation && row.dueAt ? formatMalaysiaDate(row.dueAt) : null;
+            const reason = row.needsLateSubmissionDecision ? 'Decide whether to allow late submission'
+              : evaluation ? 'Unsubmitted evaluation' : categoryLabel(row.category);
+            const urgent = row.urgency === 'overdue' || row.urgency === 'blocking';
+            const badgeLabel = row.urgency === 'overdue' ? 'Overdue'
+              : row.urgency === 'due' ? 'Due today'
+              : row.urgency === 'blocking' ? 'Blocking issue'
+              : row.category === 'calendar' ? 'Setup required' : row.statusText || 'Review required';
+            const officeFollowUp = evaluation && !row.needsLateSubmissionDecision;
+
+            return {
+              key:row.id,
+              cells:[
+                <>
+                  <p>{row.name}</p>
+                  {row.category !== 'documents' && <p className="card-caption mt-1">
+                    {row.semester || 'Faculty-wide'}
+                    {row.recordId && row.recordType !== 'RECONCILIATION_ISSUE'
+                      ? ` · ${row.category === 'capacity' ? 'Staff' : 'Record'} ${row.recordId}` : ''}
+                  </p>}
+                </>,
+                row.category === 'documents' ? <div className="space-y-2">
+                  <p>No active document requirements.</p>
+                  <StatusBadge tone="warning">Setup required</StatusBadge>
+                </div> : <div className="space-y-2">
+                  <p>{reason}</p>
+                  {(row.urgency !== 'normal' || !isWaiting) && (
+                    <StatusBadge tone={urgent ? 'danger' : row.urgency === 'due' ? 'warning' : 'neutral'}>
+                      {badgeLabel}
+                    </StatusBadge>
+                  )}
+                  {deadline && <p className="card-caption">Due {deadline}</p>}
+                </div>,
+                isWaiting ? <p>{waitingText === 'Not waiting' ? 'Waiting on others' : waitingText}</p> : <>
+                  <p>{officeFollowUp ? 'For Office follow-up' : 'For Office review'}</p>
+                  {officeFollowUp ? (
+                    <p className="card-description mt-1">Waiting for {row.evaluatorName || 'the assigned evaluator'}</p>
+                  ) : row.waitingOn && <p className="card-description mt-1">{waitingText}</p>}
+                </>,
+                row.programme,
+                <PortalButton size="sm" onClick={()=>onOpen(officeAttentionRecordRoute(row))}>
+                  {evaluation ? 'Review marks' : 'Open'}
+                </PortalButton>,
+              ],
+            };
+          })}/></div>
+          <TablePagination page={data.page} pageCount={data.pageCount} total={data.total} pageSize={data.pageSize} noun="attention records" onPage={page=>change('page',String(page))} onPageSize={size=>change('size',String(size))}/>
         </>}
       </div>
     </OfficeToolSection>

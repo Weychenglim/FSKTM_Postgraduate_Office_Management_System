@@ -1,3 +1,4 @@
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { DateField } from './DateFields';
 import { PortalSelect } from './PortalSelect';
 import { RecordPage } from './RecordPage';
@@ -132,6 +133,36 @@ function semesterAuditChanges(audit: AcademicSemesterAudit) {
   });
 }
 
+function SemesterAuditChanges({ audit }: { audit: AcademicSemesterAudit }) {
+  const { rows, ...pagination } = useTablePage(semesterAuditChanges(audit));
+  if (!pagination.total) return null;
+
+  return <details className="group mt-3">
+    <summary className="w-fit cursor-pointer list-none text-sm font-medium text-blue-700 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
+      <span className="inline-flex items-center gap-2">
+        <span className="transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+        View changes <span className="text-xs font-normal text-slate-500">({pagination.total})</span>
+      </span>
+    </summary>
+    <table className="data-table mt-2 w-full table-fixed">
+      <colgroup><col className="w-2/5"/><col className="w-[30%]"/><col className="w-[30%]"/></colgroup>
+      <thead>
+        <tr><th scope="col" className="data-th p-2">Field</th><th scope="col" className="data-th p-2">Before</th><th scope="col" className="data-th p-2">After</th></tr>
+      </thead>
+      <tbody>
+        {rows.map(change => (
+          <tr key={change.field} className="border-t border-slate-100">
+            <th scope="row" className="data-td-strong p-2 [overflow-wrap:anywhere]">{change.label}</th>
+            <td className="data-td p-2 [overflow-wrap:anywhere]">{change.before}</td>
+            <td className="data-td p-2 [overflow-wrap:anywhere]">{change.after}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <TablePagination {...pagination} noun="fields" label={`Changed fields for audit event ${audit.id}`} />
+  </details>;
+}
+
 export const AcademicSemesterManagement: React.FC<AcademicSemesterManagementProps> = (props) => <DecisionFeedbackProvider scopeKey="academic-semesters"><AcademicSemesterManagementContent {...props}/></DecisionFeedbackProvider>;
 
 const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProps> = ({
@@ -221,6 +252,8 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
     () => semesters.filter((semester) => filter === 'ALL' || semester.lifecycleStatus === filter),
     [filter, semesters],
   );
+  const { rows: pageSemesters, ...semesterPagination } = useTablePage(visible, filter);
+  const { rows: pageAudits, ...auditPagination } = useTablePage(audits, selected?.id);
 
   const showToast = (message: string,tone:'success'|'warning'='success') => feedback?.(message,tone);
 
@@ -552,12 +585,11 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
           {auditsLoading ? <LoadingState message="Loading semester audit history…" />
             : auditError ? <ErrorState compact title="Couldn’t load semester history" message={auditError} onRetry={() => setAuditAttempt((value) => value + 1)} />
             : !audits.length ? (
-            <p className="card-description mt-2">No audit events are available.</p>
+            <EmptyState compact title="No audit events are available." />
           ) : (
+            <>
             <div className="mt-3 divide-y divide-slate-200">
-              {audits.map((audit) => {
-                const changes = semesterAuditChanges(audit);
-                return (
+              {pageAudits.map(audit => (
                   <article key={audit.id} className="py-4 first:pt-2">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <div className="min-w-0">
@@ -573,35 +605,12 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
                         <span className="font-medium text-slate-700">Reason:</span> {audit.reason}
                       </p>
                     ) : null}
-                    {changes.length ? (
-                      <details className="group mt-3">
-                        <summary className="w-fit cursor-pointer list-none text-sm font-medium text-blue-700 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
-                          <span className="inline-flex items-center gap-2">
-                            <span className="transition-transform group-open:rotate-90" aria-hidden="true">›</span>
-                            View changes <span className="text-xs font-normal text-slate-500">({changes.length})</span>
-                          </span>
-                        </summary>
-                        <table className="data-table mt-2 w-full table-fixed">
-                          <colgroup><col className="w-2/5"/><col className="w-[30%]"/><col className="w-[30%]"/></colgroup>
-                          <thead>
-                            <tr><th scope="col" className="data-th p-2">Field</th><th scope="col" className="data-th p-2">Before</th><th scope="col" className="data-th p-2">After</th></tr>
-                          </thead>
-                          <tbody>
-                            {changes.map((change) => (
-                              <tr key={change.field} className="border-t border-slate-100">
-                                <th scope="row" className="data-td-strong p-2 [overflow-wrap:anywhere]">{change.label}</th>
-                                <td className="data-td p-2 [overflow-wrap:anywhere]">{change.before}</td>
-                                <td className="data-td p-2 [overflow-wrap:anywhere]">{change.after}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </details>
-                    ) : null}
+                    <SemesterAuditChanges audit={audit} />
                   </article>
-                );
-              })}
+              ))}
             </div>
+            <TablePagination {...auditPagination} noun="audit events" label="Semester audit history pagination" />
+            </>
           )}
         </section>
       ) : null}
@@ -673,7 +682,7 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {visible.map((semester) => (
+              {pageSemesters.map((semester) => (
                 <tr key={semester.id} className="bg-white">
                   <td className="data-td">
                     <p className="card-value">{semester.label}</p>
@@ -701,6 +710,7 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
           </table>
         </div>
       ) : null}
+      {!loading && !error && <TablePagination {...semesterPagination} noun="semesters" label="Academic semesters footer" />}
       </OfficeToolSection>
 
     </div>

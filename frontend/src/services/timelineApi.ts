@@ -166,6 +166,11 @@ export async function getTimelineAuditLogs(semesterId?: number): Promise<Timelin
   return result.logs;
 }
 
+export function getTimelineAuditPage(semesterId: number, page: number, pageSize: number) {
+  const query = new URLSearchParams({ semesterId: String(semesterId), page: String(page), pageSize: String(pageSize) });
+  return request<{ logs: TimelineAuditLog[]; total: number }>(`/dashboard/timeline/audit-logs/?${query}`);
+}
+
 export async function downloadTimelineTemplate(semesterId?: number): Promise<Blob> {
   return requestBlob(`/dashboard/timeline/template/${semesterId ? `?semesterId=${semesterId}` : ''}`);
 }

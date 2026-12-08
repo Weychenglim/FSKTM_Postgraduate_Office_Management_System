@@ -59,6 +59,70 @@ export function WorkspacePagination({ page, pageCount, total, noun, onPage, page
   </div> : null;
 }
 
+export function useTablePage<T>(rows: readonly T[], scope?: string | number) {
+  const [cursor, setCursor] = useState({ scope, page: 1, pageSize: WORKSPACE_PAGE_SIZE });
+  const pageCount = Math.max(1, Math.ceil(rows.length / cursor.pageSize));
+  const page = cursor.scope === scope ? Math.min(cursor.page, pageCount) : 1;
+
+  if (cursor.scope !== scope || cursor.page !== page) {
+    setCursor({ ...cursor, scope, page });
+  }
+
+  return {
+    rows: rows.slice((page - 1) * cursor.pageSize, page * cursor.pageSize),
+    total: rows.length,
+    page,
+    pageCount,
+    pageSize: cursor.pageSize,
+    onPage: (next: number) => setCursor(current => ({ ...current, scope, page: Math.max(1, Math.min(next, pageCount)) })),
+    onPageSize: (size: number) => setCursor({ scope, page: 1, pageSize: workspacePageSize(size) }),
+  };
+}
+
+type TablePaginationProps = {
+  page: number;
+  pageCount: number;
+  total: number;
+  availableTotal?: number;
+  noun: string;
+  singularNoun?: string;
+  onPage: (page: number) => void;
+  pageSize: number;
+  onPageSize: (size: number) => void;
+  label?: string;
+  id?: string;
+  disabled?: boolean;
+};
+
+export function TablePagination({
+  page, pageCount, total, availableTotal, noun, singularNoun = noun.replace(/s$/, ''), onPage,
+  pageSize, onPageSize, label = `${noun} pagination`, id,
+  disabled = false,
+}: TablePaginationProps) {
+  if (total === 0) return null;
+
+  const currentPage = Math.min(Math.max(1, page), pageCount);
+  const resultCount = availableTotal === undefined ? total : `${total} of ${availableTotal}`;
+  return <nav id={id} aria-label={label} className="@container rounded-b-[inherit] border-t border-slate-200 bg-white px-4 py-4 sm:px-5">
+    <div className="grid items-center justify-items-center gap-3 @lg:grid-cols-[1fr_auto_1fr]">
+      <label className="flex items-center gap-2 text-xs font-medium text-slate-700 @lg:justify-self-start">
+        Rows per page
+        <PortalSelect aria-label="Rows per page" className="form-control form-control-sm w-20 min-w-20 shrink-0"
+          disabled={disabled} value={pageSize} onChange={event => onPageSize(Number(event.target.value))}>
+          {[10, 25, 50].map(size => <option key={size} value={size}>{size}</option>)}
+        </PortalSelect>
+      </label>
+      <p role="status" aria-live="polite" className="text-center text-xs font-medium text-slate-700">
+        Page {currentPage} of {pageCount} · {resultCount} {(availableTotal ?? total) === 1 ? singularNoun : noun}
+      </p>
+      <div className="flex flex-wrap justify-center gap-2 @lg:justify-self-end">
+        <PortalButton size="sm" disabled={disabled || currentPage <= 1} onClick={() => onPage(currentPage - 1)}>Previous</PortalButton>
+        <PortalButton size="sm" disabled={disabled || currentPage >= pageCount} onClick={() => onPage(currentPage + 1)}>Next</PortalButton>
+      </div>
+    </div>
+  </nav>;
+}
+
 export type WorkspaceRecord = { key: string | number; studentName: string; matricNo: string; kind?: string; candidateName?: string; submittedAt?: string; outcomeRecordedAt?: string | null; status?: string; workflowStatus?: string; waitingDays?: number | null; waitingApplicable?: boolean; programme?: string; projectStage?: React.ReactNode; role?: string; actionLabel: string; onOpen?: () => void; disabled?: boolean; actionAriaLabel?: string };
 export function WorkspaceRecordTable({ rows, label, roster = false, identityLabel = 'Student', roleLabel = 'Your role', hideRequestType = false, dateLabel = 'Submitted', history = false, showProjectStage = false, candidateLabel }: { rows: WorkspaceRecord[]; label: string; roster?: boolean; identityLabel?: string; roleLabel?: string; hideRequestType?: boolean; dateLabel?: string; history?: boolean; showProjectStage?: boolean; candidateLabel?: string }) {
   const columns = roster ? [identityLabel, 'Programme', ...(showProjectStage ? ['Project stage'] : []), roleLabel, 'Action'] : [identityLabel, ...(!hideRequestType ? ['Request type'] : []), ...(candidateLabel ? [candidateLabel] : []), dateLabel, history ? 'Outcome' : 'Current stage', ...(!history ? ['Waiting at this stage'] : []), 'Action'];
