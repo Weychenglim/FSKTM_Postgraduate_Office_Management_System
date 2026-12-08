@@ -460,6 +460,11 @@ def _marks_records(profile, user, visibility, now):
         else:
             row = {
                 "taskId": str(task.pk),
+                "canOpenRecord": (
+                    user.role == User.Role.OFFICE_ADMIN
+                    or task.lifecycle_status == EvaluationTask.Lifecycle.ACTIVE
+                    or (entry is not None and entry.status == MarkEntry.Status.SUBMITTED)
+                ),
                 "status": status,
                 "period": task.period.name,
                 "semester": task.period.semester,

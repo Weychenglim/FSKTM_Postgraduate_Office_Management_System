@@ -381,6 +381,23 @@ class StudentProgressDossierTests(APITestCase):
         denied = self.client.get(self.dossier_url())
         self.assertEqual(denied.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_mark_record_links_follow_lecturer_task_access(self):
+        EvaluationTask.objects.filter(pk__in=[self.panel_task.pk, self.other_task.pk]).update(
+            lifecycle_status=EvaluationTask.Lifecycle.RETIRED,
+        )
+
+        self.authenticate(self.panel)
+        draft = self.client.get(self.dossier_url()).data["marks"]["tasks"][0]
+        self.assertFalse(draft["canOpenRecord"])
+
+        self.authenticate(self.other_lecturer)
+        submitted = self.client.get(self.dossier_url()).data["marks"]["tasks"][0]
+        self.assertTrue(submitted["canOpenRecord"])
+
+        self.authenticate(self.office)
+        office_tasks = self.client.get(self.dossier_url()).data["marks"]["tasks"]
+        self.assertTrue(all(task["canOpenRecord"] for task in office_tasks))
+
     def test_milestones_match_student_stage_for_authorised_viewers(self):
         from .calendar_publication import publication_state, publish_calendar
 
