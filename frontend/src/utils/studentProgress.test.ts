@@ -40,8 +40,23 @@ assert.equal(
     recordType: 'MARK_TASK',
     recordId: '9',
   }),
-  APP_ROUTES.marks,
+  '/marks/tasks/9',
 );
+
+const supervisor = { targetModule: 'SUPERVISOR_APPOINTMENTS', recordType: 'SUPERVISOR_APPLICATION', recordId: '17' };
+const panel = { targetModule: 'PANEL_APPOINTMENTS', recordType: 'PANEL_RECOMMENDATION', recordId: '31' };
+const marks = { targetModule: 'MARKS', recordType: 'MARK_TASK', taskId: '9' };
+
+assert.equal(resolveStudentProgressRecordRoute(supervisor, true), '/supervisor-appointments/request-17');
+assert.equal(resolveStudentProgressRecordRoute(panel, true), '/panel-appointments/records/recommendation-31');
+assert.equal(
+  resolveStudentProgressRecordRoute({ ...panel, appointment: { appointmentId: 52 } }, true),
+  '/panel-appointments/records/appointment-52',
+);
+assert.equal(resolveStudentProgressRecordRoute(panel), '/panel-appointments/recommendations/31');
+assert.equal(resolveStudentProgressRecordRoute(marks, true), '/marks/records/MRK-00009');
+assert.equal(resolveStudentProgressRecordRoute(marks), '/marks/tasks/9');
+assert.equal(resolveStudentProgressRecordRoute({ ...marks, taskId: 'not-a-task' }, true), APP_ROUTES.marks);
 
 const sections = [
   'SUPERVISOR',

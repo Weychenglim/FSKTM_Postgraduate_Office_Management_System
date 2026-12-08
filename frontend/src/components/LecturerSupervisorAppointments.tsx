@@ -505,6 +505,7 @@ interface LecturerSupervisorAppointmentsProps {
   initialSupportingId?: string;
   onNavigateToRequest?: (id: string, kind: 'primary' | 'supporting') => void;
   requestBackLabel?: string;
+  superviseeBackLabel?: string;
   routeView?: 'list' | 'supervisees' | 'research' | 'history' | 'superviseeDetail';
   routeSuperviseeStudentId?: string;
   onNavigateToList?: () => void;
@@ -525,7 +526,7 @@ interface LecturerSupervisorAppointmentsProps {
 
 export const LecturerSupervisorAppointments: React.FC<LecturerSupervisorAppointmentsProps> = ({
   lecturerId,
-  initialApplicationId, initialSupportingId, onNavigateToRequest, requestBackLabel, routeView = 'list', routeSuperviseeStudentId,
+  initialApplicationId, initialSupportingId, onNavigateToRequest, requestBackLabel, superviseeBackLabel = 'Back to My supervisees', routeView = 'list', routeSuperviseeStudentId,
   onNavigateToList, onNavigateToSupervisee, onNavigateToDossier,
   onNavigateToPanelRequest, onNavigateToPanelRecommendation, onNavigateToSupervisees, onNavigateToMarks,
   researchView = 'list', researchRequestId, researchBackLabel, onNavigateToResearchRequest, onNavigateToResearchList, onNavigateToResearchProfile,
@@ -572,7 +573,7 @@ export const LecturerSupervisorAppointments: React.FC<LecturerSupervisorAppointm
       onNavigateToRequest={onNavigateToResearchRequest} onNavigateToList={onNavigateToResearchList} onNavigateToProfile={onNavigateToResearchProfile}
       refreshVersion={researchRefresh} onChanged={() => { void loadData(); setTeamRefresh(value => value + 1); }} />
   </RecordPage>;
-  if (isSupervisionDetail) return <RecordPage title="Supervision details" backLabel="Back to My supervisees" onBack={onNavigateToSupervisees ?? (() => {})}>
+  if (isSupervisionDetail) return <RecordPage title="Supervision details" backLabel={superviseeBackLabel} onBack={onNavigateToSupervisees ?? (() => {})}>
     {loading ? <LoadingState message="Loading supervision details…" /> : error ? <ErrorState message={error} onRetry={loadData} /> : <>
       <SupervisoryTeamManagement key={routeSuperviseeStudentId} role="Lecturer" view="detail" routeStudentId={routeSuperviseeStudentId} detailContext={selectedSupervisee} onNavigateToApplication={onNavigateToRequest?id=>onNavigateToRequest(id,'primary'):undefined} onNavigateToDossier={onNavigateToDossier} onNavigateToPanelRequest={onNavigateToPanelRequest} onNavigateToPanelRecommendation={onNavigateToPanelRecommendation} onNavigateToMarks={onNavigateToMarks} showResearchChanges={false} showRefresh={false} onBusyChange={setWorkspaceBusy} refreshVersion={teamRefresh} onChanged={refresh} />
     </>}

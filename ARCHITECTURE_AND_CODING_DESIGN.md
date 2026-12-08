@@ -2522,3 +2522,9 @@ The UAT launcher reads `DEV_MODE=true`, selects ten expected fictional accounts 
 ## Workspace route loading (7 December 2026)
 
 The root `RouterProvider` disables router-managed React transitions so the authenticated workspace's shared `Suspense` boundary displays its loading fallback as soon as a route changes and needs a lazy module. The same data router continues to manage browser history and unsaved-draft blockers.
+
+## Student Record cross-module navigation (7 December 2026)
+
+The Student Record derives links from the dossier's student, application, appointment and evaluation identifiers. Office Supervisor requests use the exact request lookup. Office Panel records use the appointment or recommendation detail route. Office Marks opens the exact mark record, while lecturers use their assigned task route. The dossier marks evaluations available through the staff member's existing detail or submitted-history API. The destination continues to enforce its own access rules.
+
+Supervisor, Panel and Marks detail pages accept the Student Record as a return target through the existing router state and history-index handling. Overview and Documents keep their existing links and actions.

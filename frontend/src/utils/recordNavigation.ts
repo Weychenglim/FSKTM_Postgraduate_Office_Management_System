@@ -34,7 +34,7 @@ export function researchProfileRecordReturn(value: unknown, fallback: RecordRetu
   return recordReturn(value, recordReturn(value, fallback, APP_ROUTES.panelAppointments), APP_ROUTES.supervisorAppointments);
 }
 
-export function supervisorResearchRecordReturn(value: unknown, fallback: RecordReturn): RecordReturn {
+export function recordReturnToStudent(value: unknown, fallback: RecordReturn): RecordReturn {
   return recordReturn(value, fallback, APP_ROUTES.registryStudents);
 }
 

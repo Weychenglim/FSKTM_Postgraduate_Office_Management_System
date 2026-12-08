@@ -146,7 +146,8 @@ export const SupervisorAppointmentManagement: React.FC<SupervisorAppointmentMana
 );
 
 const SupervisorAppointmentManagementContent: React.FC<SupervisorAppointmentManagementProps> = ({
-  routeView = 'list',providedRecord,onProvidedRecordRefresh,administrationMode=false,backLabel='Back to Appointment requests',
+  routeView = 'list',providedRecord,onProvidedRecordRefresh,administrationMode=false,
+  backLabel = routeView === 'teamDetail' ? 'Back to Supervisory teams' : 'Back to Appointment requests',
   routeRecordId, routeTeamStudentId, onNavigateToTeam, onNavigateToTeams,
   onNavigateToList,
   onNavigateToWorkload,
@@ -334,7 +335,7 @@ const SupervisorAppointmentManagementContent: React.FC<SupervisorAppointmentMana
   }
 
   if (routeView === 'teamDetail' && primaryReplacement?.studentId===routeTeamStudentId) return <OfficeSupervisorReplacementForm appointmentId={primaryReplacement.appointmentId} onBack={()=>setPrimaryReplacement(null)} onSubmitted={()=>{setPrimaryReplacement(null);setReplacementNotice('Replacement requested. The proposed supervisor will review it next.');setTeamRefresh(value=>value+1);}}/>;
-  if (routeView === 'teamDetail') return <RecordPage title="Supervision details" backLabel="Back to Supervisory teams" onBack={onNavigateToTeams ?? navigateToList}>
+  if (routeView === 'teamDetail') return <RecordPage title="Supervision details" backLabel={backLabel} onBack={onNavigateToTeams ?? navigateToList}>
     {replacementNotice?<p role="status" className="card-description rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">{replacementNotice}</p>:null}
     <SupervisoryTeamManagement role="Office Staff/Admin" view="detail" routeStudentId={routeTeamStudentId} onNavigateToApplication={onNavigateToRecord?id=>onNavigateToRecord(`request-${id}`):undefined} onNavigateToDossier={onNavigateToDossier} onNavigateToPanelRequest={onNavigateToPanelRequest} showResearchChanges={false} showRefresh={false} refreshVersion={teamRefresh}
       onChangePrimarySupervisor={routeTeamStudentId?appointmentId=>{setReplacementNotice(null);setPrimaryReplacement({appointmentId,studentId:routeTeamStudentId});}:undefined}/>
