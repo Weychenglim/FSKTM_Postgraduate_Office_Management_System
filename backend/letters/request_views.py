@@ -388,7 +388,7 @@ def _current_student_problem(student):
 
 def _audience_problem(student, template):
     if template.audience == LetterAudience.FINISHED:
-        return "This letter is for students who have finished their studies, so reject this request with the reason."
+        return "This letter is for graduated students, so reject this request with the reason."
     return _current_student_problem(student)
 
 

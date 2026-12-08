@@ -65,7 +65,7 @@ class LetterAudienceTests(APITestCase):
         response = self.ask(user, self.finished)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(response.data["code"], "letter_not_for_this_student")
-        self.assertIn("finished their studies", response.data["detail"])
+        self.assertIn("graduated students", response.data["detail"])
         self.assertFalse(GeneratedLetter.objects.exists())
 
     def test_a_student_who_graduated_can_ask_for_the_completion_letter(self):
@@ -144,6 +144,6 @@ class LetterAudienceTests(APITestCase):
         Student.objects.filter(matric_no="AUD008").update(status=Student.Status.ACTIVE)
         self.client.force_authenticate(self.office)
         review = self.client.get(f"{REQUESTS}{letter_id}/").data
-        self.assertIn("finished their studies", review["problem"])
+        self.assertIn("graduated students", review["problem"])
         response = self.client.post(f"{REQUESTS}{letter_id}/approve/", {}, format="json")
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)

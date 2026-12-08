@@ -9,14 +9,14 @@
 import type { LetterAudience, LetterCustomField, LetterPurpose, LetterQuestion, LetterQuestionKind, LetterTemplate, LetterTemplateStatus } from '../types';
 import { fieldNameFromLabel, placeholderPurposeHint } from './letterDocument';
 
-export const LETTER_TYPES = ['Academic Certification', 'Visa & Immigration', 'General Notifications', 'Financial Clearance'];
+export const LETTER_TYPES = ['Academic Certification', 'Visa & Immigration'];
 export const DEFAULT_REFERENCE_PREFIX = 'UMF/PG';
 export const MAX_VALID_MONTHS = 60;
 export const MAX_READY_DAYS = 60;
 export const MAX_QUESTIONS = 15;
 
 export const PURPOSE_OPTIONS: ReadonlyArray<{ value: LetterPurpose; label: string; description: string }> = [
-  { value: 'REQUEST', label: 'When a student asks for it', description: 'Students request it in Letter Generation, and the office approves each request.' },
+  { value: 'REQUEST', label: 'When a student asks for it', description: 'Students request it from Letters, and the office approves each request.' },
   {
     value: 'SUPERVISOR_APPOINTMENT',
     label: 'After a supervisor is approved',
@@ -52,12 +52,12 @@ export const PURPOSE_CHIP: Record<LetterPurpose, string> = {
 
 export const AUDIENCE_OPTIONS: Array<{ value: LetterAudience; label: string }> = [
   { value: 'CURRENT', label: 'Current students' },
-  { value: 'FINISHED', label: 'Students who have finished their studies' },
+  { value: 'FINISHED', label: 'Graduated students' },
 ];
 
 export const AUDIENCE_NOTE: Record<LetterAudience, string> = {
   CURRENT: '',
-  FINISHED: 'For students who have finished',
+  FINISHED: 'For graduated students',
 };
 
 export const STATUS_HINT: Record<LetterTemplateStatus, string> = {

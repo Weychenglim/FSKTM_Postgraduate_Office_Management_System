@@ -3,7 +3,7 @@
 Each letter type says who it is for (``LetterTemplate.audience``):
 
 - current students: status Active and enrolled this semester;
-- students who have finished their studies: status Graduated.
+- graduated students: status Graduated.
 
 A student who cannot ask for any Active letter type is refused the whole module
 and pointed to the PG Office.
@@ -33,7 +33,7 @@ def has_finished(student):
 def template_problem(student, template):
     """Why this student cannot ask for this letter type, in words for the student, or None."""
     if template.audience == LetterAudience.FINISHED:
-        return None if has_finished(student) else "This letter is for students who have finished their studies."
+        return None if has_finished(student) else "This letter is for graduated students."
     return _current_problem(student)
 
 

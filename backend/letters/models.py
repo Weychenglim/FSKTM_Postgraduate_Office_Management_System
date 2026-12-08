@@ -33,7 +33,7 @@ class LetterPurpose(models.TextChoices):
 
 class LetterAudience(models.TextChoices):
     CURRENT = "CURRENT", "Current students"
-    FINISHED = "FINISHED", "Students who have finished their studies"
+    FINISHED = "FINISHED", "Graduated students"
 
 
 AUTOMATIC_PURPOSES = (

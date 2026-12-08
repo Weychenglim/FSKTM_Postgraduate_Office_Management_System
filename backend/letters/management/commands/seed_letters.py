@@ -47,67 +47,16 @@ TEMPLATES = [
         "signatory_name_ms": "Dekan / Pengarah",
     },
     {
-        # Replaced by the Student Confirmation Letter.
-        "name": "Confirmation of Enrolment",
-        "letter_type": "Academic Certification",
-        "status": LetterTemplate.Status.ARCHIVED,
-        "reference_prefix": "UMF/PG/ENR",
-        "description": "Official status verification for currently registered students.",
-        "content": (
-            "To Whom It May Concern,\n\n"
-            "This is to certify that {{STUDENT_NAME}} (Matric No: {{STUDENT_ID}}) is a "
-            "bona fide postgraduate student at the Faculty of Computer Science & "
-            "Information Technology, Universiti Malaya.\n\n"
-            "The student is currently pursuing the {{PROGRAMME_NAME}} and their present "
-            "registration status is {{CURRENT_STATUS}}. This letter is issued upon the "
-            "student's request for official purposes.\n\n"
-            "Should you require any further verification, please contact the "
-            "Postgraduate Office at +603-7967 6316."
-        ),
-    },
-    {
-        "name": "Visa Support Letter",
-        "letter_type": "Visa & Immigration",
-        "status": LetterTemplate.Status.ACTIVE,
-        "reference_prefix": "UMF/PG/VS",
-        "description": "Supports a student visa application at an embassy.",
-        "content": (
-            "To Whom It May Concern,\n\n"
-            "This letter is issued to support the student visa application of "
-            "{{STUDENT_NAME}} (Matric No: {{STUDENT_ID}}) with the Immigration "
-            "Department of Malaysia.\n\n"
-            "{{STUDENT_NAME}} is a full-time candidate of the {{PROGRAMME_NAME}} and is "
-            "currently {{CURRENT_STATUS}}. The Faculty fully supports the continuation "
-            "of their studies and requests that the necessary visa facilities be "
-            "extended to the candidate."
-        ),
-    },
-    {
-        "name": "Supervisor Confirmation Letter",
-        "letter_type": "Academic Certification",
-        "status": LetterTemplate.Status.ACTIVE,
-        "reference_prefix": "UMF/PG/SUP",
-        "description": "Confirms the student's appointed research supervisor.",
-        "content": (
-            "To Whom It May Concern,\n\n"
-            "This is to confirm that {{STUDENT_NAME}} (Matric No: {{STUDENT_ID}}), a "
-            "candidate of the {{PROGRAMME_NAME}}, is currently under the supervision of "
-            "{{SUPERVISOR_NAME}} at the Faculty of Computer Science & Information "
-            "Technology, Universiti Malaya.\n\n"
-            "The candidate's registration status is {{CURRENT_STATUS}}."
-        ),
-    },
-    {
         # Real letter supplied by the postgraduate office (visa / student-pass
         # renewal). The Student Registry does not hold the passport, country,
-        # programme mode, field of research or mode of study, so the office
-        # types them in when it approves.
-        "name": "Confirmation Letter for Student Pass Renewal",
+        # field of research or mode of study, so the office types them in when
+        # it approves. Every programme in the portal is by coursework.
+        "name": "Student Pass Renewal Letter",
         "letter_type": "Visa & Immigration",
-        "custom_fields": filled_by_office("PASSPORT_NUMBER", "COUNTRY", "PROGRAMME_MODE", "FIELD_OF_RESEARCH", "MODE_OF_STUDY"),
+        "custom_fields": filled_by_office("PASSPORT_NUMBER", "COUNTRY", "FIELD_OF_RESEARCH", "MODE_OF_STUDY"),
         "status": LetterTemplate.Status.ACTIVE,
         "reference_prefix": "UM.W/606/2",
-        "description": "EMGS / Immigration confirmation letter supporting a student pass (visa) renewal.",
+        "description": "For international students renewing their student pass with the Immigration Department (EMGS).",
         "content": (
             "HEAD OF STUDENT PASS UNIT\n"
             "Immigration Department of Malaysia\n"
@@ -128,7 +77,7 @@ TEMPLATES = [
             "STATUS: {{CURRENT_STATUS}}\n\n"
             "**PROGRAMME OF STUDY DETAILS**\n\n"
             "PROGRAMME: {{PROGRAMME_NAME}}\n"
-            "PROGRAMME MODE: {{PROGRAMME_MODE}}\n"
+            "PROGRAMME MODE: Coursework\n"
             "FIELD OF RESEARCH: {{FIELD_OF_RESEARCH}}\n"
             "MODE OF STUDY: {{MODE_OF_STUDY}}\n"
             "INITIAL SEMESTER: {{INITIAL_SEMESTER}}\n"

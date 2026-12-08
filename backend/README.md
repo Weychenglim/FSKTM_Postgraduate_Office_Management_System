@@ -186,7 +186,7 @@ The office's `GET requests/` also takes `madeBy=request|automatic`.
 **Reviewing.**
 - The office's `GET requests/<id>/` adds the template's current wording and `fields`: each placeholder value the letter needs, from the student's record or `needed` from the office.
 - Office-filled fields (a template's `customFields`, such as attendance worked out in another system) are always typed in, as are record fields the student's record leaves blank.
-- Built-in placeholders only take what the Student Registry holds: name, matric number, programme, status, supervisor, intake, current semester, maximum semester (from the programme's rules) and expected completion. The registry does not hold a passport, IC, country, programme mode, field of research or mode of study, so letters that print them (the Student Confirmation Letter and the Student Pass Renewal letter) have them as office-filled fields (`letters.0017`). On the Malay page a typed Full Time or Part Time prints as Sepenuh Masa or Separuh Masa.
+- Built-in placeholders only take what the Student Registry holds: name, matric number, programme, status, supervisor, intake, current semester, maximum semester (from the programme's rules) and expected completion. The registry does not hold a passport, IC, country, field of research or mode of study, so letters that print them (the Student Confirmation Letter and the Student Pass Renewal Letter) have them as office-filled fields (`letters.0017`). Every programme is by coursework, so the Student Pass Renewal Letter prints Coursework as the programme mode (`letters.0019`). On the Malay page a typed Full Time or Part Time prints as Sepenuh Masa or Separuh Masa.
 - Values are at most 300 characters on one line.
 
 **Deciding.**
