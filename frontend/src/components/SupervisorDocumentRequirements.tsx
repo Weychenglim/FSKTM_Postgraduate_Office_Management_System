@@ -27,7 +27,7 @@ import {
   updateSupervisorDocumentRequirement,
 } from '../services';
 import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
-import { WorkspacePagination } from './RequestWorkspacePrimitives';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 
 type Filter = 'Active' | 'Inactive' | 'All';
@@ -57,7 +57,6 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
   const [noDocumentsRequired, setNoDocumentsRequired] = useState(false);
   const [setupDialog, setSetupDialog] = useState(false);
   const [policyChoice, setPolicyChoice] = useState(false);
-  const [historyPage, setHistoryPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [reason, setReason] = useState('');
@@ -81,7 +80,6 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
       setNoDocumentsRequired(setup.noDocumentsRequired);
       setRequirements(nextRequirements);
       setAudits(nextAudits);
-      setHistoryPage(1);
       return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Requirements could not be loaded.');
@@ -94,6 +92,8 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
   const filtered = useMemo(() => requirements.filter((item) => (
     filter === 'All' || (filter === 'Active' ? item.isActive : !item.isActive)
   )), [filter, requirements]);
+  const checklistPage = useTablePage(filtered, filter);
+  const historyPage = useTablePage(audits);
 
   const openCreate = () => {
     setSetupDialog(false);
@@ -145,6 +145,7 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
       setDialogOpen(false);
       setReason('');
       const refreshed = await load();
+      if (refreshed) historyPage.onPage(1);
       publish(refreshed ? (setupDialog ? 'Document setup saved.' : 'Requirement saved.') : 'Requirement saved, but the latest configuration could not be loaded. Reload before making more changes.', refreshed ? 'success' : 'warning');
     } catch (cause) {
       setSaveError(cause instanceof Error ? cause.message : 'Requirement changes could not be saved.');
@@ -217,7 +218,7 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
         {loading ? <LoadingState message="Loading document requirements..." /> : error ? (
           <ErrorState message={error} onRetry={load} />
         ) : filtered.length === 0 ? (
-          noDocumentsRequired ? <p className="card-description px-6 py-7">No checklist items in this view. Change the filter to view saved items.</p> : <EmptyState className="px-6" title={requirements.length === 0 ? 'No requirements added yet' : `No ${filter.toLowerCase()} requirements`} description={requirements.length === 0 ? 'Add your first item to complete setup.' : 'Choose another tab to view saved requirements.'} />
+          noDocumentsRequired ? <EmptyState title="No checklist items in this view." description="Change the filter to view saved items." /> : <EmptyState className="px-6" title={requirements.length === 0 ? 'No requirements added yet' : `No ${filter.toLowerCase()} requirements`} description={requirements.length === 0 ? 'Add your first item to complete setup.' : 'Choose another tab to view saved requirements.'} />
         ) : (
           <div className="overflow-x-auto">
             <table className="data-table min-w-[720px]">
@@ -230,7 +231,7 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
                 <th className="data-th text-center">Action</th>
               </tr></thead>
               <tbody>
-                {filtered.map((item) => (
+                {checklistPage.rows.map((item) => (
                   <tr key={item.id}>
                     <td className="data-td font-mono">{item.displayOrder}</td>
                     <td className="data-td">
@@ -252,6 +253,7 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
             </table>
           </div>
         )}
+        {!loading && !error && <TablePagination {...checklistPage} noun="requirements" label="Document requirements footer" />}
         </div>
       </section>
 
@@ -261,10 +263,10 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
           <h2 className="section-label">Configuration history</h2><span className="card-description">({audits.length})</span><span aria-hidden="true" className="ml-auto text-slate-400 group-open:rotate-180">⌄</span>
         </summary>
         {audits.length === 0 ? (
-          <p className="card-description px-5 py-6">No configuration changes recorded.</p>
+          <EmptyState compact title="No configuration changes recorded." />
         ) : (
           <div className="divide-y divide-slate-100">
-            {audits.slice((historyPage - 1) * 10, historyPage * 10).map((audit) => (
+            {historyPage.rows.map((audit) => (
               <div data-audit-entry key={audit.id} className="grid gap-3 border-t border-slate-100 px-5 py-5 sm:grid-cols-[minmax(0,1fr)_auto] [overflow-wrap:anywhere]">
                 <div>
                   <p className="card-value text-slate-800">{audit.action === 'SETUP' ? (audit.afterValues.noDocumentsRequired ? 'No documents required' : 'Document checklist selected') : `${audit.requirementLabel} · ${audit.action === 'CREATE' ? 'Created' : 'Updated'}`}</p>
@@ -275,7 +277,7 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
             ))}
           </div>
         )}
-        {audits.length > 10 && <div className="border-t border-slate-100 px-5 py-4"><WorkspacePagination page={historyPage} pageCount={Math.ceil(audits.length / 10)} total={audits.length} noun="changes" onPage={setHistoryPage} /></div>}
+        {audits.length > 0 && <TablePagination {...historyPage} noun="changes" label="Configuration history pagination" />}
       </details>
 
       <DraftNavigationGuard dirty={dirty} busy={saving} onDiscard={() => setDialogOpen(false)} />

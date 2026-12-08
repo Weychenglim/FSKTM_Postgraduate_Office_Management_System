@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { SupervisorSectionASnapshot } from '../types/supervisorSectionA';
 import { formatMalaysiaDateTime } from '../utils/malaysiaDateTime';
 import {SupervisorRequestField, SupervisorRequestDisclosure} from './SupervisorRequestFields';
-import { ErrorState, LoadingState } from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 
 type StudentFacts = { studentName?: string; studentId?: string; programme?: string; semester?: string };
 
@@ -57,20 +58,24 @@ export function SupervisorSectionAParticulars({ record, loading, error, onRetry 
 }
 
 export function SupervisorSubmittedCourses({record}: {record: SupervisorSectionASnapshot}) {
+  const pagination = useTablePage(record.courseResults, record.capturedAt);
   return <SupervisorRequestDisclosure title={`Course results${record.noCoursesTaken ? ' · None declared' : ` · ${record.courseResults.length}`}`}>
     <p className="text-xs text-slate-600">Declared by the student with this application.</p>
-    {record.noCoursesTaken ? <p className="text-sm text-slate-900">No completed courses declared.</p> : <div role="region" aria-label="Submitted course results" tabIndex={0} className="overflow-x-auto rounded-lg border border-slate-200 focus-visible:outline-2 focus-visible:outline-blue-600">
-      <table className="w-full text-left text-sm">
-        <caption className="sr-only">Course results submitted with this application</caption>
-        <thead className="bg-slate-50 text-xs text-slate-600"><tr>{['Course', 'Code', 'Semester / session', 'Grade'].map(label => <th key={label} scope="col" className="px-4 py-3 font-medium">{label}</th>)}</tr></thead>
-        <tbody className="divide-y divide-slate-100 text-slate-900">{record.courseResults.map((course, index) => <tr key={index}>
-          <td className="min-w-40 whitespace-pre-wrap break-words px-4 py-3">{course.courseName}</td>
-          <td className="break-words px-4 py-3">{course.courseCode}</td>
-          <td className="min-w-36 break-words px-4 py-3">{course.semesterSession}</td>
-          <td className="break-words px-4 py-3">{course.grade}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>}
+    {record.noCoursesTaken ? <EmptyState compact title="No completed courses declared." /> : <>
+      <div role="region" aria-label="Submitted course results" tabIndex={0} className="overflow-x-auto rounded-lg border border-slate-200 focus-visible:outline-2 focus-visible:outline-blue-600">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">Course results submitted with this application</caption>
+          <thead className="bg-slate-50 text-xs text-slate-600"><tr>{['Course', 'Code', 'Semester / session', 'Grade'].map(label => <th key={label} scope="col" className="px-4 py-3 font-medium">{label}</th>)}</tr></thead>
+          <tbody className="divide-y divide-slate-100 text-slate-900">{pagination.rows.map((course, index) => <tr key={index}>
+            <td className="min-w-40 whitespace-pre-wrap break-words px-4 py-3">{course.courseName}</td>
+            <td className="break-words px-4 py-3">{course.courseCode}</td>
+            <td className="min-w-36 break-words px-4 py-3">{course.semesterSession}</td>
+            <td className="break-words px-4 py-3">{course.grade}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <TablePagination {...pagination} noun="courses" label="Submitted course results pagination" />
+    </>}
   </SupervisorRequestDisclosure>;
 }
 

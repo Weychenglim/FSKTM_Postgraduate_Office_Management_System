@@ -52,6 +52,9 @@ class ProductionSettingsTests(SimpleTestCase):
                 "DJANGO_SECRET_KEY": VALID_SECRET_KEY,
                 "DJANGO_ALLOWED_HOSTS": "api.example.test",
                 "CORS_ALLOWED_ORIGINS": "https://portal.example.test",
+                "FRONTEND_URL": "https://portal.example.test",
+                "EMAIL_HOST_USER": "mailer@example.test",
+                "EMAIL_HOST_PASSWORD": "synthetic-mail-test-value",
                 "DJANGO_SECURE_HSTS_SECONDS": "3600",
                 "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS": "False",
                 "DJANGO_SECURE_HSTS_PRELOAD": "False",
@@ -85,6 +88,18 @@ class ProductionSettingsTests(SimpleTestCase):
         self.assertIsNone(payload)
         self.assertIn("ImproperlyConfigured", completed.stderr)
         self.assertIn(expected_setting, completed.stderr)
+
+    def test_production_requires_mail_delivery_and_https_account_links(self):
+        for name in ("EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD"):
+            with self.subTest(name=name):
+                self.assert_startup_rejected(name, **{name: ""})
+        for url in ("", "http://localhost:3000", "https://", "https://user@portal.example.test",
+                    "https://portal.example.test:99999", "https://bad host"):
+            with self.subTest(url=url):
+                self.assert_startup_rejected("FRONTEND_URL", FRONTEND_URL=url)
+
+    def test_production_rejects_demo_account_seeding(self):
+        self.assert_startup_rejected("ENABLE_DEMO_ACCOUNTS", ENABLE_DEMO_ACCOUNTS="True")
 
     def test_production_rejects_missing_fallback_placeholder_and_weak_secrets(self):
         rejected_secrets = (

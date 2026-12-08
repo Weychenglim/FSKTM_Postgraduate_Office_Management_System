@@ -11,7 +11,8 @@ const {renderToStaticMarkup}=await import('react-dom/server');
 const request={id:1,studentId:'PG1',studentName:'Waiting student',programme:'Computing',proposedTopic:'Research',recommendedMember:'Panel member',recommendedMemberId:'L1',submittedDate:'15 Oct 2026',status:'SUBMITTED_TO_PANEL' as const,waitingDays:2};
 const older={...request,id:2,studentName:'Older student',waitingDays:9};
 assert.equal(filterPanelBrowse([request,older],{view:'requests',sort:'waiting'})[0].id,2,'The longest current stage wait sorts first');
-const panelTable=renderToStaticMarkup(React.createElement(PanelBrowse,{scope:'ageing-contract',title:'Panel requests',records:[request,older],onOpen:()=>{}}));
+const {MemoryRouter}=await import('react-router');
+const panelTable=renderToStaticMarkup(React.createElement(MemoryRouter,null,React.createElement(PanelBrowse,{scope:'ageing-contract',title:'Panel requests',records:[request,older],onOpen:()=>{}})));
 assert.match(panelTable,/Longest waiting at this stage/);
 assert.match(panelTable,/Waiting at this stage/);
 assert.match(panelTable,/9 calendar days/);
@@ -35,8 +36,10 @@ const studentGuidance = readComponent('StudentAppointmentGuidance.tsx');
 assert.doesNotMatch(studentGuidance, /7-10 working days|within 7 days|turnaround/i);
 
 const marksMonitoring = readComponent('MarkEntryRecords.tsx');
-assert.match(marksMonitoring, /formatDeadlineText\(rec\)/);
-assert.match(marksMonitoring, /rec\.deadlineState === 'OVERDUE'/);
+assert.match(marksMonitoring, /formatDeadlineText\(record\)/);
+assert.match(marksMonitoring, /record\.deadlineState === 'OVERDUE'/);
+assert.match(marksMonitoring, /<MarkRecordDeadline record=\{rec\} \/>/);
+assert.match(marksMonitoring, /<MarkRecordDeadline record=\{rec\} card \/>/);
 
 const lecturerMarks = readComponent('LecturerMarksEntry.tsx');
 assert.match(lecturerMarks, /task\.deadlineState === 'OVERDUE'/);

@@ -14,7 +14,7 @@ FIXES = {
         "answer": ("No", "No."),
     },
     "admission-offer-letter-categorized-2": {
-        "question": ("Fees", "How much are the fees?"),
+        "question": ("Fees", "How much are the tuition fees?"),
     },
     "admission-offer-letter-categorized-4": {
         "question": ("Can I get a discount for the fees if I pay in full?", "Can I get a discount on the fees if I pay in full?"),
@@ -136,6 +136,7 @@ FIXES = {
         "answer": ("The information can be found in the annual postgraduate handbook under the section for respective program. Please visit fsktm.um.edu.my/postgraduate.", "You can find this in the annual postgraduate handbook, in the section for your programme. Please visit fsktm.um.edu.my/postgraduate."),
     },
     "course-registration-categorized-5": {
+        "question": ("When can I register?", "When can I register for courses?"),
         "answer": ("Refer to maya.um.edu.my", "Please refer to maya.um.edu.my."),
     },
     "course-registration-categorized-7": {

@@ -16,7 +16,12 @@ window.fetch = async (input, init) => {
   if (path.endsWith('/my-submitted-evaluations/')) return Response.json([submitted]);
   if (path.endsWith('/tasks/1/draft/')) {
     const data = JSON.parse(String(init?.body));
-    saved = {...saved,status:'DRAFT SAVED',components:[{...component,marksAwarded:data.scores[0].marksAwarded,feedback:data.scores[0].feedback}],comments:data.comments};
+    const scores = new Map<number, {marksAwarded: number; feedback: string}>(data.scores.map((score: {componentId: number; marksAwarded: number; feedback: string}) => [score.componentId, score]));
+    const components = saved.components.map((criterion: typeof component) => {
+      const score = scores.get(criterion.id);
+      return score ? {...criterion,marksAwarded:String(score.marksAwarded),feedback:score.feedback} : criterion;
+    });
+    saved = {...saved,status:'DRAFT SAVED',components,comments:data.comments};
     return Response.json(saved);
   }
   throw Error(`Unexpected fixture request ${path}`);
@@ -87,5 +92,23 @@ await scenario('read failure can retry the exact routed task',async()=>{
   failRead=true;await mount('/marks/tasks/1');await until(()=>button('Retry'));
   check(!button('Save draft'),'Read failure opened stale editor');failRead=false;await click('Retry');await until(()=>button('Save draft'));
   check(router.state.location.pathname==='/marks/tasks/1','Retry changed task URL');
+});
+await scenario('paged assessment criteria preserve the full draft and reveal off-page validation',async()=>{
+  saved={...base,components:Array.from({length:12},(_,index)=>({...component,id:index+1,name:`Criterion ${index+1}`,maxMarks:'10',marksAwarded:index===10?null:'0'}))};
+  await mount('/marks/tasks/1');await until(()=>button('Save draft'));
+  const criterion=(id:number)=>document.querySelector<HTMLInputElement>(`#mark-1-${id}`);
+  const pagination=()=>document.querySelector('nav[aria-label="Assessment criteria pagination"]')!;
+  check(document.querySelectorAll('input[type="number"]').length===10,'First page has ten criteria');
+  await type(criterion(1)!,'6');
+  await click('Submit marks');
+  await until(()=>document.activeElement===criterion(11));
+  check(pagination().textContent?.includes('Page 2 of 2'),'Validation did not open the page with the required score');
+  await type(criterion(11)!,'7');
+  await click('Previous');
+  check(criterion(1)?.value==='6','The first page draft was lost');
+  check(document.body.textContent?.includes('13.00'),'Calculated total omitted an off-page score');
+  await click('Save draft');
+  await until(()=>saved.status==='DRAFT SAVED');
+  check(saved.components.length===12&&saved.components[0].marksAwarded==='6'&&saved.components[10].marksAwarded==='7','The saved draft omitted paged scores');
 });
 document.getElementById('test-results')!.textContent=JSON.stringify(results);

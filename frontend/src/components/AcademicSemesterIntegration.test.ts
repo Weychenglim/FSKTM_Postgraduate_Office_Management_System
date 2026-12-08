@@ -38,10 +38,6 @@ assert.match(
   /semesterId: Number\(form\.semesterId\)/,
   'Marks periods must submit the authoritative semester identifier',
 );
-assert.match(
-  reports,
-  /const semester = searchParams\.get\('semester'\)\?\.trim\(\) \|\| 'active'/,
-  'workflow reports must default to the active semester',
-);
+assert.match(reports, /semester: 'active'/, 'workflow reports must default to the active semester');
 
 console.log('academic semester integration tests passed');

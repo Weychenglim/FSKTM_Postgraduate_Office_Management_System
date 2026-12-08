@@ -1,5 +1,7 @@
 """Appointment continuity and Marks handoffs using Registry's effective RP stages."""
 
+from unittest.mock import patch
+
 from django.db import transaction
 from django.test import override_settings
 from django.utils import timezone
@@ -217,7 +219,9 @@ class RPStageAppointmentHandoffTests(APITestCase):
                     expected_fingerprint=capacity_plan_content_fingerprint(draft))
                 self.assertEqual(self.workload(third), (1, 1))
 
-        self.activate_next(third)
+        # Office can activate throughout the semester, even after the planned start.
+        with patch('django.utils.timezone.now', return_value=timezone.now() + timezone.timedelta(days=1)):
+            self.activate_next(third)
         self.assertEqual(self.workload(third), (0, 0))
         for row in (self.supervisor_appointment, self.panel_appointment, supporting):
             row.refresh_from_db()

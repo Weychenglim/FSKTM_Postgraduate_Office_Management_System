@@ -45,7 +45,7 @@ function Overview() {
 const mount = async (element = <Overview/>, path='/') => {
   root?.unmount(); root = createRoot(document.getElementById('root')!);
   router = createMemoryRouter([{path:'/', element}, {path:'/records', element:<MarkEntryRecords onBack={() => void router.navigate(-1)} onViewRecordDetail={() => void router.navigate('/detail')}/>}, {path:'/detail',element:<button onClick={() => void router.navigate(-1)}>Back to records</button>}], {initialEntries:[path]});
-  root.render(<ListState.Provider value={new Map()}><RouterProvider router={router}/></ListState.Provider>); await wait();
+  root.render(<ListState.Provider value={new Map()}><RouterProvider router={router} useTransitions={false}/></ListState.Provider>); await wait();
 };
 const scenario = async (name: string, fn: () => Promise<void>) => { try { await fn(); results.push({name}); } catch(error) { results.push({name,error:String(error)}); } };
 

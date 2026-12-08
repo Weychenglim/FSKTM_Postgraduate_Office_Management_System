@@ -1,3 +1,4 @@
+import { EmptyState } from './StateViews';
 import React from 'react';
 import type { PanelRecommendationDraft, PanelRecommendationSupervisee } from '../types';
 import { panelRequestPending, panelStatusLabel } from '../utils/panelPresentation';
@@ -5,7 +6,7 @@ import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
 import { useListState } from './ListState';
 import { PortalButton, StatusBadge } from './PortalPrimitives';
 import { PortalSelect } from './PortalSelect';
-import { WorkspacePagination, WorkspaceSectionHeader, WorkspaceFilterCard } from './RequestWorkspacePrimitives';
+import { TablePagination, WorkspaceSectionHeader, WorkspaceFilterCard } from './RequestWorkspacePrimitives';
 import {ClipboardList,Plus,ArrowRightLeft,UserRound,FileText} from 'lucide-react';
 import {PanelStudentOverview,PanelResearchDetails,PanelDetailFact} from './PanelDetailLayout';
 import {SupervisionDetailSection,SupervisionPerson,supervisionDetailBody} from './SupervisionDetailLayout';
@@ -59,8 +60,8 @@ export function PanelSuperviseeRoster({ students, recommendations, onOpen, embed
         <StatusBadge tone={state === 'active' ? 'success' : 'warning'}>{stageLabels[state]}</StatusBadge>,
         <PortalButton size="sm" className="min-h-11" aria-label={`View student ${student.studentName}`} onClick={() => onOpen(student.studentId)}>View student</PortalButton>,
       ] };
-    })} /> : <p role="status" className="card-description py-6 text-center">{students.length ? 'No supervisees match these filters.' : 'No active primary supervisees are available for Panel nomination.'}</p>}
-    <WorkspacePagination page={safePage} pageCount={pageCount} total={filtered.length} pageSize={size} noun="students" onPage={setPage} onPageSize={value => { setSize(value); setPage(1); }} />
+    })} /> : <EmptyState announce title={students.length ? 'No supervisees match these filters.' : 'No active primary supervisees are available for Panel nomination.'} description={students.length > 0 ? 'Change or clear the filters to see more results.' : undefined} />}
+    <TablePagination page={safePage} pageCount={pageCount} total={filtered.length} pageSize={size} noun="students" onPage={setPage} onPageSize={value => { setSize(value); setPage(1); }} />
   </section>;
 }
 

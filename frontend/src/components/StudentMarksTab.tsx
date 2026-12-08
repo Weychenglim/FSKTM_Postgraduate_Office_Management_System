@@ -1,6 +1,5 @@
 import React from 'react';
 import type { MarksDossierSection } from '../types';
-import { APP_ROUTES } from '../constants/routes';
 import { formatProgressStatus } from '../utils/studentProgress';
 import { EmptyState } from './StateViews';
 import { StatusBadge } from './PortalPrimitives';
@@ -48,7 +47,7 @@ export function StudentMarksTab({ marks, office, onNavigate }: {
                   <td className="data-td hidden md:table-cell">{task.evaluator}<span className="card-caption block text-slate-400">{formatProgressStatus(task.evaluatorRole)}</span></td>
                   <td className="data-td hidden md:table-cell">{dateText(task.dueAt)}<span className="card-caption block text-slate-400">{formatProgressStatus(task.deadlineState)}</span></td>
                   <td className="data-td text-right">
-                    <RecordAction target={task} onNavigate={onNavigate} route={office ? APP_ROUTES.marksTasks : undefined} label={office ? 'Open evaluation tasks' : undefined} />
+                    {task.taskId && (task.canOpenRecord ?? (office || task.taskLifecycleStatus === 'ACTIVE')) && <RecordAction target={task} office={office} onNavigate={onNavigate} label="Open mark record" />}
                   </td>
                 </tr>
               ))}

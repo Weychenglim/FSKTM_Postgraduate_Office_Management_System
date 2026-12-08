@@ -1,4 +1,5 @@
-import { WorkspacePagination, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
+import { EmptyState } from './StateViews';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { ChartNoAxesCombined, Search } from 'lucide-react';
 import type { EvaluationPeriodOption } from '../types';
@@ -21,17 +22,13 @@ export function MarkSubmissionMonitoring({ periods = [], onViewRecords, onGenera
 }) {
   const [status, setStatus] = useState<'current' | 'CLOSED'>(() =>
     monitoringPeriods(periods, 'current').length === 0 && monitoringPeriods(periods, 'CLOSED').length > 0 ? 'CLOSED' : 'current');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
   const tabsId = useId();
   const statusOptions = [
     {value: 'current' as const, label: `Open & scheduled (${monitoringPeriods(periods, 'current').length})`},
     {value: 'CLOSED' as const, label: `Closed (${monitoringPeriods(periods, 'CLOSED').length})`},
   ];
   const rows = useMemo(() => monitoringPeriods(periods, status), [periods, status]);
-  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
-  const currentPage = Math.min(page, pages);
-  const visiblePeriods = useMemo(() => rows.slice((currentPage - 1) * pageSize, currentPage * pageSize), [rows, currentPage, pageSize]);
+  const { rows: visiblePeriods, ...periodPagination } = useTablePage(rows, status);
   const [readiness, setReadiness] = useState<Record<number, number | 'error'>>({});
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -54,11 +51,11 @@ export function MarkSubmissionMonitoring({ periods = [], onViewRecords, onGenera
       <div role="tablist" aria-label="Period status" className="flex gap-6">
         {statusOptions.map((option, index) => <button key={option.value} id={`${tabsId}-${option.value}`} type="button" role="tab"
           aria-selected={status === option.value} aria-controls={`${tabsId}-panel`} tabIndex={status === option.value ? 0 : -1}
-          onClick={() => {setStatus(option.value); setPage(1);}}
+          onClick={() => setStatus(option.value)}
           onKeyDown={event => {
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? statusOptions.length - 1 : event.key === 'ArrowRight' ? (index + 1) % statusOptions.length : event.key === 'ArrowLeft' ? (index + statusOptions.length - 1) % statusOptions.length : null;
             if (next === null) return;
-            event.preventDefault(); setStatus(statusOptions[next].value); setPage(1); document.getElementById(`${tabsId}-${statusOptions[next].value}`)?.focus();
+            event.preventDefault(); setStatus(statusOptions[next].value); document.getElementById(`${tabsId}-${statusOptions[next].value}`)?.focus();
           }}
           className={`card-value border-b-2 px-1 pb-3 pt-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy ${status === option.value ? 'border-brand-navy text-brand-navy' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'}`}>
           {option.label}
@@ -87,11 +84,8 @@ export function MarkSubmissionMonitoring({ periods = [], onViewRecords, onGenera
           </tr>;
         })}</tbody>
       </table>
-    </div> : <div className="px-6 py-8"><p className="text-sm text-slate-600">No {status === 'current' ? 'open or scheduled' : 'closed'} periods.</p></div>}
-    {rows.length > 0 && <nav aria-label="Submission monitoring pagination" className="border-t border-slate-200 px-6 py-4">
-      <WorkspacePagination page={currentPage} pageCount={pages} total={rows.length} noun="periods" pageSize={pageSize} onPage={setPage} showButtons
-        onPageSize={size => { setPageSize(size); setPage(1); }} />
-    </nav>}
+    </div> : <EmptyState announce title={status === 'current' ? 'No open or scheduled periods.' : 'No closed periods.'} />}
+    <TablePagination {...periodPagination} noun="periods" />
     </div>
   </PortalCard>;
 }

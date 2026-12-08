@@ -15,7 +15,7 @@ import { capacityStateLabel } from '../utils/lecturerCapacity';
 import { useReturnToFocusReload } from '../utils/returnToFocus';
 import { useListState } from './ListState';
 import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
-import { WorkspacePagination, WorkspaceSectionHeader, workspacePageSize } from './RequestWorkspacePrimitives';
+import { TablePagination, useTablePage, WorkspaceSectionHeader, workspacePageSize } from './RequestWorkspacePrimitives';
 import {WorkloadFact, WorkloadDetailSection, WorkloadLecturerOverview, WorkloadCapacityUsage, workloadBody} from './WorkloadDetailLayout';
 import { WorkloadMonitoringSummary } from './WorkloadMonitoringSummary';
 
@@ -42,6 +42,7 @@ export function getPanelWorkloadPage(records: PanelWorkloadRecord[], filters: Wo
 }
 
 export function PanelWorkloadDetails({ record }: { record: PanelWorkloadRecord }) {
+  const pagination = useTablePage(record.workloadItems, record.id);
   const hasConfiguration = configured(record);
   return <div className="space-y-7" data-workload-detail="panel">
     <WorkloadLecturerOverview name={record.name} status={labelOf(record)} tone={getStatusBadgeTone(stateOf(record))}>
@@ -54,8 +55,9 @@ export function PanelWorkloadDetails({ record }: { record: PanelWorkloadRecord }
       utilization={getPanelWorkloadUtilization(record)} tone={getStatusBadgeTone(stateOf(record))} usedLabel="Active + reserved" capacityLabel="Panel capacity"
       breakdown={<><WorkloadFact label="Active appointments">{record.confirmedAppointments}</WorkloadFact><WorkloadFact label="Reserved places">{record.pendingNominations}</WorkloadFact></>} hint="Capacity includes active appointments across semesters. Accepted nominations reserve a place while awaiting approval."/>
     <WorkloadDetailSection title="Workload items" icon={ClipboardList} count={record.workloadItems.length}>
-      {record.workloadItems.length ? <div className="[&_td:nth-child(2)]:col-span-2"><CoordinatorDataTable label="Lecturer Panel workload items" columns={['Student', 'Research title', 'Workload type', 'Recorded date']} rows={record.workloadItems.map((item, index) => ({ key: `${item.type}:${item.studentId}:${index}`, cells: [<><p className={workloadBody}>{item.studentName}</p><p className="text-xs leading-5 text-slate-500">{item.studentId}</p></>, <p className={`${workloadBody} whitespace-pre-wrap [overflow-wrap:anywhere]`}>{item.researchTitle || 'Not recorded'}</p>, <StatusBadge tone={item.type === 'Confirmed Appointment' ? 'success' : 'warning'}>{item.type === 'Confirmed Appointment' ? 'Active appointment' : 'Pending reservation'}</StatusBadge>, <p className="text-xs leading-5 text-slate-500">{item.date || 'Not recorded'}</p>] }))} /></div>
-        : <p className="rounded-xl bg-slate-50 p-5 text-sm leading-6 text-slate-600">No active appointments or pending nominations for this lecturer.</p>}
+      {record.workloadItems.length ? <div className="[&_td:nth-child(2)]:col-span-2"><CoordinatorDataTable label="Lecturer Panel workload items" columns={['Student', 'Research title', 'Workload type', 'Recorded date']} rows={pagination.rows.map((item, index) => ({ key: `${item.type}:${item.studentId}:${index}`, cells: [<><p className={workloadBody}>{item.studentName}</p><p className="text-xs leading-5 text-slate-500">{item.studentId}</p></>, <p className={`${workloadBody} whitespace-pre-wrap [overflow-wrap:anywhere]`}>{item.researchTitle || 'Not recorded'}</p>, <StatusBadge tone={item.type === 'Confirmed Appointment' ? 'success' : 'warning'}>{item.type === 'Confirmed Appointment' ? 'Active appointment' : 'Pending reservation'}</StatusBadge>, <p className="text-xs leading-5 text-slate-500">{item.date || 'Not recorded'}</p>] }))} /></div>
+        : <EmptyState compact title="No active appointments or pending nominations for this lecturer." />}
+      {pagination.total > 0 && <TablePagination {...pagination} noun="workload items" label="Panel workload detail pagination" />}
     </WorkloadDetailSection>
   </div>;
 }
@@ -147,8 +149,8 @@ const PanelWorkloadMonitoringContent: React.FC<PanelWorkloadMonitoringProps> = (
         {search || department || status ? <div className="mt-3 flex justify-end"><PortalButton size="sm" onClick={() => { setSearch(''); setDepartment(''); setStatus(''); setPage(1); }}>Clear filters</PortalButton></div> : null}
       </div>
       {loading ? <LoadingState message="Loading panel workload records..." /> : error ? <ErrorState message={error} onRetry={() => void loadWorkloads()} /> : <>
-        {browse.rows.length ? <CoordinatorDataTable label="Panel workload records" columns={['Lecturer', 'Department', 'Semester', 'Active / Reserved', 'Capacity', 'Availability', 'Action']} rows={browse.rows.map(record => ({ key: record.id, cells: [<p className="[overflow-wrap:anywhere]">{record.name}</p>, record.department || 'Not recorded', record.semesterCode || 'Not configured', <div className="space-y-1"><p className="text-sm font-medium text-slate-800">{record.confirmedAppointments} active</p><p className="card-caption">{record.pendingNominations} reserved</p></div>, configured(record) ? record.workloadLimit : 'Not configured', <StatusBadge tone={getStatusBadgeTone(stateOf(record))}>{labelOf(record)}</StatusBadge>, <PortalButton variant="secondary" size="sm" icon={Eye} aria-label={`View workload for ${record.name}`} onClick={() => setSelectedId(record.id)}>View</PortalButton>] }))} /> : <EmptyState title="No matching lecturers" description="No lecturer Panel workload records match the visible filters." />}
-        <WorkspacePagination page={browse.page} pageCount={browse.pageCount} total={browse.total} pageSize={browse.size} noun="lecturers" onPage={setPage} onPageSize={size => { setPageSize(size); setPage(1); }} />
+        {browse.rows.length ? <CoordinatorDataTable label="Panel workload records" columns={['Lecturer', 'Department', 'Semester', 'Active / Reserved', 'Capacity', 'Availability', 'Action']} rows={browse.rows.map(record => ({ key: record.id, cells: [<p className="[overflow-wrap:anywhere]">{record.name}</p>, record.department || 'Not recorded', record.semesterCode || 'Not configured', <div className="space-y-1"><p className="text-sm font-medium text-slate-800">{record.confirmedAppointments} active</p><p className="card-caption">{record.pendingNominations} reserved</p></div>, configured(record) ? record.workloadLimit : 'Not configured', <StatusBadge tone={getStatusBadgeTone(stateOf(record))}>{labelOf(record)}</StatusBadge>, <PortalButton variant="secondary" size="sm" icon={Eye} aria-label={`View workload for ${record.name}`} onClick={() => setSelectedId(record.id)}>View</PortalButton>] }))} /> : <EmptyState announce title={records.length ? 'No matching lecturers' : 'No Panel workload records in this view'} description={records.length ? 'Change or clear the filters to see more results.' : undefined} />}
+        <TablePagination page={browse.page} pageCount={browse.pageCount} total={browse.total} pageSize={browse.size} noun="lecturers" onPage={setPage} onPageSize={size => { setPageSize(size); setPage(1); }} />
       </>}
     </section>
   </RecordPage>;

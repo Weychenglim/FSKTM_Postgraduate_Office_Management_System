@@ -5,7 +5,7 @@ import {useStaffSupervisorBrowse} from './StaffSupervisorBrowseContext';
 import React, { useEffect, useRef, useState } from 'react';
 import { useListState } from './ListState';
 import { requestStatusLabel } from '../utils/lecturerRequests';
-import { WorkspacePagination, WorkspaceFilterCard } from './RequestWorkspacePrimitives';
+import { TablePagination, WorkspaceFilterCard } from './RequestWorkspacePrimitives';
 import type { BrowsePage, BrowseParams } from '../services/coordinatorWorkspaceApi';
 
 export function useCoordinatorFilters(key: string, initialSort = 'waiting', initial: BrowseParams = {}, singleDate = false) {
@@ -55,7 +55,7 @@ export function useCoordinatorPage<T>(loader: (params: BrowseParams) => Promise<
   return {data,dataQuery,loading,error,reload:()=>setRetry(value=>value+1)};
 }
 export function CoordinatorPageFooter({data,filters,noun}: {data: BrowsePage<unknown> | null; filters: CoordinatorFilters; noun:string}) {
- return data ? <WorkspacePagination page={data.page} pageCount={data.pageCount} total={data.total} pageSize={data.pageSize} noun={noun} onPage={filters.setPage} onPageSize={size=>{filters.setSize(size);filters.setPage(1);}} /> : null;
+ return data ? <TablePagination page={data.page} pageCount={data.pageCount} total={data.total} pageSize={data.pageSize} noun={noun} onPage={filters.setPage} onPageSize={size=>{filters.setSize(size);filters.setPage(1);}} /> : null;
 }
 export function CoordinatorDataTable({ label, columns, rows }: {label:string; columns:string[];rows:{key:string|number;cells:React.ReactNode[]}[]}) {
  return <table aria-label={label} role="table" className="data-table block table-fixed lg:table"><thead role="rowgroup" className="hidden lg:table-header-group"><tr role="row" className="data-thead">{columns.map(column=><th role="columnheader" scope="col" className={`data-th ${column==='Action'?'text-left':''}`} key={column}>{column}</th>)}</tr></thead><tbody role="rowgroup" className="block space-y-3 lg:table-row-group lg:space-y-0">{rows.map(row=><tr role="row" className="data-row grid grid-cols-2 rounded-xl border border-slate-200 lg:table-row lg:rounded-none lg:border-x-0 lg:border-t-0" key={row.key}>{row.cells.map((cell,index)=><td role="cell" key={columns[index]} className={`${index===0?'data-td-strong':'data-td'} block min-w-0 break-words lg:table-cell ${index===0||index===row.cells.length-1?'col-span-2':''} ${columns[index]==='Action'?'text-left [&>div]:justify-start':''}`}><span className="card-label mb-1 block lg:hidden">{columns[index]}</span>{cell}</td>)}</tr>)}</tbody></table>;

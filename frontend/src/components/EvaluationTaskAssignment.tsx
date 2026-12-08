@@ -1,3 +1,4 @@
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { WorkspaceFilterCard } from './RequestWorkspacePrimitives';
 import { MarksHeading } from './MarksPrimitives';
 import { Link, useSearchParams } from 'react-router';
@@ -27,7 +28,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PageHeader, PortalButton, PortalCard, StatusBadge } from './PortalPrimitives';
-import { LoadingState, ErrorState } from './StateViews';
+import { EmptyState, LoadingState, ErrorState } from './StateViews';
 import {
   EvaluationPeriodOption,
   EvaluationPreviewStatus,
@@ -211,6 +212,10 @@ const EvaluationTaskAssignmentContent: React.FC<EvaluationTaskAssignmentProps> =
     return matchesRole && matchesStatus;
   }), [periodTasks, roleFilter, statusFilter]);
 
+  const { rows: visibleTasks, ...taskPagination } = useTablePage(filteredTasks,
+    JSON.stringify([selectedPeriodId, roleFilter, statusFilter]));
+  const { rows: visibleActivities, ...activityPagination } = useTablePage(activities);
+
   const installPeriod = (period:EvaluationPeriodOption) => setPeriods(current=>current.map(item=>item.id===period.id?period:item));
   const recoverGeneration = async () => {
     if(generationBusy.current)return;
@@ -390,20 +395,18 @@ const EvaluationTaskAssignmentContent: React.FC<EvaluationTaskAssignmentProps> =
               </dl>
               <p role="status" className="card-description">{filteredTasks.length} {filteredTasks.length === 1 ? 'task' : 'tasks'} shown</p>
             </div> : null}
-            {!selectedPeriod ? <div className="rounded-xl bg-slate-50 px-4 py-6">
-              <h3 className="text-sm font-semibold text-brand-navy">{availablePeriods.length > 0 ? 'Select a period to view its tasks' : 'No open or scheduled evaluation periods'}</h3>
-              <Link to={APP_ROUTES.marksRecords} className="card-description inline-flex min-h-11 items-center rounded font-semibold text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">View Mark Entry Records</Link>
-            </div> : filteredTasks.length === 0 ? <div className="rounded-xl bg-slate-50 px-4 py-6">
-              <h3 className="text-sm font-semibold text-brand-navy">{periodHasTasks ? 'No tasks match these filters' : 'No tasks for this period yet'}</h3>
-              <p className="card-description mt-2 max-w-prose">{periodHasTasks ? 'Change or clear the role and status filters to see tasks for this period.' : 'Generate evaluation tasks for this period using the button above.'}</p>
-            </div> : <div role="region" aria-label="Evaluation task results" tabIndex={0} className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+            {!selectedPeriod ? <EmptyState
+              title={availablePeriods.length > 0 ? 'Select a period to view its tasks' : 'No open or scheduled evaluation periods'}
+              description={<Link to={APP_ROUTES.marksRecords} className="card-description inline-flex min-h-11 items-center rounded font-semibold text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">View Mark Entry Records</Link>} /> : filteredTasks.length === 0 ? <EmptyState announce
+              title={periodHasTasks ? 'No tasks match these filters' : 'No tasks for this period yet'}
+              description={periodHasTasks ? 'Change or clear the role and status filters to see tasks for this period.' : 'Generate evaluation tasks for this period using the button above.'} /> : <div role="region" aria-label="Evaluation task results" tabIndex={0} className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
               <table className="data-table min-w-[760px]">
                 <caption className="sr-only">Evaluation assignments for the current period scope and filters</caption>
                 <thead><tr className="data-thead">
                   <th scope="col" className="data-th">Student</th><th scope="col" className="data-th">Research title</th><th scope="col" className="data-th">Evaluator</th><th scope="col" className="data-th">Semester</th><th scope="col" className="data-th">Status</th><th scope="col" className="data-th text-left">Action</th>
                 </tr></thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredTasks.map(task => <tr key={task.taskId ?? task.id} className="hover:bg-slate-50/50">
+                  {visibleTasks.map(task => <tr key={task.taskId ?? task.id} className="hover:bg-slate-50/50">
                     <td className="data-td"><p className="font-semibold text-brand-navy">{task.studentName}</p><p className="card-caption mt-1">{task.studentId}</p></td>
                     <td className="data-td max-w-[240px]"><p className="line-clamp-2" title={task.researchTitle}>{task.researchTitle}</p></td>
                     <td className="data-td"><p>{task.panelMember}</p><p className="mt-1 text-xs text-slate-500">{roleLabel(task.evaluatorRole, task.evaluatorRoleLabel)}</p></td>
@@ -414,6 +417,7 @@ const EvaluationTaskAssignmentContent: React.FC<EvaluationTaskAssignmentProps> =
                 </tbody>
               </table>
             </div>}
+            {selectedPeriod && <TablePagination {...taskPagination} noun="tasks" label="Assigned evaluation tasks footer" />}
             {!onManageTimeline && selectedPeriod ? <RecordDraft.Provider value={reportFallback}><fieldset disabled={generating || !!generationReview}><MarksTaskDeadlineEntryPoint key={selectedPeriod.id} tasks={periodTasks} onChanged={async () => {
               const [taskRows, periodRows] = await Promise.all([getEvaluationPreviewTasks(), getEvaluationPeriods()]);
               setTasks(taskRows); setPeriods(periodRows);
@@ -430,8 +434,9 @@ const EvaluationTaskAssignmentContent: React.FC<EvaluationTaskAssignmentProps> =
               <p className="card-description">Actions from this visit only. This list resets when you reload the page.</p>
               {activities.length ? <div className="mt-4 overflow-x-auto"><table className="data-table min-w-[650px]">
                 <thead><tr className="data-thead"><th scope="col" className="data-th">Date</th><th scope="col" className="data-th">Action</th><th scope="col" className="data-th">Details</th><th scope="col" className="data-th">Performed by</th></tr></thead>
-                <tbody className="divide-y divide-slate-100">{activities.map(act => <tr key={act.id}><td className="data-td">{act.date}</td><td className="data-td">{act.action}</td><td className="data-td">{act.details}</td><td className="data-td">{act.performedBy}</td></tr>)}</tbody>
+                <tbody className="divide-y divide-slate-100">{visibleActivities.map(act => <tr key={act.id}><td className="data-td">{act.date}</td><td className="data-td">{act.action}</td><td className="data-td">{act.details}</td><td className="data-td">{act.performedBy}</td></tr>)}</tbody>
               </table></div> : null}
+              <TablePagination {...activityPagination} noun="actions" label="Assignment activity footer" />
             </div>
           </details>
           </PortalCard> : null}

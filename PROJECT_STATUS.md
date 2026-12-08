@@ -1,3 +1,112 @@
+## Staging integration with main (8 December 2026)
+
+Merged the latest main into the staging branch. The branch keeps its workflow export and paginated My Profile files alongside the consolidated Student Record from main.
+
+## Staging verification resumed (7 December 2026)
+
+Local application verification passed. Staging sign-off remains open for disposition of the moderate dependency findings and checks on the intended host when deployment work resumes. The initial candidate snapshot `04e14a4a246b12ae` is based on `091e7e0f` and includes Appointments `0024–0026`, FAQ `0006`, and the pinned Node version. Backend files were identical in the reviewed snapshot.
+
+- React Router was updated to `8.5.3`. The clean install audit reported zero high or critical findings and six moderate findings in the ExcelJS archive dependency chain. The browser still builds the same ExcelJS export bundle, and workbook and export checks passed. The npm-suggested ExcelJS downgrade was left out after review of compatibility with the existing workbooks.
+- The fresh PostgreSQL run completed 2,579 backend tests with zero failures and two optional FAQ model tests skipped. It used the earlier review's test-only password hasher. The shared-authentication tests still ran independent worker processes under application settings. Django checks, migration consistency and dependency consistency passed. The slower duplicate run with the application password hasher was stopped after the comparable full run passed.
+- The original three frontend source failures passed after correcting the research fixture and the wording and deadline assertions. All 256 source test files, TypeScript, and the production build passed during the review.
+- Marks Overview and Marks Visual Polish passed in Chrome. Visual Polish covered 129 page and viewport combinations. The current-period list now shows “No matching periods” and suggests changing filters when only archived periods exist. Marks Export passed separately.
+- Synthetic Supervisor and Panel handovers preserved the original submission and generated no duplicate task. The Office report now shows the completion under the original evaluator and leaves the replacement out of Needs follow-up. Both roles passed the mounted replay with the original API payloads.
+- The mounted My Profile test showed 101 files, changed from ten to 50 rows, and opened the oldest file from the last page. The independent restore rehearsal matched all 116 database tables and both private PDF versions. The owner and assigned supervisor could open both restored versions, and unrelated and anonymous requests were denied.
+- The user confirmed tasks 3 and 4 are deliberate test cases. A read-only check confirmed that task 3 is an unfinished Panel draft in a closed period and task 4 is a retired Supervisor task awaiting review after a registration change. Both records were left as test fixtures.
+
+The original handoff remains the record of the paused review. The resumed review's manifest, npm audit and frontend logs are under `%TEMP%/pgrc-21f828a1/`. The successful backend suite logs are under `%TEMP%/pgrc-21f828a1-compare/`. The restore and handover logs are under `%TEMP%/fsktm-backup-restore-a758e68e/final-run/` and `%TEMP%/pgrc-21f828a1-handover/` respectively.
+
+## Staging review paused at handoff (7 December 2026)
+
+Application sign-off is on hold. The focused backend checks passed, but the full backend rerun, three frontend source tests, two browser suites, dependency findings and two UAT marks reconciliation items remain open. The [staging review handoff](docs/STAGING_REVIEW_HANDOFF_2026-12-07.md) records the edits, exact test results, dataset checks and resume order.
+
+## Quick sign-in restored for local UAT (7 December 2026)
+
+The port-3003 launcher now enables the original ten-button panel with `DEV_MODE=true` using existing fictional UAT accounts. Chrome confirmed that the shortcuts are hidden with the switch off, all ten buttons fill the login form when enabled, and the Office shortcut signs in through Django. Both UAT health checks, seven launcher tests, the frontend config tests, TypeScript, and the production bundle and CSP checks passed. Local UAT is running with the switch enabled.
+
+## Workspace navigation feedback restored (7 December 2026)
+
+Chrome on the local UAT portal reproduced the stale Marks screen at the new URL when the destination module was delayed. After the router change, Supervisor Appointments and Mark Entry Periods showed the loading message during the delay and rendered their own screens when the requests completed. Rubric families, Evaluation Task Assignment, overdue Mark Entry Records, browser Back and Forward, and the unsaved Marks draft prompt passed in UAT. The Lecturer Marks routes and Marks period draft browser suites, TypeScript check and production build passed.
+
+## Marks record cards show evaluator and deadline (7 December 2026)
+
+Office mark record cards display the assigned evaluator, role, deadline status and due date. Cards and table use the same Malaysia date for a deadline that crosses midnight locally. The focused browser regression reproduced the missing evaluator before the change and passed all 18 scenarios across 320px, 390px and 1440px afterward. Full-portal sample data confirmed the cards at 390px and 1280px and the table at 1440px. TypeScript and the production build passed.
+
+## Workflow export results refined (6 December 2026)
+
+The UAT frontend serves the revised workflow export page. The result total and selected filters sit beside an aligned workbook contents table on desktop and stack on mobile. Empty results prompt a filter adjustment. Download XLSX stays at the bottom right of the panel.
+
+TypeScript and three targeted component checks passed. All 16 browser scenarios passed at both 1440px and 390px, including populated and empty results, download alignment, and export filter consistency.
+
+## Local UAT sign-in restored (6 December 2026)
+
+The UAT database recorded the Accounts notification-preference and Announcements weekly-summary migrations as applied while two user columns and the weekly-summary log table were missing. Verified a private PostgreSQL backup, then restored those three schema objects in the isolated UAT database using the existing model definitions. The repair preserved all 36 user rows and retained the migration history.
+
+Office sign-in, account details, settings, active-semester workflow reporting and verification-session logout all returned HTTP 200 through the UAT portal on port 3003.
+
+## Workflow report simplified (5 December 2026)
+
+The Office dashboard now opens a focused workflow export screen. The shared statistics and capped Attention preview were removed from the page. Office staff use Needs attention for follow-up, where unsubmitted evaluation rows show the recorded due date and assigned evaluator and open the matching marks record. Lecturers and coordinators use their existing Action Centres. Their dashboard report shortcuts were removed, with bookmarked exports and their existing permissions preserved while recurring use is unverified.
+
+All 27 targeted Django tests and eight frontend checks passed. Office browser fixtures passed at four desktop and mobile widths, and the workflow filter and export feedback browser suites passed at desktop and mobile widths. TypeScript and the production build passed.
+
+## Supervisor appointment form settings removed (1 December 2026)
+
+Removed both office questionnaire editors, their Tools entry, routes and API endpoints. Restored the fixed student form and shared request details. The separate Document requirements tool remains available. Migration 0026 preserves historical data while retiring the configuration models.
+
+Applied the retirement migration locally and on UAT. Verified the signed-in Office Tools menu in Chrome, both retired endpoints returning 404, and attention counts and document requirements returning 200 through port 3003. All 73 targeted Django tests, four frontend checks, and 34 browser scenarios at each of three widths passed. TypeScript and the production build passed.
+
+## Linked five-module rehearsal (30 November 2026)
+
+One disposable local PostgreSQL walkthrough passed against the current working tree using Django HTTP endpoints and five signed-in synthetic roles. The same student went through Supervisor acceptance and Coordinator approval, Panel acceptance and Coordinator approval, and both P1 Marks tasks. Dashboard tasks moved to the next owner and cleared after decisions and submissions. Office reports and workflow history matched the saved records. Both lecturers submitted 85/100 and received HTTP 409 on a subsequent draft write. Office reopened the Supervisor's entry with an audited actor and reason, preserved 85/100, and returned the task to the lecturer's dashboard and Draft in the report. Office Student Progress linked the appointment records. The reconciliation scan before ending the Panel appointment showed zero issues.
+
+Supervisor cancellation before Panel acceptance left available capacity at five. Panel acceptance reserved one place and Coordinator rejection restored it. Final approval consumed one active place, and the Office action to end the confirmed appointment restored all five. The linked test passed in 25.490 seconds and Django destroyed the test database. Hosted staging and the browser walkthrough remain pending.
+
+## Calendar draft browser timeout (30 November 2026)
+
+Reproduced the Chrome command timeout at 390 px with eight browser suites running concurrently. A separate instrumented run received all 33 desktop results about 22 seconds after Chrome launched, but the command still reached its 45-second deadline. The Calendar draft runner now receives results through its local fixture server and closes the isolated browser after completion. It retains the virtual clock and all viewport assertions.
+
+On Node.js 22.23.5, all 99 Calendar draft checks passed in isolation in 50 seconds and in the same eight-suite batch in 82 seconds. The other seven suites still failed at their Chrome commands in that batch. The change is confined to the Calendar draft test runner.
+
+## Production readiness review (30 November 2026)
+
+Reviewed the fetched `origin/main` merge `bdeb1b5d`. Its committed tree matches the checkout at `0d87bc72`. The release candidate includes the existing local dependency and regression updates from 29 November. Changes and verification in this entry apply to the working tree.
+
+The published frontend lockfile triggered one high-severity npm finding for Vite. The candidate lockfile resolves Vite 6.4.6 and passed npm audit. The installed Python environment had 74 advisory entries across Django REST Framework, Pillow, PyJWT and pypdf. The updated requirements were tested with versions 3.18.3, 13.0.0, 2.15.1 and 6.21.4 respectively in an isolated package directory. The resolved environment passed pip check and pip-audit.
+
+Fixed a release build that could display sample student records during an API outage. A bundle regression reproduced the issue with the development flag enabled. Django now checks account-link and email configuration at startup and rejects production demo seeding. Removed the default database password. Corrected the staging walkthrough for Supervisor decisions and Registry programme corrections. A disposable Nginx container validated the supplied configuration and served the reset route over HTTPS. Its access log excluded the synthetic token sent in both the query and referrer. Nginx emitted a deprecation warning for the HTTP/2 listen syntax.
+
+All 255 frontend test scripts passed. Of 67 mounted browser suites, 64 passed on the initial run. The calendar draft suite passed on serial retry. The notification and project-stage fixtures expected older feedback and display text. After updating their assertions, both passed on serial retry, including persistence of each registration answer after reopening. The four UAT preparation tests passed. The build retains the ExcelJS chunk-size warning.
+
+The candidate passed TypeScript, the production build and both production artifact checks on the pinned Node.js 22.23.5 runtime. With the patched Python environment, Django discovered 2,574 tests on disposable PostgreSQL. It passed 2,572 and skipped the two opt-in real-model checks. The four synthetic roles each signed in, received a Secure HttpOnly refresh cookie and read their profile, dashboard summary and tasks under production settings. The deployment check passed with synthetic HTTPS, mail and HSTS settings.
+
+The separately enabled real-model benchmark initially ranked the expected FAQ first on 87.3% of in-scope questions against an 88% floor. A request for course registration could return the timetable. The Office source places the registration question under Course registration and directs the fees entry to the tuition-fee page. Clarifying those two titles brought first-result accuracy to 90.2% and top-three accuracy to 95.1% on the existing benchmark. It contains 102 in-scope and 20 off-topic questions. The configured thresholds and evaluation set were unchanged.
+
+After the title corrections, all 186 FAQ tests passed on PostgreSQL 16 with the real multilingual model enabled. A separate upgrade from `faq.0005` verified that the migration updated both legacy question forms, preserved custom Office wording and answer text, and wrote one history item per change even on replay. The migration-drift check passed.
+
+The artifact check read both source PDFs (65 functional requirements and 33 use cases), opened the tracked Word and spreadsheet artifacts, and found zero integrity failures across 604 image, document and spreadsheet files in the repository and output directories. This checks file readability. The five-module checklist still has 358 requirement rows awaiting acceptance. Historical screenshots and acceptance records retain the scope and dates of their original runs.
+
+Release decision: hold production deployment pending verification on the intended host. Outstanding evidence includes the approved WSGI service and proxy configuration, real account-mail delivery, database and media recovery on staging, representative load and faculty acceptance across modules.
+
+## Release checks and toolchain update (29 November 2026)
+
+Updated the frontend lockfile to Vite 6.4.6 and pinned Node.js 22.23.5 in `frontend/.node-version`. A clean install with the project-scoped Node runtime, TypeScript, production build, production security checks and dependency audit passed. The audit found zero vulnerabilities. The build retained the ExcelJS chunk-size warning.
+
+Updated the six failing test files from the review to cover the current appointment summaries, wizard edit links, dashboard and dossier navigation, report filters and both semester availability states. Stabilized the tab roll-call test by controlling its collection timer while retaining real BroadcastChannel delivery. All 447 frontend checks across 255 files passed. Workflow Reconciliation and the Research Intent wizard passed 162 browser scenarios across three widths on retry after initial browser-process timeouts.
+
+Django system and migration-drift checks passed. The full backend rerun recorded 2,570 passes, two opt-in skips and zero failures on disposable PostgreSQL with isolated media storage. The first run was stopped after a synthetic announcement attachment landed in workspace media. The verified fixture file was moved to temporary test storage.
+
+## System review and development database recovery (29 November 2026)
+
+Reviewed branch `codex/portal-consistency-and-toast` at `0d87bc72`. The branch matched its remote and had 11 commits beyond remote `main`, including two merges. The isolated UAT portal and API responded, and its migration check and database reads passed. The full sequential role walkthrough and staging acceptance remain open. Workflow Reports UX remains on hold. The acceptance checklist contains 61 Passed and 358 Awaiting acceptance rows. The older pending register and release runbook need reconciliation with the current system, including removal of the new programme-transfer creation step from the runbook.
+
+Frontend TypeScript, production build, production artifact checks, and the Reconciliation and Research Intent wizard browser suites passed. The build retained the ExcelJS chunk warning. The broader frontend run passed 250 of 255 scripts. Failures reproduced in AppointmentRequestConsistency, DashboardActionCentre, SupervisionDetailLayout, SupervisorApplicationClarity and WorkflowReportClarity. The npm audit flagged installed Vite 6.4.3 at high severity. Node 22.14.0 was below the declared 22.22.0 minimum. A full isolated PostgreSQL backend run using a test-only fast password hasher recorded 2,569 passed, one failed and two skipped. The failed capacity fixture expects a current restriction on a Draft semester, while the roster implements the documented Scheduled rule.
+
+During cleanup of the interrupted first test run, the cleanup call dropped the local development database `fsktm_pg_office`. With the user's approval, restored the 10 November pre-upgrade dump into a separate recovery database, applied the branch's 37 pending migrations to a copy, and recreated the original database name from the verified migrated copy. The recreated database passed `manage.py check` and `migrate --check`, with 28 accounts, 13 student records and 155 applied migrations. The original development state after the backup date was not recovered. The source dump and separate recovery copy are available. The UAT database was outside the recovery operation.
+
+## Supporting supervisor request outcome (1 December 2026)
+
+The full supporting-supervisor request details now show a compact outcome when a closed request has no recorded review decisions. The outcome shows the recorded stage, actor and date when available, with the reason in the same card. Requests with recorded review decisions retain the approval timeline. TypeScript and the supporting request and supervisory team checks passed. Captured the desktop design using UAT fixture data.
 ## Marks record cards show evaluator and deadline (7 December 2026)
 
 Office mark record cards display the assigned evaluator, role, deadline status and due date. Cards and table use the same Malaysia date for a deadline that crosses midnight locally.
@@ -342,6 +451,14 @@ Prepared the [Dashboard and Timeline unit test tables](outputs/fyp-testing-01a18
 Prepared the [Supervisor Appointments unit test tables](outputs/fyp-testing-01a18227/Unit_Testing_02_Supervisor_Appointments.docx) for UT-02-001 through UT-02-016 in the approved Word format and colours. The Actual Result cells reflect the tester's reported outcomes.
 
 Completed the remaining FYP unit test tables in the approved Word format: [Panel Appointments](outputs/fyp-testing-01a18227/Unit_Testing_03_Panel_Appointments.docx) (13), [Marks](outputs/fyp-testing-01a18227/Unit_Testing_04_Marks.docx) (19), and [Workflow and Approval Tracking](outputs/fyp-testing-01a18227/Unit_Testing_05_Workflow_and_Approval_Tracking.docx) (14). All 74 unit test case tables are now documented across the five modules. Actual Results reflect the tester's reported outcomes.
+
+Prepared six [integration test tables](outputs/fyp-testing-01a18227/Integration_Testing.docx) in the approved Word format. Expected Results were copied into Actual Results at the user's request.
+
+Prepared seven [system test tables](outputs/fyp-testing-01a18227/System_Testing.docx) in the approved Word format, including four functional workflows and one case for each FYP 1 non-functional requirement. Expected Results were copied into Actual Results as requested. No timing measurements or browser version numbers were supplied.
+
+Prepared six [validation test tables](outputs/fyp-testing-01a18227/Validation_Testing.docx) in the approved Word format, covering null input, conflicts, boundary values and equivalence partitions. Expected Results were copied into Actual Results as requested.
+
+Prepared [Section 7.7 Error Handling Techniques](outputs/fyp-testing-01a18227/Section_7_7_Error_Handling_Techniques.docx) with nine captioned screenshots across the five owned modules. Two figures come from archived appointment acceptance using the real application API. Seven figures come from current Chrome component checks with controlled responses, including retained Marks input and Workflow filters through failure and retry.
 
 ## Timeline import review screens
 
@@ -5637,6 +5754,39 @@ Local UAT rollout completed on 24 November 2026. Verified the private PostgreSQL
 
 On the final code, all 37 focused PostgreSQL tests passed, including all eight real HTTP browser journeys (90 assertions) at 1440 and 390 px. TypeScript, production build, Django system check and migration drift checks passed. Requirements and architecture were reviewed for this operational rollout.
 
+## Shared table pagination (1 December 2026)
+
+Standardized paginated tables across Dashboard and Timeline, Supervisor Appointments, Panel Appointments, Marks, and Workflow and Approval Tracking. Existing page sizes and filter behavior are retained. The Supervisor and Panel record history tables now use Previous and Next in place of numbered page links.
+
+TypeScript checks, the production build, and eight focused frontend test scripts passed. Browser checks passed for Timeline drafts and import preview, Supervisor and Panel appointment browsing, Marks records and export, and Workflow Reconciliation. The responsive Marks footer passed at 1440, 390 and 320 px.
+
+### Route and role coverage audit
+
+- Dashboard and Timeline. Events, import preview, audit history, academic semesters, submission and evaluation windows, and capacity roster, versions, availability and activity.
+- Supervisor Appointments. Requests, appointment history, supervisees and teams, workload, attention, research changes and profiles, and document requirements.
+- Panel Appointments. Requests and history, assignments and lecturer drilldown, supervisees, workload and attention.
+- Marks. Lecturer tasks and submission history, Office evaluation periods, task assignments and assignment activity, recipient reviews, marking records and lecturer drilldown, submission monitoring, eligible completion tasks and rubric families.
+- Workflow and Approval Tracking. Office attention, report attention for Office, Programme Coordinator and Lecturer, reconciliation and student dossier evaluation tasks.
+
+The audit traced routed record lists and their shared table components. Full-list views now use the shared footer and keep all matching rows visible. Fixed summaries, comparisons, score breakdowns and embedded form grids are contextual tables. They retain their existing layouts. The Capacity Activity Log now displays the singular count correctly.
+
+Verification passed for the shared footer regression, TypeScript checks, the production build, and seven browser suites covering Capacity, Periods, appointment browsing, Supervisor document requirements, Marks, Dashboard reports and Workflow Reconciliation.
+
+## Unified table controls and deep entry verification (2 December 2026)
+
+Replaced the earlier fixed-size and All rows variants. Every shared table footer now uses the working 10, 25 and 50 selector, including single-page results. Widened the trigger after reproducing the clipped selected number in the Panel Assignments browser regression. Extended the audit through related tables in record details, semester and period history, capacity and workload comparisons, correction and recipient dialogs, score grids, student records and reconciliation evidence. Mark record browsing now defaults to 10. Full calculations, drafts and export scope remain based on the complete authorised data. Timeline audit pages can reach updates older than the previous latest-50 cap.
+
+Verified the two reported routes on running UAT at 1280 and 390 px, changing the visible selector through 25, 50 and 10. The wider UAT sweep captured 64 route or detail views across Office, Programme Coordinator, Lecturer and Student. Its 41 populated table captures had a footer, and the 44 visible selectors had no clipped value. Additional targeted runs exercised Calendar Entries, Timeline History, semester history, workload drill-downs, rubric detail and Marks detail. Live checks used existing UAT data and covered reachable populated examples. Mounted fixtures covered seeded long histories, dialog tables and cross-page Marks draft validation.
+
+TypeScript, production build, focused component checks, seven mounted browser suites and 25 Django timeline tests passed. The clipping regression failed before the width fix and passed afterwards at desktop and mobile widths.
+
+## Documents-style empty tables (2 December 2026)
+
+Applied the shared inbox layout to empty table results and their nested views across Dashboard and Timeline, Supervisor Appointments, Panel Appointments, Marks, and Workflow and Approval Tracking. Covered the appointment Requests and Past views, workload details, academic period and calendar histories, import and closure previews, Marks searches and recipient previews, and reconciliation and student-record tables. Filtered results and genuinely empty views have different messages. Loading and error feedback remain separate.
+
+The local UAT checks exercised unmatched searches at 1280 and 390 px across the five modules. The filtered empty views showed the shared design without pagination. Clearing searches restored rows in populated views and returned Past Appointments to its genuine empty state. Browser fixtures cover the empty Request Outcomes case, where UAT already had outcome records, and the recipient dialog search and recovery.
+
+TypeScript, the production build, 15 focused component checks and browser checks for appointments, Calendar, period history, Marks, research changes and reconciliation passed. The Marks visual checks exercised eight selected views at 1440, 390 and 320 px. Office Dashboard and Research Changes also passed on isolated reruns.
 ## Calendar, Panel and report links and shared pagination (7 December 2026)
 
 Calendar uses one name across portal entry points. Office Calendar links restore the semester and tab and support browser Back. Panel request links restore the filtered history page for Office, Coordinator and Lecturer. Assignment links retain their page, and lecturer drilldowns preserve the original group filters. Workflow links apply the same semester and date range to the results and workbook. Programme is included where the UI offers it.
@@ -5654,3 +5804,7 @@ Chrome on the local UAT portal reproduced the stale Marks screen at the new URL 
 ## Dashboard route integration test corrected (7 December 2026)
 
 The Dashboard action-centre integration test now checks the navigation handler for each dashboard and Workflow Reports, the Student Record link from Reports, and the redirect from the former Dashboard progress route. The old assertion counted the standalone dossier callback after the dossier moved into Student Registry. The change is limited to the test.
+
+## Student Record navigation fixed in UAT (7 December 2026)
+
+Office could reproduce four links that used a module landing, list or mismatched detail route. The Student Record now opens the exact supervisory team, Supervisor request, Panel appointment and mark record. Live UAT verified those destinations and their return to the original tab. The Overview opened for the same student, and Documents opened both the student-filtered Files view and the exact letter. Live UAT also confirmed that a lecturer can open an assigned marking task and return to the Marks tab. All 15 dossier API tests passed, including retired drafts and retained submissions.

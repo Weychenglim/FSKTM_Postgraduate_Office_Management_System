@@ -1,3 +1,4 @@
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { DateField } from './DateFields';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Eye, Search } from 'lucide-react';
@@ -49,6 +50,8 @@ export const MarksEntryHistory: React.FC<MarksEntryHistoryProps> = ({ onBack, on
   const roleRecords = tasksForMarkingRole(records, role).filter(task => task.status === 'SUBMITTED');
   const semesters = [...new Set(records.map(task => task.semester))].sort();
   const submitted = filterSubmissionHistory(records, role, query, semester, from, to);
+  const { rows: visibleSubmissions, ...submissionPagination } = useTablePage(submitted,
+    JSON.stringify([role, query, semester, from, to]));
   const invalidRange = !!from && !!to && from > to;
   const clear = () => { setQuery(''); setSemester('All semesters'); setFrom(''); setTo(''); };
 
@@ -95,7 +98,7 @@ export const MarksEntryHistory: React.FC<MarksEntryHistoryProps> = ({ onBack, on
                 {['Student', 'Research / evaluation', 'Total mark', 'Submitted (Malaysia)', 'Action'].map(label => <th key={label} scope="col" className="data-th">{label}</th>)}
               </tr></thead>
               <tbody role="rowgroup" className="block space-y-3 sm:table-row-group sm:space-y-0">
-                {submitted.map(task => <tr role="row" key={task.id} className="grid grid-cols-2 gap-x-3 rounded-xl border border-slate-200 p-3 sm:table-row sm:rounded-none sm:border-0 sm:p-0">
+                {visibleSubmissions.map(task => <tr role="row" key={task.id} className="grid grid-cols-2 gap-x-3 rounded-xl border border-slate-200 p-3 sm:table-row sm:rounded-none sm:border-0 sm:p-0">
                   <td role="cell" className="data-td col-span-2 block min-w-0 px-0 py-2 [overflow-wrap:anywhere] sm:table-cell sm:px-5 sm:py-4">
                     <span className="card-value block text-slate-800">{task.studentName}</span>
                     <span className="card-caption mt-1 block font-mono">{task.studentId}</span>
@@ -121,7 +124,8 @@ export const MarksEntryHistory: React.FC<MarksEntryHistoryProps> = ({ onBack, on
           </div>
         )}
       </div>
-      {!loading && !error && !invalidRange ? <p role="status" className="card-description border-t border-slate-100 pt-4">{submitted.length} of {roleRecords.length} submissions</p> : null}
+      {!loading && !error && !invalidRange && (submitted.length ? <TablePagination {...submissionPagination} availableTotal={roleRecords.length}
+        noun="submissions" label="Submitted Marks footer" /> : <p role="status" className="card-description">0 of {roleRecords.length} submissions</p>)}
     </PortalCard>
   </div>;
 };

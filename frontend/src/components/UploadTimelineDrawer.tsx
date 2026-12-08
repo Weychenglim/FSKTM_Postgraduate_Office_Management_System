@@ -1,3 +1,5 @@
+import { EmptyState } from './StateViews';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import {useDecisionFeedback} from './DecisionFeedback';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Download, FileSpreadsheet, Upload } from 'lucide-react';
@@ -34,7 +36,6 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
   const [stage, setStage] = useState<TimelineImportStage>('upload');
   const [linkPreview, setLinkPreview] = useState<TimelineUploadPreview | null>(null);
   const [linkChoices, setLinkChoices] = useState<Record<number, TimelineLinkChoice>>({});
-  const [previewPage, setPreviewPage] = useState(1);
   const [importReviewed, setImportReviewed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
   const content = useRef<HTMLElement>(null);
   const generation = useRef(0);
   const templateGeneration = useRef(0);
+  const { rows: previewRows, ...previewPagination } = useTablePage(preview?.rows ?? [], preview?.previewToken ?? undefined);
 
   useEffect(() => {
     generation.current += 1;
@@ -53,7 +55,6 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
     setLinkPreview(null);
     setStage('upload');
     setLinkChoices({});
-    setPreviewPage(1);
     setImportReviewed(false);
     setMessage(null);
     setTemplateFeedback(null);
@@ -68,7 +69,6 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
     setLinkPreview(null);
     setStage('upload');
     setLinkChoices({});
-    setPreviewPage(1);
     setImportReviewed(false);
     const error = candidate && validateTimelineUploadFile(candidate);
     setFile(error ? null : candidate);
@@ -98,7 +98,6 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
     if (!resolveLinks) {
       setPreview(null);
     }
-    setPreviewPage(1);
     setImportReviewed(false);
     setMessage(null);
     try {
@@ -136,7 +135,6 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
       setFile(null);
       setPreview(null);
       setLinkChoices({});
-      setPreviewPage(1);
       setImportReviewed(false);
       // The mutation is committed. Refresh cannot turn it back into a retryable import.
       onClose();
@@ -150,7 +148,6 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
         setLinkPreview(null);
         setStage('upload');
         setLinkChoices({});
-        setPreviewPage(1);
         setImportReviewed(false);
       }
     } finally {
@@ -204,7 +201,7 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
 
       {stage === 'upload' ? <>
         <label className="form-label block">Import action<PortalSelect aria-label="Import action" className="form-control form-control-md mt-2 w-full" value={mode} disabled={busy} onChange={event => {
-          setMode(event.target.value as 'ADD' | 'REPLACE'); generation.current += 1; setPreview(null); setLinkPreview(null); setLinkChoices({}); setImportReviewed(false); setPreviewPage(1);
+          setMode(event.target.value as 'ADD' | 'REPLACE'); generation.current += 1; setPreview(null); setLinkPreview(null); setLinkChoices({}); setImportReviewed(false);
         }}><option value="ADD">Add events</option><option value="REPLACE">Replace calendar</option></PortalSelect></label>
         <AlertMessage type={mode === 'REPLACE' ? 'warning' : 'info'} title={mode === 'REPLACE' ? 'Replace the calendar draft' : 'Add to the calendar draft'} message="Import saves a draft. Publish calendar after review to make changes visible to selected audiences. Previewing makes no changes." />
         <div className="rounded-xl border-2 border-dashed border-slate-300 p-6 text-center space-y-3"
@@ -245,10 +242,11 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
           <h4 className="font-semibold">Date warnings</h4>
           <ul className="list-disc space-y-1 pl-5">{preview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
         </section>}
+        {!preview.rows.length ? <EmptyState compact title="No events in this import preview." /> : <>
         <div className="overflow-x-auto rounded-xl border border-slate-200" tabIndex={0} role="region" aria-label="Events to import">
           <table className="w-full min-w-[540px] text-left text-sm">
             <thead className="bg-slate-50 text-slate-600"><tr>{['Category', 'Event', 'Starts on', 'Ends on'].map(label => <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>)}</tr></thead>
-            <tbody>{preview.rows.slice((previewPage - 1) * 10, previewPage * 10).map(row => <tr key={`${row.level}-${row.step}`} className="border-t border-slate-100 align-top">
+            <tbody>{previewRows.map(row => <tr key={`${row.level}-${row.step}`} className="border-t border-slate-100 align-top">
               <td className="px-4 py-4 text-slate-600">Research Project {row.level === 'P1' ? '1 (P1)' : '2 (P2)'}</td>
               <td className="min-w-[180px] max-w-xs break-words px-4 py-4 font-medium text-slate-900">{row.title}</td>
               <td className="whitespace-nowrap px-4 py-4 text-slate-600">{row.deadlineStart}</td>
@@ -256,14 +254,8 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
             </tr>)}</tbody>
           </table>
         </div>
-        {preview.rows.length > 10 && <nav aria-label="Import preview pages" className="flex flex-wrap items-center justify-between gap-3">
-          <p className="card-description" role="status">Showing {(previewPage - 1) * 10 + 1}–{Math.min(previewPage * 10, preview.rows.length)} of {preview.rows.length} events</p>
-          <div className="flex items-center gap-3">
-            <PortalButton size="sm" disabled={busy || previewPage === 1} onClick={() => setPreviewPage(page => page - 1)}>Previous</PortalButton>
-            <span className="text-sm text-slate-600">Page {previewPage} of {Math.ceil(preview.rows.length / 10)}</span>
-            <PortalButton size="sm" disabled={busy || previewPage * 10 >= preview.rows.length} onClick={() => setPreviewPage(page => page + 1)}>Next</PortalButton>
-          </div>
-        </nav>}
+        <TablePagination {...previewPagination} noun="events" label="Import preview pages" disabled={busy} />
+        </>}
         {requiresImportReview && <label className="flex items-start gap-3 border-t border-slate-200 pt-4 text-sm leading-relaxed text-slate-800">
           <input type="checkbox" className="mt-1 size-4 shrink-0" checked={importReviewed} disabled={busy} onChange={event => setImportReviewed(event.target.checked)} />
           <span>{mode === 'REPLACE'

@@ -1,7 +1,40 @@
+## Staging integration with main (8 December 2026)
+
+My Profile must show the full upload total and let students reach older files through pagination. Staff progress links open the consolidated Student Record.
+
+## Record consistency under review (7 December 2026)
+
+A submitted assessment stays attributable to its original evaluator after handover. Office sees that completion under the original evaluator, and the replacement has no follow-up for the completed role. A valid capacity plan can be used when Office activates its semester after the first day. The student dossier follows the published window through extensions and closure. Graduation decisions retain an auditable history, upload failures preserve the previous document version, and students can reach every visible upload from My Profile. See the [staging review handoff](docs/STAGING_REVIEW_HANDOFF_2026-12-07.md) for verification coverage before the review resumed.
+
+## Local UAT quick sign-in (7 December 2026)
+
+Starting the loopback-only UAT portal with `DEV_MODE=true` adds quick sign-in buttons for Office Staff and for a Coordinator, Lecturer and Student in each of the three programmes. The buttons fill the standard sign-in form with fictional UAT accounts. Testers submit the form to authenticate. The switch defaults to off.
+
+## Workspace navigation feedback (7 December 2026)
+
+When a sidebar or in-page link opens a workspace that is still loading, the portal shows a loading message while it prepares the destination. Unsaved edits still require the existing discard confirmation before leaving.
+
 ## Marks record cards on narrow screens (7 December 2026)
 
 When Mark Entry Records uses cards, Office staff can see the evaluator and recorded role, deadline status and Malaysia due date alongside the assessment, mark and record action. The cards retain the same deadline wording as the table, including overdue age and review holds.
 
+## Workflow export results (6 December 2026)
+
+The export page separates filters from results. Results show the selected semester, programme and date range, the matching record count and the workbook sheets that contain matching records. An empty result offers guidance on changing the filters. The result count and filter scope appear together, beside the workbook sheet and record count columns on wider screens. Narrow screens stack them in reading order. Download XLSX sits at the bottom right of the results panel.
+
+## Workflow record exports (5 December 2026)
+
+Lecturers use the Lecturer Action Centre and Marks Entry for assigned work. Programme Coordinators use the Coordinator Action Centre and approval workspaces for programme decisions. Office Staff/Admin use Needs attention for follow-up and the dedicated Reconciliation tool for data issues. Evaluation rows in Needs attention show the recorded deadline, identify the assigned evaluator for follow-up and open the matching marks record. A late-submission decision stays identifiable as Office work.
+
+The Office dashboard offers Export workflow records. The export screen replaces the former shared statistics and Attention preview. It shows the selected scope and explains that the workbook contains current status. Existing bookmarks and authorised XLSX access remain available to lecturers and coordinators while recurring export needs are unverified. Students remain excluded.
+
+## Production account email and portal data (30 November 2026)
+
+Production builds must surface a failed data request to the user. Sample Registry records, announcements, notifications and letter templates are for development. Production account activation and password-reset messages must use the configured mail service and link to the HTTPS portal. Demo-account seeding is restricted to development.
+
+Mark all as read confirms the bulk action. Marking an individual notification as read is quiet on success. Both actions report failures. This clarifies the earlier notification feedback requirement.
+
+The Office FAQ must distinguish tuition fees from application fees and course registration dates from course timetables. Imported question headings should carry enough context to identify the answer when shown outside their original category.
 ## Student Record replaces the Student Progress Dossier (2 December 2026)
 
 FR-12 and UC05 place a student's linked records in the Student Registry, and FR-14 and UC06 give students their own profile. The separate Student Progress Dossier page is removed so each student has one staff record and one student page.
@@ -661,7 +694,7 @@ When resuming a draft, restore completion indicators and return navigation for v
 
 Keep four sequential steps and the existing academic rules. Place Save draft at the top right in a compact sticky toolbar; move draft help, saved timestamp and resume/discard actions into an accessible disclosure. Show current draft state accurately without suggesting that an unresumed server draft is already applied. Use connected numbered desktop steps with completion ticks and return navigation to completed earlier steps; use compact current-step progress on mobile.
 
-Within Research intent, use five expanded cards: Project details (optional project course codes, research area, research title, title source); Background and purpose; Questions and objectives; Research plan; Research summary (short abstract). Place errors directly below the associated field, choice, upload or declaration and associate them accessibly. Preserve unrelated field errors during editing, focus the first invalid control and retain incomplete save/resume and safe final submission. Bottom navigation contains Back and Continue/Submit only. Preserve shared portal primitives, reviewer views, APIs and data contracts.
+Within Research intent, use five expanded cards: Project details (project course codes according to the assigned form version, research area, research title, title source); Background and purpose; Questions and objectives; Research plan; Research summary (short abstract). Place errors directly below the associated field, choice, upload or declaration and associate them accessibly. Preserve unrelated field errors during editing, focus the first invalid control and retain incomplete save/resume and safe final submission. Bottom navigation contains Back and Continue/Submit only. Preserve shared portal primitives, reviewer views, APIs and data contracts.
 
 ## Supervisor application Research Intent (2026-10-21)
 
@@ -874,7 +907,7 @@ The Student application remains one scrollable page. Latest user feedback reject
 
 Replace the routine submission-period card with compact factual availability/deadline information, retaining blocked/error notices and a way to recheck blocked availability without losing the draft. Keep comfortable input padding, contextual errors and an actual abstract word count; no unsupported minimum/maximum word instructions. The latest font correction supersedes the earlier proposed form-wide 14px overrides: use Inter, existing 16px/600 appointment headings, 12px/600 labels, 12px/400 detail values and the standard form/button styles.
 
-Project course codes remain optional manual Add/Remove entries, with case-insensitive duplicate detection and the existing combined 255-character text limit. Preserve legacy replacement values/API storage; no catalogue is introduced. Completed courses use an explicit Yes/No choice, bounded complete rows and visible Remove actions. Switching to No keeps local rows for Restore/Discard until leaving/submission; submit results or explicit none, never both. Keep free-text grades.
+Students enter a single project course code with a 255-character limit. The assigned form version determines whether it is compulsory. Preserve legacy replacement values/API storage; no catalogue is introduced. Completed courses use an explicit Yes/No choice, bounded complete rows and visible Remove actions. Switching to No keeps local rows for Restore/Discard until leaving/submission; submit results or explicit none, never both. Keep free-text grades.
 
 Students may save their own phone/address within particulars. This supersedes the earlier instruction to leave the form for contact corrections; academic/identity fields and login email stay protected. Use shared phone validation and a 2,000-character address limit; save authoritative account/registry values before a subsequent application snapshot. Unsaved contact edits block submission and use the existing navigation guard.
 
@@ -2389,6 +2422,13 @@ Use the portal date and time controls. Deadline and schedule fields retain exact
 
 Pending Supervisor applications, co-supervisor nominations and Panel recommendations expire at official semester closure, including closure during activation of the next semester. The preview shows the pending records and flags Supervisor applicants who still have no active supervisor. Expiry releases capacity reservations, records the last review step and sends an in-app notice. Approved appointments follow the existing RP stage rules. A student may submit a new application through the existing form when intake opens again. The Supervisor Appointments UI omits Capacity Reassessment and its history.
 
+## Fixed supervisor appointment form (1 December 2026)
+
+Students use the standard appointment questions and enter one project course code. Office staff manage supporting documents through Document requirements. Questionnaire editing, form publication and per-intake questionnaire versions are outside the current scope.
+
+## Table pagination across the five modules
+
+Tables in Dashboard and Timeline, Supervisor Appointments, Panel Appointments, Marks, and Workflow and Approval Tracking use a common footer, including tables in detail pages, previews, drawers and dialogs. For results with at least one row, the footer provides a working Rows per page selector with 10, 25 and 50, the current page and filtered count, and Previous and Next. The default is 10 and changing the size starts at page one. Previous and Next are disabled at the first and last pages, respectively. Empty results use the same centered inbox, title and optional guidance as the Documents screen. Keep the filters and navigation available. Distinguish a view with no records from a search with no matches. Hide the result table and footer until rows are available. Use tighter vertical spacing inside drawers, dialogs and detail sections. The footer stacks when its container is narrow. Pagination applies to the displayed rows while counts, exports, selection, validation, totals and submitted values retain their workflow scope.
 ## Calendar links and record list controls (7 December 2026)
 
 Use Calendar as the destination name on dashboards, in linked submission windows and in workflow summaries. An Office calendar link reopens the requested semester and the Calendar, Entries or History view. If the semester is unavailable, the page uses an available working semester.
@@ -2404,3 +2444,7 @@ Starting the loopback-only UAT portal with `DEV_MODE=true` adds quick sign-in bu
 ## Workspace navigation feedback (7 December 2026)
 
 When a sidebar or in-page link opens a workspace that is still loading, the portal shows a loading message while it prepares the destination. Unsaved edits still require the existing discard confirmation before leaving.
+
+## Student Record links to exact records (7 December 2026)
+
+From Student Registry, authorised staff can open a student's supervisory team and history, an individual Supervisor or Panel record, or the selected evaluation directly. When opened through the Student Record, those detail pages return to the same student and tab.

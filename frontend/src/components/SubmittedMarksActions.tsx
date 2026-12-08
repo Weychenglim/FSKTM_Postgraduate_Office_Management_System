@@ -1,3 +1,5 @@
+import { EmptyState } from './StateViews';
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { PencilLine, RotateCcw, X } from 'lucide-react';
 import { PortalModal, useModalTitle } from './PortalModal';
 import { DecisionDialog } from './DecisionDialog';
@@ -35,6 +37,7 @@ export function SubmittedMarksActions({record, onChanged, onReload}: SubmittedMa
   useEffect(() => {mounted.current = true; return () => {mounted.current = false;};}, []);
 
   const components = record.rubric.components.filter(component => component.marksAwarded !== null);
+  const { rows: visibleComponents, ...componentPagination } = useTablePage(components, mode === 'correct' ? record.recordId : undefined);
   const editedScores = components.some(component => values[component.id] !== (component.marksAwarded || '0'));
   const changedFeedback = components.filter(component => (feedback[component.id] ?? component.feedback ?? '') !== (component.feedback ?? ''));
   const dirty = !!mode && (!!reason.trim() || (mode === 'correct' && (editedScores || changedFeedback.length > 0 || comments !== record.entry.comments)));
@@ -109,7 +112,7 @@ export function SubmittedMarksActions({record, onChanged, onReload}: SubmittedMa
         {error && !awaitingLatest ? <AlertMessage type="error" message={error}/> : null}
         {mode === 'correct' ? <>
           <div className="divide-y divide-slate-200 rounded-lg border border-slate-200">
-            {components.map(component => {
+            {visibleComponents.map(component => {
               const initialFeedback = component.feedback ?? '';
               const currentFeedback = feedback[component.id] ?? initialFeedback;
               const feedbackPreview = currentFeedback.trim();
@@ -157,6 +160,7 @@ export function SubmittedMarksActions({record, onChanged, onReload}: SubmittedMa
               </dd>
             </dl>
           </div>
+          <TablePagination {...componentPagination} noun="components" label="Assessment correction components pagination" disabled={busy} />
           <label className="form-label block">Overall comments<textarea className="form-control mt-2 min-h-24 px-3 py-2.5 text-sm font-normal" disabled={busy} value={comments} onChange={event => setComments(event.target.value)}/></label>
         </> : <p className="card-description text-slate-600">Scores and comments are preserved. The entry returns to Draft so its assigned Lecturer can review and resubmit while the period remains open.</p>}
         <label className="form-label block">{mode === 'correct' ? 'Correction reason' : 'Reopening reason'}<textarea className="form-control mt-2 min-h-24 px-3 py-2.5 text-sm font-normal" required disabled={busy} value={reason} onChange={event => setReason(event.target.value)}/></label>
@@ -204,50 +208,57 @@ function CorrectionTextChange({label, before, after}: {label: string; before: un
 export function MarkCorrectionHistoryView({events, components}: {
   events: MarkRecordDetail['correctionHistory']; components: MarkRecordDetail['rubric']['components'];
 }) {
-  if (!events.length) return <p className="card-description">No corrections or reopening events.</p>;
-  return <div className="space-y-8">{events.map(event => {
-    const componentValues = (value: unknown) => value && typeof value === 'object' ? value as Record<string, unknown> : {};
-    const beforeScores = componentValues(event.beforeValues.scores);
-    const afterScores = componentValues(event.afterValues.scores);
-    const beforeFeedback = componentValues(event.beforeValues.feedback);
-    const afterFeedback = componentValues(event.afterValues.feedback);
-    const rows: Array<[string, unknown, unknown]> = [
-      ['Status', event.beforeValues.status, event.afterValues.status],
-      ['Total mark', event.beforeValues.totalMark, event.afterValues.totalMark],
-      ...components.filter(component => component.id in beforeScores || component.id in afterScores)
-        .map(component => [component.name, beforeScores[component.id], afterScores[component.id]] as [string, unknown, unknown]),
-    ];
-    return <article key={event.id} className="min-w-0 border-l-2 border-blue-200 pl-3 text-xs">
-      <header className="min-w-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p className="text-[13px] font-semibold leading-5 text-brand-navy">{event.action === 'CORRECT' ? 'Correction' : 'Reopened for Lecturer'}</p>
-          <time className="card-description text-slate-500" dateTime={event.createdAt}>{formatMalaysiaDateTime(event.createdAt)}</time>
+  if (!events.length) return <EmptyState compact title="No corrections or reopening events." />;
+  return <div className="space-y-8">{events.map(event =>
+    <MarkCorrectionHistoryEvent key={event.id} event={event} components={components} />)}</div>;
+}
+
+function MarkCorrectionHistoryEvent({event, components}: {
+  event: MarkRecordDetail['correctionHistory'][number]; components: MarkRecordDetail['rubric']['components'];
+}) {
+  const componentValues = (value: unknown) => value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const beforeScores = componentValues(event.beforeValues.scores);
+  const afterScores = componentValues(event.afterValues.scores);
+  const beforeFeedback = componentValues(event.beforeValues.feedback);
+  const afterFeedback = componentValues(event.afterValues.feedback);
+  const rows: Array<[string, unknown, unknown]> = [
+    ['Status', event.beforeValues.status, event.afterValues.status],
+    ['Total mark', event.beforeValues.totalMark, event.afterValues.totalMark],
+    ...components.filter(component => component.id in beforeScores || component.id in afterScores)
+      .map(component => [component.name, beforeScores[component.id], afterScores[component.id]] as [string, unknown, unknown]),
+  ];
+  const { rows: visibleChanges, ...changePagination } = useTablePage(rows, event.id);
+  return <article className="min-w-0 border-l-2 border-blue-200 pl-3 text-xs">
+    <header className="min-w-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-[13px] font-semibold leading-5 text-brand-navy">{event.action === 'CORRECT' ? 'Correction' : 'Reopened for Lecturer'}</p>
+        <time className="card-description text-slate-500" dateTime={event.createdAt}>{formatMalaysiaDateTime(event.createdAt)}</time>
+      </div>
+      <p className="card-description mt-1 [overflow-wrap:anywhere]">By {event.actorName} · {event.actorRole}</p>
+      <div className="mt-2 rounded-md bg-slate-50 px-3 py-2">
+        <p className="text-[11px] font-semibold text-slate-500">Reason</p>
+        <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-700 [overflow-wrap:anywhere]">{event.reason}</p>
+      </div>
+    </header>
+    <details className="mt-3 min-w-0">
+      <summary className="card-value cursor-pointer">View before and after</summary>
+      <div className="mt-2 min-w-0">
+        <table className="data-table w-full table-fixed">
+          <colgroup><col className="w-2/5"/><col className="w-[30%]"/><col className="w-[30%]"/></colgroup>
+          <thead><tr><th className="data-th p-2">Field</th><th className="data-th p-2">Before</th><th className="data-th p-2">After</th></tr></thead>
+          <tbody>{visibleChanges.map(([label, before, after]) => <tr key={label} className="border-t border-slate-100">
+            <th className="data-td-strong p-2 [overflow-wrap:anywhere]">{label}</th>
+            <td className="data-td p-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{before == null ? '-' : String(before)}</td>
+            <td className="data-td p-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{after == null ? '-' : String(after)}</td>
+          </tr>)}</tbody>
+        </table>
+        <TablePagination {...changePagination} noun="fields" label="Before and after pagination" />
+        <div className="mt-3 space-y-3">
+          {components.filter(component => beforeFeedback[component.id] !== afterFeedback[component.id]).map(component =>
+            <CorrectionTextChange key={component.id} label={`${component.name} feedback`} before={beforeFeedback[component.id]} after={afterFeedback[component.id]}/>)}
+          <CorrectionTextChange label="Overall comments" before={event.beforeValues.comments} after={event.afterValues.comments}/>
         </div>
-        <p className="card-description mt-1 [overflow-wrap:anywhere]">By {event.actorName} · {event.actorRole}</p>
-        <div className="mt-2 rounded-md bg-slate-50 px-3 py-2">
-          <p className="text-[11px] font-semibold text-slate-500">Reason</p>
-          <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-700 [overflow-wrap:anywhere]">{event.reason}</p>
-        </div>
-      </header>
-      <details className="mt-3 min-w-0">
-        <summary className="card-value cursor-pointer">View before and after</summary>
-        <div className="mt-2 min-w-0">
-          <table className="data-table w-full table-fixed">
-            <colgroup><col className="w-2/5"/><col className="w-[30%]"/><col className="w-[30%]"/></colgroup>
-            <thead><tr><th className="data-th p-2">Field</th><th className="data-th p-2">Before</th><th className="data-th p-2">After</th></tr></thead>
-            <tbody>{rows.map(([label, before, after]) => <tr key={label} className="border-t border-slate-100">
-              <th className="data-td-strong p-2 [overflow-wrap:anywhere]">{label}</th>
-              <td className="data-td p-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{before == null ? '-' : String(before)}</td>
-              <td className="data-td p-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{after == null ? '-' : String(after)}</td>
-            </tr>)}</tbody>
-          </table>
-          <div className="mt-3 space-y-3">
-            {components.filter(component => beforeFeedback[component.id] !== afterFeedback[component.id]).map(component =>
-              <CorrectionTextChange key={component.id} label={`${component.name} feedback`} before={beforeFeedback[component.id]} after={afterFeedback[component.id]}/>)}
-            <CorrectionTextChange label="Overall comments" before={event.beforeValues.comments} after={event.afterValues.comments}/>
-          </div>
-        </div>
-      </details>
-    </article>;
-  })}</div>;
+      </div>
+    </details>
+  </article>;
 }

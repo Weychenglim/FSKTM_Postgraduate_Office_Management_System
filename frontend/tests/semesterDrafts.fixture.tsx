@@ -18,6 +18,7 @@ const input=(node:HTMLInputElement|HTMLTextAreaElement,value:string)=>{Object.ge
 const target={id:2,code:'2026-2027-S2',academicSession:'2026/2027',term:'SEMESTER_II',label:'Semester II 2026/2027',startsOn:'2026-10-21',endsOn:'2027-03-31',lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT',isActive:false};
 const current={...target,id:1,code:'2026-2027-S1',term:'SEMESTER_I',label:'Semester I 2026/2027',startsOn:'2026-06-30',endsOn:'2026-10-20',lifecycleStatus:'ACTIVE',effectiveStatus:'EXPIRED'};
 let root:Root|null=null,rows=[{...target},{...current}],mode='',unfinished=0,writes:{body:any;path?:string}[]=[],readCount=0,failRead=false,failRefresh=false,capacityNavigation=0;
+let auditRows: Array<{id:number;action:string;actor:string;createdAt:string;reason:string;beforeValues:Record<string,string>;afterValues:Record<string,string>}> = [];
 let failWrite=false,holdWrite=false,conflictWrite=false,releaseWrite:(response:Response)=>void=()=>{};
 const readiness=()=>({semesterId:2,checkedOn:'2026-10-21',canActivate:!['future','capacity','current'].includes(mode),currentSemester:{id:1,label:current.label,endsOn:current.endsOn},checks:[
  {key:'draft',label:'Semester status',ready:true,message:'Draft semester ready for preparation.'},
@@ -32,7 +33,7 @@ window.fetch=async(url,options={})=>{
  if(path.endsWith('/activation-readiness/')){readCount++;return failRead||(mode==='review-failure'&&readCount>1)?response({error:'Readiness unavailable'},500):response(readiness());}
  if(path.endsWith('/handover-preview/'))return response(preview());
  if(path.endsWith('/closure-preview/'))return response({...preview(),previewToken:'signed-close-preview',semesterId:1});
- if(path.endsWith('/audits/'))return response([]);
+ if(path.endsWith('/audits/'))return response(auditRows);
  if(path.endsWith('/activate/')){writes.push({body:JSON.parse((options as RequestInit).body as string)});if(mode==='conflict')return response({error:'Current semester dates changed. Reload and review.'},409);if(mode==='forbidden')return response({error:'Access removed.'},403);if(mode==='retry'){mode='';return response({error:'Try again.'},400);}rows=[{...target,lifecycleStatus:'ACTIVE',effectiveStatus:'ACTIVE'}, {...current,lifecycleStatus:'CLOSED'}];return response(rows[0]);}
  if(method==='POST'&&path.endsWith('/academics/semesters/')){const body=JSON.parse((options as RequestInit).body as string);writes.push({path,body});if(failWrite)return response({error:'Save failed.'},500);const saved={...target,id:3,...body,code:'2027-2028-S1',label:'Semester I 2027/2028'};rows=[saved,...rows];return response(saved);}
  if(method==='PATCH'&&path.endsWith('/academics/semesters/2/')){const body=JSON.parse((options as RequestInit).body as string);writes.push({path,body});if(failWrite)return response({error:'Save failed.'},500);rows=rows.map(row=>row.id===2?{...row,...body}:row);return response(rows.find(row=>row.id===2));}
@@ -40,9 +41,35 @@ window.fetch=async(url,options={})=>{
  if(path.endsWith('/academics/semesters/'))return failRefresh&&writes.length?response({error:'Refresh unavailable'},500):response(rows);
  throw Error('Unexpected HTTP request '+method+' '+path);
 };
-const mount=async()=>{root?.unmount();mode='';unfinished=0;rows=[{...target},{...current}];writes=[];readCount=0;failRead=false;failRefresh=false;failWrite=false;holdWrite=false;conflictWrite=false;capacityNavigation=0;root=createRoot(document.getElementById('root')!);root.render(<MemoryRouter><OfficeDashboardLayout enabled><AcademicSemesterManagement onBack={()=>{}} onOpenCapacity={id=>{capacityNavigation=id??0;}}/></OfficeDashboardLayout></MemoryRouter>);await until(()=>buttons().some(n=>n.textContent?.trim()==='Open'));await click('Open');await until(()=>buttons().some(n=>n.textContent?.trim()==='Review activation'));await delay();};
+const mount=async(semesterCount=2,auditCount=0)=>{root?.unmount();mode='';unfinished=0;rows=[{...target},{...current},...Array.from({length:semesterCount-2},(_,index)=>({...target,id:index+3,label:`Fixture semester ${index+3}`}))];auditRows=Array.from({length:auditCount},(_,index)=>({id:index+1,action:'UPDATE',actor:'Office Staff',createdAt:'2026-10-21T08:00:00Z',reason:`Audit reason ${index+1}`,beforeValues:{academicSession:'2026/2027'},afterValues:{academicSession:'2027/2028'}}));writes=[];readCount=0;failRead=false;failRefresh=false;failWrite=false;holdWrite=false;conflictWrite=false;capacityNavigation=0;root=createRoot(document.getElementById('root')!);root.render(<MemoryRouter><OfficeDashboardLayout enabled><AcademicSemesterManagement onBack={()=>{}} onOpenCapacity={id=>{capacityNavigation=id??0;}}/></OfficeDashboardLayout></MemoryRouter>);await until(()=>buttons().some(n=>n.textContent?.trim()==='Open'));await click('Open');await until(()=>buttons().some(n=>n.textContent?.trim()==='Review activation'));await delay();};
 const scenario=async(name:string,work:()=>Promise<void>)=>{try{await work();results.push({name});}catch(error){results.push({name,error:String(error)});}};
 const openCurrent=async()=>{await mount();await click('Back to Academic Semesters');await until(()=>buttons().some(n=>n.textContent?.trim()==='Open'));const row=[...document.querySelectorAll('tr')].find(n=>n.textContent?.includes(current.label));check(row,'Current semester missing');(row!.querySelector('button') as HTMLButtonElement).click();await until(()=>buttons().some(n=>n.textContent?.trim()==='Extend end date'));};
+await scenario('semester list and nested audit history page independently',async()=>{
+  await mount(62,12);
+  await click('History');
+  const history=document.querySelector('nav[aria-label="Semester audit history pagination"]')!.parentElement!;
+  const historyRows=()=>history.querySelectorAll('article');
+  check(historyRows().length===10,'Audit history should first show ten events');
+  const changes=historyRows()[0].querySelector('details')!;
+  changes.open=true;
+  check(changes.querySelector('nav select')&&changes.querySelectorAll('tbody tr').length===1,'Audit change table lacks page-size control');
+  ([...history.querySelectorAll<HTMLButtonElement>('nav[aria-label="Semester audit history pagination"] button')].find(button=>button.textContent?.trim()==='Next'))!.click();
+  await until(()=>historyRows().length===2);
+  check(historyRows()[0].textContent?.includes('Audit reason 11'),'Audit history did not reach older records');
+  await click('Back to Academic Semesters');
+  const footer=document.querySelector('nav[aria-label="Academic semesters footer"]')!;
+  const control=footer.querySelector('select')!;
+  const listRows=()=>document.querySelectorAll('tbody tr');
+  const changeSize=async(size:string,shown:number)=>{control.value=size;control.dispatchEvent(new Event('change',{bubbles:true}));await until(()=>listRows().length===shown);};
+  check(listRows().length===10,'Audit paging affected semester list');
+  await changeSize('25',25);
+  await click('Next');
+  check(listRows()[0].textContent?.includes('Fixture semester 26'),'Second semester page skipped records');
+  await changeSize('50',50);
+  check(listRows()[0].textContent?.includes(target.label),'Changing page size did not reset to page one');
+  await click('Next');
+  check(listRows().length===12&&listRows()[0].textContent?.includes('Fixture semester 51'),'Oldest semester page is unreachable');
+});
 await scenario('draft details open read-only and explicit edit supports clean cancel and protected discard',async()=>{
   await mount();
   const edit=()=>buttons().find(node=>node.textContent?.trim()==='Edit details');

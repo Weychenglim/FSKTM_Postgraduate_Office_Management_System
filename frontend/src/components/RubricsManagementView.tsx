@@ -6,6 +6,7 @@ import { MarksHeading } from './MarksPrimitives';
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { TablePagination, useTablePage, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {flushSync} from 'react-dom';
 import {
@@ -14,7 +15,6 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
-  Layers3,
   Plus,
   Save,
   XCircle,
@@ -116,11 +116,12 @@ const sameForm = (a: RubricForm | ComponentForm, b: RubricForm | ComponentForm) 
 const RubricsManagementContent: React.FC<RubricsManagementViewProps> = ({
   onBack,
 }) => {
-  const [familyFilters, setFamilyFilters] = useState({search: '', status: 'available', page: 1});
+  const [familyFilters, setFamilyFilters] = useState({search: '', status: 'available', page: 1, pageSize: WORKSPACE_PAGE_SIZE});
   const [versionConfirm, setVersionConfirm] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<RubricVersion | null>(null);
   const [rubrics, setRubrics] = useState<RubricVersion[]>([]);
   const [selected, setSelected] = useState<RubricVersion | null>(null);
+  const { rows: visibleComponents, ...componentPagination } = useTablePage(selected?.components ?? [], selected?.id);
   const [rubricForm, setRubricForm] = useState<RubricForm>(EMPTY_RUBRIC);
   const [componentForm, setComponentForm] = useState<ComponentForm>(EMPTY_COMPONENT);
   const [creatingFamily, setCreatingFamily] = useState(false);
@@ -663,7 +664,6 @@ const RubricsManagementContent: React.FC<RubricsManagementViewProps> = ({
       ) : loadError?null:familyGroups.length === 0 ? (
         <PortalCard data-rubric-empty padding="lg">
           <EmptyState
-            icon={Layers3}
             title="No rubric families yet"
             description="Create your first rubric family, then add its assessment components and marks."
           />
@@ -711,7 +711,7 @@ const RubricsManagementContent: React.FC<RubricsManagementViewProps> = ({
                   </div>
                 </div>
                 {componentActionError ? <div className="px-5 pt-4"><AlertMessage type="error" title="Component wasn’t changed" message={componentActionError}/></div> : null}
-                {selected.components.length === 0 ? <div className="px-6"><EmptyState icon={Layers3} title="No assessment components yet" description="Add the criteria used to assess this rubric." /></div> : <div role="region" aria-label="Assessment components" tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-blue-600">
+                {selected.components.length === 0 ? <div className="px-6"><EmptyState compact title="No assessment components yet" description="Add the criteria used to assess this rubric." /></div> : <div role="region" aria-label="Assessment components" tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-blue-600">
                   <table className="data-table table-fixed min-w-[960px] [&_th]:px-6 [&_th]:py-4 [&_td]:px-6 [&_td]:py-5">
                     <caption className="sr-only">Assessment components and maximum marks for this rubric version</caption>
                     <colgroup>
@@ -733,7 +733,7 @@ const RubricsManagementContent: React.FC<RubricsManagementViewProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {selected.components.map((component) => (
+                      {visibleComponents.map((component) => (
                         <tr key={component.id}>
                           <td className="data-td">{component.displayOrder}</td>
                           <td className="data-td">
@@ -774,6 +774,7 @@ const RubricsManagementContent: React.FC<RubricsManagementViewProps> = ({
                     </tbody>
                   </table>
                 </div>}
+                <TablePagination {...componentPagination} noun="components" label="Assessment components pagination" />
 
               </PortalCard>
             ) : null}

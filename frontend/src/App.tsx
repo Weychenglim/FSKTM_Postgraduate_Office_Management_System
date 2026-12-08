@@ -68,7 +68,7 @@ import { correctionLabel, useStageCorrections } from './context/stageCorrections
 import { defaultLandingPageForUser } from './utils/landingPage';
 import { returnPathAfterSignIn, type SignInReturnState } from './utils/signInReturn';
 import { MarkRecordStatusTab } from './utils/markRecords';
-import { panelRequestListReturn, recordBackSteps, recordReturn, recordSourceLabel, researchProfileRecordReturn, studentSupervisorRequestReturn, supervisorResearchRecordReturn } from './utils/recordNavigation';
+import { panelRequestListReturn, recordBackSteps, recordReturn, recordSourceLabel, researchProfileRecordReturn, studentSupervisorRequestReturn, recordReturnToStudent } from './utils/recordNavigation';
 
 
 const lazyNamed = (
@@ -331,13 +331,12 @@ export default function App() {
       return researchProfileRecordReturn(location.state.researchProfileReturn, {path: APP_ROUTES.supervisorResearchChanges, label});
     }
     const source = attentionSource ?? recordReturn(location.state?.recordReturn, fallback, APP_ROUTES.supervisorAppointments);
-    return supervisorResearchView === 'detail'
-      ? supervisorResearchRecordReturn(location.state?.recordReturn, source)
-      : source;
+    return recordReturnToStudent(location.state?.recordReturn, source);
   };
   const studentSupervisorSource = studentSupervisorRequestReturn(pathname, location.search, location.state?.recordReturn, window.history.state?.idx);
-  const officeSupervisorParent = isSupervisorSuperviseesRoute ? APP_ROUTES.supervisorAppointmentSupervisees : isSupervisorRequestsRoute ? APP_ROUTES.supervisorAppointmentRequests : APP_ROUTES.supervisorAppointments;
-  const officeSupervisorLabel = isSupervisorSuperviseesRoute ? 'Supervisory teams' : isSupervisorRequestsRoute ? 'Appointment requests' : 'Needs attention';
+  const officeSupervisorTeams = isSupervisorSuperviseesRoute || Boolean(supervisorSuperviseeStudentId);
+  const officeSupervisorParent = officeSupervisorTeams ? APP_ROUTES.supervisorAppointmentSupervisees : isSupervisorRequestsRoute ? APP_ROUTES.supervisorAppointmentRequests : APP_ROUTES.supervisorAppointments;
+  const officeSupervisorLabel = officeSupervisorTeams ? 'Supervisory teams' : isSupervisorRequestsRoute ? 'Appointment requests' : 'Needs attention';
   const openSupervisorRecord = (target: string, parent: string, label: string, targetSearch = location.search) => {
     const source = pathname === parent || (parent === APP_ROUTES.supervisorAppointments && isSupervisorHistoryRoute)
       ? { path: pathname + location.search, label, historyIndex: window.history.state?.idx }
@@ -377,13 +376,16 @@ export default function App() {
   const panelReturnFallback = panelRecommendationId || panelRecordId?.startsWith('recommendation-')
     ? panelRequestListReturn(location.search)
     : {path: APP_ROUTES.panelAppointments + location.search, label: 'Panel Appointments'};
-  const panelReturnTarget = attentionSource ?? recordReturn(location.state?.recordReturn, panelReturnFallback, typeof panelSourcePath === 'string' && panelSourcePath.startsWith(APP_ROUTES.supervisorAppointmentSupervisees + '/') ? APP_ROUTES.supervisorAppointmentSupervisees : APP_ROUTES.panelAppointments);
+  const panelSource = attentionSource ?? recordReturn(location.state?.recordReturn, panelReturnFallback, typeof panelSourcePath === 'string' && panelSourcePath.startsWith(APP_ROUTES.supervisorAppointmentSupervisees + '/') ? APP_ROUTES.supervisorAppointmentSupervisees : APP_ROUTES.panelAppointments);
+  const panelReturnTarget = recordReturnToStudent(location.state?.recordReturn, panelSource);
   const returnToPanelList = () => {
     if (dashboardWorkloadOrigin) { navigate(APP_ROUTES.dashboard); return; }
     const source = panelReturnTarget;
     const steps = recordBackSteps(window.history.state?.idx, source);
-    if (steps) navigate(-steps); else navigate(source.path, {replace: true});
+    if (steps) navigate(-steps); else navigate(source.path, {replace: true, state: {studentRecordReturn: location.state?.studentRecordReturn}});
   };
+  const markReturn = recordReturnToStudent(location.state?.recordReturn, attentionSource
+    ?? recordReturn(location.state?.recordReturn, { path: APP_ROUTES.marksRecords, label: 'Mark Entry Records' }, APP_ROUTES.marks));
   const openPanelRecord = (path: string, sourceLabel?: string) => navigate(recordPathWithSearch(path, location.search), { state: {
     recordReturn: { path: pathname + location.search, label: sourceLabel ?? recordSourceLabel(pathname, location.search), historyIndex: window.history.state?.idx },
   } });
@@ -607,8 +609,12 @@ export default function App() {
                 />
               ) : markRecordId ? (
                 <MarkEntryRecordDetail
-                  backLabel={attentionSource?'Back to Needs attention':undefined}
-                  onBack={() => { const source = attentionSource ?? recordReturn(location.state?.recordReturn, { path: APP_ROUTES.marksRecords, label: 'Mark Entry Records' }, APP_ROUTES.marks); const steps = recordBackSteps(window.history.state?.idx, source); if (steps) navigate(-steps); else navigate(source.path, { replace: true }); }}
+                  backLabel={'Back to ' + markReturn.label}
+                  onBack={() => {
+                    const steps = recordBackSteps(window.history.state?.idx, markReturn);
+                    if (steps) navigate(-steps);
+                    else navigate(markReturn.path, { replace: true, state: {studentRecordReturn: location.state?.studentRecordReturn} });
+                  }}
                   recordId={markRecordId}
                   onManageDeadline={route => openIndividualDeadline(route, 'Marks record')}
                 />
@@ -717,7 +723,7 @@ export default function App() {
                 <CoordinatorSupervisorWorkspace
                   onNavigateToList={() => returnToSupervisorList(supervisorSuperviseeStudentId ? APP_ROUTES.supervisorAppointmentSupervisees : APP_ROUTES.supervisorAppointments, supervisorSuperviseeStudentId ? 'Supervisory teams' : 'Appointment requests')}
                   onNavigateToApplication={(id) => openSupervisorRecord(routeForSupervisorApplication(id), supervisorSuperviseeStudentId ? pathname : isSupervisorSuperviseesRoute ? APP_ROUTES.supervisorAppointmentSupervisees : APP_ROUTES.supervisorAppointments, supervisorSuperviseeStudentId ? 'Supervision details' : isSupervisorSuperviseesRoute ? 'Supervisory teams' : 'Appointment requests')}
-                  backLabel={`Back to ${supervisorReturn(APP_ROUTES.supervisorAppointments, 'Appointment requests').label}`}
+                  backLabel={'Back to ' + supervisorReturn(supervisorSuperviseeStudentId ? APP_ROUTES.supervisorAppointmentSupervisees : APP_ROUTES.supervisorAppointments, supervisorSuperviseeStudentId ? 'Supervisory teams' : 'Appointment requests').label}
                   initialSupportingId={supportingRequestId}
                   onNavigateToSupportingRequest={(id) => openSupervisorRecord(routeForSupportingSupervisorRequest(id), APP_ROUTES.supervisorAppointments, 'Appointment requests')}
                   workspaceView={isSupervisorSuperviseesRoute || supervisorSuperviseeStudentId ? 'teams' : 'requests'}
@@ -732,6 +738,7 @@ export default function App() {
               ) : isLecturerWorkspace ? (
                 <LecturerSupervisorAppointments onNavigateToMarks={target=>navigate(target?appointmentMarkingRoute(target):APP_ROUTES.marks)}
                   lecturerId={currentUser.id}
+                  superviseeBackLabel={'Back to ' + supervisorReturn(APP_ROUTES.supervisorAppointmentSupervisees, 'My supervisees').label}
                   requestBackLabel={`Back to ${supervisorReturn(APP_ROUTES.supervisorAppointments, 'Appointment requests').label}`}
                   initialApplicationId={supervisorApplicationId}
                   initialSupportingId={supportingRequestId}
@@ -779,7 +786,7 @@ export default function App() {
                   onNavigateToPastRecord={(id)=>openSupervisorRecord(routeForSupervisorApplication(id),APP_ROUTES.supervisorAppointmentSupervisees,'Past appointments')}
                   supportingRequestId={supportingRequestId}
                   onNavigateToSupporting={(id)=>openSupervisorRecord(routeForSupportingSupervisorRequest(id),officeSupervisorParent,officeSupervisorLabel)}
-                  backLabel={dashboardWorkloadOrigin ? 'Back to Dashboard' : `Back to ${supervisorReturn(APP_ROUTES.supervisorAppointments,'Needs attention').label}`}
+                  backLabel={dashboardWorkloadOrigin ? 'Back to Dashboard' : 'Back to ' + supervisorReturn(officeSupervisorParent, officeSupervisorLabel).label}
                   routeRecordId={supervisorApplicationId}
                   routeTeamStudentId={supervisorSuperviseeStudentId}
                   onNavigateToPanelRequest={(id,key) => openPanelRecord(routeForPanelRecord(key ?? `recommendation-${id}`))}
@@ -868,10 +875,7 @@ export default function App() {
               ) : isDashboardReportsRoute ? (
                 <WorkflowReports
                   currentUserRole={currentUser.role}
-                  onOpenDossier={openStudentRecord}
                   onBack={() => navigate(APP_ROUTES.dashboard)}
-                  onNavigateToRoute={navigate}
-                  onOpenReconciliation={() => navigate(APP_ROUTES.dashboardWorkflowReconciliation)}
                 />
               ) : (isDashboardTimelineRoute || isDashboardSemestersRoute) && currentUser.role !== 'Office Staff/Admin' ? (
                 <Navigate to={APP_ROUTES.dashboard} replace />

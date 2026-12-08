@@ -13,7 +13,7 @@ import { capacityUtilization, capacityStateLabel } from '../utils/lecturerCapaci
 import { useReturnToFocusReload } from '../utils/returnToFocus';
 import { useListState } from './ListState';
 import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
-import { WorkspacePagination, WorkspaceSectionHeader, workspacePageSize } from './RequestWorkspacePrimitives';
+import { TablePagination, useTablePage, WorkspaceSectionHeader, workspacePageSize } from './RequestWorkspacePrimitives';
 import {WorkloadFact, WorkloadDetailSection, WorkloadLecturerOverview, WorkloadCapacityUsage, workloadBody} from './WorkloadDetailLayout';
 import { WorkloadMonitoringSummary } from './WorkloadMonitoringSummary';
 
@@ -42,6 +42,7 @@ export function getSupervisorWorkloadPage(records: SupervisorWorkloadRecord[], f
 }
 
 export function SupervisorWorkloadDetails({ record }: { record: SupervisorWorkloadRecord }) {
+  const pagination = useTablePage(record.supervisees, record.lecturerId);
   const hasConfiguration = configured(record);
   const occupied = record.workloadCount ?? (record.activeLoad ?? record.currentStudents) + (record.reservedLoad ?? 0);
   const supporting = record.supervisees.filter(student => student.supervisionRole === 'CO_SUPERVISOR').length;
@@ -57,8 +58,9 @@ export function SupervisorWorkloadDetails({ record }: { record: SupervisorWorklo
       utilization={capacityUtilization(occupied, record.workloadLimit)} tone={getStatusBadgeTone(stateOf(record))} usedLabel="Active + reserved" capacityLabel="Supervisor capacity"
       breakdown={<><WorkloadFact label="Active appointments">{record.activeLoad ?? record.currentStudents}</WorkloadFact><WorkloadFact label="Reserved places">{record.reservedLoad ?? 0}</WorkloadFact><WorkloadFact label="Primary appointments">{record.supervisees.length - supporting}</WorkloadFact><WorkloadFact label="Supporting appointments">{supporting}</WorkloadFact></>} hint="Capacity includes active appointments across semesters. Accepted requests reserve a place; submissions alone do not."/>
     <WorkloadDetailSection title="Active supervisees" icon={UsersRound} count={record.supervisees.length}>
-      {record.supervisees.length ? <div className="[&_td:nth-child(2)]:col-span-2"><CoordinatorDataTable label="Lecturer Supervisor workload items" columns={['Student', 'Research title', 'Programme', 'Supervision role', 'Appointed', 'Status']} rows={record.supervisees.map((student, index) => ({ key: `${student.id}:${student.supervisionRole}:${index}`, cells: [<><p className={workloadBody}>{student.name}</p><p className="text-xs leading-5 text-slate-500">{student.id}</p></>, <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{student.topic || 'Not recorded'}</p>, student.programme || 'Not recorded', student.supervisionRole === 'CO_SUPERVISOR' ? 'Supporting supervisor' : 'Primary supervisor', student.appointmentDate || 'Not recorded', <StatusBadge tone="success">{student.status}</StatusBadge>] }))} /></div>
-        : <p className="rounded-xl bg-slate-50 p-5 text-sm leading-6 text-slate-600">No active supervisees for this lecturer.</p>}
+      {record.supervisees.length ? <div className="[&_td:nth-child(2)]:col-span-2"><CoordinatorDataTable label="Lecturer Supervisor workload items" columns={['Student', 'Research title', 'Programme', 'Supervision role', 'Appointed', 'Status']} rows={pagination.rows.map((student, index) => ({ key: `${student.id}:${student.supervisionRole}:${index}`, cells: [<><p className={workloadBody}>{student.name}</p><p className="text-xs leading-5 text-slate-500">{student.id}</p></>, <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{student.topic || 'Not recorded'}</p>, student.programme || 'Not recorded', student.supervisionRole === 'CO_SUPERVISOR' ? 'Supporting supervisor' : 'Primary supervisor', student.appointmentDate || 'Not recorded', <StatusBadge tone="success">{student.status}</StatusBadge>] }))} /></div>
+        : <EmptyState compact title="No active supervisees for this lecturer." />}
+      {pagination.total > 0 && <TablePagination {...pagination} noun="supervisees" label="Supervisor workload detail pagination" />}
     </WorkloadDetailSection>
   </div>;
 }
@@ -149,8 +151,8 @@ const SupervisorWorkloadMonitoringContent: React.FC<SupervisorWorkloadMonitoring
         {search || department || status ? <div className="mt-3 flex justify-end"><PortalButton size="sm" onClick={() => { setSearch(''); setDepartment(''); setStatus(''); setPage(1); }}>Clear filters</PortalButton></div> : null}
       </div>
       {loading ? <LoadingState message="Loading supervisor workload records..." /> : error ? <ErrorState message={error} onRetry={() => void loadWorkloads()} /> : <>
-        {browse.rows.length ? <CoordinatorDataTable label="Supervisor workload records" columns={['Lecturer', 'Department', 'Semester', 'Active / Reserved', 'Capacity', 'Availability', 'Action']} rows={browse.rows.map(record => ({ key: record.lecturerId, cells: [<p className="[overflow-wrap:anywhere]">{record.lecturerName}</p>, record.department || 'Not recorded', record.semesterCode || 'Not configured', <div className="space-y-1"><p className="text-sm font-medium text-slate-800">{record.activeLoad ?? record.currentStudents} active</p><p className="card-caption">{record.reservedLoad ?? 0} reserved</p><p className="card-caption">{record.supervisees.filter(student => student.supervisionRole !== 'CO_SUPERVISOR').length} primary · {record.supervisees.filter(student => student.supervisionRole === 'CO_SUPERVISOR').length} supporting</p></div>, configured(record) ? record.workloadLimit : 'Not configured', <StatusBadge tone={getStatusBadgeTone(stateOf(record))}>{labelOf(record)}</StatusBadge>, <PortalButton variant="secondary" size="sm" icon={Eye} aria-label={`View workload for ${record.lecturerName}`} onClick={() => setSelectedId(record.lecturerId)}>View</PortalButton>] }))} /> : <EmptyState title="No matching lecturers" description="No lecturer Supervisor workload records match the visible filters." />}
-        <WorkspacePagination page={browse.page} pageCount={browse.pageCount} total={browse.total} pageSize={browse.size} noun="lecturers" onPage={setPage} onPageSize={size => { setPageSize(size); setPage(1); }} />
+        {browse.rows.length ? <CoordinatorDataTable label="Supervisor workload records" columns={['Lecturer', 'Department', 'Semester', 'Active / Reserved', 'Capacity', 'Availability', 'Action']} rows={browse.rows.map(record => ({ key: record.lecturerId, cells: [<p className="[overflow-wrap:anywhere]">{record.lecturerName}</p>, record.department || 'Not recorded', record.semesterCode || 'Not configured', <div className="space-y-1"><p className="text-sm font-medium text-slate-800">{record.activeLoad ?? record.currentStudents} active</p><p className="card-caption">{record.reservedLoad ?? 0} reserved</p><p className="card-caption">{record.supervisees.filter(student => student.supervisionRole !== 'CO_SUPERVISOR').length} primary · {record.supervisees.filter(student => student.supervisionRole === 'CO_SUPERVISOR').length} supporting</p></div>, configured(record) ? record.workloadLimit : 'Not configured', <StatusBadge tone={getStatusBadgeTone(stateOf(record))}>{labelOf(record)}</StatusBadge>, <PortalButton variant="secondary" size="sm" icon={Eye} aria-label={`View workload for ${record.lecturerName}`} onClick={() => setSelectedId(record.lecturerId)}>View</PortalButton>] }))} /> : <EmptyState announce title={records.length ? 'No matching lecturers' : 'No Supervisor workload records in this view'} description={records.length ? 'Change or clear the filters to see more results.' : undefined} />}
+        <TablePagination page={browse.page} pageCount={browse.pageCount} total={browse.total} pageSize={browse.size} noun="lecturers" onPage={setPage} onPageSize={size => { setPageSize(size); setPage(1); }} />
       </>}
     </section>
   </RecordPage>;

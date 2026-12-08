@@ -7,7 +7,7 @@ import {PortalSelect} from './PortalSelect';
 import {RecordPage} from './RecordPage';
 import {EmptyState} from './StateViews';
 import {ProjectStageFilter, projectStageLabel} from './AttentionProjectStage';
-import {AppointmentViewSwitch, WorkspacePagination, WorkspaceSectionHeader, workspacePageSize} from './RequestWorkspacePrimitives';
+import {AppointmentViewSwitch, TablePagination, WorkspaceSectionHeader, workspacePageSize} from './RequestWorkspacePrimitives';
 import {useExcelExport} from '../utils/useExcelExport';
 import {formatRequestDisplayDate} from './ApprovalProcess';
 import {panelRecordedDate, panelStatusLabel, panelStatusTone, type PanelPresentation} from '../utils/panelPresentation';
@@ -46,7 +46,7 @@ function AssignmentList({role, records, lecturer, onLecturer, onOpen}: {
   const activeStage = view === 'current' && projectSemester ? fields.projectStage : '';
   const hasFilters = filters.q.trim() || filters.programme || filters.semester || effectiveStatus || activeStage || filters.from || filters.to;
   const emptyMessage = hasFilters
-    ? (role === 'office' ? 'No assignments match your filters.' : 'No matching assignments. Adjust the filters to see more records.')
+    ? 'No assignments match your filters.'
     : view === 'current' ? 'No current Panel assignments.' : 'No past Panel assignments.';
   const assignmentParams = {q: filters.q, programme: filters.programme, semester: filters.semester,
     from: filters.from, sort, status: effectiveStatus, projectStage: activeStage};
@@ -88,7 +88,7 @@ function AssignmentList({role, records, lecturer, onLecturer, onOpen}: {
         actions={<PortalButton variant="secondary" size="sm" icon={Download} disabled={!matching.length || excel.busy} isLoading={excel.busy}
           title="Download all matching assignments across every page" onClick={() => void exportMatching()}>Export Excel</PortalButton>}/>
       {excel.error ? <p role="alert" className="card-description text-rose-700">{excel.error}</p> : null}
-      {!total ? <p role="status" className="card-description py-6 text-center">{emptyMessage}</p>
+      {!total ? <EmptyState announce title={emptyMessage} description={hasFilters ? 'Change or clear the filters to see more results.' : undefined} />
         : grouped ? <CoordinatorDataTable label="Panel lecturers and their students" columns={['Panel lecturer', view === 'current' ? 'Active students' : 'Students', ...(view === 'past' ? ['Past assignments'] : []), 'Action']}
           rows={groups.slice((page - 1) * size, page * size).map(group => ({key: group.key, cells: [identity(group.name, group.staffNo), group.studentCount,
             ...(view === 'past' ? [group.assignmentCount] : []), <PortalButton size="sm" className="min-h-11" aria-label={`View students for ${group.name}`}
@@ -98,8 +98,8 @@ function AssignmentList({role, records, lecturer, onLecturer, onOpen}: {
             ...(view === 'current' ? [projectStageLabel(row.projectStage)] : []), identity(row.recommendedMember, row.recommendedMemberId), <StatusBadge tone={panelStatusTone(row.appointmentLifecycle!.status)}>{panelStatusLabel(row.appointmentLifecycle!.status)}</StatusBadge>,
             displayDate(row.appointmentDate || row.coordinatorDecisionAt), ...(view === 'past' ? [displayDate(row.appointmentLifecycle!.endedAt), row.appointmentLifecycle!.endOutcome ? panelStatusLabel(row.appointmentLifecycle!.endOutcome!) : 'Not recorded'] : []),
             <PortalButton size="sm" className="min-h-11" aria-label={`View appointment for ${row.studentName}`} onClick={() => onOpen(row)}>View appointment</PortalButton>]}))}/>}
-      <WorkspacePagination page={page} pageCount={pageCount} total={total} pageSize={size} noun={grouped ? 'lecturers' : 'assignments'}
-        onPage={setPage} onPageSize={size => update({size, page: null})}/>
+      <TablePagination page={page} pageCount={pageCount} total={total} pageSize={size} noun={grouped ? 'lecturers' : 'assignments'}
+        onPage={filters.setPage} onPageSize={value => update({size: value, page: null})}/>
     </section>
   </div>;
 }

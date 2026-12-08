@@ -111,6 +111,7 @@ export interface PanelDossierSection {
 
 export interface MarksDossierTask extends StudentProgressTarget {
   taskId?: string;
+  canOpenRecord?: boolean;
   status: string;
   period: string;
   semester: string;

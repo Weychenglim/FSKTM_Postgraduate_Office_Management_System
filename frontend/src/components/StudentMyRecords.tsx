@@ -16,7 +16,7 @@ import { StatCard } from './StatCard';
 import { LoadingState, ErrorState } from './StateViews';
 import { StudentLetterRequests } from './IssuedLetters';
 import { projectStageLabel } from './AttentionProjectStage';
-import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
+import { WORKSPACE_PAGE_SIZE, TablePagination, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
 import { ResearchChanges } from './StudentSupervisionTab';
 import { DemoUser, GeneratedLetter, PortalDocument, StudentProgressDossier } from '../types';
 import { getMyLetterRequests, getStudentProgressDossier, inactiveStudentReason } from '../services';
@@ -76,6 +76,10 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
   const [lettersLoading, setLettersLoading] = useState(true);
   const [lettersError, setLettersError] = useState<string | null>(null);
   const [files, setFiles] = useState<PortalDocument[]>([]);
+  const [fileCount, setFileCount] = useState(0);
+  const [filePage, setFilePage] = useState(1);
+  const [filePageSize, setFilePageSize] = useState(WORKSPACE_PAGE_SIZE);
+  const [fileAttempt, setFileAttempt] = useState(0);
   const [filesLoading, setFilesLoading] = useState(true);
   const [filesError, setFilesError] = useState<string | null>(null);
 
@@ -102,20 +106,28 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
       .finally(() => setLettersLoading(false));
   }, []);
 
-  const loadFiles = useCallback(() => {
+  useEffect(() => {
+    let active = true;
     setFilesLoading(true);
     setFilesError(null);
-    getDocuments({ view: 'all' }, 0, 100)
-      .then((page) => setFiles(page.results))
-      .catch((err) => setFilesError(err instanceof Error ? err.message : 'Failed to load your files.'))
-      .finally(() => setFilesLoading(false));
-  }, []);
+    getDocuments({ view: 'all' }, (filePage - 1) * filePageSize, filePageSize)
+      .then(({ results, count }) => {
+        if (!active) return;
+        setFileCount(count);
+        setFiles(results);
+        setFilePage(Math.min(filePage, Math.max(1, Math.ceil(count / filePageSize))));
+      })
+      .catch((err) => {
+        if (active) setFilesError(err instanceof Error ? err.message : 'Failed to load your files.');
+      })
+      .finally(() => { if (active) setFilesLoading(false); });
+    return () => { active = false; };
+  }, [currentUser.studentId, filePage, filePageSize, fileAttempt]);
 
   useEffect(() => {
     loadDossier();
     loadLetters();
-    loadFiles();
-  }, [loadDossier, loadLetters, loadFiles]);
+  }, [loadDossier, loadLetters]);
 
   const counts = recordCounts({ dossier, letters, notifications });
   const appointments = appointmentRows(dossier);
@@ -176,7 +188,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
         <StatCard label="Supervisor & Panel" value={counts.appointments} caption="Applications and appointments" icon={Users} tone="blue" />
         <StatCard label="Letters" value={counts.letters} caption="Issued to you" icon={MailOpen} tone="purple" />
         <StatCard label="Announcements" value={counts.announcements} caption="Received" icon={Megaphone} tone="amber" />
-        <StatCard label="Files" value={filesLoading || filesError ? '-' : files.length} caption="Uploaded by you" icon={FolderOpen} tone="slate" />
+        <StatCard label="Files" value={filesLoading || filesError ? '-' : fileCount} caption="Uploaded by you" icon={FolderOpen} tone="slate" />
       </div>
 
       <SegmentedControl<RecordCategory>
@@ -206,7 +218,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
               filesLoading ? (
                 <LoadingState message="Loading your files…" />
               ) : filesError ? (
-                <ErrorState message={filesError} onRetry={loadFiles} />
+                <ErrorState message={filesError} onRetry={() => setFileAttempt(n => n + 1)} />
               ) : (
                 <table className="data-table text-xs">
                   <thead>
@@ -220,7 +232,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                     {files.length === 0 ? (
                       <NoRecords colSpan={3} text="You have not uploaded any files yet." />
                     ) : (
-                      paged(files).map((file) => (
+                      files.map((file) => (
                         <tr key={file.id} className="hover:bg-slate-50/50 transition">
                           <td className="data-td">
                             <button
@@ -251,7 +263,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {announcements.length === 0 ? (
-                    <NoRecords colSpan={4} />
+                    <NoRecords colSpan={4} text="No announcements yet." />
                   ) : (
                     paged(announcements).map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50/50 transition">
@@ -291,7 +303,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {appointments.length === 0 ? (
-                    <NoRecords colSpan={5} />
+                    <NoRecords colSpan={5} text="No appointment records yet." />
                   ) : (
                     paged(appointments).map((row) => (
                       <tr key={row.key} className="hover:bg-slate-50/50 transition">
@@ -315,7 +327,13 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
               </table>
             )}
           </div>
-          {table.total > 0 && (
+           {tab === 'files' && !filesError ? (
+            <div className="border-t border-slate-100 px-5 pb-5 pt-4">
+              <TablePagination page={filePage} pageCount={Math.max(1, Math.ceil(fileCount / filePageSize))}
+                total={fileCount} pageSize={filePageSize} noun="files" onPage={setFilePage} disabled={filesLoading}
+                onPageSize={size => { setFilePageSize(size); setFilePage(1); }} />
+            </div>
+          ) : table.total > 0 && (
             <div className="border-t border-slate-100 px-5 pb-5 pt-4 leading-normal">
               <WorkspacePagination
                 showButtons

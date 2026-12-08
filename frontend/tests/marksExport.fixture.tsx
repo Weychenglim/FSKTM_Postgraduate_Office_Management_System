@@ -100,7 +100,7 @@ await scenario('results fit the viewport and open the same record from the activ
   const cards = document.querySelector<HTMLElement>('.mark-record-cards');
   if (innerWidth < 980) {
     check(table.getClientRects().length === 0, 'Wide table remains visible on phone');
-    check(cards?.querySelectorAll('li').length === 5, 'Phone cards do not match page size');
+    check(cards?.querySelectorAll('li').length === Number(document.querySelector<HTMLSelectElement>('select[aria-label="Rows per page"]')?.value), 'Phone cards do not match page size');
     const card = cards!.querySelector('li')!;
     check(card.textContent?.includes('Student 0') && card.textContent.includes('Total mark') && card.textContent.includes('75') && card.textContent.includes('Submitted'), 'Card lost student, mark, or status');
     check(cards!.scrollWidth <= cards!.clientWidth + 1, 'Record cards overflow horizontally');
@@ -111,7 +111,7 @@ await scenario('results fit the viewport and open the same record from the activ
   }
   check(openedRecord === 'MRK-00001', 'Wrong record opened');
 });
-await scenario('downloads every filtered page, not the five visible rows', async () => {
+await scenario('downloads records from every filtered page', async () => {
   await mount();
   const table = document.querySelector('[data-mark-record-table]')!;
   check([...table.querySelectorAll('th')].map(cell => cell.textContent).join('|') === 'Student|Assessment|Evaluator|Deadline|Mark & status|Action', 'Unexpected Marks Records columns');
@@ -301,7 +301,7 @@ await scenario('twenty task rows paginate with review work first', async () => {
   document.querySelector<HTMLElement>('[role="option"]')!.click();
   check(document.querySelector('header')?.textContent?.includes('Marking period closed'), 'Closed badge should explain which window ended');
   [...document.querySelectorAll('button')].find(control => control.textContent?.trim() === 'Next')!.click();
-  await until(() => document.body.textContent?.includes('11–20 of 20 tasks'));
+  await until(() => document.body.textContent?.includes('Page 2 of 2 · 20 tasks'));
   check(document.querySelectorAll('tbody tr').length === 10 && !document.querySelector('tbody')?.textContent?.includes('Student 19'), 'Expected the remaining ten tasks');
 });
 parent.postMessage({type: 'marks-export-results', results}, location.origin);

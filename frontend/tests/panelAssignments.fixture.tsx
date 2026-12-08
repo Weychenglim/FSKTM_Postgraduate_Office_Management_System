@@ -279,6 +279,19 @@ for(const role of ['office','coordinator'] as const) {
 await scenario('Office pagination, Excel scope and literal strings cover all matching assignments',async()=>{
   await mount('office');
   check(table('Panel lecturers and their students')!.querySelectorAll('tbody tr').length===10,'Default pagination missing');
+  const sizeTrigger = () => document.querySelector<HTMLButtonElement>('button[role="combobox"][aria-label="Rows per page"]')!;
+  for(const size of [10,25,50,10]) {
+    const trigger=sizeTrigger();
+    if(trigger.textContent?.trim()!==String(size)){
+      trigger.click();
+      const option=()=>[...document.querySelectorAll<HTMLElement>('[role="option"]')].find(row=>row.textContent?.trim()===String(size));
+      await until(option);option()!.click();
+      await until(()=>sizeTrigger().textContent?.trim()===String(size));
+    }
+    const value=sizeTrigger().querySelector<HTMLElement>('.truncate')!;
+    check(value.clientWidth>=value.scrollWidth,'Rows per page value is clipped: '+size);
+    check(table('Panel lecturers and their students')!.querySelectorAll('tbody tr').length===Math.min(size,12),'Changing the page size did not update rows');
+  }
   button('Next').click();await until(()=>table('Panel lecturers and their students')!.querySelectorAll('tbody tr').length===2);
   const share = router.state.location.pathname + router.state.location.search;
   await mount('office', share);
@@ -323,9 +336,12 @@ await scenario('programme and start-date controls filter the mounted lecturer vi
   await until(()=>table('Panel lecturers and their students')?.querySelectorAll('tbody tr').length===1);
   await pickDate(visible<HTMLButtonElement>('button[aria-label$=" on or after"]')[0],'2026-10-03');
   await until(()=>visible('[role="status"]').some(node=>node.textContent?.includes('No assignments match your filters.')));
+  check(visible('[role="status"]').some(node=>node.querySelector('h3')?.textContent==='No assignments match your filters.' && node.querySelector('svg[aria-hidden="true"]')), 'Empty results should use the centered inbox and heading');
+  check(!visible('button[aria-label="Rows per page"]').length, 'Empty results should hide pagination');
   check(!table('Panel lecturers and their students'),'Date filter did not clear the group');
   button('Clear filters').click();await until(()=>!!table('Panel lecturers and their students'));
   check(table('Panel lecturers and their students')!.querySelectorAll('tbody tr').length===10,'Clear filters did not restore the unfiltered page');
+  check(visible('button[aria-label="Rows per page"]').length===1, 'Clearing filters should restore pagination');
 });
 await scenario('failed reload shows an error and retry restores the assignments view',async()=>{
   await mount('office');failedRead=true;

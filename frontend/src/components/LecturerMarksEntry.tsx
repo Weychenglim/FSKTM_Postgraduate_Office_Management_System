@@ -1,9 +1,10 @@
+import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { shortAssessmentLabel } from '../utils/assessment';
 import {parseAppointmentMarkingTarget,mergeMarkingTasks} from '../utils/appointmentMarking';
 import { useLocation, useNavigate } from 'react-router';
 import { APP_ROUTES } from '../constants/routes';
 import { lecturerMarksRoute, lecturerMarksTaskRoute, resolveLecturerMarkTask } from '../utils/lecturerMarksRoutes';
-import { recordBackSteps, recordReturn } from '../utils/recordNavigation';
+import { recordBackSteps, recordReturn, recordReturnToStudent } from '../utils/recordNavigation';
 import {markingRole} from '../utils/lecturerMarking';
 import { MarksHeading, MarksSummaryCard } from './MarksPrimitives';
 import { PortalSelect } from './PortalSelect';
@@ -159,6 +160,8 @@ export const LecturerMarksEntry: React.FC<LecturerMarksEntryProps> = () => {
   const activeAssessment = assessment === 'unclassified' && !hasUnclassified ? '' : assessment;
   const filteredTasks = orderMarkingTasks(filterMarkTasks(roleTasks, searchTerm.trim(), selectedSemester, selectedStatus)
     .filter(task => !activeAssessment || (task.assessment || 'unclassified') === activeAssessment));
+  const { rows: visibleTasks, ...taskPagination } = useTablePage(filteredTasks,
+    JSON.stringify([selectedRole, searchTerm.trim(), selectedSemester, selectedStatus, activeAssessment]));
   const summaryTasks = filterMarkTasks(roleTasks, '', selectedSemester, 'All Statuses');
   const statAssigned = summaryTasks.length;
   const statNotStarted = summaryTasks.filter(task => task.status === 'NOT STARTED').length;
@@ -172,10 +175,12 @@ export const LecturerMarksEntry: React.FC<LecturerMarksEntryProps> = () => {
     navigate(lecturerMarksTaskRoute(task.id), {state:{recordReturn:{path:location.pathname + location.search,label:currentView === 'history' ? 'Marks Entry History' : 'Marks Entry',historyIndex:window.history.state?.idx}}});
   };
   const fallbackPath = target ? `${APP_ROUTES.marks}?${new URLSearchParams({student:target.studentId,role:target.role})}` : APP_ROUTES.marks;
-  const source = recordReturn(location.state?.recordReturn, {path:fallbackPath,label:'Marks Entry'}, APP_ROUTES.marks);
+  const source = recordReturnToStudent(location.state?.recordReturn,
+    recordReturn(location.state?.recordReturn, {path:fallbackPath,label:'Marks Entry'}, APP_ROUTES.marks));
   const backToList = () => {
     const steps = recordBackSteps(window.history.state?.idx, source);
-    if (steps) navigate(-steps); else navigate(source.path, {replace:true});
+    if (steps) navigate(-steps);
+    else navigate(source.path, {replace: true, state: {studentRecordReturn: location.state?.studentRecordReturn}});
   };
 
   if (route.view === 'invalid' || (route.view === 'task' && activeFormTask?.id !== route.taskId)) {
@@ -296,7 +301,7 @@ export const LecturerMarksEntry: React.FC<LecturerMarksEntryProps> = () => {
                       {['Student', 'Research / semester', 'Assessment', 'Due', 'Status', 'Action'].map(label => <th key={label} scope="col" className="data-th">{label}</th>)}
                     </tr></thead>
                     <tbody role="rowgroup" className="block space-y-3 sm:table-row-group sm:space-y-0">
-                      {filteredTasks.map(task => {
+                      {visibleTasks.map(task => {
                         const overdue = task.deadlineState === 'OVERDUE';
                         const action = task.status === 'SUBMITTED' ? 'View submission' : task.canEdit !== true ? 'View' : task.status === 'DRAFT SAVED' ? 'Continue marking' : 'Start marking';
                         return <tr role="row" key={task.id ?? `${task.studentId}-${task.semester}-${selectedRole}`} className="grid grid-cols-2 gap-x-3 rounded-xl border border-slate-200 p-3 sm:table-row sm:rounded-none sm:border-0 sm:p-0">
@@ -332,9 +337,8 @@ export const LecturerMarksEntry: React.FC<LecturerMarksEntryProps> = () => {
                   </table>
                 </div>
               )}
-              {!loading && !error ? <p role="status" className="card-description border-t border-slate-100 pt-4">
-                {filteredTasks.length} of {roleTasks.length} tasks
-              </p> : null}
+              {!loading && !error && (filteredTasks.length ? <TablePagination {...taskPagination} availableTotal={roleTasks.length}
+                noun="tasks" label="Evaluation tasks footer" /> : <p role="status" className="card-description">0 of {roleTasks.length} tasks</p>)}
             </PortalCard>
             </section>
           </div>

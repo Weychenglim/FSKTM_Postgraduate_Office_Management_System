@@ -1,9 +1,10 @@
+import { EmptyState } from './StateViews';
 import { DateField } from './DateFields';
 import { PortalSelect } from './PortalSelect';
 import { OfficeMonitoringNotice, useOfficeMonitoring } from './OfficeMonitoringContext';
 import React from 'react';
 import {CoordinatorDataTable} from './CoordinatorBrowsePrimitives';
-import {AppointmentViewSwitch,WorkspaceSectionHeader,WorkspacePagination,RequestFilters,RequestViewSwitch,WorkspaceFilterCard,WorkspaceRecordTable,workspacePageSize,type RequestListView} from './RequestWorkspacePrimitives';
+import {AppointmentViewSwitch,WorkspaceSectionHeader,TablePagination,RequestFilters,RequestViewSwitch,WorkspaceFilterCard,WorkspaceRecordTable,workspacePageSize, type RequestListView} from './RequestWorkspacePrimitives';
 import {PortalButton,StatusBadge} from './PortalPrimitives';
 import {panelBrowseRecordKey,panelRequestPending,panelStatusLabel,panelStatusTone,panelRecordedDate,type PanelPresentation} from '../utils/panelPresentation';
 import {formatRequestDisplayDate} from './ApprovalProcess';
@@ -155,7 +156,7 @@ export function PanelBrowse({scope,title,records,onOpen,canReview,appointments=f
         <div className="flex justify-end"><PortalButton size="sm" data-panel-record-action className="min-h-11 whitespace-nowrap"
           aria-label={`${action} for ${row.studentName}`} variant={reviewable ? 'primary' : 'secondary'} onClick={() => onOpen(row, view)}>{action}</PortalButton></div>,
       ]};
-    })}/> : <p role="status" className="card-description py-6 text-center">{scope === 'office-requests' ? officeEmptyMessage : hasFilters?`No ${appointments?'appointments':'requests'} match your filters.`:appointments?view==='history'?'No past appointments.':'No current appointments.':view==='history'?requestViewForRecord?'No reviewed or cancelled requests yet.':'No final request outcomes yet.':'No ongoing appointment requests.'}</p>}
-    <WorkspacePagination page={safePage} pageCount={pageCount} total={filtered.length} pageSize={size} noun={appointments?'appointments':'requests'} onPage={value => update({page: value === 1 ? null : value})} onPageSize={value => update({size: value, page: null})}/>
+    })}/> : <EmptyState announce title={scope === 'office-requests' ? officeEmptyMessage : hasFilters?`No ${appointments?'appointments':'requests'} match your filters.`:appointments?view==='history'?'No past appointments.':'No current appointments.':view==='history'?requestViewForRecord?'No reviewed or cancelled requests yet.':'No final request outcomes yet.':'No ongoing appointment requests.'} description={hasFilters ? 'Change or clear the filters to see more results.' : undefined} />}
+    <TablePagination page={safePage} pageCount={pageCount} total={filtered.length} pageSize={size} noun={appointments?'appointments':'requests'} onPage={value => update({page: value === 1 ? null : value})} onPageSize={value => update({size: value, page: null})}/>
   </section>;
 }

@@ -1,5 +1,5 @@
 import { useLocation, useSearchParams } from 'react-router';
-import { WorkspaceFilterCard, WorkspacePagination, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
+import { WorkspaceFilterCard, TablePagination, WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
 import { MarksHeading } from './MarksPrimitives';
 import { PortalSelect } from './PortalSelect';
 import { OfficeMonitoringNotice, useOfficeMonitoring } from './OfficeMonitoringContext';
@@ -17,7 +17,7 @@ import {
   Download,
 } from 'lucide-react';
 import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
-import { LoadingState, ErrorState } from './StateViews';
+import { EmptyState, LoadingState, ErrorState } from './StateViews';
 import { MarkRecord } from '../types';
 import { getMarkRecordPeriods, getMarkRecords, getMarksExport, getMarksProgrammeOptions } from '../services';
 import type { MarkRecordPeriod } from '../types';
@@ -483,10 +483,9 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
         ) : byLecturer ? lecturerView : (
         <>
         {filteredRecords.length === 0 ? (
-          <div className="mx-5 mb-5 rounded-xl bg-slate-50 px-4 py-6 md:mx-6 md:mb-6">
-            <h3 className="text-sm font-semibold text-brand-navy">{records.length === 0 ? monitoring ? 'No records in this monitoring view' : 'No mark records yet' : 'No records match your filters'}</h3>
-            <p className="card-description mt-1">{records.length === 0 ? monitoring ? 'No assignments currently match this dashboard view. Clear the monitoring view to see other records.' : 'Records appear once evaluation tasks are generated. Check By lecturer for missing tasks.' : 'Try a different search or clear the filters to see all records in this view.'}</p>
-          </div>
+          <EmptyState announce
+            title={records.length === 0 ? monitoring ? 'No records in this monitoring view' : 'No mark records yet' : 'No records match your filters'}
+            description={records.length === 0 ? monitoring ? 'No assignments currently match this dashboard view. Clear the monitoring view to see other records.' : 'Records appear once evaluation tasks are generated. Check By lecturer for missing tasks.' : 'Try a different search or clear the filters to see all records in this view.'} />
         ) : <>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3 md:px-6" role="status">
           <p className="text-sm font-semibold text-brand-navy">{filteredRecords.length} {filteredRecords.length === 1 ? 'record' : 'records'} found</p>
@@ -575,11 +574,9 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
           ))}
         </ul>
 
-        <nav id="records-pagination-footer" aria-label="Mark records pagination" className="border-t border-slate-200 px-5 py-4 md:px-6">
-          <WorkspacePagination page={Math.min(currentPage, totalPages)} pageCount={totalPages} total={filteredRecords.length}
-            noun="records" pageSize={itemsPerPage} onPage={setCurrentPage} showButtons
-            onPageSize={size => { setItemsPerPage(size); setCurrentPage(1); }} />
-        </nav>
+        <TablePagination id="records-pagination-footer" label="Mark records pagination" page={currentPage}
+          pageCount={totalPages} total={filteredRecords.length} noun="records" pageSize={itemsPerPage} onPage={setCurrentPage}
+          onPageSize={size => { setItemsPerPage(size); setCurrentPage(1); }} />
         </>}
         </>
         )}

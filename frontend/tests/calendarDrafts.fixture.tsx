@@ -29,7 +29,7 @@ window.fetch=async(input,init={})=>{
  const path=url.pathname;
  if(path.endsWith('/academics/semesters/'))return Response.json([semester, {...semester,id:3,code:'2026-2027-S2',label:'Semester II 2026/2027',term:'SEMESTER_II',lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT'}]);
  if(path.endsWith('/timeline/active/'))return readFail&&writes?Response.json({error:'Refresh unavailable.'},{status:500}):Response.json(timeline);
- if(path.endsWith('/timeline/audit-logs/'))return Response.json({logs:[]});
+ if(path.endsWith('/timeline/audit-logs/'))return Response.json({logs:[],total:0});
  if(path.endsWith('/upload/preview/')){
   const body=init.body as FormData, mode=body.get('mode');
   const rows=Array.from({length:previewSize},(_,index)=>({...entry,step:index+1,position:index+1,title:`Import event ${index+1}`,marksPeriodId:null}));

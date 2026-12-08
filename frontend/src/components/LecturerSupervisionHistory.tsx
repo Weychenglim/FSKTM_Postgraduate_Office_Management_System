@@ -4,7 +4,7 @@ import {request} from '../services/apiClient';
 import {browseQuery, type BrowsePage, type BrowseParams, type CoordinatorAppointmentRow} from '../services/coordinatorWorkspaceApi';
 import {formatMalaysiaDate} from '../utils/malaysiaDateTime';
 import {CoordinatorDataTable, CoordinatorFiltersBar, CoordinatorPageFooter, useCoordinatorFilters, useCoordinatorPage} from './CoordinatorBrowsePrimitives';
-import {ErrorState, LoadingState} from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import {PortalButton} from './PortalPrimitives';
 import {WorkspaceSectionHeader} from './RequestWorkspacePrimitives';
 import {RecordPage} from './RecordPage';
@@ -51,8 +51,8 @@ export function LecturerSupervisionHistory({lecturerId, actions, refreshVersion 
       typeLabel="Your role" typeOptions={[["all", "All roles"], ["primary", "Primary supervisor"], ["supporting", "Supporting supervisor"]]}
       sortOptions={[["newest", "Recently ended"], ["oldest", "Oldest endings first"]]}/>
     {!result.error && (!sameQuery || result.loading && !result.data) ? <LoadingState message="Loading past appointments…"/> : result.error ? <ErrorState message={result.error} onRetry={result.reload}/>
-      : !result.data?.results.length ? <p role="status" className="card-description py-6 text-center">{filters.q || filters.programme || filters.semester || filters.type !== 'all' || filters.from
-        ? 'No past appointments match these filters.' : 'No past supervision appointments.'}</p>
+      : !result.data?.results.length ? <EmptyState announce title={filters.q || filters.programme || filters.semester || filters.type !== 'all' || filters.from
+        ? 'No past appointments match these filters.' : 'No past supervision appointments.'} description={filters.q || filters.programme || filters.semester || filters.type !== 'all' || filters.from ? 'Change or clear the filters to see more results.' : undefined} />
       : <CoordinatorDataTable label="Past supervisee appointments" columns={['Student', 'Your role', 'Started on', 'Ended on', 'Outcome', 'Action']}
         rows={result.data.results.map(row => ({key: row.key, cells: [<><p>{row.studentName}</p><p className="card-caption mt-1">{row.matricNo}</p></>,
           roleLabel(row), recordedDate(row.appointmentDate), recordedDate(row.endedAt), row.outcome ? readableRecordStatus(row.outcome) : 'Not recorded',

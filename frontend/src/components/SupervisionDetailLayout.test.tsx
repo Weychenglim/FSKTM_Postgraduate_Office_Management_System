@@ -13,8 +13,8 @@ const noop=()=>{};
 test('Staff supervision detail separates overview, team, visible research and appointment activity',()=>{
   const html=renderToStaticMarkup(<SupervisoryStudentDetailCard team={{...team,projectStage:'P2',projectSemester:'Semester II'}} busy={false} collapsible={false} context={{semester:'Semester I'}} actions={<button>View student record</button>} management={<SupervisorAppointmentRecordCard compact appointmentSemester="Semester I" record={{studentName:team.studentName,studentId:team.matricNo,supervisor:'Dr Primary',status:'ACTIVE',approvedAt:'2026-10-01',events:[]}}/>} onNominate={noop} onEnd={noop} onReplace={noop} onNominationAction={noop}/>);
   assert.match(html,/data-supervision-layout/);
-  for(const title of ['Supervisory team','Research profile','Appointment record'])assert.ok(html.includes(title),title);
-  assert.doesNotMatch(html,/<summary[^>]*>Research profile<\/summary>/,'Current research is readable without opening a disclosure');
+  for(const title of ['Supervisory team','Research summary','Appointment record'])assert.ok(html.includes(title),title);
+  assert.doesNotMatch(html,/<summary[^>]*>Research summary<\/summary>/,'Current research is readable without opening a disclosure');
   assert.equal((html.match(/Example postgraduate/g)??[]).length,1,'Appointment metadata does not repeat student identity');
   assert.equal((html.match(/Dr Primary/g)??[]).length,1,'Primary supervisor is not repeated in management metadata');
   assert.match(html,/First saved paragraph\.\n\nSecond saved paragraph\./);
@@ -44,7 +44,7 @@ test('Student overview separates own team from the research reading surface and 
   assert.match(html,/data-student-supervision-overview/);
   assert.match(html,/<h2[^>]*>My supervisors<\/h2>/);
   assert.match(html,/Programme<\/dt>.*Your project stage<\/dt><dd[^>]*>RP1<\/dd>/);
-  assert.match(html,/aria-label="Research profile"/);
+  assert.match(html,/aria-label="Research summary"/);
   assert.match(html,/data-supervision-research/);
   assert.match(html,/View request/);
   assert.doesNotMatch(html,/Activity and dates|Semester milestone|Nominate co-supervisor|End appointment|Supporting appointment history/);

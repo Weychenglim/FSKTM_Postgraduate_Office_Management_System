@@ -1,6 +1,6 @@
 import {DashboardHeader} from './DashboardHeader';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Award, BarChart3, ChevronRight, Clock3, ShieldAlert } from 'lucide-react';
+import { Award, ChevronRight, Clock3, ShieldAlert } from 'lucide-react';
 import { getCoordinatorPanelWorkspace, getDashboardSummary } from '../services';
 import { CoordinatorPanelWorkspace, DashboardSummary, DashboardTask } from '../types';
 import { APP_ROUTES, sidebarItemForPath } from '../constants/routes';
@@ -116,17 +116,7 @@ export const CoordinatorDashboard: React.FC<CoordinatorDashboardProps> = ({
 
   return (
     <div id="coordinator-dashboard-container" className="space-y-8 animate-fade-in text-left font-sans text-xs pb-16">
-      <DashboardHeader context={<ActiveSemesterContext />}
-          actions={(
-            <PortalButton
-              variant="secondary"
-              icon={BarChart3}
-              onClick={() => onNavigateToRoute?.(APP_ROUTES.dashboardReports)}
-            >
-              View Workflow Reports
-            </PortalButton>
-          )}
-      />
+      <DashboardHeader context={<ActiveSemesterContext />} />
 
       {!loading && !error && <CoordinatorDelegations regularProgramme={workspace?.programme} effectiveProgrammes={programmes} onRefreshScope={loadWorkspace} />}
 

@@ -149,8 +149,15 @@ assert.doesNotMatch(lecturerHistory, /Awaiting Lecturer Student|Awaiting Coordin
 assert.match(lecturerHistory, /<th[^>]*>Outcome<\/th>/);
 assert.doesNotMatch(lecturerHistory, /Waiting at this stage|Final request outcomes/);
 const manyResearchRows = Array.from({ length: 26 }, (_, index) => ({ ...researchQueue[0], id: 100 + index, studentName: `Paged research student ${index}` }));
-assert.equal((renderRoute({ role: 'Lecturer', rows: manyResearchRows, requestPageSize: 25 }).match(/>Review request</g) ?? []).length, 25);
-const lastResearchPage = renderRoute({ role: 'Lecturer', rows: manyResearchRows, requestPageSize: 25, requestPage: 2 });
+const lecturerPages = {
+  role: 'Lecturer' as const,
+  rows: manyResearchRows,
+  requestPageSize: 25,
+  onRequestPage: () => {},
+  onRequestPageSize: () => {},
+};
+assert.equal((renderRoute(lecturerPages).match(/>Review request</g) ?? []).length, 25);
+const lastResearchPage = renderRoute({ ...lecturerPages, requestPage: 2 });
 assert.equal((lastResearchPage.match(/>Review request</g) ?? []).length, 1);
 assert.match(lastResearchPage, /Paged research student 25/);
 assert.doesNotMatch(lastResearchPage, /Paged research student 0</);

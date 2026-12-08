@@ -86,7 +86,6 @@ for (const [component, handler] of [
   ['CoordinatorDashboard', 'navigate'],
   ['LecturerDashboard', 'navigate'],
   ['StudentDashboard', 'navigate'],
-  ['WorkflowReports', 'navigate'],
 ]) {
   assert.ok(
     componentOpening(component).includes(`onNavigateToRoute={${handler}}`),
@@ -94,11 +93,6 @@ for (const [component, handler] of [
   );
 }
 
-assert.match(
-  componentOpening('WorkflowReports'),
-  /onOpenDossier=\{openStudentRecord\}/,
-  'Workflow Reports should open the student record for progress',
-);
 assert.match(
   appSource,
   /isDashboardProgressRoute\s*\?\s*\(\s*<Navigate\s+to=\{progressRedirect\}\s+replace\s*\/>/,

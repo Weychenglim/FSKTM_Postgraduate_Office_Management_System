@@ -1,7 +1,52 @@
+## Staging integration with main (8 December 2026)
+
+Legacy Dashboard progress links resolve through the consolidated Student Record. My Profile requests uploaded files by page and uses the API total. FAQ migration 0007 joins both 0006 migrations.
+
+## Working-tree record consistency changes (7 December 2026)
+
+The staging candidate checks submitted evaluations by profile, period and role before generating replacement tasks. Dossiers use linked-period dates and status. Graduation actions recheck the student under a row lock and capture removed semester details in lifecycle history. Document notices share the version-write transaction. My Profile reads document pages and total counts from the API. Verification status is recorded in the [staging review handoff](docs/STAGING_REVIEW_HANDOFF_2026-12-07.md).
+
+The Office Marks by lecturer report reads completed work from stored marks records. Recipient preview rows marked `ALREADY_SUBMITTED` create no row for a replacement evaluator. Rows that represent blocked work still appear as stage reviews.
+
+The frontend lockfile pins React Router 8.5.3. The two mounted Marks suites use the portal's `useTransitions={false}` setting and wait for the fixture's result in an isolated headless browser context. This keeps viewport, responsive layout and navigation assertions independent of Chrome's command-line DOM dump.
+
+## Local UAT quick sign-in configuration (7 December 2026)
+
+The UAT launcher reads `DEV_MODE=true`, selects ten expected fictional accounts from the existing ignored sandbox configuration and supplies them to the loopback Vite process through `VITE_QUICK_LOGINS` and `VITE_ENABLE_DEMO_LOGIN`. The existing `QuickLoginPanel` fills the standard login form and uses Django authentication on submit. Vite's development guard excludes the panel and its credentials from production builds.
+
+## Workspace route loading (7 December 2026)
+
+The root `RouterProvider` disables router-managed React transitions so the authenticated workspace's shared `Suspense` boundary displays its loading fallback as soon as a route changes and needs a lazy module. The same data router continues to manage browser history and unsaved-draft blockers.
+
 ## Marks record card deadline presentation (7 December 2026)
 
 Mark Entry Records uses a shared deadline renderer in the table and responsive cards. It reads the existing record’s deadline metadata, applies the same wording and formats due dates in Malaysia time. The cards render the evaluator and role from the same record used by the table.
 
+## Workflow export results panel (6 December 2026)
+
+WorkflowReports displays its existing role-scoped response in a dedicated results panel. It uses the report overview and per-module totals for result counts, and the existing request-generation guard controls when those results and the download are available. The panel pairs a definition list for the filter scope with a semantic worksheet table whose counts align at the right edge. It stacks these sections on narrow screens. The workbook format, role permissions and report endpoints are unchanged.
+
+## Workflow export and Office evaluation follow-up (5 December 2026)
+
+The existing dashboard reports route renders the export form. It keeps the active-semester default, remembered Office filters, role-specific programme control, date validation and request-generation guard. Download is enabled only after the matching filter query succeeds. The report API and workbook generation retain their existing scope and data contracts.
+
+Office evaluation tasks include the evaluator name from the existing related user record. Needs attention displays that name for follow-up, formats the due date in Malaysia time and uses its existing task-to-marks route. Eligibility, pagination and late-submission decision rules continue to come from the existing task projection.
+
+## Production configuration (30 November 2026)
+
+The shared frontend API client disables mock fallbacks at build time when Vite sets `PROD`. The production bundle check enables the development mock flag and checks for a known Registry fixture. Django validates the account-link URL, requires the SMTP credentials used by its existing mail transport and rejects demo-account seeding when debug mode is off. The PostgreSQL connection reads the configured password or uses libpq authentication without an application-supplied default password.
+
+The supplied Nginx access log format omits query strings and referrers on both HTTP and HTTPS. The reviewed Python dependency floors cover Django REST Framework, Pillow, PyJWT and pypdf.
+
+FAQ imports use subject-specific titles for the Office tuition-fee and course-registration entries. Migration `faq.0006` updates entries that still match the specified source reference and previous wording, and records each change in the FAQ history. Staff-authored wording and answer bodies are preserved.
+
+## Frontend release toolchain and regression checks (29 November 2026)
+
+`frontend/.node-version` records Node.js 22.23.5 for reproducible verification. The package lock resolves Vite 6.4.6 for the existing Vite 6 configuration and React and Tailwind plugins. The supported Node.js floor in `package.json` remains 22.22.0.
+
+Regression checks verify each dashboard and workflow route handler individually, including dossier return navigation. The reporting check covers both shared date pickers and role-specific selects. Appointment checks cover the research summary and the wizard's grouped review edit links. The capacity API fixture covers both Draft and Active semesters and checks that private availability reasons stay out of the roster response.
+
+The mounted Calendar draft runner keeps a separate Chrome profile for each viewport and uses Chrome's virtual clock for fixture timing. The fixture delivers its 33 results through the local HTTP server. The runner bounds the wait for results, reports failures with the viewport width, and closes Chrome before removing the temporary profile.
 ## Shared table footer (3 December 2026)
 
 Paged lists use `WorkspacePagination` from `RequestWorkspacePrimitives.tsx` with `onPageSize`, `showButtons`, `WORKSPACE_PAGE_SIZE` and `workspacePageSize`; screens do not draw their own page controls. `showButtons` is optional: it keeps Previous and Next (disabled) on a single page and fixes the positions on phones. Screens that do not pass it are unchanged. A flush table wraps it in a `border-t` strip with the card's side padding. Where the page root sets `text-xs`, the wrapper adds `leading-normal` so the buttons keep their height. Student Registry, Staff & Lecturers and FAQ answers keep the chosen row size in `useListState`. Staff accounts, FAQ answers and File history page on the server through their existing `pageSize` or `limit` parameters. `utils/pageWindow` is removed with the numbered page buttons.
@@ -1567,7 +1612,7 @@ Frontend paths in this section are relative to `frontend/`.
 - Dashboard timeline target roles are limited to `STUDENT`, `LECTURER`, and `OFFICE_STAFF`; lecturer responsibilities are not split into panel/supervisor target-role values.
 - Dashboard timeline entry patching is Office Staff/Admin-only and records an audit log for each saved entry change.
 - Dashboard timeline entry creation, level moves, and deletion are Office Staff/Admin-only; new entries are attached to the active timeline, assigned internal ordering within their P1/P2 level, derive status from dates, and are recorded in `TimelineAuditLog`.
-- Dashboard timeline audit logs are exposed through a management endpoint so Timeline Management can render real upload, replace, add, edit, and delete history instead of local mock rows; the newest loaded records are paginated locally at 10 rows per page.
+- Dashboard timeline audit logs are exposed through a management endpoint so Timeline Management can render real upload, replace, add, edit and delete history. The routed UI requests server pages of 10, 25 or 50.
 - Active timeline retrieval is available to every authenticated role and returns a stable empty payload with `No timeline available at now` when no active timeline exists.
 - `dashboard.actions.build_dashboard_tasks()` assembles at most 20 role-scoped actions from persisted Supervisor, Panel, Marks, and Timeline records. Its sort key prioritizes overdue and due-today deadlines, then oldest waiting approvals, active timeline entries, and nearest upcoming deadlines.
 - `dashboard.reports` is the shared read-only reporting boundary for `/api/dashboard/reports/` and `/api/dashboard/reports/export/`. It parses date filters once, applies role/programme/object scope before aggregation, and supplies the same filtered data to JSON serialization and in-memory XLSX generation.
@@ -2449,6 +2494,19 @@ Use `PortalButton` and `StatusBadge` for action and status presentation. Panel a
 
 Both semester transitions expire pending requests in the closure transaction. The existing signed closure preview includes request identities, statuses and whether first-time applicants lack a supervisor. Workflow events use SEMESTER_EXPIRED and preserve the previous status. Migration 0023 expires pending requests already linked to closed or archived semesters and records equivalent history and notices. Draft capacity plans exclude reservations in the outgoing semester that would end at handover. Live capacity continues to include those reservations until closure. Activation rechecks the published plan against commitments that will continue into the next semester, including appointments approved after the plan was published. Historically consumed reassessment policies remain available for approved handoff repair. Office and Coordinator workspaces render appointment request history through the existing request screens. The reassessment audit API is read-only.
 
+## Fixed supervisor appointment form
+
+The student wizard and submission serializer define the appointment fields. The wizard loads the existing document checklist separately. The office, coordinator, lecturer and student request views use the fixed submission fields. No form configuration or version-token lookup is required to open, save or submit the form.
+
+Appointment migrations 0024 and 0025 were already applied on local installations. Migration 0026 removes their configuration models and snapshot field from Django's runtime model state while preserving stored data. The retired tables have no foreign-key constraints on live students, users or intake periods.
+
+## Shared table pagination
+
+The five modules render the controlled `TablePagination` from `frontend/src/components/RequestWorkspacePrimitives.tsx`. It requires a page, page count, page size, and callbacks for changing both page and size. The portal select has enough minimum width for both digits and the dropdown icon. The layout uses a container-query grid and politely announces page and result counts. Local tables can use `useTablePage` to slice rows and clamp the current page while keeping their full source collection available for selections and calculations. Existing API-backed workspaces retain their own page and filter state. Timeline audit reads opt in to server pagination with page and pageSize and receive the complete total. Requests without paging parameters retain the existing latest-50 response shape. The existing `WorkspacePagination` remains available to Files, Letters, and FAQ.
+
+## Shared table empty states
+
+The five modules reuse the Documents inbox layout from `frontend/src/components/StateViews.tsx`. The optional compact spacing fits nested previews and record history. Empty filter results can opt into status feedback. Table owners supply copy based on their own view and filters and render the empty state after loading and error handling. Keep controls outside the result branch so users can change or clear filters. Render rows and pagination when results return. Cell placeholders within populated records retain their own meaning.
 ## Calendar and records query state (7 December 2026)
 
 Calendar reads the selected semester and view from the router search params. Existing semester links default to Calendar. The Calendar view is the default and can omit the view key. Invalid semester IDs use the active or first manageable semester. View and semester changes create history entries.
@@ -2464,3 +2522,9 @@ The UAT launcher reads `DEV_MODE=true`, selects ten expected fictional accounts 
 ## Workspace route loading (7 December 2026)
 
 The root `RouterProvider` disables router-managed React transitions so the authenticated workspace's shared `Suspense` boundary displays its loading fallback as soon as a route changes and needs a lazy module. The same data router continues to manage browser history and unsaved-draft blockers.
+
+## Student Record cross-module navigation (7 December 2026)
+
+The Student Record derives links from the dossier's student, application, appointment and evaluation identifiers. Office Supervisor requests use the exact request lookup. Office Panel records use the appointment or recommendation detail route. Office Marks opens the exact mark record, while lecturers use their assigned task route. The dossier marks evaluations available through the staff member's existing detail or submitted-history API. The destination continues to enforce its own access rules.
+
+Supervisor, Panel and Marks detail pages accept the Student Record as a return target through the existing router state and history-index handling. Overview and Documents keep their existing links and actions.

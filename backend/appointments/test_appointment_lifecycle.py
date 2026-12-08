@@ -508,6 +508,48 @@ class AppointmentLifecycleTests(APITestCase):
         self.assertEqual(retired_dossier_task["status"], "RETIRED")
         self.assertEqual(dossier.data["marks"]["summaryStatus"], "NOT_STARTED")
 
+    def test_submitted_supervisor_assessment_stays_complete_after_replacement_and_generation(self):
+        now = timezone.now()
+        rubric = Rubric.objects.create(code="HANDOVER", name="Handover rubric")
+        period = EvaluationPeriod.objects.create(
+            assessment="P1", name="Handover evaluation", semester=self.semester.label,
+            academic_semester=self.semester, rubric=rubric, opens_at=now - timedelta(days=1),
+            closes_at=now + timedelta(days=5), lifecycle_status=EvaluationPeriod.Lifecycle.PUBLISHED,
+        )
+        original = EvaluationTask.objects.create(
+            profile=self.profile, evaluator=self.supervisor, period=period, evaluator_role="SUPERVISOR",
+        )
+        entry = MarkEntry.objects.create(
+            task=original, status=MarkEntry.Status.SUBMITTED, total_mark=Decimal("80"),
+            submitted_at=now, comments="Original evaluation",
+        )
+        replacement = SupervisorApplication.objects.create(
+            student=self.student, academic_semester=self.semester, proposed_supervisor=self.new_supervisor,
+            research_title=self.profile.proposed_topic, research_abstract=self.profile.abstract,
+            replaces_appointment=self.supervisor_appointment, replacement_reason="Research alignment.",
+            status=SupervisorApplication.Status.PENDING_COORDINATOR, supervisor_decided_at=now,
+        )
+        self.client.force_authenticate(self.coordinator)
+        approved = self.client.post(f"/api/appointments/supervisor/applications/{replacement.pk}/coordinator-approve/")
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        self.assertEqual(replacement.appointment.supervisor, self.new_supervisor)
+        self._panel_appointment()
+
+        self.client.force_authenticate(self.office)
+        preview = self.client.get(f"/api/marks/periods/{period.pk}/recipient-preview/")
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertEqual({r["evaluatorRole"]: r["taskStatus"] for r in preview.data["recipients"]},
+                         {"SUPERVISOR": "ALREADY_SUBMITTED", "PANEL": "NEW"})
+        self.assertEqual(preview.data["totals"]["new"], 1)
+        self.client.force_authenticate(self.new_supervisor)
+        refreshed = self.client.get("/api/marks/my-evaluation-tasks/")
+        self.assertEqual(refreshed.status_code, status.HTTP_200_OK, refreshed.data)
+        self.assertEqual(set(period.tasks.values_list("evaluator_id", "evaluator_role")),
+                         {(self.supervisor.pk, "SUPERVISOR"), (self.panel.pk, "PANEL")})
+        entry.refresh_from_db()
+        self.assertEqual((entry.status, entry.total_mark, entry.submitted_at, entry.comments),
+                         (MarkEntry.Status.SUBMITTED, Decimal("80"), now, "Original evaluation"))
+
     def test_replacement_after_direct_closure_creates_clean_marks_task(self):
         rubric = Rubric.objects.create(
             family_code="LATE",

@@ -136,7 +136,7 @@ def create_document(*, actor, uploader_role, doc_type, checked, title, descripti
                 version_number=1,
                 details={"type": doc_type.code, "students": [s.matric_no for s in students]},
             )
-            transaction.on_commit(lambda: send_upload_notices(document, students))
+            send_upload_notices(document, students)
     except Exception:
         default_storage.delete(stored_name)
         raise
@@ -197,7 +197,7 @@ def add_version(document, *, actor, checked, note):
             record_event(document, DocumentEvent.Action.VERSION_ADDED, actor, version_number=number, reason=note)
             students = list(document.students.select_related("user"))
             if actor.pk == document.uploaded_by_id:
-                transaction.on_commit(lambda: send_upload_notices(document, students, number))
+                send_upload_notices(document, students, number)
     except Exception:
         default_storage.delete(stored_name)
         raise

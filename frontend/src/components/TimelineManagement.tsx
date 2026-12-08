@@ -11,7 +11,7 @@ import { completeDecision, savedDecisionFeedback } from '../utils/decisionSubmis
 import {
   Plus, CalendarDays, ListChecks, History, Trash2, Send
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { APP_ROUTES } from '../constants/routes';
 import {
@@ -19,7 +19,7 @@ import {
   deleteTimelineEntry,
   getActiveTimeline,
   getAcademicSemesters,
-  getTimelineAuditLogs,
+  getTimelineAuditPage,
   timelineEntryToLegacy,
   updateTimelineEntry,
   publishTimeline,
@@ -30,12 +30,12 @@ import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
 import { TimelineAddEventsModal } from './TimelineAddEventsModal';
 import {OfficeToolHeading, OfficeToolViews} from './OfficeToolPrimitives';
 import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
-import { WorkspaceFilterCard, WorkspacePagination } from './RequestWorkspacePrimitives';
+import { WorkspaceFilterCard, TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { SemesterTimeline } from './SemesterTimeline';
-import { ErrorState, LoadingState } from './StateViews';
-import { clampPage, paginate, paginationRange } from '../utils/pagination';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
+import { paginationRange } from '../utils/pagination';
 import {OfficeAcademicSemesterSelect} from './OfficeAcademicSemesterSelect';
-import { canManagePeriodSemester, canEditTimelineSemester, loadPeriodTimeline } from '../utils/operationalPeriodAccess';
+import { canManagePeriodSemester, canEditTimelineSemester } from '../utils/operationalPeriodAccess';
 
 // TimelineEntry now lives in src/types.
 
@@ -109,6 +109,51 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join('') || 'OS';
 
+function TimelineHistory({ semesterId }: { semesterId: number }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [result, setResult] = useState<{ logs: TimelineAuditLog[]; total: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    setLoading(true);
+    setError(null);
+    getTimelineAuditPage(semesterId, page, pageSize)
+      .then(value => {
+        if (!current) return;
+        const lastPage = Math.max(1, Math.ceil(value.total / pageSize));
+        if (page > lastPage) setPage(lastPage);
+        else {
+          setResult(value);
+          setLoading(false);
+        }
+      })
+      .catch(failure => {
+        if (!current) return;
+        setError(failure instanceof Error ? failure.message : 'Failed to load timeline history.');
+        setLoading(false);
+      });
+    return () => { current = false; };
+  }, [semesterId, page, pageSize, attempt]);
+
+  return <>
+    {loading ? <LoadingState message="Loading audit log…" /> : error ? (
+      <ErrorState message={error} onRetry={() => setAttempt(value => value + 1)} />
+    ) : !result?.total ? <EmptyState title="No timeline updates yet." /> : (
+      <CoordinatorDataTable label="Timeline history" columns={['User','Date','Action','Details']} rows={result.logs.map(log => ({key:log.id,cells:[
+        <div className="flex items-center gap-3"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{initials(log.actorName)}</span><span>{log.actorName}</span></div>,
+        formatDisplayDate(log.createdAt), <span className={actionColor(log.action)}>{actionLabel(log.action)}</span>,
+        <div>{log.summary}{typeof log.before?.deadlineEnd === 'string' && typeof log.after?.deadlineEnd === 'string' && <p className="card-description mt-1">Deadline: {formatDisplayDate(log.before.deadlineEnd)} → {formatDisplayDate(log.after.deadlineEnd)}</p>}{log.reason && <p className="card-description mt-1 whitespace-pre-wrap">Reason: {log.reason}</p>}</div>
+      ]}))} />
+    )}
+    {result && <TablePagination total={result.total} page={page} pageCount={Math.max(1, Math.ceil(result.total / pageSize))} pageSize={pageSize}
+      noun="updates" onPage={setPage} onPageSize={size => {setPageSize(size);setPage(1);}} disabled={loading || !!error} />}
+  </>;
+}
+
 const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   onBack,
   backLabel = 'Back to Dashboard',
@@ -130,8 +175,6 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
   const [timeline, setTimeline] = useState<ActiveSemesterTimeline | null>(null);
   const [semesters, setSemesters] = useState<AcademicSemester[]>([]);
-  const [auditLogs, setAuditLogs] = useState<TimelineAuditLog[]>([]);
-  const [auditPage, setAuditPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [semesterError, setSemesterError] = useState<string | null>(null);
   const [entriesError, setEntriesError] = useState<string | null>(null);
@@ -164,16 +207,6 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   selectedSemesterRef.current = selectedSemesterId;
   const loadVersion = useRef(0);
   const semesterLoadVersion = useRef(0);
-  const [auditPageSize, setAuditPageSize] = useState(10);
-  const paginatedAuditLogs = useMemo(
-    () => paginate(auditLogs, auditPage, auditPageSize),
-    [auditLogs, auditPage, auditPageSize],
-  );
-  const auditRange = paginationRange(auditPage, auditLogs.length, auditPageSize);
-
-  useEffect(() => {
-    setAuditPage((page) => clampPage(page, auditLogs.length, auditPageSize));
-  }, [auditLogs.length, auditPageSize]);
 
   const calendarEditable = canEditTimelineSemester(selectedSemester?.lifecycleStatus) && !loading && !error && !publishing && !publishReview;
   const selectedSemesterLifecycleRef = useRef(selectedSemester?.lifecycleStatus);
@@ -185,7 +218,6 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     if (!semesterId) {
       setTimeline(null);
       setEntries([]);
-      setAuditLogs([]);
       setLoading(false);
       return;
     }
@@ -193,15 +225,14 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     setEntriesError(null);
     setTimeline(null);
     setEntries([]);
-    setAuditLogs([]);
-    return loadPeriodTimeline(semesterId, selectedSemesterLifecycleRef.current ?? 'CLOSED', getActiveTimeline, getTimelineAuditLogs)
-      .then(([activeTimeline, logs]) => {
+    const read = canEditTimelineSemester(selectedSemesterLifecycleRef.current) ? getActiveTimeline(semesterId) : Promise.resolve(null);
+    return read
+      .then(activeTimeline => {
         if (version !== loadVersion.current) return;
         setTimeline(activeTimeline);
         setEntries(activeTimeline?.available
           ? activeTimeline.levels.flatMap((group) => group.entries.map(timelineEntryToLegacy))
           : []);
-        setAuditLogs(logs);
       })
       .catch((e) => {
         if (version === loadVersion.current) setEntriesError(e instanceof Error ? e.message : 'Failed to load calendar events.');
@@ -251,10 +282,8 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const [statusFilter, setStatusFilter] = useState('All');
   const [roleFilter, setRoleFilter] = useState('All');
 
-  const [entryPage, setEntryPage] = useState(1);
-  const [entryPageSize, setEntryPageSize] = useState(10);
-
   // Filter results update as controls change.
+  const hasEntryFilters = searchTerm.trim() || categoryFilter !== 'All' || statusFilter !== 'All' || roleFilter !== 'All';
   const filteredEntries = entries.filter((ent) => {
     const matchSearch = ent.event.toLowerCase().includes(searchTerm.toLowerCase());
     const matchCategory = categoryFilter === 'All' || ent.category === categoryFilter;
@@ -272,10 +301,10 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const deletingEntryRef = useRef(false);
   const [entryToDelete, setEntryToDelete] = useState<{id: string, name: string} | null>(null);
 
-  useEffect(() => { setEntryPage(1); }, [searchTerm, categoryFilter, statusFilter, roleFilter, selectedSemesterId]);
-  const entryRange = paginationRange(entryPage, filteredEntries.length, entryPageSize);
-  const currentEntryPage = clampPage(entryPage, filteredEntries.length, entryPageSize);
-  const shownEntries = paginate(filteredEntries, currentEntryPage, entryPageSize);
+  const { rows: shownEntries, ...entryPagination } = useTablePage(
+    filteredEntries, JSON.stringify([selectedSemesterId, searchTerm, categoryFilter, statusFilter, roleFilter]),
+  );
+  const entryRange = paginationRange(entryPagination.page, entryPagination.total, entryPagination.pageSize);
 
   const handleOpenAddModal = () => {
     setEntrySaveError(null);
@@ -396,16 +425,19 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
       <OfficeToolViews<typeof view> appearance="workspace" label="Calendar views" value={view} onChange={setView} options={[{value:'calendar',label:'Calendar',icon:CalendarDays},{value:'entries',label:'Entries',icon:ListChecks},{value:'history',label:'History',icon:History}]}/>
       {view==='calendar' && <SemesterTimeline timeline={timeline} loading={loading} error={error} onRetry={handleRetry} actions={<PortalButton variant="primary" size="sm" icon={Plus} disabled={!calendarEditable} onClick={handleOpenAddModal}>Add events</PortalButton>} />}
       <section hidden={view!=='entries'} id="timeline-records-box" className="timeline-workspace-table rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><OfficeToolHeading icon={ListChecks}>Calendar entries</OfficeToolHeading><PortalButton variant="primary" size="sm" icon={Plus} disabled={!calendarEditable} onClick={handleOpenAddModal}>Add events</PortalButton></div>
-        <WorkspaceFilterCard onReset={() => { setSearchTerm(''); setCategoryFilter('All'); setStatusFilter('All'); setRoleFilter('All'); setEntryPage(1); }}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><OfficeToolHeading icon={ListChecks}>Timeline entries</OfficeToolHeading><PortalButton variant="primary" size="sm" icon={Plus} disabled={!calendarEditable} onClick={handleOpenAddModal}>Add events</PortalButton></div>
+        <WorkspaceFilterCard onReset={() => { setSearchTerm(''); setCategoryFilter('All'); setStatusFilter('All'); setRoleFilter('All'); entryPagination.onPage(1); }}>
           <label className="form-label min-w-0">Find an event<input type="search" placeholder="Search event name" className="form-control form-control-sm mt-1" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} /></label>
           <label className="form-label min-w-0">Category<PortalSelect className="form-control form-control-sm mt-1" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="All">All categories</option><option value="Research Project (P1)">Research Project (P1)</option><option value="Research Project (P2)">Research Project (P2)</option></PortalSelect></label>
           <label className="form-label min-w-0">Status<PortalSelect className="form-control form-control-sm mt-1" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="All">All statuses</option>{['Ended','Active','Deadline','Upcoming'].map(status => <option key={status}>{status}</option>)}</PortalSelect></label>
           <label className="form-label min-w-0">Audience<PortalSelect className="form-control form-control-sm mt-1" value={roleFilter} onChange={event => setRoleFilter(event.target.value)}><option value="All">All audiences</option><option value="STUDENT">Student</option><option value="LECTURER">Lecturer</option></PortalSelect></label>
         </WorkspaceFilterCard>
-        {loading ? <LoadingState message="Loading calendar events…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> : <>
-          <p role="status" className="card-description">{filteredEntries.length ? `Showing ${entryRange.start}–${entryRange.end} of ${filteredEntries.length} events` : 'No matching events. Adjust or clear the filters.'}</p>
-          <CoordinatorDataTable label="Calendar entries" columns={['Event','Category','Schedule','Audience','Status','Action']} rows={shownEntries.map(ent => ({key:ent.id, cells:[
+        {loading ? <LoadingState message="Loading timeline…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> : !filteredEntries.length ? (
+          <EmptyState announce title={hasEntryFilters ? 'No events match your filters.' : 'No timeline events yet.'}
+            description={hasEntryFilters ? 'Change or clear the filters to see more events.' : undefined} />
+        ) : <>
+          <p role="status" className="card-description">{`Showing ${entryRange.start}–${entryRange.end} of ${filteredEntries.length} events`}</p>
+          <CoordinatorDataTable label="Timeline entries" columns={['Event','Category','Schedule','Audience','Status','Action']} rows={shownEntries.map(ent => ({key:ent.id, cells:[
               ent.event, ent.category,
               <dl className="grid lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-x-3 lg:gap-y-1">
                 <dt className="text-xs font-medium text-slate-500">Starts</dt>
@@ -420,19 +452,14 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
                 <PortalButton size="sm" variant="dangerSolid" icon={Trash2} title={`Delete ${ent.event}`} className="timeline-delete-button" aria-label={`Delete ${ent.event}`} disabled={!calendarEditable} onClick={() => handleDeleteEntry(ent.id, ent.event)} />
               </div>,
             ]}))} />
-          <WorkspacePagination page={currentEntryPage} pageCount={entryRange.totalPages} total={filteredEntries.length} pageSize={entryPageSize} noun="events" onPage={setEntryPage} onPageSize={size => {setEntryPageSize(size);setEntryPage(1);}} />
+          <TablePagination {...entryPagination} noun="events" />
         </>}
       </section>
       <section hidden={view!=='history'} id="recent-timeline-updates-card" className="timeline-workspace-table rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-5">
-        <OfficeToolHeading icon={History}>Recent calendar updates</OfficeToolHeading>
-        {loading ? <LoadingState message="Loading audit log…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> : !auditLogs.length ? <p className="card-description">No calendar updates yet.</p> : <>
-          <CoordinatorDataTable label="Calendar history" columns={['User','Date','Action','Details']} rows={paginatedAuditLogs.map(log => ({key:log.id,cells:[
-            <div className="flex items-center gap-3"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{initials(log.actorName)}</span><span>{log.actorName}</span></div>,
-            formatDisplayDate(log.createdAt), <span className={actionColor(log.action)}>{actionLabel(log.action)}</span>,
-            <div>{log.summary}{typeof log.before?.deadlineEnd === 'string' && typeof log.after?.deadlineEnd === 'string' && <p className="card-description mt-1">Deadline: {formatDisplayDate(log.before.deadlineEnd)} → {formatDisplayDate(log.after.deadlineEnd)}</p>}{log.reason && <p className="card-description mt-1 whitespace-pre-wrap">Reason: {log.reason}</p>}</div>
-          ]}))} />
-          <WorkspacePagination page={auditPage} pageCount={auditRange.totalPages} total={auditLogs.length} pageSize={auditPageSize} noun="updates" onPage={setAuditPage} onPageSize={size=>{setAuditPageSize(size);setAuditPage(1);}} />
-        </>}
+        <OfficeToolHeading icon={History}>Recent timeline updates</OfficeToolHeading>
+        {loading ? <LoadingState message="Loading audit log…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> :
+          selectedSemester && canEditTimelineSemester(selectedSemester.lifecycleStatus) ? <TimelineHistory key={selectedSemester.id} semesterId={selectedSemester.id} /> :
+          <EmptyState title="No timeline updates yet." />}
       </section>
 
       {selectedSemester && <TimelineAddEventsModal isOpen={addDrawerOpen}

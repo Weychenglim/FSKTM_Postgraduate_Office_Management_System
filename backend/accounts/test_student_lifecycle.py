@@ -176,6 +176,18 @@ class TwoStepGraduationTests(Base):
         self.assertEqual(result.data["skipped"][0]["why"], "Not waiting for the Senate.")
         self.assertFalse(SenateDecision.objects.exists())
 
+    def test_stale_waiting_list_cannot_remove_a_confirmed_senate_decision(self):
+        from unittest.mock import patch
+        from accounts.graduation import _matched, return_to_active
+
+        self.finish("TG1")
+        before_decision = _matched(["TG1"])
+        self.senate("TG1")
+        with patch("accounts.graduation._matched", return_value=before_decision):
+            result = return_to_active(["TG1"], actor=self.office, reason="Outdated list")
+        self.assertFalse(result["returned"])
+        self.assertTrue(StudentCompletion.objects.filter(student=self.student, senate_decision__isnull=False).exists())
+
     def test_a_future_senate_date_is_refused(self):
         self.finish("TG1")
         self.assertEqual(self.senate("TG1", decided=timezone.localdate() + timedelta(days=1)).status_code, 400)
@@ -215,6 +227,9 @@ class TwoStepGraduationTests(Base):
         self.assertEqual(len(result.data["finished"]), 1, result.data)
         self.assertFalse(self.student.semesters.filter(term="SPECIAL").exists())
         self.assertEqual(self.student.completion.last_term, "SEMESTER_II")
+        audit = ParticipantLifecycleAudit.objects.get(student=self.student, new_status="WAITING_FOR_SENATE")
+        self.assertEqual([(s["session"], s["term"], s["outcome"]) for s in audit.affected_records["removedSemesterHistory"]],
+                         [(ACTIVE_SESSION, ACTIVE_TERM, "STUDIED")])
 
     def test_unfinished_work_stops_the_finished_step(self):
         from unittest.mock import patch

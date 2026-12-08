@@ -187,7 +187,7 @@ try {
     geometry();
   } else if (config.mode === 'reports') {
     for (const actor of ['office', 'coordinator', 'primary', 'supporting']) {
-      await mount(actor, <WorkflowReports currentUserRole={roles[actor]} onBack={() => {}} onNavigateToRoute={() => {}} />);
+      await mount(actor, <WorkflowReports currentUserRole={roles[actor]} onBack={() => {}} />);
       await until(() => button('Download XLSX') && !button('Download XLSX')!.disabled);
       const data = await request<WorkflowReport>('/dashboard/reports/?semester=all');
       const total = ['supervisor', 'panel', 'researchAmendments', 'marks', 'timeline'].reduce((sum, key) => sum + ((data as any)[key]?.total ?? 0), 0);
@@ -203,7 +203,7 @@ try {
       await until(() => !button('Download XLSX')!.disabled);
       const count = exportReads;
       await click('Download XLSX');
-      await until(() => exportReads > count && document.body.textContent?.includes('Downloaded workflow_analytics_report.xlsx'));
+      await until(() => exportReads > count && document.body.textContent?.includes('Workflow workbook prepared'));
       check(exportReads === count + 1, `${actor} download uses one real authorized export request`);
       check(downloads.at(-1)?.filename === 'workflow_analytics_report.xlsx' && downloads.at(-1)?.url.startsWith('blob:'), `${actor} download prepares the named XLSX blob`);
       const blob = await requestBlob('/dashboard/reports/export/?semester=all');
@@ -219,7 +219,7 @@ try {
         check(button('Download XLSX')!.disabled, 'Failed report reads disable exporting stale data');
         failingPath = ''; await click('Retry');
         await until(() => !button('Download XLSX')!.disabled);
-        check(text().includes('Workflow reports'), 'Report retry recovers through the real backend');
+        check(text().includes('Export workflow records'), 'Report retry recovers through the real backend');
       }
       geometry();
     }

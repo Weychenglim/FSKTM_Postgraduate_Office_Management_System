@@ -18,9 +18,12 @@ assert.doesNotMatch(replacement, /optional|Add course code|Remove/);
 assert.doesNotMatch(html, /Add course code|Remove project course code/);
 assert.doesNotMatch(html,/Replacement reason|Change Supervisor|replacement-reason-input/);
 assert.doesNotMatch(html, /Separate multiple codes with commas|150 words|max 500 words|Submit SV Request/);
-for (const id of ['project-details','supervisor-selection','supporting-documents']) {
-  assert.ok(html.includes(`href="#${id}"`) && html.includes(`id="${id}"`), `Section link and destination: ${id}`);
-}
+assert.match(html, /data-application-step="2" hidden="" inert=""[^>]*>\s*<section id="project-details"/);
+const supervisorStep = html.split('data-application-step="3"')[1]?.split('data-application-step="4"')[0] ?? '';
+assert.match(supervisorStep, /^ hidden="" inert=""/);
+assert.match(supervisorStep, /id="supervisor-selection"[\s\S]*id="supporting-documents"/);
+assert.match(html, /href="#project-details"[^>]*>[\s\S]*?Edit research/);
+assert.match(html, /href="#supervisor-selection"[^>]*>[\s\S]*?Edit supervisor and documents/);
 for (const label of ['Your details', 'Research intent', 'Supervisor and documents', 'Review and submit']) assert.ok(html.includes(label));
 assert.match(html, /aria-label="Application progress"/);
 assert.match(html, /aria-current="step"/);
@@ -43,4 +46,4 @@ assert.match(selectedSummary,/Selected supervisor/);
 assert.match(selectedSummary,/Dr Test/);
 assert.match(selectedSummary,/Clear selection/);
 assert.match(renderToStaticMarkup(React.createElement(summary,{candidate:null,onClear:()=>{}})),/No supervisor selected/);
-console.log('Application section links, explicit selectable controls, clear selection and useful shared guidance pass');
+console.log('Application steps, review edit links, explicit selectable controls, clear selection and useful shared guidance pass');
