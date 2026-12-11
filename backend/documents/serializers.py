@@ -3,7 +3,7 @@ from django.db.models import Exists, OuterRef, Prefetch
 
 from accounts.models import User
 
-from .access import people_reached, permissions
+from .access import people_reached, permissions, programmes_with_lecturers
 from .history import file_history
 from .models import Document, DocumentStudent, SubmissionEntry
 
@@ -119,6 +119,8 @@ def shared_with(document, students):
             return people
     for user, label in people_reached(document, students):
         people.append({"name": user.full_name, "role": label})
+    for programme in programmes_with_lecturers(students):
+        people.append({"name": f"Lecturers in {programme.title().replace(' Of ', ' of ')}", "role": ""})
     return people
 
 

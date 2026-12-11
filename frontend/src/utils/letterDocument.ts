@@ -105,14 +105,6 @@ export const LETTER_PLACEHOLDERS: ReadonlyArray<{ tag: string; label: string }> 
   { tag: '{{SUPERVISOR_NAME}}', label: 'Supervisor' },
   { tag: '{{REFERENCE_NUMBER}}', label: 'Reference No.' },
   { tag: '{{CURRENT_DATE}}', label: 'Date' },
-  // Visa / immigration + programme fields. Filled from the student's registry
-  // record (StudentRegistry) when available, else a blank fill-in line.
-  { tag: '{{PASSPORT_NUMBER}}', label: 'Passport No.' },
-  { tag: '{{IC_OR_PASSPORT}}', label: 'IC / Passport No.' },
-  { tag: '{{COUNTRY}}', label: 'Country' },
-  { tag: '{{PROGRAMME_MODE}}', label: 'Programme Mode' },
-  { tag: '{{FIELD_OF_RESEARCH}}', label: 'Field of Research' },
-  { tag: '{{MODE_OF_STUDY}}', label: 'Mode of Study' },
   { tag: '{{INITIAL_SEMESTER}}', label: 'Initial Semester' },
   { tag: '{{CURRENT_SEMESTER}}', label: 'Current Semester' },
   { tag: '{{MAX_SEMESTER}}', label: 'Maximum Semester' },
@@ -355,6 +347,18 @@ export function formatLetterDate(date: Date = new Date()): string {
 
 /** What the reference line shows before the office approves a request. */
 export const PENDING_REFERENCE = 'Assigned on approval';
+
+const MODES_MS: Record<string, string> = { 'full time': 'Sepenuh Masa', 'full-time': 'Sepenuh Masa', 'part time': 'Separuh Masa', 'part-time': 'Separuh Masa' };
+
+/** A value the office typed, as the Malay page prints it (matches the server's ``malay_typed``). */
+export function malayTypedValue(name: string, value: string): string {
+  if (name.startsWith('BALANCE_SEMESTERS')) return value.replace('SEMESTER(S)', 'SEMESTER');
+  if (name !== 'MODE_OF_STUDY') return value;
+  const mode = value.trim();
+  const malay = MODES_MS[mode.toLowerCase()];
+  if (!malay) return value;
+  return mode === mode.toUpperCase() ? malay.toUpperCase() : malay;
+}
 
 /**
  * The closing lines of a letter: the template's own signatory, else the faculty

@@ -24,7 +24,6 @@ export const allowedParticipantTransitions = (
 const STUDENT_WORDS: Record<string, string> = {
   DEFERRED: 'On semester leave',
   DECEASED: 'Passed away',
-  WAITING_FOR_SENATE: 'Waiting for Senate',
 };
 
 export const lifecycleLabel = (status: string): string =>

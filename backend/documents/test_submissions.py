@@ -1,13 +1,15 @@
 from datetime import timedelta
 from unittest import mock
 
+from django.core import mail
 from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from accounts.models import ProjectRegistration, Student, StudentCompletion, StudentSemester
+from accounts.models import ProjectRegistration, Student, StudentSemester, User
 from announcements.models import Notification
 
+from . import submissions as rules
 from .fixtures import CS, DS, TEST_MEDIA, DocumentPeople, pdf_bytes, upload
 from .models import Document, DocumentType, Submission, SubmissionChange, SubmissionEntry
 from .test_access import DocumentClient
@@ -128,7 +130,7 @@ class WhoMustSendTests(SubmissionBase):
         pk = response.data["id"]
         self.assertEqual([row["matric"] for row in self.detail(pk, self.checker)["students"]], ["DOC-S1", "DOC-S3"])
         StudentSemester.objects.filter(student=self.chen).update(outcome="NOT_REGISTERED")
-        StudentCompletion.objects.create(student=self.ali, last_session=self.semester.academic_session, last_term=self.semester.term)
+        Student.objects.filter(pk=self.ali.pk).update(status=Student.Status.GRADUATED)
         self.assertEqual(self.detail(pk, self.checker)["students"], [])
 
     def test_by_rp_stage(self):
@@ -323,6 +325,86 @@ class RemindAndHistoryTests(SubmissionBase):
         pk = self.made()
         self.client.force_authenticate(self.coordinator)
         self.assertEqual(self.client.post(f"{BASE}{pk}/send/", {"file": upload("r.pdf", pdf_bytes())}, format="multipart").status_code, 403)
+
+
+@TEST_MEDIA
+class RemoveTests(SubmissionBase):
+    def remove(self, pk, user=None):
+        self.client.force_authenticate(user or self.coordinator)
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.delete(f"{BASE}{pk}/")
+
+    def notices(self, user):
+        return list(Notification.objects.filter(recipient=user, record_type="SUBMISSION").values_list("title", "message"))
+
+    def test_a_coordinator_removes_one_set_up_by_mistake(self):
+        pk = self.made()
+        self.assertEqual(self.remove(pk).status_code, 204)
+        self.assertFalse(Submission.objects.filter(pk=pk).exists())
+        self.assertFalse(SubmissionChange.objects.exists())
+        self.assertEqual(self.client.get(f"{BASE}{pk}/").status_code, 404)
+        self.assertEqual(self.client.get(BASE).data["submissions"], [])
+        self.assertEqual(
+            self.notices(self.bella.user),
+            [("Submission withdrawn: RP2 final report", "RP2 final report has been withdrawn. You do not need to send this file.")],
+        )
+        self.client.force_authenticate(self.bella.user)
+        self.assertEqual(self.client.get(f"{BASE}mine/").data["submissions"], [])
+        self.assertEqual(self.client.get("/api/documents/summary/").data["toDo"], 0)
+        self.assertEqual(self.hand_in(self.bella, pk).status_code, 404)
+
+    def test_files_already_sent_are_kept(self):
+        pk = self.made()
+        self.assertEqual(self.hand_in(self.bella, pk).status_code, 201)
+        document = Document.objects.get(title="RP2 final report")
+        self.assertEqual(self.remove(pk).status_code, 204)
+        self.assertFalse(SubmissionEntry.objects.exists())
+        document.refresh_from_db()
+        self.assertIsNone(document.archived_at)
+        self.assertEqual(self.notices(self.bella.user)[0][1], "RP2 final report has been withdrawn. You do not need to send this file. The file you sent is kept.")
+        self.client.force_authenticate(self.bella.user)
+        self.assertEqual(self.client.get(f"/api/documents/{document.pk}/").status_code, 200)
+        self.client.force_authenticate(self.coordinator)
+        self.assertEqual(self.client.get(f"/api/documents/{document.pk}/").status_code, 200)
+
+    def test_email_goes_only_to_students_whose_settings_allow_it(self):
+        pk = self.made(user=self.checker, programmes=[DS])
+        self.assertEqual(self.hand_in(self.ali, pk).status_code, 201)
+        User.objects.filter(pk=self.chen.user.pk).update(deadline_reminders=False)
+        mail.outbox.clear()
+        self.assertEqual(self.remove(pk, self.checker).status_code, 204)
+        told = dict(Notification.objects.filter(event_key=f"documents:submission:{pk}:withdrawn").values_list("recipient__email", "message"))
+        self.assertEqual(set(told), {self.ali.user.email, self.chen.user.email})
+        self.assertTrue(told[self.ali.user.email].endswith("The file you sent is kept."))
+        self.assertTrue(told[self.chen.user.email].endswith("You do not need to send this file."))
+        self.assertFalse(Notification.objects.filter(event_key=f"documents:submission:{pk}:new").exists())
+        self.assertEqual([message.to for message in mail.outbox], [[self.ali.user.email]])
+        self.assertEqual(mail.outbox[0].subject, "Submission withdrawn: RP2 final report")
+
+    def test_only_its_coordinators_can_remove_it(self):
+        pk = self.made()
+        self.assertEqual(self.remove(pk, self.office).status_code, 403)
+        self.assertEqual(self.remove(pk, self.checker).status_code, 404)
+        self.assertEqual(self.remove(pk, self.bella.user).status_code, 403)
+        self.assertEqual(self.remove(pk, self.supervisor).status_code, 403)
+        self.assertTrue(Submission.objects.filter(pk=pk).exists())
+        self.assertEqual(self.remove(pk).status_code, 204)
+        self.assertEqual(self.remove(pk).status_code, 404)
+
+    def test_a_new_file_type_made_for_it_leaves_the_lists_unless_files_use_it(self):
+        self.assertEqual(self.remove(self.made(type="", newType="Ethcs form")).status_code, 204)
+        self.assertFalse(DocumentType.objects.get(label="Ethcs form").is_active)
+        pk = self.made(type="", newType="Ethics form")
+        self.hand_in(self.bella, pk)
+        self.assertEqual(self.remove(pk).status_code, 204)
+        self.assertTrue(DocumentType.objects.get(label="Ethics form").is_active)
+
+    def test_a_file_sent_as_it_is_removed_is_refused(self):
+        pk = self.made()
+        stale = Submission.objects.get(pk=pk)
+        self.remove(pk)
+        with self.assertRaisesMessage(rules.SubmissionRefused, "withdrawn"):
+            rules.send(stale, self.bella, actor=self.bella.user, checked=None)
 
 
 @TEST_MEDIA

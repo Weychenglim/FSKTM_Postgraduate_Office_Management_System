@@ -89,6 +89,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           onLogout={onLogout}
           onNotificationsTrigger={onNotificationsTrigger}
           onToggleSidebar={() => setSidebarOpen(v => !v)}
+          sidebarOpen={sidebarOpen}
           menuAlert={hiddenBadges.map((badge) => badge?.label).join(', ')}
         />
 

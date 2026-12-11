@@ -111,6 +111,59 @@ The full supporting-supervisor request details now show a compact outcome when a
 
 Office mark record cards display the assigned evaluator, role, deadline status and due date. Cards and table use the same Malaysia date for a deadline that crosses midnight locally.
 
+## Graduation is one step; the Senate step is removed (7 December 2026)
+
+The portal handles appointments and files, not results, so it no longer follows the Senate. The office marks a student as graduated, and that is the end.
+
+- **Graduation page:** one list of Active students near or past the minimum, with the filters All, No issues (was Ready) and Needs review. Tick students, MARK N AS GRADUATED, choose the last semester. The same checks stop or warn as before. Appointments close and each student is told "You have graduated".
+- **Removed:** the Senate decision tab, Senate date and meeting reference, the Senate's list upload, Back to Active, and the Waiting for Senate status, chip, Registry filter and notice.
+- **Student Record:** an Active student offers Mark as graduated. Correct a mistake on a graduate goes back to Active. The Senate decision line is gone; Status history keeps the date.
+- **Termination reason** "Senate decision" is now "Other".
+- **Letters** for students who have finished are for Graduated students. The Completion Letter no longer says Senate approval is pending. Letters already issued keep their wording.
+- **Data retention** counts a graduate from the day they were marked graduated.
+- **Semester move, Not on this semester, leave, maximum warnings, File Submission and RP stages** follow the normal Active rules again, with no waiting state to skip.
+- `accounts.0030` returns students left waiting to Active, rewrites old `WAITING_FOR_SENATE` history rows to `ACTIVE` (the status they had), turns any `SENATE` exit reason into `OTHER`, then drops `StudentCompletion.senate_decision` and `SenateDecision`. `letters.0018` removes the Senate sentence from the Completion Letter. `graduation/finish/` is now `graduation/graduate/`; `graduation/senate/`, `graduation/return/` and `graduation/match-list/` are gone.
+- This replaces the two steps from 9 November. Older entries below describe what was true then.
+
+Verified: updated backend tests (one-step graduation, correcting a graduation, the `accounts.0030` data step), the full backend suite (one failure that also fails without this change: the capacity roster count), the frontend unit tests (the five that already fail on main are unchanged), TypeScript, the production build, and a real-browser check on a database copy as Office: the Graduation page, Mark as graduated on a Student Record, Correct a mistake, the Registry filters and a graduate's Completion Letter.
+
+## Data retention removes student data after 8 years (5 December 2026)
+
+Registry's Data retention page used to list students past `STUDENT_RETENTION_YEARS` (default 8) and remove nothing. The office can now remove their data. The clock still starts on the Senate date for a graduate, or the day studies ended for Withdrawn, Terminated and Passed away.
+
+- **The office confirms it.** REMOVE DATA removes everyone on the list. The pop-up asks for the disposal approval reference (National Archives Act 2003, s.25) and says it cannot be undone. Nothing runs by itself.
+- **The person goes, the academic record stays.** The name becomes "Removed student", the matric `REMOVED-<id>` and the email `removed-<id>@removed.invalid`. Phone, IC, passport, address and the status note are cleared. The account is turned off and its sign-ins end. Semesters, appointments, the research profile and marks stay, so lecturers' history and workload counts do not change.
+- **Deleted:** the student's notifications, request letters, supervisor application drafts and uploads, and files only about them (shared files stay for the other students). Appointment letters stay with the name replaced.
+- **Everywhere else** (Section A, history and audit snapshots, notices to staff, announcement target lists, the admin log) the matric, email, phone, IC and passport are replaced wherever they appear, and so is the name. When someone else has the same name, it is replaced only in rows that belong to this student or also carry one of their details.
+- **Removed:** each removal keeps the date, who pressed it, the reference and the removed record numbers, never names, and the page lists it.
+- **Registry:** removed students leave the list, search and export. An old link to their record says "This student's data has been removed."
+- The page warns when ended students have no end date, since they cannot be counted.
+- Appointments, Marks and dashboard code is unchanged; only the student's own rows in those tables are edited.
+- `accounts.0029` adds `Student.data_removed_on` and the `RetentionRemoval` log. New endpoint `POST /api/registry/retention/remove/`.
+- Database backups still hold removed data until they are replaced.
+
+Verified: new backend tests (one fills a student's data into every kind of table, removes it, then searches every text and JSON column in the database and finds nothing), the full backend suite (two failures that also fail without this change: the capacity roster count, and `documents.test_dashboard_tasks` between midnight and 8 a.m. Malaysia time), the frontend unit tests (the five that already fail on main are unchanged), TypeScript, the production build, and a real-browser check on a database copy as Office and as the student's supervisor.
+
+## Letter fields match what the Student Registry holds (5 December 2026)
+
+Some letter fields read registry details that no screen fills: the registration form, the import and the Student Record never collect them. With real students they were always blank, and "For international students" let every student through because no nationality was on record.
+
+- **Letter tags:** `{{PASSPORT_NUMBER}}`, `{{IC_OR_PASSPORT}}`, `{{COUNTRY}}`, `{{PROGRAMME_MODE}}`, `{{FIELD_OF_RESEARCH}}` and `{{MODE_OF_STUDY}}` are no longer built-in. `letters.0017` turns them into office-filled fields on the letter types that use them (Student Confirmation Letter: IC / Passport No. and Mode of Study; Student Pass Renewal: Passport No., Country, Programme Mode, Field of Research and Mode of Study). The office types them when approving, as it already had to. Letters already issued keep their wording.
+- **Who can request it:** "International students" is removed. `letters.0017` sets the Visa Support Letter and the Student Pass Renewal letter to current students; the office rejects a request from a local student with the reason.
+- **Maximum semester** on a letter now always comes from the programme's rules, the same as the Semesters pop-up.
+- **Registry:** `accounts.0028` removes the unused `nationality`, `programme_mode`, `field_of_study`, `mode_of_study`, `max_semester` and `sponsor` columns. `ic_number`, `passport_number` and `address` stay because the supervisor application (Section A) reads them; no screen fills the IC or passport either, which is for that module to decide.
+- The letter seed now matches a migrated database (IC / Passport tag and the office-filled fields).
+
+Verified: the full backend suite, the frontend unit tests (the five that already fail on main are unchanged), TypeScript, the production build, and a real-browser check on a database copy.
+
+## Registry shows the coordinator of each programme (5 December 2026)
+
+Registry's Acting coordinators tab now opens with **Programme coordinators**: one card for each programme (Data Science, Cyber Security, Artificial Intelligence) with its current coordinator and, when recorded, the date they were appointed. A programme without a coordinator says "No coordinator assigned". When a grant is active, the card also shows who is acting for that programme and until when. The grants list and the Grant acting access form below are unchanged.
+
+The list comes from the existing delegation options endpoint, which now also sends each coordinator's appointed date (`since`). There is no database change.
+
+Verified: TypeScript, the production build, the frontend unit tests (the five that already fail on main are unchanged), the `accounts.test_delegations` backend tests, and a real-browser check on a database copy as Office at 1440, 1024 and 390px.
+
 ## Students keep their letters under Letters, not File Submission (5 December 2026)
 
 File Submission had a "Letters from the office" tab that listed the same issued letters as Letter Generation's My requests. File Submission is now only for handing in files: the tab is gone, so the page has no tabs at all. Every letter a student has, requested or issued automatically after an appointment, is in one place.
@@ -795,7 +848,7 @@ One status was answering several questions, and two of its values did not match 
 - **Letters:** a student who did not register, or has not started, cannot ask for one. A student waiting for the Senate still can, for the faculty's provisional letter.
 - **Graduation, two steps:** Finished studies checks unfinished work and keeps the student out of the next semester. The last semester can be the active one or, when the office marks late, the one before it, including the normal semester before a Special Semester. Record Senate decision saves the real Senate date against one record per meeting, and can tick students from an uploaded list. Graduating from the Student Record's status update is refused, so there is one route.
 - **Project stage (RP1/RP2):** new `ProjectRegistration` and append-only history, a Project stages page, and `accounts.project_stages.project_stages(academic_semester, student_ids)` for Marks. Replaced on 10 November by the automatic stage above.
-- **Retention:** a Data retention page lists who is past `STUDENT_RETENTION_YEARS` (default 8). **Nothing is removed.** Removal needs UM's disposal schedule (National Archives Act 2003, s.25) and agreement on clearing appointment and Marks records.
+- **Retention:** a Data retention page lists who is past `STUDENT_RETENTION_YEARS` (default 8). **Nothing is removed.** Removal needs UM's disposal schedule (National Archives Act 2003, s.25) and agreement on clearing appointment and Marks records. Removal was added on 5 December.
 - **Migration:** `accounts.0021`. `LEAVE_EXEMPT` rows become Medical leave.
 
 ## Students move to a new semester when it is activated (9 November 2026)
@@ -5808,3 +5861,17 @@ The Dashboard action-centre integration test now checks the navigation handler f
 ## Student Record navigation fixed in UAT (7 December 2026)
 
 Office could reproduce four links that used a module landing, list or mismatched detail route. The Student Record now opens the exact supervisory team, Supervisor request, Panel appointment and mark record. Live UAT verified those destinations and their return to the original tab. The Overview opened for the same student, and Documents opened both the student-filtered Files view and the exact letter. Live UAT also confirmed that a lecturer can open an assigned marking task and return to the Marks tab. All 15 dossier API tests passed, including retired drafts and retained submissions.
+
+## Programme lecturers read their programme's files (9 December 2026)
+
+SIT found that a Data Science lecturer could not see Data Science students' files in File Management, although the Student Registry already showed those students. File access followed only supervision, panel and coordinator relationships, so a lecturer with none of them saw nothing. A lecturer now reads every current file about students of the programme the office set on their account, whatever the type's ticks say. It is reading and downloading only. They cannot change, archive or upload for those students, archived files stay hidden, and no notices are sent. A student's name opens their file list, the Student Record counts the files, and the file page lists the group under Shared with. A lecturer with no programme set sees nothing extra. Staff files aimed at a programme still reach lecturers through their own students, as before.
+
+Six new access tests pass, four of them fail without the change, and the documents suite with the registry record tests passed (171 tests). On the dev database the live API gave the Data Science lecturer all 42 current Data Science student files, none from other programmes, and refused a Cyber Security student's page.
+
+## Coordinators see their programme's appointment letters (10 December 2026)
+
+The coordinator approves a supervisor or panel appointment, but could not see the letter it produced. The Appointment letters tab listed only letters sent to the signed-in person, and opening a letter was limited to the office, the student and the people on it. The coordinator of the student's current programme, acting coordinators included, now sees every Issued or Revoked appointment letter for those students in File Management > Appointment letters, and can open it and download the PDF. A revoked letter opens but does not download, as for lecturers. Letters still waiting for the office stay hidden. The coordinator is not a recipient: no notice is sent, the letter's Sent to is unchanged, and Word, revoke and reissue stay with the office. Lecturers still see only their own letters.
+
+In the tab a coordinator sees the appointed lecturer's name under each letter name, and the search finds it. Their empty tab says only No appointment letters yet. On a student's page in File Management the label reads Appointment letters instead of Your appointment letters. File Management options now return `isCoordinator`.
+
+Five new letter tests cover programme scope, waiting and revoked letters, acting periods and a programme change, and the October test now lets the coordinator open the letter. Five of the six fail without the change. The letters, documents, appointments, accounts, dashboard and announcements suites passed (1851 tests), and all 259 frontend test files passed with a clean type check. On a copy of the dev database the browser showed Dr. Azman 5 Data Science letters with their lecturers, opened Nadia's letter and saved its PDF. Dr. Chua saw only the 3 Artificial Intelligence letters and could not open Nadia's. Dr. Nor Azlina saw an empty tab, and Dr. Lim, a lecturer with no letters and Nadia saw what they saw before. SIT case ACC-11 was added to the File Management cases and passed on the v2 baseline.

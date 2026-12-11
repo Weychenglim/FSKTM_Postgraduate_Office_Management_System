@@ -3,8 +3,7 @@
 Each letter type says who it is for (``LetterTemplate.audience``):
 
 - current students: status Active and enrolled this semester;
-- students who have finished their studies: marked Finished studies, or Graduated;
-- international students: current students who are not Malaysian.
+- graduated students: status Graduated.
 
 A student who cannot ask for any Active letter type is refused the whole module
 and pointed to the PG Office.
@@ -13,8 +12,6 @@ from .models import LetterAudience, LetterPurpose, LetterTemplate
 
 INACTIVE_STUDENT_CODE = "letters_need_active_status"
 NOT_FOR_STUDENT_CODE = "letter_not_for_this_student"
-
-_MALAYSIAN = {"malaysia", "malaysian", "warganegara", "warganegara malaysia"}
 
 
 def _current_problem(student):
@@ -30,33 +27,14 @@ def _current_problem(student):
 
 
 def has_finished(student):
-    """Marked Finished studies by the office, or already Graduated."""
-    if student.status == student.Status.GRADUATED:
-        return True
-    return student.status == student.Status.ACTIVE and hasattr(student, "completion")
-
-
-def is_malaysian(student):
-    """True only when the record says so; a record with no nationality is not held back."""
-    registry = getattr(student, "registry", None)
-    if registry is None:
-        return False
-    nationality = (registry.nationality or "").strip().lower()
-    if nationality:
-        return nationality in _MALAYSIAN
-    return bool(registry.ic_number) and not registry.passport_number
+    return student.status == student.Status.GRADUATED
 
 
 def template_problem(student, template):
     """Why this student cannot ask for this letter type, in words for the student, or None."""
     if template.audience == LetterAudience.FINISHED:
-        return None if has_finished(student) else "This letter is for students who have finished their studies."
-    problem = _current_problem(student)
-    if problem:
-        return problem
-    if template.audience == LetterAudience.INTERNATIONAL and is_malaysian(student):
-        return "This letter is for international students."
-    return None
+        return None if has_finished(student) else "This letter is for graduated students."
+    return _current_problem(student)
 
 
 def template_refusal(user, template):

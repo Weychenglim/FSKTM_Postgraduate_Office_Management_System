@@ -1,6 +1,5 @@
 from datetime import timedelta
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -10,7 +9,6 @@ from academics.services import activate_semester
 from accounts.eligibility import student_is_workflow_eligible
 from accounts.models import (
     ParticipantLifecycleAudit,
-    SenateDecision,
     Student,
     StudentCompletion,
     StudentSemester,
@@ -53,12 +51,8 @@ class Base(APITestCase):
     def act(self, matric, **body):
         return self.client.post(f"/api/registry/students/{matric}/status-action/", {"reason": "Dean approved", **body}, format="json")
 
-    def finish(self, *matrics, early=()):
-        return self.client.post("/api/registry/graduation/finish/", {"matrics": list(matrics), "earlyApproved": list(early), "lastSession": ACTIVE_SESSION, "lastTerm": ACTIVE_TERM}, format="json")
-
-    def senate(self, *matrics, decided=None, reference="Meeting 512"):
-        day = decided or timezone.localdate() - timedelta(days=3)
-        return self.client.post("/api/registry/graduation/senate/", {"matrics": list(matrics), "decidedOn": day.isoformat(), "reference": reference}, format="json")
+    def graduate(self, *matrics, early=()):
+        return self.client.post("/api/registry/graduation/graduate/", {"matrics": list(matrics), "earlyApproved": list(early), "lastSession": ACTIVE_SESSION, "lastTerm": ACTIVE_TERM}, format="json")
 
     def row(self, student):
         return student.semesters.get(session=ACTIVE_SESSION, term=ACTIVE_TERM)
@@ -149,107 +143,102 @@ class StatusActionTests(Base):
         self.assertEqual(response.status_code, 409)
 
 
-class TwoStepGraduationTests(Base):
+class GraduationTests(Base):
     def setUp(self):
         super().setUp()
         self.student = make_student("TG1")
         semesters_for(self.student, *THREE)
 
-    def test_finished_then_senate_keeps_the_real_date(self):
-        finished = self.finish("TG1")
-        self.assertEqual([row["matric"] for row in finished.data["finished"]], ["TG1"])
-        self.student.refresh_from_db()
-        self.assertEqual(self.student.status, Student.Status.ACTIVE)
-        self.assertEqual(shown_status(Student.objects.get(pk=self.student.pk)), "Waiting for Senate")
-        self.assertEqual([row["matric"] for row in self.client.get("/api/registry/graduation/").data["waiting"]], ["TG1"])
-        day = timezone.localdate() - timedelta(days=10)
-        result = self.senate("TG1", decided=day)
+    def test_graduating_is_one_step(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            result = self.graduate("TG1")
         self.assertEqual([row["matric"] for row in result.data["graduated"]], ["TG1"])
         self.student.refresh_from_db()
         self.assertEqual(self.student.status, Student.Status.GRADUATED)
-        decision = SenateDecision.objects.get()
-        self.assertEqual((decision.decided_on, decision.reference), (day, "Meeting 512"))
-        self.assertEqual(self.client.get("/api/registry/students/TG1/").data["senateDate"], day.isoformat())
+        self.assertTrue(self.student.status_reason.startswith("Finished studies. Last semester: "))
+        self.assertEqual(self.student.completion.last_term, ACTIVE_TERM)
+        self.assertEqual(self.student.user.notifications.get().title, "You have graduated")
+        data = self.client.get("/api/registry/graduation/").data
+        self.assertNotIn("waiting", data)
+        self.assertNotIn("TG1", [row["matric"] for group in ("ready", "check", "stop") for row in data[group]])
 
-    def test_the_senate_step_only_takes_waiting_students(self):
-        result = self.senate("TG1")
-        self.assertEqual(result.data["skipped"][0]["why"], "Not waiting for the Senate.")
-        self.assertFalse(SenateDecision.objects.exists())
-
-    def test_stale_waiting_list_cannot_remove_a_confirmed_senate_decision(self):
+    def test_a_stale_list_cannot_graduate_a_student_twice(self):
         from unittest.mock import patch
-        from accounts.graduation import _matched, return_to_active
+        from accounts.graduation import _matched, graduate
+        from accounts.semesters import from_parts
 
-        self.finish("TG1")
-        before_decision = _matched(["TG1"])
-        self.senate("TG1")
-        with patch("accounts.graduation._matched", return_value=before_decision):
-            result = return_to_active(["TG1"], actor=self.office, reason="Outdated list")
-        self.assertFalse(result["returned"])
-        self.assertTrue(StudentCompletion.objects.filter(student=self.student, senate_decision__isnull=False).exists())
+        before = _matched(["TG1"])
+        self.graduate("TG1")
+        with patch("accounts.graduation._matched", return_value=before):
+            result = graduate(["TG1"], last=from_parts(ACTIVE_SESSION, ACTIVE_TERM), actor=self.office)
+        self.assertFalse(result["graduated"])
+        self.assertEqual(result["skipped"][0]["why"], "Their status is Graduated.")
+        self.assertEqual(ParticipantLifecycleAudit.objects.filter(student=self.student, new_status="GRADUATED").count(), 1)
 
-    def test_a_future_senate_date_is_refused(self):
-        self.finish("TG1")
-        self.assertEqual(self.senate("TG1", decided=timezone.localdate() + timedelta(days=1)).status_code, 400)
-
-    def test_back_to_active_needs_a_reason(self):
-        self.finish("TG1")
-        url = "/api/registry/graduation/return/"
-        self.assertEqual(self.client.post(url, {"matrics": ["TG1"], "reason": " "}, format="json").status_code, 400)
-        self.assertEqual(len(self.client.post(url, {"matrics": ["TG1"], "reason": "Failed P2"}, format="json").data["returned"]), 1)
-        self.assertFalse(StudentCompletion.objects.exists())
-        self.assertTrue(ParticipantLifecycleAudit.objects.filter(previous_status="WAITING_FOR_SENATE", new_status="ACTIVE").exists())
-
-    def test_a_wrong_entry_goes_back_to_waiting(self):
-        self.finish("TG1")
-        self.senate("TG1")
-        response = self.client.post("/api/registry/graduation/correct/", {"matric": "TG1", "reason": "Not on the Senate's list"}, format="json")
+    def test_a_wrong_entry_goes_back_to_active(self):
+        self.graduate("TG1")
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post("/api/registry/graduation/correct/", {"matric": "TG1", "reason": "Marked by mistake"}, format="json")
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual((response.data["academicStatus"], response.data["displayStatus"]), ("Active", "Waiting for Senate"))
-        self.assertEqual(self.senate("TG1").status_code, 200)
+        self.assertEqual((response.data["academicStatus"], response.data["displayStatus"]), ("Active", "Active"))
+        self.assertFalse(StudentCompletion.objects.exists())
+        notice = self.student.user.notifications.get()
+        self.assertEqual((notice.title, notice.summary), ("Your graduation record was corrected", "Your status is now Active."))
+        self.assertEqual(len(self.graduate("TG1").data["graduated"]), 1)
 
     def test_a_graduation_from_before_this_can_be_corrected(self):
         old = make_student("TG2", status=Student.Status.GRADUATED)
         semesters_for(old, *THREE)
         response = self.client.post("/api/registry/graduation/correct/", {"matric": "TG2", "reason": "Mistake"}, format="json")
-        self.assertEqual(response.data["displayStatus"], "Waiting for Senate")
+        self.assertEqual(response.data["displayStatus"], "Active")
 
     def test_only_a_graduate_can_be_corrected(self):
         self.assertEqual(self.client.post("/api/registry/graduation/correct/", {"matric": "TG1", "reason": "x"}, format="json").status_code, 409)
 
     def test_marking_late_removes_the_semester_they_never_took(self):
-        self.client.post("/api/registry/graduation/finish/", {"matrics": ["TG1"], "lastSession": ACTIVE_SESSION, "lastTerm": "SEMESTER_II"}, format="json")
+        self.client.post("/api/registry/graduation/graduate/", {"matrics": ["TG1"], "lastSession": ACTIVE_SESSION, "lastTerm": "SEMESTER_II"}, format="json")
         self.assertEqual(self.client.get("/api/registry/graduation/").data["lastSemesters"][0]["term"], ACTIVE_TERM)
         self.assertEqual(self.student.semesters.count(), 3, "semester II is not offered without a calendar row")
         AcademicSemester.objects.create(code="earlier", academic_session=ACTIVE_SESSION, term="SEMESTER_II", created_by=self.office, starts_on=timezone.localdate() - timedelta(days=120), ends_on=timezone.localdate() - timedelta(days=30), lifecycle_status="CLOSED")
         semesters_for(self.student, "Semester I, 2025/2026")
-        result = self.client.post("/api/registry/graduation/finish/", {"matrics": ["TG1"], "lastSession": ACTIVE_SESSION, "lastTerm": "SEMESTER_II"}, format="json")
-        self.assertEqual(len(result.data["finished"]), 1, result.data)
+        result = self.client.post("/api/registry/graduation/graduate/", {"matrics": ["TG1"], "lastSession": ACTIVE_SESSION, "lastTerm": "SEMESTER_II"}, format="json")
+        self.assertEqual(len(result.data["graduated"]), 1, result.data)
         self.assertFalse(self.student.semesters.filter(term="SPECIAL").exists())
         self.assertEqual(self.student.completion.last_term, "SEMESTER_II")
-        audit = ParticipantLifecycleAudit.objects.get(student=self.student, new_status="WAITING_FOR_SENATE")
+        audit = ParticipantLifecycleAudit.objects.get(student=self.student, new_status="GRADUATED")
         self.assertEqual([(s["session"], s["term"], s["outcome"]) for s in audit.affected_records["removedSemesterHistory"]],
                          [(ACTIVE_SESSION, ACTIVE_TERM, "STUDIED")])
 
-    def test_unfinished_work_stops_the_finished_step(self):
+    def test_unfinished_work_stops_graduation(self):
         from unittest.mock import patch
 
         with patch("accounts.graduation.student_blockers", return_value={"unfinishedMarksTasks": 2, "pendingSupervisorApplications": 0, "pendingCoSupervisorNominations": 0, "pendingPanelRecommendations": 0}):
-            result = self.finish("TG1")
+            result = self.graduate("TG1")
         self.assertEqual(result.data["skipped"][0]["why"], "2 unfinished marks.")
+        self.assertEqual(Student.objects.get(pk=self.student.pk).status, Student.Status.ACTIVE)
+        self.assertFalse(StudentCompletion.objects.exists())
 
-    def test_the_senate_list_ticks_waiting_students_and_reports_the_rest(self):
-        self.finish("TG1")
-        other = make_student("TG3")
-        file = SimpleUploadedFile("senate.csv", b"No,Matric\n1,TG1\n2,TG3\n3,XX99999\n")
-        data = self.client.post("/api/registry/graduation/match-list/", {"file": file}, format="multipart").data
-        self.assertEqual(data["matched"], ["TG1"])
-        self.assertEqual(data["notWaiting"], [{"matric": other.matric_no, "name": other.user.full_name, "status": "Active"}])
-        self.assertEqual(data["notFound"], ["XX99999"])
 
-    def test_a_senate_list_of_the_wrong_type_is_refused(self):
-        file = SimpleUploadedFile("senate.txt", b"x")
-        self.assertEqual(self.client.post("/api/registry/graduation/match-list/", {"file": file}, format="multipart").status_code, 400)
+class OneStepMigrationTests(Base):
+    def test_students_left_waiting_go_back_to_active_and_graduates_stay(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        from accounts.models import ParticipantLifecycleAudit
+
+        waiting = make_student("MG1")
+        StudentCompletion.objects.create(student=waiting, last_session=ACTIVE_SESSION, last_term=ACTIVE_TERM)
+        old = ParticipantLifecycleAudit.objects.create(student=waiting, actor=self.office, previous_status="ACTIVE", new_status="WAITING_FOR_SENATE", reason="Finished studies.")
+        graduate = make_student("MG2", status=Student.Status.GRADUATED)
+        StudentCompletion.objects.create(student=graduate, last_session=ACTIVE_SESSION, last_term=ACTIVE_TERM)
+        ended = make_student("MG3", status=Student.Status.TERMINATED)
+        Student.objects.filter(pk=ended.pk).update(exit_reason="SENATE")
+        import_module("accounts.migrations.0030_remove_senate_step").one_step(apps, None)
+        self.assertEqual(list(StudentCompletion.objects.values_list("student__matric_no", flat=True)), ["MG2"])
+        self.assertEqual(shown_status(Student.objects.get(pk=waiting.pk)), "Active")
+        self.assertEqual(ParticipantLifecycleAudit.objects.get(pk=old.pk).new_status, "ACTIVE")
+        self.assertEqual(Student.objects.get(pk=ended.pk).get_exit_reason_display(), "Other")
 
 
 class SpecialSemesterInBetweenTests(APITestCase):
@@ -268,8 +257,8 @@ class SpecialSemesterInBetweenTests(APITestCase):
         semesters_for(student, "Semester I, 2025/2026", "Semester II, 2025/2026", "Semester I, 2026/2027")
         data = self.client.get("/api/registry/graduation/").data
         self.assertEqual([row["term"] for row in data["lastSemesters"]], ["SEMESTER_I", "SPECIAL", "SEMESTER_II"])
-        result = self.client.post("/api/registry/graduation/finish/", {"matrics": ["SB1"], "earlyApproved": ["SB1"], "lastSession": "2025/2026", "lastTerm": "SEMESTER_II"}, format="json")
-        self.assertEqual(len(result.data["finished"]), 1, result.data)
+        result = self.client.post("/api/registry/graduation/graduate/", {"matrics": ["SB1"], "earlyApproved": ["SB1"], "lastSession": "2025/2026", "lastTerm": "SEMESTER_II"}, format="json")
+        self.assertEqual(len(result.data["graduated"]), 1, result.data)
         self.assertFalse(student.semesters.filter(session="2026/2027").exists())
 
 
@@ -285,9 +274,9 @@ class ActivationTests(APITestCase):
         with self.captureOnCommitCallbacks(execute=True):
             activate_semester(self.target, actor=self.office, reason="New semester")
 
-    def test_leave_ends_and_finished_students_are_skipped(self):
+    def test_leave_ends_and_graduates_are_skipped(self):
         on_leave = make_student("AC1", intake=self.intake, status=Student.Status.DEFERRED)
-        finished = make_student("AC2", intake=self.intake)
+        finished = make_student("AC2", intake=self.intake, status=Student.Status.GRADUATED)
         semesters_for(finished, "Semester II, 2025/2026")
         StudentCompletion.objects.create(student=finished, last_session="2025/2026", last_term="SEMESTER_II")
         plain = make_student("AC3", intake=self.intake)
@@ -319,13 +308,14 @@ class NotStartedAndEnrolmentTests(Base):
         StudentSemester.objects.filter(student=student).update(outcome=Outcome.STUDIED)
         self.assertIsNone(inactive_student_refusal(student.user))
 
-    def test_a_student_waiting_for_the_senate_can_still_ask_for_a_letter(self):
-        from letters.eligibility import inactive_student_refusal
+    def test_letters_for_students_who_have_finished_wait_for_graduation(self):
+        from letters.eligibility import has_finished
 
         student = make_student("NS4")
         semesters_for(student, *THREE)
-        self.finish("NS4")
-        self.assertIsNone(inactive_student_refusal(student.user))
+        self.assertFalse(has_finished(student))
+        self.graduate("NS4")
+        self.assertTrue(has_finished(Student.objects.get(pk=student.pk)))
 
 
 class LimitWarningTests(Base):
@@ -366,10 +356,10 @@ class RetentionTests(Base):
         self.assertEqual([row[0].pk for row in due], [old.pk])
         self.assertEqual(soon, 0)
 
-    def test_a_graduate_counts_from_the_senate_date(self):
-        graduate = self.ended("RT4", Student.Status.GRADUATED, 1)
-        decision = SenateDecision.objects.create(decided_on=timezone.localdate() - timedelta(days=366 * 9), recorded_by=self.office)
-        StudentCompletion.objects.create(student=graduate, last_session="2016/2017", last_term="SEMESTER_I", senate_decision=decision)
+    def test_a_graduate_counts_from_the_day_they_graduated(self):
+        graduate = self.ended("RT4", Student.Status.GRADUATED, 9)
+        StudentCompletion.objects.create(student=graduate, last_session="2016/2017", last_term="SEMESTER_I")
+        self.ended("RT6", Student.Status.GRADUATED, 7)
         self.assertEqual([row[0].pk for row in due_for_removal()[0]], [graduate.pk])
 
     def test_the_page_lists_them_and_removes_nothing(self):

@@ -40,7 +40,7 @@ assert.deepEqual(view(documentSlots(types, '', [], [], NOW)), [
 // An RP2 student with a due date and an earlier P1 report.
 const p2 = documentSlots(types, 'P2', [file(1, 'p1-research-report', 'My proposal'), file(2, 'supporting-document', 'Ethics approval', '2026-10-20T02:00:00Z')], [submission({})], NOW);
 assert.deepEqual(view(p2), [
-  'Research Project 2 (now): Final Research Report | Due 23 Nov 2026, 23:59 · 12 days 11 hours left | due | Upload ; Turnitin Report | Not sent | plain | Upload',
+  'Research Project 2 (now): Final Research Report | Due 23 Nov 2026, 11:59 pm · 12 days 11 hours left | due | Upload ; Turnitin Report | Not sent | plain | Upload',
   'Research Project 1: P1 Research Report | Sent 14 Feb 2026 | sent | Replace',
   'Supporting Documents: Ethics approval | Sent 20 Oct 2026 | sent | -',
 ]);
@@ -55,10 +55,10 @@ const states = documentSlots(types, 'P2', [file(3, 'final-research-report', 'Rep
   submission({ id: 4, title: 'Late copy', lateIfSentNow: true }),
 ], NOW);
 assert.deepEqual(states[0].rows.slice(0, 4).map(row => [row.name, row.line, row.tone, row.action]), [
-  ['Draft', 'Sent 10 Nov 2026, 22:04, on time', 'sent', 'Replace'],
-  ['Final', 'Sent 10 Nov 2026, 22:04, 3 hours late', 'late', null],
+  ['Draft', 'Sent 10 Nov 2026, 10:04 pm, on time', 'sent', 'Replace'],
+  ['Final', 'Sent 10 Nov 2026, 10:04 pm, 3 hours late', 'late', null],
   ['Correction', 'This submission is closed.', 'closed', null],
-  ['Late copy', 'Due 23 Nov 2026, 23:59 · will be marked late', 'late', 'Upload'],
+  ['Late copy', 'Due 23 Nov 2026, 11:59 pm · will be marked late', 'late', 'Upload'],
 ], 'Two or more submissions of one type are named by their titles');
 
 // A supporting submission gets its own row, and files of a switched-off type still show.
@@ -66,7 +66,7 @@ const supporting = documentSlots(types, '', [file(4, 'supporting-document', 'Eth
   submission({ id: 9, title: 'Ethics approval for RP2', type: { code: 'supporting-document', label: 'Supporting Document', allowedKinds: ['PDF'] }, state: 'ON_TIME', sentAt: '2026-11-10T14:04:00Z', documentId: 4 }),
 ], NOW);
 assert.deepEqual(view(supporting).slice(2), [
-  'Supporting Documents: Ethics approval for RP2 | Sent 10 Nov 2026, 22:04, on time | sent | Replace',
+  'Supporting Documents: Ethics approval for RP2 | Sent 10 Nov 2026, 10:04 pm, on time | sent | Replace',
   'Other files: Old form | Sent 14 Feb 2026 | sent | -',
 ]);
 
@@ -74,13 +74,13 @@ assert.deepEqual(view(supporting).slice(2), [
 const ethics: DocumentTypeOption = { ...type('ethics-form', 'Ethics form', 'SUPPORTING', 'Supporting Documents', false), custom: true };
 assert.deepEqual(view(documentSlots([...types, ethics], '', [], [], NOW)), view(documentSlots(types, '', [], [], NOW)));
 const askedForm = documentSlots([...types, ethics], '', [], [submission({ id: 9, title: 'Ethics approval', type: { code: 'ethics-form', label: 'Ethics form', allowedKinds: ['PDF'] } })], NOW);
-assert.equal(view(askedForm).at(-1), 'Supporting Documents: Ethics approval | Due 23 Nov 2026, 23:59 · 12 days 11 hours left | due | Upload');
+assert.equal(view(askedForm).at(-1), 'Supporting Documents: Ethics approval | Due 23 Nov 2026, 11:59 pm · 12 days 11 hours left | due | Upload');
 assert.equal(addLabel(askedForm.at(-1)!.addType!), 'Add a supporting document', 'The add button stays the general one');
 
 // A sent file the coordinator archived keeps its sent time; the student sends a new file, not a version.
 const archived = documentSlots(types, 'P2', [], [submission({ state: 'ON_TIME', sentAt: '2026-11-10T14:04:00Z', documentId: null, fileArchived: true })], NOW);
 assert.deepEqual([archived[0].rows[0].line, archived[0].rows[0].action, archived[0].rows[0].document], [
-  'Sent 10 Nov 2026, 22:04, on time · File archived by the coordinator', 'Upload', null,
+  'Sent 10 Nov 2026, 10:04 pm, on time · File archived by the coordinator', 'Upload', null,
 ]);
 
 console.log('Document rows read as the student needs them.');
@@ -88,5 +88,5 @@ console.log('Document rows read as the student needs them.');
 // Not open yet: the row says when it opens and has no Upload.
 assert.deepEqual(
   view(documentSlots(types, 'P2', [], [submission({ opensAt: '2026-11-16T00:00:00Z', canSend: false, why: 'Opens 16 Nov 2026, 8:00 AM.' })], NOW)).find(line => line.startsWith('Research Project 2')),
-  'Research Project 2 (now): Final Research Report | Opens 16 Nov 2026, 08:00 · Due 23 Nov 2026, 23:59 | plain | - ; Turnitin Report | Not sent | plain | Upload',
+  'Research Project 2 (now): Final Research Report | Opens 16 Nov 2026, 08:00 am · Due 23 Nov 2026, 11:59 pm | plain | - ; Turnitin Report | Not sent | plain | Upload',
 );

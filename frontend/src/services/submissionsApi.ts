@@ -123,6 +123,8 @@ export const getSubmission = (id: number) => request<SubmissionDetail>(`${BASE}/
 export const changeSubmission = (id: number, input: SubmissionInput) =>
   request<SubmissionDetail>(`${BASE}/${id}/`, json('PATCH', input));
 
+export const removeSubmission = (id: number) => request<void>(`${BASE}/${id}/`, { method: 'DELETE' });
+
 export const setSubmissionOpen = (id: number, open: boolean) =>
   request<SubmissionDetail>(`${BASE}/${id}/open/`, json('POST', { open }));
 

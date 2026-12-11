@@ -6,16 +6,15 @@
 import React, { useEffect, useId, useState } from 'react';
 import type { StudentRecord } from '../types';
 import type { GraduationCheck, LeaveOutcome } from '../services/registrySemestersApi';
-import { correctGraduation, finishStudents, getStudentGraduationCheck, recordSenateDecision, returnToActive, studentStatusAction } from '../services/registrySemestersApi';
+import { correctGraduation, getStudentGraduationCheck, graduateStudents, studentStatusAction } from '../services/registrySemestersApi';
 import { getStudentById } from '../services/studentsApi';
 import { EXIT_REASON_OPTIONS, LEAVE_OPTIONS, shortSemester } from '../utils/registrySemesters';
 import { shownStatus } from '../utils/registryStatus';
 import { DialogShell } from './DocumentDialogs';
 import { PortalButton } from './PortalPrimitives';
 import { SelectMenu } from './SelectMenu';
-import { DateField } from './DateFields';
 
-type Kind = 'LEAVE' | 'END_LEAVE' | 'WITHDRAW' | 'TERMINATE' | 'DECEASED' | 'REINSTATE' | 'FINISH' | 'SENATE' | 'RETURN' | 'CORRECT';
+type Kind = 'LEAVE' | 'END_LEAVE' | 'WITHDRAW' | 'TERMINATE' | 'DECEASED' | 'REINSTATE' | 'GRADUATE' | 'CORRECT';
 
 const LABELS: Record<Kind, string> = {
   LEAVE: 'Record semester leave',
@@ -24,23 +23,19 @@ const LABELS: Record<Kind, string> = {
   TERMINATE: 'Record termination',
   DECEASED: 'Student passed away',
   REINSTATE: 'Reinstate',
-  FINISH: 'Finished studies',
-  SENATE: 'Record Senate decision',
-  RETURN: 'Back to Active',
+  GRADUATE: 'Mark as graduated',
   CORRECT: 'Correct a mistake',
 };
 
 const OPTIONS: Record<string, { main: Kind[]; more: Kind[] }> = {
-  Active: { main: ['LEAVE', 'FINISH'], more: ['WITHDRAW', 'TERMINATE', 'DECEASED'] },
+  Active: { main: ['LEAVE', 'GRADUATE'], more: ['WITHDRAW', 'TERMINATE', 'DECEASED'] },
   'Not started': { main: [], more: ['WITHDRAW', 'DECEASED'] },
   'On semester leave': { main: ['END_LEAVE'], more: ['WITHDRAW', 'TERMINATE', 'DECEASED'] },
-  'Waiting for Senate': { main: ['SENATE', 'RETURN'], more: ['WITHDRAW', 'TERMINATE', 'DECEASED'] },
   Graduated: { main: ['CORRECT'], more: [] },
   Terminated: { main: ['REINSTATE'], more: [] },
   'Passed away': { main: ['REINSTATE'], more: [] },
 };
 
-const today = () => new Date().toLocaleDateString('en-CA');
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 const field = 'flex flex-col gap-1.5 text-[13px] font-bold text-slate-700';
 
@@ -55,8 +50,6 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
   const [reason, setReason] = useState('');
   const [leave, setLeave] = useState<LeaveOutcome>('LEAVE');
   const [exitReason, setExitReason] = useState('');
-  const [senateDate, setSenateDate] = useState('');
-  const [reference, setReference] = useState('');
   const [check, setCheck] = useState<GraduationCheck | null>(null);
   const [lastSemester, setLastSemester] = useState('');
   const [early, setEarly] = useState(false);
@@ -65,7 +58,7 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
 
   useEffect(() => {
     setCheck(null);
-    if (kind !== 'FINISH') return undefined;
+    if (kind !== 'GRADUATE') return undefined;
     let cancelled = false;
     getStudentGraduationCheck(student.id)
       .then(found => { if (!cancelled) { setCheck(found); setLastSemester(found.lastSemesters[0] ? `${found.lastSemesters[0].session}|${found.lastSemesters[0].term}` : ''); } })
@@ -78,8 +71,6 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
     setReason('');
     setLeave('LEAVE');
     setExitReason('');
-    setSenateDate('');
-    setReference('');
     setEarly(false);
     setKind(next);
   };
@@ -99,21 +90,13 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
     setBusy(true);
     setProblem(null);
     try {
-      if (kind === 'FINISH') {
+      if (kind === 'GRADUATE') {
         const [lastSession, lastTerm] = lastSemester.split('|');
-        const result = await finishStudents({ matrics: [student.id], earlyApproved: early ? [student.id] : [], lastSession, lastTerm });
-        refused(result.skipped);
-        await finish(`${student.name} is waiting for the Senate.`);
-      } else if (kind === 'SENATE') {
-        const result = await recordSenateDecision({ matrics: [student.id], decidedOn: senateDate, reference: reference.trim() });
+        const result = await graduateStudents({ matrics: [student.id], earlyApproved: early ? [student.id] : [], lastSession, lastTerm });
         refused(result.skipped);
         await finish(`${student.name} has graduated.`);
-      } else if (kind === 'RETURN') {
-        const result = await returnToActive({ matrics: [student.id], reason: reason.trim() });
-        refused(result.skipped);
-        await finish(`${student.name} is Active again.`);
       } else if (kind === 'CORRECT') {
-        onChanged(await correctGraduation(student.id, reason.trim()), `${student.name} is waiting for the Senate again.`);
+        onChanged(await correctGraduation(student.id, reason.trim()), `${student.name} is Active again.`);
         setKind(null);
       } else {
         const updated = await studentStatusAction(student.id, { action: kind, reason: reason.trim(), ...(kind === 'LEAVE' ? { outcome: leave } : {}), ...(kind === 'TERMINATE' ? { exitReason } : {}) });
@@ -130,12 +113,10 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
   const options = OPTIONS[status];
   const stopped = check?.items.filter(item => item.level === 'stop') ?? [];
   const warned = check?.items.filter(item => item.level === 'check') ?? [];
-  const needsReason = kind !== null && kind !== 'FINISH' && kind !== 'SENATE';
-  const ready = kind === 'FINISH'
+  const needsReason = kind !== null && kind !== 'GRADUATE';
+  const ready = kind === 'GRADUATE'
     ? Boolean(check && stopped.length === 0 && lastSemester && (!check.early || early))
-    : kind === 'SENATE'
-      ? Boolean(senateDate)
-      : Boolean(reason.trim() && (kind !== 'TERMINATE' || exitReason));
+    : Boolean(reason.trim() && (kind !== 'TERMINATE' || exitReason));
   const lastOptions = (check?.lastSemesters ?? []).map(row => ({ value: `${row.session}|${row.term}`, label: shortSemester(row.label) }));
 
   const choices = options ? [...options.main, ...options.more] : [];
@@ -199,7 +180,7 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
             <SelectMenu value={exitReason} options={EXIT_REASON_OPTIONS} onChange={setExitReason} disabled={busy} placeholder="Choose a reason" aria-label="Why candidature ended" />
           </label>
         )}
-        {kind === 'FINISH' && (
+        {kind === 'GRADUATE' && (
           check ? (
             <>
               {stopped.length > 0 && (
@@ -224,20 +205,9 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
                   Approved to finish one semester early
                 </label>
               )}
+              {stopped.length === 0 && <p className="text-[13px] text-slate-600">Their supervisor and panel appointments will close, and they will get a notice.</p>}
             </>
           ) : !problem && <p className="text-[13px] text-slate-500">Checking...</p>
-        )}
-        {kind === 'SENATE' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className={field}>
-              Senate date
-              <DateField max={today()} value={senateDate} disabled={busy} onChange={setSenateDate} />
-            </label>
-            <label className={field}>
-              Meeting reference
-              <input className="form-control form-control-md" maxLength={120} value={reference} disabled={busy} onChange={event => setReference(event.target.value)} />
-            </label>
-          </div>
         )}
         {needsReason && (
           <label className={field}>

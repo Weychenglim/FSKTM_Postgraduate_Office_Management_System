@@ -566,11 +566,9 @@ class SemesterMovesOnActivationTests(APITestCase):
         self.assertEqual(self.deferred.status, Student.Status.DEFERRED)
         self.assertEqual(self.deferred.semesters.get().outcome, StudentSemester.Outcome.LEAVE)
 
-    def test_a_special_semester_skips_who_is_waiting_for_the_senate_and_later_intakes(self):
-        from accounts.models import StudentCompletion
-
+    def test_a_special_semester_skips_graduates_and_later_intakes(self):
         self.make_it_special()
-        StudentCompletion.objects.create(student=self.one, last_session="2025/2026", last_term="SEMESTER_II", marked_by=self.office)
+        Student.objects.filter(pk=self.one.pk).update(status=Student.Status.GRADUATED)
         early = make_student("AM6", intake="2027/2028 Semester I")
         self.activate()
         self.assertFalse(self.one.semesters.filter(term="SPECIAL").exists())
@@ -618,8 +616,8 @@ class SemesterMovesOnActivationTests(APITestCase):
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class GraduationApiTests(APITestCase):
     url = "/api/registry/graduation/"
-    finish_url = "/api/registry/graduation/finish/"
-    REASON = "Senate meeting, 12 March 2027"
+    graduate_url = "/api/registry/graduation/graduate/"
+    REASON = "Finished studies"
     THREE = ("Semester I, 2026/2027", "Semester II, 2026/2027", "Special Semester, 2026/2027")
     LAST = {"lastSession": "2026/2027", "lastTerm": "SPECIAL"}
 
@@ -661,7 +659,7 @@ class GraduationApiTests(APITestCase):
     def test_only_the_office_uses_it(self):
         self.client.force_authenticate(self.ready.user)
         self.assertEqual(self.client.get(self.url).status_code, 403)
-        self.assertEqual(self.client.post(self.finish_url, {"matrics": ["GR1"], **self.LAST}, format="json").status_code, 403)
+        self.assertEqual(self.client.post(self.graduate_url, {"matrics": ["GR1"], **self.LAST}, format="json").status_code, 403)
         self.assertEqual(self.client.get("/api/registry/students/GR1/graduation-check/").status_code, 403)
         self.ready.refresh_from_db()
         self.assertEqual(self.ready.status, Student.Status.ACTIVE)
@@ -680,34 +678,36 @@ class GraduationApiTests(APITestCase):
         group, row = self.group_of(data, "GR6")
         self.assertEqual((group, row["items"][-1]["code"]), ("check", "NO_RULE"))
 
-    def test_finishing_a_group_skips_anyone_who_cannot_and_says_why(self):
+    def test_graduating_a_group_skips_anyone_who_cannot_and_says_why(self):
         self.client.force_authenticate(self.office)
         response = self.client.post(
-            self.finish_url, {"matrics": ["GR1", "GR2", "GR3", "GR4", "GR5", "NOPE"], **self.LAST}, format="json",
+            self.graduate_url, {"matrics": ["GR1", "GR2", "GR3", "GR4", "GR5", "NOPE"], **self.LAST}, format="json",
         )
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual([row["matric"] for row in response.data["finished"]], ["GR1"])
+        self.assertEqual([row["matric"] for row in response.data["graduated"]], ["GR1"])
         why = {row["matric"]: row["why"] for row in response.data["skipped"]}
         self.assertEqual(set(why), {"GR2", "GR3", "GR4", "GR5", "NOPE"})
         self.assertIn("needs approval", why["GR2"])
         self.assertIn("Only 1 semester studied", why["GR3"])
         self.assertIn("Not on Special Semester", why["GR4"])
+        self.assertEqual(why["GR5"], "Their status is Graduated.")
         self.ready.refresh_from_db()
-        self.assertEqual(self.ready.status, Student.Status.ACTIVE)
-        self.assertTrue(ParticipantLifecycleAudit.objects.filter(student=self.ready, new_status="WAITING_FOR_SENATE").exists())
+        self.assertEqual(self.ready.status, Student.Status.GRADUATED)
+        self.assertTrue(ParticipantLifecycleAudit.objects.filter(student=self.ready, previous_status="ACTIVE", new_status="GRADUATED").exists())
+        self.assertEqual(self.ready.completion.last_term, "SPECIAL")
 
     def test_one_semester_early_needs_the_approval_and_two_is_never_allowed(self):
         self.client.force_authenticate(self.office)
         body = {"matrics": ["GR2", "GR3"], "earlyApproved": ["gr2", "GR3"], **self.LAST}
-        response = self.client.post(self.finish_url, body, format="json")
-        self.assertEqual([row["matric"] for row in response.data["finished"]], ["GR2"])
+        response = self.client.post(self.graduate_url, body, format="json")
+        self.assertEqual([row["matric"] for row in response.data["graduated"]], ["GR2"])
         self.assertEqual([row["matric"] for row in response.data["skipped"]], ["GR3"])
 
     def test_the_semester_must_be_one_the_portal_offers(self):
         self.client.force_authenticate(self.office)
         body = {"matrics": ["GR1"], "lastSession": "2020/2021", "lastTerm": "SEMESTER_I"}
-        self.assertEqual(self.client.post(self.finish_url, body, format="json").status_code, 400)
-        self.assertEqual(self.client.post(self.finish_url, {"matrics": [], **self.LAST}, format="json").status_code, 400)
+        self.assertEqual(self.client.post(self.graduate_url, body, format="json").status_code, 400)
+        self.assertEqual(self.client.post(self.graduate_url, {"matrics": [], **self.LAST}, format="json").status_code, 400)
 
     def test_waiting_work_warns_or_stops(self):
         from letters.models import GeneratedLetter
@@ -718,8 +718,8 @@ class GraduationApiTests(APITestCase):
         group, row = self.group_of(data, "GR1")
         self.assertEqual(group, "check")
         self.assertEqual([item["code"] for item in row["items"]], ["LETTERS"])
-        response = self.client.post(self.finish_url, {"matrics": ["GR1"], **self.LAST}, format="json")
-        self.assertEqual([row["matric"] for row in response.data["finished"]], ["GR1"])
+        response = self.client.post(self.graduate_url, {"matrics": ["GR1"], **self.LAST}, format="json")
+        self.assertEqual([row["matric"] for row in response.data["graduated"]], ["GR1"])
 
     def test_the_rule_also_holds_for_one_student_at_a_time(self):
         self.client.force_authenticate(self.office)
@@ -774,15 +774,11 @@ class StatusNoticeTests(APITestCase):
         semesters_for(cls.student, "Semester I, 2025/2026", "Semester I, 2026/2027", "Semester II, 2026/2027", "Special Semester, 2026/2027")
 
     def graduate(self):
-        from django.utils import timezone
-
         self.client.force_authenticate(self.office)
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post("/api/registry/graduation/finish/", {"matrics": ["SN1"], "lastSession": "2026/2027", "lastTerm": "SPECIAL"}, format="json")
-        with self.captureOnCommitCallbacks(execute=True):
-            return self.client.post("/api/registry/graduation/senate/", {"matrics": ["SN1"], "decidedOn": timezone.localdate().isoformat()}, format="json")
+            return self.client.post("/api/registry/graduation/graduate/", {"matrics": ["SN1"], "lastSession": "2026/2027", "lastTerm": "SPECIAL"}, format="json")
 
-    def change(self, status, reason="Senate meeting"):
+    def change(self, status, reason):
         self.client.force_authenticate(self.office)
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.patch(
@@ -799,17 +795,16 @@ class StatusNoticeTests(APITestCase):
         notices = self.notices()
         self.assertEqual(
             [notice.title for notice in notices],
-            ["You are on semester leave", "You are Active again", "Your studies are marked as finished", "You have graduated"],
+            ["You are on semester leave", "You are Active again", "You have graduated"],
         )
         self.assertIn("Family reasons", notices[0].message)
-        self.assertEqual(notices[2].summary, "Your status is now Waiting for Senate.")
-        self.assertEqual((notices[3].target_module, notices[3].is_read), ("DASHBOARD", False))
-        self.assertEqual(notices[3].summary, "Your status is now Graduated.")
+        self.assertEqual((notices[2].target_module, notices[2].is_read), ("DASHBOARD", False))
+        self.assertEqual(notices[2].summary, "Your status is now Graduated.")
 
-    def test_graduating_tells_them_at_both_steps(self):
+    def test_graduating_tells_them_once(self):
         response = self.graduate()
         self.assertEqual(len(response.data["graduated"]), 1)
-        self.assertEqual([notice.title for notice in self.notices()], ["Your studies are marked as finished", "You have graduated"])
+        self.assertEqual([notice.title for notice in self.notices()], ["You have graduated"])
 
     def test_a_suspended_account_is_not_told(self):
         User.objects.filter(pk=self.student.user.pk).update(is_active=False)
@@ -893,8 +888,8 @@ class IntakeTests(APITestCase):
         self.assertNotIn("IN2", listed)
         self.assertEqual(data["tooEarly"], 1)
         self.assertEqual(self.client.get("/api/registry/students/IN2/graduation-check/").data["items"][0]["code"], "NOT_STARTED")
-        result = self.client.post(f"{self.graduation}finish/", {"matrics": ["IN2"], "lastSession": "2026/2027", "lastTerm": "SEMESTER_I"}, format="json").data
-        self.assertEqual((result["finished"], result["skipped"][0]["why"]), ([], "Not on Semester I, 2026/2027 Session."))
+        result = self.client.post(f"{self.graduation}graduate/", {"matrics": ["IN2"], "lastSession": "2026/2027", "lastTerm": "SEMESTER_I"}, format="json").data
+        self.assertEqual((result["graduated"], result["skipped"][0]["why"]), ([], "Not on Semester I, 2026/2027 Session."))
 
     def test_a_semester_before_the_intake_cannot_be_added_and_an_old_one_is_flagged(self):
         url = f"/api/registry/students/{self.march.matric_no}/semesters/"

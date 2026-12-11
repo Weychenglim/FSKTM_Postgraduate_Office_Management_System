@@ -113,8 +113,10 @@ Xiang's answers on 2026-10-14:
 | Supervisor or co-supervisor | Their students' files, when shared with supervisors | When shared with lecturers |
 | Panel member | Their panel students' files, when shared with the panel | When shared with lecturers |
 | Programme coordinator | Files of students in their programme, when shared with coordinators | When shared with lecturers or coordinators |
+| Lecturer of the student's programme | Every current file about students of the programme set on their account | When shared with lecturers |
 | Any other lecturer | Nothing | When shared with lecturers |
 
+- **Programme lecturers (added 2026-12-09).** The office sets a lecturer's programme on their account, as in the Student Registry. That lecturer reads and downloads every current file about students of that programme, whatever the type's ticks say. They cannot change, archive or upload for those students unless they also supervise, sit on the panel or coordinate. Archived files stay hidden from them. They get no notices for this. The file page lists them as one group under Shared with. A lecturer with no programme set sees nothing extra.
 - **The ticks.** "Shared with" is three ticks: Supervisors, Panel member, Programme coordinator.
 - **Who sets them:**
   - The type sets the starting ticks.

@@ -117,7 +117,7 @@ class SampleValuesTests(QuestionTestCase):
         sample = self.client.get(f"{TEMPLATES}sample-values/?student=qst020").data
         self.assertEqual(sample["matricNumber"], "QST020")
         self.assertEqual(sample["values"]["STUDENT_NAME"], "Student QST020")
-        self.assertEqual(sample["values"]["PASSPORT_NUMBER"], "A1234567")
+        self.assertEqual(sample["values"]["EXPECTED_COMPLETION"], "2027")
         self.assertEqual(self.client.get(f"{TEMPLATES}sample-values/?student=NOPE").status_code, status.HTTP_404_NOT_FOUND)
 
     def test_students_cannot_look_up_other_students(self):
@@ -177,18 +177,18 @@ class AnsweringTests(QuestionTestCase):
         self.assertNotIn("{{", letter.content + letter.content_ms)
 
 
-class PassportValueTests(QuestionTestCase):
-    def test_a_passport_is_never_filled_with_an_ic(self):
+class RegistryValueTests(QuestionTestCase):
+    def test_letters_take_only_what_the_student_registry_holds(self):
         from accounts.models import StudentRegistry
 
         user = make_student("QST030")
-        StudentRegistry.objects.update_or_create(
-            student=user.student, defaults={"ic_number": "950101-14-7774", "passport_number": "", "nationality": "Malaysian"}
-        )
+        StudentRegistry.objects.filter(student=user.student).update(ic_number="950101-14-7774", passport_number="A7654321")
         self.client.force_authenticate(self.office)
         values = self.client.get(f"{TEMPLATES}sample-values/?student=QST030").data["values"]
-        self.assertNotIn("PASSPORT_NUMBER", values)
-        self.assertEqual(values["IC_OR_PASSPORT"], "950101-14-7774")
+        tags = {row["name"] for row in self.client.get(f"{TEMPLATES}placeholders/").data}
+        for name in ("PASSPORT_NUMBER", "IC_OR_PASSPORT", "COUNTRY", "PROGRAMME_MODE", "FIELD_OF_RESEARCH", "MODE_OF_STUDY"):
+            self.assertNotIn(name, values)
+            self.assertNotIn(name, tags)
 
 
 class TypedOptionsTests(QuestionTestCase):

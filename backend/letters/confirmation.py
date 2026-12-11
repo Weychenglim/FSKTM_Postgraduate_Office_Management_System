@@ -82,16 +82,13 @@ def request_values(values, details):
 
 
 def malay_values(values):
-    """The same values with dates, programme, mode of study and semesters in Malay."""
+    """The same values with dates, programme and semesters in Malay."""
     malay = dict(values)
     if values.get("recipientMs"):
         malay["recipient"] = values["recipientMs"]
     programme = (values.get("programName") or "").strip().upper()
     if programme in PROGRAMMES_MS:
         malay["programName"] = PROGRAMMES_MS[programme]
-    mode = (values.get("modeOfStudy") or "").strip()
-    if mode.lower() in MODES_MS:
-        malay["modeOfStudy"] = MODES_MS[mode.lower()].upper() if mode.isupper() else MODES_MS[mode.lower()]
     for key in ("currentSemester", "initialSemester", "maxSemester", "expectedCompletion"):
         if malay.get(key):
             malay[key] = SESSION_WORD_RE.sub(r"Sesi \1", malay[key]).replace("Special Semester", "Semester Khas")
@@ -110,12 +107,23 @@ def malay_values(values):
     return malay
 
 
+def _malay_mode(value):
+    mode = value.strip()
+    if mode.lower() not in MODES_MS:
+        return value
+    return MODES_MS[mode.lower()].upper() if mode.isupper() else MODES_MS[mode.lower()]
+
+
 def malay_typed(typed):
-    """What the office typed, with semesters left worded for the Malay page."""
-    return {
-        name: value.replace("SEMESTER(S)", "SEMESTER") if name.startswith("BALANCE_SEMESTERS") else value
-        for name, value in (typed or {}).items()
-    }
+    """What the office typed, with semesters left and the mode of study worded for the Malay page."""
+    malay = {}
+    for name, value in (typed or {}).items():
+        if name.startswith("BALANCE_SEMESTERS"):
+            value = value.replace("SEMESTER(S)", "SEMESTER")
+        elif name == "MODE_OF_STUDY":
+            value = _malay_mode(value)
+        malay[name] = value
+    return malay
 
 
 def drop_unchosen_lines(content, include):

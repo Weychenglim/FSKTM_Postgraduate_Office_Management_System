@@ -5,7 +5,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Student, StudentCompletion
+from .models import Student
 from .participant_lifecycle import (
     ParticipantLifecycleConflict,
     _set_student_status,
@@ -13,7 +13,7 @@ from .participant_lifecycle import (
     transition_student,
 )
 from .registry_views import _find_student, _require_office_admin, to_record
-from .semester_rules import LEAVE_OUTCOMES, STUDIED, active_semester, is_waiting, record_semester, starts_later, sync_current
+from .semester_rules import LEAVE_OUTCOMES, STUDIED, active_semester, record_semester, starts_later, sync_current
 
 LEAVE, END_LEAVE, WITHDRAW, TERMINATE, DECEASED, REINSTATE = "LEAVE", "END_LEAVE", "WITHDRAW", "TERMINATE", "DECEASED", "REINSTATE"
 
@@ -47,8 +47,6 @@ def _record_leave(student, outcome, actor, reason):
         raise ValueError("There is no active semester.")
     if starts_later(student, semester):
         raise ParticipantLifecycleConflict("This student has not started yet.", {})
-    if is_waiting(student):
-        raise ParticipantLifecycleConflict("This student has finished and is waiting for the Senate.", {})
     if _active_row(student, semester) is None and semester.is_special:
         raise ParticipantLifecycleConflict("This student is not taking the Special Semester.", {})
     if student.status == Student.Status.ACTIVE:
@@ -76,7 +74,6 @@ def _end_leave(student, actor, reason):
 
 
 def _leave_studies(student, actor, target, reason, exit_reason=""):
-    StudentCompletion.objects.filter(pk=student.pk, senate_decision__isnull=True).delete()
     _change(student, actor, target, reason)
     student.exit_reason = exit_reason
     student.save(update_fields=["exit_reason"])

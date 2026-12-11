@@ -197,7 +197,7 @@ class Student(models.Model):
         FAILED = "FAILED", "Failed"
         FAILED_AND_EXIT = "FAILED_AND_EXIT", "Failed and Exit"
         LAPSED = "LAPSED", "Lapsed"
-        SENATE = "SENATE", "Senate decision"
+        OTHER = "OTHER", "Other"
 
     user = models.OneToOneField(
         User, on_delete=models.CASCADE, primary_key=True, related_name="student"
@@ -220,6 +220,7 @@ class Student(models.Model):
     exit_reason = models.CharField(
         max_length=24, choices=ExitReason.choices, blank=True, default="", db_default=""
     )
+    data_removed_on = models.DateField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -239,45 +240,23 @@ class Student(models.Model):
 
 
 class StudentRegistry(models.Model):
-    """Extended registry details for a Student: the data an official letter
-    (e.g. the visa / confirmation-of-study letter) needs that the base Student
-    profile does not hold (passport, nationality, programme mode, semesters…).
+    """Registry details the base Student profile does not hold: the current
+    semester, the expected completion and extensions, plus the IC, passport and
+    address the supervisor application reads.
 
     One-to-one *specialization* of Student: it shares the student's primary key
     (``student_id`` PK = FK), exactly like Coordinator/Supervisor/Panel
     specialize Lecturer. So every registry row belongs to exactly one student and
-    is reachable as ``student.registry``. Letters read their placeholder values
-    from here (see the frontend ``letterDocument.ts`` placeholder set)."""
-
-    class ProgrammeMode(models.TextChoices):
-        COURSEWORK = "Coursework", "Coursework"
-        RESEARCH = "Research", "Research"
-        MIXED = "Mixed Mode", "Mixed Mode"
-
-    class StudyMode(models.TextChoices):
-        FULL_TIME = "Full Time", "Full Time"
-        PART_TIME = "Part Time", "Part Time"
+    is reachable as ``student.registry``."""
 
     student = models.OneToOneField(
         Student, on_delete=models.CASCADE, primary_key=True, related_name="registry"
     )
-    # Identity: a local student has an IC; an international student a passport.
     ic_number = models.CharField(max_length=32, blank=True, default="")
     passport_number = models.CharField(max_length=32, blank=True, default="")
-    nationality = models.CharField(max_length=64, blank=True, default="")  # {{COUNTRY}}
     address = models.TextField(blank=True, default="")
-    # Programme-of-study details printed on the confirmation / visa letter.
-    programme_mode = models.CharField(
-        max_length=32, choices=ProgrammeMode.choices, blank=True, default=""
-    )  # {{PROGRAMME_MODE}}
-    field_of_study = models.CharField(max_length=255, blank=True, default="")  # {{FIELD_OF_RESEARCH}}
-    mode_of_study = models.CharField(
-        max_length=32, choices=StudyMode.choices, blank=True, default=""
-    )  # {{MODE_OF_STUDY}}
     current_semester = models.CharField(max_length=64, blank=True, default="")  # {{CURRENT_SEMESTER}}
-    max_semester = models.CharField(max_length=64, blank=True, default="")  # {{MAX_SEMESTER}}
     expected_completion = models.CharField(max_length=64, blank=True, default="")  # {{EXPECTED_COMPLETION}}
-    sponsor = models.CharField(max_length=255, blank=True, default="")
     # Semesters added past the maximum on appeal to the Dean, three at most (Regulation 55).
     extension_semesters = models.PositiveSmallIntegerField(default=0)
     extension_reason = models.CharField(max_length=255, blank=True, default="")
@@ -291,19 +270,10 @@ class StudentRegistry(models.Model):
         return f"Registry: {self.student.matric_no}"
 
     def to_letter_dict(self):
-        """The letter-placeholder values for this student (camelCase to match the
-        frontend). ``initialSemester`` reuses the base Student's intake to avoid a
-        second source of truth. A passport number is never filled with an IC."""
+        """The letter-placeholder values this row holds (camelCase to match the
+        frontend)."""
         return {
-            "passportNumber": self.passport_number,
-            "icOrPassport": self.ic_number or self.passport_number,
-            "country": self.nationality,
-            "programmeMode": self.programme_mode,
-            "fieldOfResearch": self.field_of_study,
-            "modeOfStudy": self.mode_of_study,
-            "initialSemester": self.student.intake_semester,
             "currentSemester": self.current_semester,
-            "maxSemester": self.max_semester,
             "expectedCompletion": self.expected_completion,
         }
 
@@ -839,22 +809,8 @@ class StudentSemesterMove(models.Model):
         ordering = ["-created_at", "-id"]
 
 
-class SenateDecision(models.Model):
-    """One Senate meeting's approval of graduates, as the office records it."""
-
-    decided_on = models.DateField()
-    reference = models.CharField(max_length=120, blank=True)
-    recorded_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="senate_decisions_recorded"
-    )
-    recorded_at = models.DateTimeField(default=timezone.now)
-
-    class Meta:
-        ordering = ["-decided_on", "-id"]
-
-
 class StudentCompletion(models.Model):
-    """A student finished studying. With no Senate decision yet they are waiting for one."""
+    """A graduate's last semester, and whether finishing early was approved."""
 
     student = models.OneToOneField(Student, on_delete=models.CASCADE, primary_key=True, related_name="completion")
     last_session = models.CharField(max_length=9)
@@ -864,9 +820,6 @@ class StudentCompletion(models.Model):
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="student_completions_marked"
     )
     marked_at = models.DateTimeField(default=timezone.now)
-    senate_decision = models.ForeignKey(
-        SenateDecision, on_delete=models.PROTECT, null=True, blank=True, related_name="completions"
-    )
 
 
 class ProjectRegistration(models.Model):
@@ -953,3 +906,18 @@ class ProjectRegistrationChange(models.Model):
 
     def delete(self, *args, **kwargs):
         raise PermissionError("Project stage history cannot be deleted.")
+
+
+class RetentionRemoval(models.Model):
+    """One press of Remove data. Holds no names, only the removed record numbers."""
+
+    reference = models.CharField(max_length=120)
+    removed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="retention_removals"
+    )
+    removed_by_name = models.CharField(max_length=255, blank=True)
+    records = models.JSONField(default=list)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]

@@ -19,7 +19,8 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from academics.models import AcademicSemester
-from accounts.models import Coordinator, Lecturer, Student, User
+from accounts.delegations import revoke_delegation
+from accounts.models import Coordinator, CoordinatorDelegation, Lecturer, Student, User
 from accounts.programmes import APPROVED_PROGRAMMES
 from announcements.models import Notification
 from appointments import test_supervisor_workflow as workflow
@@ -41,6 +42,7 @@ from .appointment_letters import (
 from .models import AUTOMATIC_PURPOSES, GeneratedLetter, LetterPurpose, LetterTemplate
 
 DS = APPROVED_PROGRAMMES[0]
+AI = APPROVED_PROGRAMMES[2]
 PASSWORD = "Appointment-letters-8803!"
 REQUESTS = "/api/letters/requests/"
 MISSING = "/api/letters/appointment-letters/missing/"
@@ -456,7 +458,7 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         letter = GeneratedLetter.objects.get()
         detail, pdf = f"{REQUESTS}{letter.pk}/", f"{REQUESTS}{letter.pk}/pdf/"
 
-        for user in (self.ali.user, self.supervisor, self.office):
+        for user in (self.ali.user, self.supervisor, self.coordinator, self.office):
             self.as_user(user)
             response = self.client.get(detail)
             self.assertEqual(response.status_code, status.HTTP_200_OK, user.email)
@@ -466,7 +468,7 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
                 [{"name": "Ali Hassan", "relation": "Student"}, {"name": "Dr Supervisor", "relation": "Supervisor"}],
             )
             self.assertEqual(self.client.get(pdf).status_code, status.HTTP_200_OK, user.email)
-        for user in (self.outsider, self.coordinator, self.bella.user, self.panel):
+        for user in (self.outsider, self.bella.user, self.panel):
             self.as_user(user)
             self.assertEqual(self.client.get(detail).status_code, status.HTTP_404_NOT_FOUND, user.email)
             self.assertEqual(self.client.get(pdf).status_code, status.HTTP_404_NOT_FOUND, user.email)
@@ -478,6 +480,123 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         self.assertEqual(self.client.get(RECEIVED, {"student": "LTR-S2"}).data, [])
         self.as_user(self.outsider)
         self.assertEqual(self.client.get(RECEIVED).data, [])
+
+    def test_the_programme_coordinator_sees_every_letter_of_their_programme(self):
+        self.make_template()
+        self.make_template(PANEL_LETTER)
+        self.appoint_supervisor(self.ali, self.supervisor)
+        self.appoint_panel(self.ali, self.panel)
+        ai_coordinator = self.lecturer("letters-ai@example.test", "LTR-C2", "Prof AI", User.Role.COORDINATOR)
+        Coordinator.objects.create(lecturer=ai_coordinator.lecturer, programme_managed=AI)
+        carol = self.student("LTR-S3", "Carol Lim")
+        Student.objects.filter(pk=carol.pk).update(programme=AI)
+        carol.refresh_from_db()
+        self.appoint_supervisor(carol, self.outsider)
+        supervisor_letter = GeneratedLetter.objects.get(student=self.ali, purpose=SUPERVISOR_LETTER)
+        panel_letter = GeneratedLetter.objects.get(purpose=PANEL_LETTER)
+        carol_letter = GeneratedLetter.objects.get(student=carol)
+        self.outsider.lecturer.programme = DS
+        self.outsider.lecturer.save(update_fields=["programme"])
+
+        self.as_user(self.coordinator)
+        rows = {row["id"]: row for row in self.client.get(RECEIVED).data}
+        self.assertEqual(set(rows), {str(supervisor_letter.pk), str(panel_letter.pk)})
+        self.assertEqual(rows[str(supervisor_letter.pk)]["lecturer"], "Dr Supervisor")
+        self.assertEqual(rows[str(panel_letter.pk)]["lecturer"], "Dr Panel")
+        self.assertEqual(len(self.client.get(RECEIVED, {"student": "ltr-s1"}).data), 2)
+        self.assertEqual(self.client.get(RECEIVED, {"student": "LTR-S3"}).data, [])
+        for letter in (supervisor_letter, panel_letter):
+            detail = self.client.get(f"{REQUESTS}{letter.pk}/")
+            self.assertEqual(detail.status_code, status.HTTP_200_OK)
+            self.assertNotIn("Prof Coordinator", [row["name"] for row in detail.data["recipients"]])
+            self.assertNotIn("officeValues", detail.data)
+            self.assertEqual(self.client.get(f"{REQUESTS}{letter.pk}/pdf/").status_code, status.HTTP_200_OK)
+        for path in (f"{REQUESTS}{carol_letter.pk}/", f"{REQUESTS}{carol_letter.pk}/pdf/"):
+            self.assertEqual(self.client.get(path).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.get(f"{REQUESTS}{supervisor_letter.pk}/word/").status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            self.client.post(f"{REQUESTS}{supervisor_letter.pk}/revoke/", {"reason": "No."}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        self.as_user(ai_coordinator)
+        self.assertEqual([row["id"] for row in self.client.get(RECEIVED).data], [str(carol_letter.pk)])
+        self.assertEqual(self.client.get(f"{REQUESTS}{supervisor_letter.pk}/").status_code, status.HTTP_404_NOT_FOUND)
+
+        self.as_user(self.panel)
+        self.assertEqual([row["id"] for row in self.client.get(RECEIVED).data], [str(panel_letter.pk)])
+        self.as_user(self.outsider)
+        self.assertEqual([row["id"] for row in self.client.get(RECEIVED).data], [str(carol_letter.pk)])
+        self.as_user(self.ali.user)
+        self.assertEqual({row["id"] for row in self.client.get(REQUESTS).data}, {str(supervisor_letter.pk), str(panel_letter.pk)})
+
+        self.assertFalse(Notification.objects.filter(recipient__in=[self.coordinator, ai_coordinator], record_type=LETTER_RECORD).exists())
+        self.assertEqual(set(supervisor_letter.recipients.all()), {self.ali.user, self.supervisor})
+
+    def test_a_coordinator_does_not_see_a_letter_waiting_for_the_office(self):
+        self.make_template()
+        self.appoint_supervisor(self.ali, self.supervisor, course_codes="")
+        letter = GeneratedLetter.objects.get()
+        self.assertEqual(letter.status, GeneratedLetter.Status.PENDING)
+        self.as_user(self.coordinator)
+        self.assertEqual(self.client.get(RECEIVED).data, [])
+        self.assertEqual(self.client.get(f"{REQUESTS}{letter.pk}/").status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_a_coordinator_sees_a_revoked_letter_but_cannot_download_it(self):
+        self.make_template()
+        self.appoint_supervisor(self.ali, self.supervisor)
+        letter = GeneratedLetter.objects.get()
+        self.as_user(self.office)
+        self.client.post(f"{REQUESTS}{letter.pk}/revoke/", {"reason": "Wrong title."}, format="json")
+
+        self.as_user(self.coordinator)
+        self.assertEqual([row["status"] for row in self.client.get(RECEIVED).data], ["Revoked"])
+        detail = self.client.get(f"{REQUESTS}{letter.pk}/")
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertNotIn("content", detail.data)
+        self.assertEqual(self.client.get(f"{REQUESTS}{letter.pk}/pdf/").status_code, status.HTTP_409_CONFLICT)
+        self.assertFalse(Notification.objects.filter(recipient=self.coordinator, record_type=LETTER_RECORD).exists())
+
+    def test_an_acting_coordinator_sees_the_programme_only_while_acting(self):
+        self.make_template()
+        self.appoint_supervisor(self.ali, self.supervisor)
+        letter = GeneratedLetter.objects.get()
+        acting = self.lecturer("letters-acting@example.test", "LTR-C3", "Prof Acting", User.Role.COORDINATOR)
+        Coordinator.objects.create(lecturer=acting.lecturer, programme_managed=AI)
+        today = timezone.localdate()
+        CoordinatorDelegation.objects.create(
+            coordinator=acting, programme=DS, starts_on=today - timedelta(days=10), ends_on=today - timedelta(days=1),
+            justification="Leave", granted_by=self.office,
+        )
+        self.as_user(acting)
+        self.assertEqual(self.client.get(RECEIVED).data, [])
+        self.assertEqual(self.client.get(f"{REQUESTS}{letter.pk}/").status_code, status.HTTP_404_NOT_FOUND)
+
+        grant = CoordinatorDelegation.objects.create(
+            coordinator=acting, programme=DS, starts_on=today, ends_on=today + timedelta(days=5),
+            justification="Leave", granted_by=self.office,
+        )
+        self.assertEqual([row["id"] for row in self.client.get(RECEIVED).data], [str(letter.pk)])
+        self.assertEqual(self.client.get(f"{REQUESTS}{letter.pk}/pdf/").status_code, status.HTTP_200_OK)
+
+        revoke_delegation(delegation_id=grant.pk, actor=self.office, reason="Back from leave.")
+        self.assertEqual(self.client.get(RECEIVED).data, [])
+        self.assertEqual(self.client.get(f"{REQUESTS}{letter.pk}/").status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_letters_follow_the_student_into_a_new_programme(self):
+        self.make_template()
+        self.appoint_supervisor(self.ali, self.supervisor)
+        letter = GeneratedLetter.objects.get()
+        ai_coordinator = self.lecturer("letters-ai@example.test", "LTR-C2", "Prof AI", User.Role.COORDINATOR)
+        Coordinator.objects.create(lecturer=ai_coordinator.lecturer, programme_managed=AI)
+        Student.objects.filter(pk=self.ali.pk).update(programme=f"  {AI.lower()} ")
+
+        self.as_user(self.coordinator)
+        self.assertEqual(self.client.get(RECEIVED).data, [])
+        self.assertEqual(self.client.get(f"{REQUESTS}{letter.pk}/").status_code, status.HTTP_404_NOT_FOUND)
+        self.as_user(ai_coordinator)
+        self.assertEqual([row["id"] for row in self.client.get(RECEIVED).data], [str(letter.pk)])
+        self.assertEqual(self.client.get(f"{REQUESTS}{letter.pk}/").status_code, status.HTTP_200_OK)
 
     def test_the_office_can_filter_letters_by_how_they_were_made(self):
         self.make_template()

@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// File Management's "Appointment letters" tab for lecturers: every confirmation
-// letter sent to them as a supervisor, panel member or supporting supervisor.
+// File Management's "Appointment letters" tab: every confirmation letter sent to
+// a lecturer as a supervisor, panel member or supporting supervisor, and for a
+// programme coordinator every one about a student of their programmes.
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -23,7 +24,7 @@ type Shown = '' | 'Issued' | 'Revoked';
 const COLUMNS = ['Letter', 'Student', 'Issued', 'Status', 'Action'];
 const WIDTHS = [32, 24, 14, 16, 14];
 
-export const ReceivedAppointmentLetters: React.FC = () => {
+export const ReceivedAppointmentLetters: React.FC<{ coordinator?: boolean }> = ({ coordinator = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [letters, setLetters] = useState<GeneratedLetter[] | null>(null);
@@ -40,7 +41,7 @@ export const ReceivedAppointmentLetters: React.FC = () => {
     setLetters(null);
     getReceivedLetters()
       .then(setLetters)
-      .catch(err => setError(err instanceof Error && err.message ? err.message : 'Could not load your appointment letters.'));
+      .catch(err => setError(err instanceof Error && err.message ? err.message : 'Could not load the appointment letters.'));
   }, []);
 
   useEffect(load, [load]);
@@ -60,7 +61,7 @@ export const ReceivedAppointmentLetters: React.FC = () => {
   const matching = (letters ?? []).filter(
     letter =>
       (!shown || letter.status === shown) &&
-      (!words || `${letter.studentName} ${letter.matricNumber} ${letter.referenceNumber} ${letter.templateName}`.toLowerCase().includes(words)),
+      (!words || `${letter.studentName} ${letter.matricNumber} ${letter.referenceNumber} ${letter.templateName} ${letter.lecturer ?? ''}`.toLowerCase().includes(words)),
   );
   const pageCount = Math.max(1, Math.ceil(matching.length / pageSize));
   const current = Math.min(page, pageCount);
@@ -91,7 +92,7 @@ export const ReceivedAppointmentLetters: React.FC = () => {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder="Student, matric number or reference"
+            placeholder={coordinator ? 'Student, lecturer, matric number or reference' : 'Student, matric number or reference'}
           />
         </label>
         <label className="form-label">
@@ -114,11 +115,11 @@ export const ReceivedAppointmentLetters: React.FC = () => {
       {error ? (
         <ErrorState message={error} onRetry={load} />
       ) : letters === null ? (
-        <LoadingState message="Loading your appointment letters..." />
+        <LoadingState message="Loading the appointment letters..." />
       ) : !rows.length ? (
         <EmptyState
           title={filtered ? 'No letters match.' : 'No appointment letters yet.'}
-          description={filtered ? 'Change the search or the status above.' : 'Each time you are approved for a student, the confirmation letter appears here.'}
+          description={filtered ? 'Change the search or the status above.' : coordinator ? undefined : 'Each time you are approved for a student, the confirmation letter appears here.'}
         />
       ) : (
         <>
@@ -136,6 +137,7 @@ export const ReceivedAppointmentLetters: React.FC = () => {
                     <Link to={routeForFileLetter(letter.id)} state={{ from }} className="block line-clamp-2 text-[14px] font-bold text-brand-navy hover:underline">
                       {letter.templateName}
                     </Link>
+                    {coordinator && letter.lecturer && <p className="truncate text-[12px] font-normal text-slate-600">{letter.lecturer}</p>}
                     <p className="truncate font-mono text-[12px] font-normal text-slate-500">{letter.referenceNumber}</p>
                   </td>
                   <td className="data-td col-span-2 block min-w-0 px-3 py-2 align-middle [overflow-wrap:anywhere] lg:col-span-1 lg:table-cell lg:px-5 lg:py-4">

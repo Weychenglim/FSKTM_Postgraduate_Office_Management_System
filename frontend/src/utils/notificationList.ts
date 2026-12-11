@@ -31,9 +31,9 @@ export const detailOf = (item: NotificationItem) => (item.isAnnouncement ? '' : 
 /** "02 Dec 2026, 02:43 PM" as the feed sends it, shown as "02 Dec 2026". */
 export const receivedDate = (item: NotificationItem) => item.timeAgo.split(', ')[0];
 
-/** The same moment as "02 Dec 2026, 2:43 pm", the way announcements show theirs. */
+/** The same moment as "02 Dec 2026, 02:43 pm", the way the rest of the portal shows times. */
 export const receivedMoment = (item: NotificationItem) =>
-  item.timeAgo.replace(/0?(\d{1,2}:\d{2}) ([AP]M)$/, (_, time: string, half: string) => `${time} ${half.toLowerCase()}`);
+  item.timeAgo.replace(/ ([AP]M)$/, (_, half: string) => ` ${half.toLowerCase()}`);
 
 export function filterNotifications(items: NotificationItem[], view: NotificationView, search: string): NotificationItem[] {
   const term = search.trim().toLowerCase();

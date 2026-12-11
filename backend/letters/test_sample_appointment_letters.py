@@ -32,7 +32,7 @@ class SampleTemplateTests(AppointmentLetterFixtures):
                 self.assertIsNotNone(template)
                 self.assertIsNone(template_problem(template, kind))
                 self.assertTrue(template.content_ms.strip())
-                self.assertIn("Sample wording", template.description)
+                self.assertTrue(template.description.startswith("Sent to the student"))
                 self.assertEqual(template.custom_fields, [])
                 self.assertEqual((template.signatory_name, template.signatory_name_ms), ("Dean", "Dekan"))
 

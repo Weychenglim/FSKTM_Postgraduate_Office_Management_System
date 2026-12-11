@@ -166,14 +166,13 @@ audit record.
 | POST | `requests/<id>/reissue/` (`{values?}`) | Office Staff/Admin, an Issued appointment letter |
 | GET | `appointment-letters/missing/` | Office Staff/Admin |
 | POST | `appointment-letters/create/` (`{all: true}` or `{appointments: [{kind, id}]}`) | Office Staff/Admin |
-| GET | `appointment-letters/received/?student=` | A lecturer: the appointment letters sent to them |
+| GET | `appointment-letters/received/?student=` | A lecturer: the appointment letters sent to them. A programme coordinator also gets every one about a student of their programmes. Each row adds `lecturer`, the lecturer the letter appoints |
 
 The office's `GET requests/` also takes `madeBy=request|automatic`.
 
 **Who can request a letter.** Each request letter type says who it is for (`LetterTemplate.audience`, set in the letter type editor under "Who can request it"; `letters/eligibility.py`):
 - `CURRENT` (the default): the student's status is Active and they are enrolled this semester.
 - `FINISHED`: the office marked the student Finished studies, or the student is Graduated. Used by the Completion Letter.
-- `INTERNATIONAL`: a current student who is not Malaysian. A record that says Malaysia or Malaysian, or holds an IC number and no passport number, is Malaysian; a record with no nationality is not held back.
 - Students are only sent the letter types they can ask for. Asking for another one returns 403 with `code: letter_not_for_this_student`.
 - A student who can ask for none (for example Withdrawn, or Graduated when no Active letter type is for finished students) is refused the whole module with `code: letters_need_active_status`, as before.
 - If the student stops fitting while a request waits, the review page tells the office and approval returns 409.
@@ -187,6 +186,7 @@ The office's `GET requests/` also takes `madeBy=request|automatic`.
 **Reviewing.**
 - The office's `GET requests/<id>/` adds the template's current wording and `fields`: each placeholder value the letter needs, from the student's record or `needed` from the office.
 - Office-filled fields (a template's `customFields`, such as attendance worked out in another system) are always typed in, as are record fields the student's record leaves blank.
+- Built-in placeholders only take what the Student Registry holds: name, matric number, programme, status, supervisor, intake, current semester, maximum semester (from the programme's rules) and expected completion. The registry does not hold a passport, IC, country, field of research or mode of study, so letters that print them (the Student Confirmation Letter and the Student Pass Renewal Letter) have them as office-filled fields (`letters.0017`). Every programme is by coursework, so the Student Pass Renewal Letter prints Coursework as the programme mode (`letters.0019`). On the Malay page a typed Full Time or Part Time prints as Sepenuh Masa or Separuh Masa.
 - Values are at most 300 characters on one line.
 
 **Deciding.**
@@ -231,6 +231,7 @@ The office's `GET requests/` also takes `madeBy=request|automatic`.
   - For a panel letter, also the panel member, with the current primary supervisor in copy.
   - For a supporting supervisor letter, the student and the supporting supervisor, with the main supervisor in copy.
   - Each gets an in-app notice (`APPOINTMENT_LETTER`, opening `/files/letters/<id>`) and an email when "Email alerts" is on.
+- **Coordinators.** The coordinator of the student's current programme, acting coordinators included, can list, open and download the student's Issued and Revoked appointment letters (`GET requests/<id>/` and `pdf/`). They are not recipients: they get no notice, and the letter's Sent to is unchanged. Word, revoke and reissue stay with the office.
 - **Waiting letters.** If a value is blank, or the template has office-filled fields, the letter waits as `Pending` in the office's requests. The office issues it there, and students do not see it until then.
 - **No usable template.** The office gets one notice per appointment (`APPOINTMENT_LETTERS_MISSING`). `appointment-letters/missing/` lists active appointments with no letter, and `create/` makes them.
 - **Limits.** One live letter per appointment is guarded by the database.
@@ -323,13 +324,10 @@ How long a programme takes, how far along each student is, and acting on many st
 | PATCH, DELETE | `students/<matric>/semesters/<id>/` | Correct or remove one. The record's current semester follows the latest row. |
 | PUT | `students/<matric>/semester-extension/` | Up to 3 semesters past the maximum, with a reason. |
 | GET | `semester-move/` | Who is on the active semester and who still needs it (the Current semester page). `?summary=1` gives only the counts, for the Students tab. Anyone whose intake is later is left out and counted as `notStarted`. |
-| POST | `semester-move/` | Put students on it (`semesterId`, `matrics`). Activating a semester already does this for everyone, so this is for anyone who arrives afterwards. At a Special Semester, students back from leave are not put on it, so the office adds any who registered here. Only the active semester, and running it twice changes nothing. Later intakes and students waiting for the Senate are skipped. |
-| GET | `graduation/` | The Graduation page: Active students near or past the minimum as `ready`, `check` and `stop`, plus `waiting` (finished, waiting for the Senate) and `lastSemesters`. Students 2 or more below the minimum, or who have not started, are only counted (`tooEarly`). |
-| POST | `graduation/finish/` | Step 1: mark as finished (`matrics`, `earlyApproved`, `lastSession`, `lastTerm`). Each student is checked separately. Unfinished Marks and waiting requests stop a student here. A later Registered semester is removed. |
-| POST | `graduation/senate/` | Step 2: record the Senate's decision (`matrics`, `decidedOn`, `reference`). Only students waiting for the Senate. The Senate date is kept. |
-| POST | `graduation/return/` | Back to Active (`matrics`, `reason`). |
-| POST | `graduation/correct/` | Undo a wrong entry (`matric`, `reason`). The student goes back to waiting for the Senate. Closed appointments stay closed. |
-| POST | `graduation/match-list/` | Read an Excel, CSV or PDF copy of the Senate's list (`file`) and say who is `matched`, `notWaiting` or `notFound`. The file is not kept. |
+| POST | `semester-move/` | Put students on it (`semesterId`, `matrics`). Activating a semester already does this for everyone, so this is for anyone who arrives afterwards. At a Special Semester, students back from leave are not put on it, so the office adds any who registered here. Only the active semester, and running it twice changes nothing. Later intakes are skipped. |
+| GET | `graduation/` | The Graduation page: Active students near or past the minimum as `ready`, `check` and `stop`, plus `lastSemesters`. Students 2 or more below the minimum, or who have not started, are only counted (`tooEarly`). |
+| POST | `graduation/graduate/` | Mark as graduated (`matrics`, `earlyApproved`, `lastSession`, `lastTerm`). Each student is checked separately, and one problem does not stop the others. Unfinished Marks and waiting requests stop a student. A later Registered semester is removed. Appointments close and the student is told. Returns `graduated` and `skipped`. |
+| POST | `graduation/correct/` | Undo a wrong graduation (`matric`, `reason`). The student goes back to Active. Closed appointments stay closed. |
 | POST | `students/<matric>/status-action/` | Record what happened (`action`: `LEAVE`, `END_LEAVE`, `WITHDRAW`, `TERMINATE`, `DECEASED`, `REINSTATE`; `reason`; `outcome` for leave; `exitReason` for termination). |
 | GET | `project-stages/` | Office and coordinators: each student's RP1/RP2 stage for a semester (`?semester=`), with who has no supervisor yet and who has not answered. Coordinators only see the programmes they manage. `?student=<matric>` narrows it to one student (the Student Record card). |
 | GET | `project-stages/waiting/` | `{corrections}`: open correction requests in the current semester for the coordinator's programmes (0 for everyone else). Drives the red number on Registry Management and Project stages. |
@@ -338,16 +336,18 @@ How long a programme takes, how far along each student is, and acting on many st
 | GET, POST | `project-stages/mine/` | Students: this semester's Research Project question, and their answer (`YES` or `NO`). The answer is given once; a different answer later is refused (409). `correction` is `null`, `REQUESTED`, `KEPT` or `DONE`. |
 | POST | `project-stages/mine/correction/` | Students: ask the programme coordinator to correct a locked answer (`note`, optional, up to 300 characters). Once a semester; the student's coordinators are notified. |
 | POST | `project-stages/keep/` | Coordinators: close correction requests where the student's answer was right (`semesterId`, `students` as matric numbers); the student is notified. A stage change through `project-stages/change/` closes an open request too. |
-| GET | `retention/` | Who has passed the retention period (`STUDENT_RETENTION_YEARS`, default 8). Nothing is removed. |
+| GET | `retention/` | Who has passed the retention period (`STUDENT_RETENTION_YEARS`, default 8), how many reach it within a year (`soon`), how many ended students have no end date (`missing`), and past removals (`removals`). |
+| POST | `retention/remove/` | Office: remove the data of the students the page showed (`reference`, the disposal approval reference; `students`, matric numbers). Only students still due are removed, each in its own transaction. Returns `removed` (a count) and `failed` (names). |
 | GET | `students/<matric>/graduation-check/` | The same check for one student. |
 
 - **Counting:** `accounts.semester_rules` counts semesters studied from `StudentSemester` rows. The maximum semester is the intake plus the programme's maximum, in normal semesters, moved later only by medical or mobility leave and extensions.
 - **The minimum is enforced in `transition_student`,** so Student Record and Manage Participants cannot get around it. One semester below needs `early_approved` (Regulation 20(3)), which only Student Registry sends. Further below, or with no semester rows, is refused.
 - **Stops graduating:** unfinished marks; waiting supervisor, supporting supervisor or panel requests; too few semesters; no semester record. **Only warns:** letter requests, a waiting transfer or research change, past the maximum, no rule for the programme.
-- CGPA and credits are in Maya, so the office works from the Senate's list.
+- CGPA and credits are in Maya. The portal does not check them; the office marks who has graduated.
 - A student's semesters come from their intake and current semester when they are registered or imported, including the Special Semesters in between, because all three programmes plan one after Semester II. Migration `accounts.0016` filled in normal semesters only for students who existed then.
 - Notices (`accounts.lifecycle_notices`, target `DASHBOARD` / `STUDENT_STATUS`): the student, whenever their academic status changes.
 - An appointment that ends as `COMPLETED` keeps its issued letter (`letters.appointment_letters.revoke_after_end`). Other endings still revoke it.
+- **Data retention** (`accounts.retention`): removal keeps the academic record and takes away who the student was. Name, matric, email, phone, IC, passport, address and the status note are replaced or cleared, the account is turned off and its sign-ins end. Their notifications, request letters, supervisor application drafts and uploads, and files only about them are deleted. Every other text and JSON column is searched, and their matric, email, phone, IC and passport are replaced wherever they appear; their name too, but when someone else has the same name, only in rows that belong to this student or also carry one of their details. `RetentionRemoval` keeps the date, who removed, the approval reference and the removed record numbers, never names. Removed students leave the Registry; their record link answers 404 with `removed: true`. Database backups still hold the data until they are replaced, so keep backups no longer than the disposal rules allow.
 
 ## FAQ knowledge base endpoints (`/api/faq/`)
 
