@@ -33,6 +33,7 @@ export interface DocumentOptions {
   currentSemester: { id: number; label: string } | null;
   maxBytes: number;
   isOffice: boolean;
+  isCoordinator?: boolean;
   canUploadStaffFiles: boolean;
   canSeeSubmissions?: boolean;
   canSeeArchived?: boolean;

@@ -228,8 +228,12 @@ class ListingTests(DocumentPeople, DocumentClient, APITestCase):
             {"all": 4, "staffFiles": 1, "mine": 1, "archived": 0},
         )
         self.assertFalse(self.client.get("/api/documents/options/").data["canSeeSubmissions"])
+        self.assertFalse(self.client.get("/api/documents/options/").data["isCoordinator"])
+        self.client.force_authenticate(self.supervisor)
+        self.assertFalse(self.client.get("/api/documents/options/").data["isCoordinator"])
         self.client.force_authenticate(self.checker)
         self.assertTrue(self.client.get("/api/documents/options/").data["canSeeSubmissions"])
+        self.assertTrue(self.client.get("/api/documents/options/").data["isCoordinator"])
         self.client.force_authenticate(self.ali.user)
         options = self.client.get("/api/documents/options/").data
         codes = {t["code"] for t in options["types"]}

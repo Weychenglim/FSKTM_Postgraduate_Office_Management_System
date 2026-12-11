@@ -133,6 +133,7 @@ def options_view(request):
         "currentSemester": {"id": current.pk, "label": current.label} if current else None,
         "maxBytes": max_upload_bytes(),
         "isOffice": scope.office,
+        "isCoordinator": bool(scope.coordinated),
         "canUploadStaffFiles": scope.office or is_staff_member(user),
         "canSeeSubmissions": bool(scope.coordinated),
         "canSeeArchived": bool(scope.coordinated) or scope.office,

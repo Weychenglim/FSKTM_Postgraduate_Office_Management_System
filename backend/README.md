@@ -166,7 +166,7 @@ audit record.
 | POST | `requests/<id>/reissue/` (`{values?}`) | Office Staff/Admin, an Issued appointment letter |
 | GET | `appointment-letters/missing/` | Office Staff/Admin |
 | POST | `appointment-letters/create/` (`{all: true}` or `{appointments: [{kind, id}]}`) | Office Staff/Admin |
-| GET | `appointment-letters/received/?student=` | A lecturer: the appointment letters sent to them |
+| GET | `appointment-letters/received/?student=` | A lecturer: the appointment letters sent to them. A programme coordinator also gets every one about a student of their programmes. Each row adds `lecturer`, the lecturer the letter appoints |
 
 The office's `GET requests/` also takes `madeBy=request|automatic`.
 
@@ -231,6 +231,7 @@ The office's `GET requests/` also takes `madeBy=request|automatic`.
   - For a panel letter, also the panel member, with the current primary supervisor in copy.
   - For a supporting supervisor letter, the student and the supporting supervisor, with the main supervisor in copy.
   - Each gets an in-app notice (`APPOINTMENT_LETTER`, opening `/files/letters/<id>`) and an email when "Email alerts" is on.
+- **Coordinators.** The coordinator of the student's current programme, acting coordinators included, can list, open and download the student's Issued and Revoked appointment letters (`GET requests/<id>/` and `pdf/`). They are not recipients: they get no notice, and the letter's Sent to is unchanged. Word, revoke and reissue stay with the office.
 - **Waiting letters.** If a value is blank, or the template has office-filled fields, the letter waits as `Pending` in the office's requests. The office issues it there, and students do not see it until then.
 - **No usable template.** The office gets one notice per appointment (`APPOINTMENT_LETTERS_MISSING`). `appointment-letters/missing/` lists active appointments with no letter, and `create/` makes them.
 - **Limits.** One live letter per appointment is guarded by the database.

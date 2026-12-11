@@ -307,6 +307,8 @@ export interface GeneratedLetter {
   signatoryTitleMs?: string;
   /** Appointment letters: who it was sent to. */
   recipients?: LetterRecipient[];
+  /** Appointment letter lists: the lecturer the letter appoints. */
+  lecturer?: string;
   status: GeneratedLetterStatus;
   /** Issue date as printed on the letter, e.g. "11 October 2026"; blank until approved. */
   date: string;
