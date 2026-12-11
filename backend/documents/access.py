@@ -2,7 +2,9 @@
 
 People reach a student's files through real relationships: an active
 supervisor or co-supervisor appointment, an active panel appointment, or
-coordinating the student's programme (acting delegations included). The office
+coordinating the student's programme (acting delegations included). A lecturer
+also reads every current file about a student of the programme the office set
+on their account, as in the Student Registry; that is reading only. The office
 sees everything but only changes what it uploaded; students see only what they
 uploaded. A programme coordinator archives and restores files about students
 in their programme. A programme that no coordinator runs is covered by every
@@ -13,7 +15,7 @@ from dataclasses import dataclass, field
 from django.db.models import Q
 
 from accounts.authorization import coordinator_programmes, programme_coordinators
-from accounts.models import Student, User
+from accounts.models import Lecturer, Student, User
 from accounts.programmes import normalise_programme
 from appointments.models import (
     CoSupervisorAppointment,
@@ -80,6 +82,7 @@ class Scope:
     coordinated: list = field(default_factory=list)
     covered: set = field(default_factory=set)
     lecturer_programmes: set = field(default_factory=set)
+    taught: str = ""
 
     @classmethod
     def for_user(cls, user):
@@ -100,6 +103,8 @@ class Scope:
         scope.coordinated = [programme_key(value) for value in coordinator_programmes(user)]
         if scope.coordinated:
             scope.covered = covered_programmes()
+        profile = user._related_or_none("lecturer")
+        scope.taught = programme_key(profile.programme) if profile else ""
         related = scope.supervisees | scope.panel
         if related:
             scope.lecturer_programmes = {
@@ -163,6 +168,16 @@ class Scope:
             programme_q |= Q(student__programme__trim__iexact=programme)
         return Q(is_staff_file=False, pk__in=DocumentStudent.objects.filter(programme_q).values("document_id"))
 
+    def taught_q(self, prefix=""):
+        """A filter for the students of the programme set on this person's account."""
+        if not self.taught:
+            return Q(pk__in=[])
+        return Q(**{f"{prefix}programme__trim__iexact": self.taught})
+
+    def taught_files(self):
+        """Files about a student of the programme set on this person's account."""
+        return Q(is_staff_file=False, pk__in=DocumentStudent.objects.filter(self.taught_q("student__")).values("document_id"))
+
     def relation_label(self, student):
         if student.user_id in self.supervised:
             return "Your supervisee"
@@ -221,6 +236,8 @@ def visible_documents(user, scope=None):
         condition |= Q(is_staff_file=False, doc_type__share_supervisors=True) & about(Q(student_id__in=scope.supervisees))
     if scope.panel:
         condition |= Q(is_staff_file=False, doc_type__share_panel=True) & about(Q(student_id__in=scope.panel))
+    if scope.taught:
+        condition |= scope.taught_files()
     if not scope.coordinated:
         return current.filter(condition)
     condition |= scope.programme_files() & Q(doc_type__share_coordinator=True)
@@ -321,3 +338,20 @@ def people_reached(document, students=None):
             for user in programme_coordinators(programme) if programme else []:
                 add(user, "programme coordinator")
     return list(reached.values())
+
+
+def programmes_with_lecturers(students):
+    """The programmes of ``students`` that have a lecturer reading every file
+    about their students. They are listed as a group, not notified."""
+    wanted = list(dict.fromkeys(programme_key(student.programme) for student in students if student.programme))
+    if not wanted:
+        return []
+    held = {
+        programme_key(value)
+        for value in Lecturer.objects.filter(
+            Q(*[Q(programme__trim__iexact=programme) for programme in wanted], _connector=Q.OR),
+            user__is_active=True,
+            user__role__in=STAFF_ROLES,
+        ).values_list("programme", flat=True)
+    }
+    return [programme for programme in wanted if programme in held]

@@ -5861,3 +5861,10 @@ The Dashboard action-centre integration test now checks the navigation handler f
 ## Student Record navigation fixed in UAT (7 December 2026)
 
 Office could reproduce four links that used a module landing, list or mismatched detail route. The Student Record now opens the exact supervisory team, Supervisor request, Panel appointment and mark record. Live UAT verified those destinations and their return to the original tab. The Overview opened for the same student, and Documents opened both the student-filtered Files view and the exact letter. Live UAT also confirmed that a lecturer can open an assigned marking task and return to the Marks tab. All 15 dossier API tests passed, including retired drafts and retained submissions.
+
+## Programme lecturers read their programme's files (9 December 2026)
+
+SIT found that a Data Science lecturer could not see Data Science students' files in File Management, although the Student Registry already showed those students. File access followed only supervision, panel and coordinator relationships, so a lecturer with none of them saw nothing. A lecturer now reads every current file about students of the programme the office set on their account, whatever the type's ticks say. It is reading and downloading only. They cannot change, archive or upload for those students, archived files stay hidden, and no notices are sent. A student's name opens their file list, the Student Record counts the files, and the file page lists the group under Shared with. A lecturer with no programme set sees nothing extra. Staff files aimed at a programme still reach lecturers through their own students, as before.
+
+Six new access tests pass, four of them fail without the change, and the documents suite with the registry record tests passed (171 tests). On the dev database the live API gave the Data Science lecturer all 42 current Data Science student files, none from other programmes, and refused a Cyber Security student's page.
+

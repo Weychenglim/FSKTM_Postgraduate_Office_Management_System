@@ -223,6 +223,8 @@ def student_header_view(request, matric):
         student = taggable_students(request.user, scope).filter(matric_no__iexact=matric.strip()).first()
     if student is None and scope.coordinated:
         student = Student.objects.select_related("user").filter(scope.covered_q(), matric_no__iexact=matric.strip()).first()
+    if student is None and scope.taught:
+        student = Student.objects.select_related("user").filter(scope.taught_q(), matric_no__iexact=matric.strip()).first()
     if student is None:
         return Response({"detail": "This student isn't available to you."}, status=status.HTTP_404_NOT_FOUND)
     ids = {student.user_id}
