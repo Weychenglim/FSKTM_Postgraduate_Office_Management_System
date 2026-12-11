@@ -4,9 +4,9 @@
  */
 
 import React, { useId, useMemo, useState } from 'react';
-import { BookOpen, CalendarClock, Check, FileUp, GraduationCap, Hourglass, Lock, Plus, Users, Zap } from 'lucide-react';
+import { BookOpen, CalendarClock, Check, FileUp, GraduationCap, Hourglass, Lock, Plus, Trash2, Users, Zap } from 'lucide-react';
 import type { AfterDue, SubmissionInput, SubmissionOptions, SubmissionSummary } from '../services/submissionsApi';
-import { changeSubmission, createSubmission } from '../services/submissionsApi';
+import { changeSubmission, createSubmission, removeSubmission } from '../services/submissionsApi';
 import { ApiError } from '../services/apiClient';
 import { historyTime } from '../utils/documentDisplay';
 import { shortProgramme } from '../utils/registrySemesters';
@@ -191,6 +191,7 @@ export const SubmissionFormPage: React.FC<SubmissionFormPageProps> = ({ options,
   const [draft, setDraft] = useState<Draft>(start);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmCount, setConfirmCount] = useState(0);
+  const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const patch = (change: Partial<Draft>) => setDraft(current => ({ ...current, ...change }));
@@ -245,6 +246,28 @@ export const SubmissionFormPage: React.FC<SubmissionFormPageProps> = ({ options,
       setBusy(false);
     }
   };
+
+  const remove = async () => {
+    if (!item) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await removeSubmission(item.id);
+      onSaved('Submission removed.');
+    } catch (err) {
+      setRemoving(false);
+      setProblem(firstProblem(err, 'Could not remove this.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sent = item ? item.counts.ON_TIME + item.counts.LATE : 0;
+  const removeMessage = item && (
+    sent
+      ? `${item.title} will be removed. ${sent === 1 ? '1 student has' : `${sent} students have`} already sent a file. ${sent === 1 ? 'Their file' : 'Their files'} will stay in All files.`
+      : `${item.title} will be removed.`
+  );
 
   return (
     <RecordPage
@@ -363,11 +386,14 @@ export const SubmissionFormPage: React.FC<SubmissionFormPageProps> = ({ options,
 
           <div className="space-y-3 px-5 py-4 sm:px-7">
             {problem && <p role="alert" className="text-[13px] font-semibold text-rose-700">{problem}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-              <PortalButton disabled={busy} onClick={onClose}>Cancel</PortalButton>
-              <PortalButton variant="primary" isLoading={busy} disabled={item !== null && !dirty} onClick={create}>
-                {item ? 'Save changes' : 'Create submission'}
-              </PortalButton>
+            <div className="flex flex-wrap items-center gap-2">
+              {item && <PortalButton variant="danger" icon={Trash2} disabled={busy} onClick={() => setRemoving(true)}>Remove submission</PortalButton>}
+              <div className="ml-auto flex flex-wrap justify-end gap-2">
+                <PortalButton disabled={busy} onClick={onClose}>Cancel</PortalButton>
+                <PortalButton variant="primary" isLoading={busy && !removing} disabled={item !== null && !dirty} onClick={create}>
+                  {item ? 'Save changes' : 'Create submission'}
+                </PortalButton>
+              </div>
             </div>
           </div>
         </form>
@@ -410,6 +436,17 @@ export const SubmissionFormPage: React.FC<SubmissionFormPageProps> = ({ options,
         isLoading={busy}
         onConfirm={() => void save(true)}
         onCancel={() => setConfirmCount(0)}
+      />
+      <PortalConfirmModal
+        isOpen={removing}
+        title="Remove submission?"
+        message={removeMessage}
+        confirmLabel="Remove"
+        tone="danger"
+        icon={Trash2}
+        isLoading={busy}
+        onConfirm={() => void remove()}
+        onCancel={() => setRemoving(false)}
       />
     </RecordPage>
   );

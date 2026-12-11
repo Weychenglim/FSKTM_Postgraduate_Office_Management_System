@@ -5,14 +5,14 @@
 
 import React, { useEffect, useId, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { BellRing, CalendarClock, Download, Plus } from 'lucide-react';
+import { BellRing, CalendarClock, Download, Pencil, Plus } from 'lucide-react';
 import type { SubmissionDetail, SubmissionOptions, SubmissionState, SubmissionStudent, SubmissionSummary } from '../services/submissionsApi';
 import { getSubmission, getSubmissions, giveExtension, remindSubmission, removeExtension, setSubmissionOpen } from '../services/submissionsApi';
 import { ApiError } from '../services/apiClient';
 import { routeForDocument } from '../constants/routes';
 import { historyTime } from '../utils/documentDisplay';
 import { shortProgramme, studentCount } from '../utils/registrySemesters';
-import { STAGE_LABEL, STATE_LABEL, STATE_TONE, afterDueText, csvName, fromMalaysia, malaysiaParts, sentText, submissionCsv } from '../utils/submissions';
+import { STATE_LABEL, STATE_TONE, csvName, fromMalaysia, malaysiaParts, sentText, submissionCsv } from '../utils/submissions';
 import { DialogShell } from './DocumentDialogs';
 import { PortalButton, PortalToast, StatusBadge } from './PortalPrimitives';
 import { toastDuration } from '../utils/toastDuration';
@@ -32,6 +32,23 @@ const Switch: React.FC<{ on: boolean; label: string; busy: boolean; onChange: (o
     {on ? 'Open' : 'Closed'}
   </button>
 );
+
+const COLUMNS = ['Submission', 'Due', 'Sent', 'Status', 'Action'];
+const COLUMN_WIDTHS = [37, 18, 15, 13, 17];
+
+const SentBar: React.FC<{ counts: SubmissionSummary['counts'] }> = ({ counts }) => {
+  const total = counts.ON_TIME + counts.LATE + counts.NOT_SENT;
+  const share = (value: number) => `${total ? (value / total) * 100 : 0}%`;
+  return (
+    <div className="flex items-center gap-2.5">
+      <span aria-hidden="true" className="flex h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-slate-100">
+        <span className="h-full bg-emerald-500" style={{ width: share(counts.ON_TIME) }} />
+        <span className="h-full bg-amber-400" style={{ width: share(counts.LATE) }} />
+      </span>
+      <span className="whitespace-nowrap text-[13px] font-semibold text-slate-700">{counts.ON_TIME + counts.LATE} of {total}</span>
+    </div>
+  );
+};
 
 const firstProblem = (err: unknown, fallback: string) => {
   if (err instanceof ApiError && err.body && typeof err.body === 'object') {
@@ -103,42 +120,70 @@ export const SubmissionsBoard: React.FC = () => {
       </div>
       {!items.length ? (
         <section className="app-card">
-          <EmptyState icon={CalendarClock} title="No submissions yet." description="Set a due date for a file students must send." actionLabel="New submission" onAction={startNew} />
+          <EmptyState icon={CalendarClock} title="No submissions yet." description="" actionLabel="New submission" onAction={startNew} />
         </section>
       ) : (
-        items.map(item => (
-          <section key={item.id} aria-label={item.title} className="app-card">
-            <div className="flex flex-wrap items-start justify-between gap-4 px-5 pb-3 pt-5 sm:px-6">
-              <div className="min-w-0 flex-[1_1_16rem] space-y-0.5">
-                <h2 className="text-[16px] font-extrabold text-brand-navy [overflow-wrap:anywhere]">{item.title}</h2>
-                <p className="text-[13px] text-slate-500">
-                  {[item.type.label, item.programmes.map(shortProgramme).join(', '), item.stage !== 'ALL' ? STAGE_LABEL[item.stage] : '', item.isCurrent ? '' : item.semester].filter(Boolean).join(' · ')}
-                </p>
-                <p className="text-[13px] font-semibold text-slate-700">
-                  {item.notOpenYet && item.opensAt ? `Opens ${historyTime(item.opensAt)} · ` : ''}Due {historyTime(item.dueAt)} · {afterDueText(item)}
-                </p>
-              </div>
-              {item.canManage ? (
-                <Switch on={item.isOpen} label={`${item.title} open`} busy={busy} onChange={on => void toggle(item, on)} />
-              ) : (
-                <StatusBadge tone={item.isOpen ? 'success' : 'neutral'} dot>{item.isOpen ? 'Open' : 'Closed'}</StatusBadge>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-5 sm:px-6">
-              <div className="flex flex-wrap gap-2 text-[13px] font-semibold text-slate-700">
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-800">{item.counts.ON_TIME} on time</span>
-                <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-800">{item.counts.LATE} late</span>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">{item.counts.NOT_SENT} not sent</span>
-                {item.counts.extensions > 0 && <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-800">{item.counts.extensions} with extension</span>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <PortalButton size="sm" aria-expanded={openId === item.id} onClick={() => setOpenId(openId === item.id ? null : item.id)}>{openId === item.id ? 'Hide students' : 'Students'}</PortalButton>
-                {item.canManage && <PortalButton size="sm" variant="ghost" onClick={() => startEdit(item)}>Edit</PortalButton>}
-              </div>
-            </div>
-            {openId === item.id && <SubmissionStudents id={item.id} refreshKey={reload} onChanged={() => setReload(value => value + 1)} onToast={setToast} />}
-          </section>
-        ))
+        <section aria-label="Submissions" className="app-card readable-list p-4 sm:p-5">
+          <table aria-label="Submissions" className="data-table block table-fixed lg:table">
+            <colgroup className="hidden lg:table-column-group">
+              {COLUMN_WIDTHS.map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
+            </colgroup>
+            <thead className="hidden lg:table-header-group">
+              <tr className="data-thead bg-slate-50">{COLUMNS.map(column => <th key={column} scope="col" className="data-th">{column}</th>)}</tr>
+            </thead>
+            <tbody className="block space-y-3 lg:table-row-group lg:space-y-0">
+              {items.map(item => {
+                const open = openId === item.id;
+                return (
+                  <React.Fragment key={item.id}>
+                    <tr className={`data-row grid grid-cols-2 rounded-xl border border-slate-200 py-2 lg:table-row lg:rounded-none lg:border-x-0 lg:border-t-0 lg:py-0 ${open ? 'bg-slate-50/70' : ''}`}>
+                      <td className="data-td-strong col-span-2 block min-w-0 px-3 py-2 align-middle lg:table-cell lg:px-5 lg:py-4">
+                        <div className="flex items-center gap-3">
+                          <span aria-hidden="true" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                            <CalendarClock className="h-[18px] w-[18px]" />
+                          </span>
+                          <span className="min-w-0 text-[14px] font-bold text-brand-navy [overflow-wrap:anywhere]">{item.title}</span>
+                        </div>
+                      </td>
+                      <td className="data-td block min-w-0 px-3 py-2 align-middle lg:table-cell lg:px-5 lg:py-4">
+                        <span className="card-label mb-1 block lg:hidden">Due</span>
+                        <span className="text-[13px] font-semibold text-slate-700 lg:whitespace-nowrap">{historyTime(item.dueAt)}</span>
+                      </td>
+                      <td className="data-td block min-w-0 px-3 py-2 align-middle lg:table-cell lg:px-5 lg:py-4">
+                        <span className="card-label mb-1 block lg:hidden">Sent</span>
+                        <SentBar counts={item.counts} />
+                      </td>
+                      <td className="data-td block min-w-0 px-3 py-2 align-middle lg:table-cell lg:px-5 lg:py-4">
+                        {item.canManage ? (
+                          <Switch on={item.isOpen} label={`${item.title} open`} busy={busy} onChange={on => void toggle(item, on)} />
+                        ) : (
+                          <StatusBadge tone={item.isOpen ? 'success' : 'neutral'} dot>{item.isOpen ? 'Open' : 'Closed'}</StatusBadge>
+                        )}
+                      </td>
+                      <td className="data-td block min-w-0 px-3 py-2 align-middle lg:table-cell lg:px-5 lg:py-4">
+                        <div className="flex items-center gap-2">
+                          <PortalButton size="sm" className="whitespace-nowrap" aria-expanded={open} onClick={() => setOpenId(open ? null : item.id)}>Students</PortalButton>
+                          {item.canManage && (
+                            <button type="button" className="icon-button h-10 w-10 shrink-0" aria-label={`Edit ${item.title}`} title={`Edit ${item.title}`} onClick={() => startEdit(item)}>
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {open && (
+                      <tr className="block border-b border-slate-200 bg-slate-50/50 lg:table-row">
+                        <td colSpan={COLUMNS.length} className="block p-0 lg:table-cell">
+                          <SubmissionStudents id={item.id} refreshKey={reload} onChanged={() => setReload(value => value + 1)} onToast={setToast} />
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
       )}
 
       {editing && <SubmissionFormPage options={options} item={editing.item} onClose={() => setEditing(null)} onSaved={saved} />}

@@ -1,5 +1,5 @@
 import type { BadgeTone } from '../components/PortalPrimitives';
-import type { AfterDue, SubmissionDetail, SubmissionState, SubmissionStage, SubmissionSummary } from '../services/submissionsApi';
+import type { AfterDue, SubmissionDetail, SubmissionState, SubmissionStage } from '../services/submissionsApi';
 import { historyTime } from './documentDisplay';
 
 const MINUTE = 60;
@@ -48,11 +48,6 @@ export function defaultDueDate(now: number, days = 7): string {
 export const STATE_LABEL: Record<SubmissionState, string> = { ON_TIME: 'On time', LATE: 'Late', NOT_SENT: 'Not sent' };
 export const STATE_TONE: Record<SubmissionState, BadgeTone> = { ON_TIME: 'success', LATE: 'warning', NOT_SENT: 'neutral' };
 export const STAGE_LABEL: Record<SubmissionStage, string> = { ALL: 'Everyone', P1: 'RP1', P2: 'RP2' };
-
-export function afterDueText(item: Pick<SubmissionSummary, 'afterDue' | 'lateUntil'>): string {
-  if (item.afterDue === 'CLOSE') return 'Closes at the due date';
-  return item.lateUntil ? `Late submissions accepted until ${historyTime(item.lateUntil)}` : 'Late submissions accepted';
-}
 
 export const AFTER_DUE_OPTIONS: Array<{ value: AfterDue; label: string }> = [
   { value: 'CLOSE', label: 'Close' },
