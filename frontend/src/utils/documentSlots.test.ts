@@ -47,6 +47,13 @@ assert.deepEqual(view(p2), [
 assert.equal(addLabel(p2[2].addType!), 'Add a supporting document');
 assert.equal(p2[1].rows[0].document?.id, 1, 'Replace adds a version to the file already there');
 
+// After REPLACE the row shows when the current version was sent.
+const replaced: PortalDocument = {
+  ...file(1, 'p1-research-report', 'My proposal'),
+  file: { number: 2, name: 'v2.pdf', kind: 'PDF', size: 1000, pageCount: 3, uploadedAt: '2026-11-11T03:00:00Z', note: '' },
+};
+assert.equal(documentSlots(types, 'P1', [replaced], [], NOW)[0].rows[0].line, 'Sent 11 Nov 2026');
+
 // Sent, late, closed and late-but-open submissions.
 const states = documentSlots(types, 'P2', [file(3, 'final-research-report', 'Report')], [
   submission({ id: 1, title: 'Draft', state: 'ON_TIME', sentAt: '2026-11-10T14:04:00Z', documentId: 3 }),
