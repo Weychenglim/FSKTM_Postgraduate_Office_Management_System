@@ -129,13 +129,21 @@ def co_supervisor_reconciliation_issues():
 
     for row in nominations:
         if row.status == "APPROVED" and row.pk not in by_source:
+            from appointments.co_supervision import CoSupervisionConflict, supporting_evidence, verify_supporting_handoff
             issue(
                 "CO_SUPERVISOR_HANDOFF_MISSING",
                 row,
                 "CO_SUPERVISOR_NOMINATION",
                 "Approved co-supervisor nomination has no appointment",
-                {"status": row.status, "candidateId": row.candidate_id},
+                supporting_evidence(row),
             )
+            try:
+                verify_supporting_handoff(row)
+            except CoSupervisionConflict as exc:
+                issues[-1].dependencies.append(str(exc))
+            else:
+                issues[-1].repairability = 'REPAIRABLE'
+                issues[-1].suggestion = {'action': 'COMPLETE_CO_SUPERVISOR_HANDOFF'}
         if row.status in CoSupervisorNomination.PENDING_STATUSES:
             pending[row.student_id].append(row)
             if (

@@ -620,6 +620,26 @@ class WorkflowReconciliationApiTests(TestCase):
         self.assertEqual(pending["repairability"], "REVIEW_REQUIRED")
         self.assertEqual(self.accept_issue(pending).status_code, 409)
 
+    def test_coordinator_repair_cannot_duplicate_programme_holder(self):
+        self.authenticate(self.office)
+        for user in (self.lecturer, self.panel_member):
+            user.role = User.Role.COORDINATOR
+            user.save(update_fields=['role'])
+        Coordinator.objects.create(lecturer=self.lecturer.lecturer, programme_managed=PROGRAMME.lower())
+        missing = self.issue('COORDINATOR_PROFILE_MISSING')
+        self.assertEqual(self.apply_issue(missing, {
+            'action': 'CREATE_COORDINATOR_PROFILE', 'programme': PROGRAMME}).status_code, 409)
+        Coordinator.objects.create(lecturer=self.panel_member.lecturer, programme_managed='')
+        self.assertEqual(self.apply_issue(self.issue('COORDINATOR_PROGRAMME_MISSING'), {
+            'action': 'ASSIGN_COORDINATOR_PROGRAMME', 'programme': PROGRAMME}).status_code, 409)
+
+    def test_active_semester_with_draft_only_still_blocks(self):
+        self.authenticate(self.office)
+        SemesterCapacityPlan.objects.filter(academic_semester=self.semester).update(lifecycle_status='DRAFT')
+        issue = self.issue('CAPACITY_PLAN_MISSING')
+        self.assertEqual(issue['severity'], 'BLOCKING')
+        self.assertEqual(issue['repairability'], 'REVIEW_REQUIRED')
+
     def test_coordinator_profile_and_programme_repairs_require_valid_role(self):
         coordinator_user = User.objects.create_user(
             email="repair.coordinator@example.test",
@@ -753,6 +773,9 @@ class WorkflowReconciliationApiTests(TestCase):
         self.authenticate(self.office)
         issue = self.issue("RESEARCH_PROFILE_SUPERVISOR_MISMATCH", record_id=profile.pk)
 
+        StudentResearchProfile.objects.filter(pk=profile.pk).update(student=None)
+        self.assertEqual(self.apply_issue(issue, {"action": "SYNC_PROFILE_SUPERVISOR"}).status_code, 409)
+        StudentResearchProfile.objects.filter(pk=profile.pk).update(student=self.student_user)
         applied = self.apply_issue(issue, {"action": "SYNC_PROFILE_SUPERVISOR"})
 
         self.assertEqual(applied.status_code, status.HTTP_200_OK)

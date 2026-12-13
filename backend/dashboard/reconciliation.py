@@ -1,15 +1,13 @@
 import hashlib
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
-from accounts.eligibility import (
-    profile_student_is_workflow_eligible,
-    student_is_workflow_eligible,
-    user_is_assignable_lecturer,
-)
+from accounts.eligibility import user_is_assignable_lecturer
+from appointments.student_eligibility import available_students, student_is_workflow_eligible, profile_student_is_workflow_eligible
 from accounts.authorization import coordinator_manages_programme, programme_coordinators
 from accounts.models import Coordinator, Lecturer, Panel, Student, Supervisor, User
 from academics.capacity_services import (
@@ -19,6 +17,13 @@ from academics.capacity_services import (
 )
 from academics.capacity import CapacityConflict
 from appointments.capacity_reassessment import assert_request_capacity
+from appointments.co_supervision import CoSupervisionConflict, assert_no_supporting_role
+from appointments.panel_access import coordinator_can_decide_panel, has_current_nominator
+from appointments.role_integrity import (
+    AppointmentRoleConflict,
+    assert_no_panel_role,
+    assert_no_primary_role,
+)
 from academics.models import (
     AcademicSemester,
     LecturerAvailabilityWindow,
@@ -40,6 +45,7 @@ from appointments.supervisor_handoff import (
     SupervisorApprovalConflict,
     _resolve_research_profile,
 )
+from marks.academic_review import record_decision, submitted_evidence, submitted_stage_evidence
 from marks.models import EvaluationPeriod, EvaluationTask, MarkEntry
 from marks.services import (
     MarksStateConflict,
@@ -268,6 +274,15 @@ def _capacity_reconciliation_issues():
             for plan in plans
             if plan.lifecycle_status == SemesterCapacityPlan.Lifecycle.PUBLISHED
         ]
+        if plans and not published and semester.lifecycle_status == AcademicSemester.Lifecycle.ACTIVE:
+            issues.append(_capacity_issue(
+                "CAPACITY_PLAN_MISSING", "ACADEMIC_SEMESTER", semester.pk,
+                title="Active semester has no published capacity plan",
+                summary=f"{semester.label} has capacity history but no published limits.",
+                severity="BLOCKING",
+                current_state={**_semester_payload(semester), "lifecycleStatus": semester.lifecycle_status,
+                               "capacityPlanIds": [plan.pk for plan in plans]},
+            ))
         if not plans:
             prior = list(
                 SemesterCapacityPlan.objects.filter(
@@ -446,15 +461,17 @@ def _request_capacity_available(row):
     return True
 
 
-def _handoff_review_blocker(row, approval_event):
+def _handoff_review_blocker(row, approval_event, *, lock=False):
     panel = isinstance(row, PanelRecommendation)
     if not approval_event or not row.coordinator_decided_at:
         return "Ask a system administrator to verify the original Coordinator approval event and decision date."
     if not row.academic_semester_id:
         return "Verify the request’s academic semester. Review any semester-link finding for this same request."
 
-    programme = row.profile.programme if panel else row.student.programme
-    if not coordinator_manages_programme(approval_event.actor, programme):
+    if panel:
+        if not coordinator_can_decide_panel(approval_event.actor, row, lock=lock):
+            return "Verify the linked student, research programme and original Coordinator assignment with Registry Management."
+    elif not coordinator_manages_programme(approval_event.actor, row.student.programme, lock=lock):
         return "Ask Registry Management to verify the original approver’s Coordinator assignment for this programme."
 
     eligible_student = (
@@ -467,27 +484,40 @@ def _handoff_review_blocker(row, approval_event):
     if panel:
         if row.supervisor_id == row.recommended_member_id:
             return "Ask the Programme Coordinator to review the Panel recommendation because it names the student’s Supervisor."
-        if not SupervisorAppointment.objects.filter(
-            student__matric_no__iexact=row.profile.matric_no,
-            supervisor=row.supervisor,
-            status=SupervisorAppointment.Status.ACTIVE,
-        ).exists():
+        if not has_current_nominator(row):
             return "Review the student’s supervisory team. The nominating Supervisor has no matching active appointment."
 
     candidate = row.recommended_member if panel else row.proposed_supervisor
+    try:
+        if panel:
+            assert_no_primary_role(profile=row.profile, candidate_id=candidate.pk)
+        else:
+            assert_no_panel_role(student=row.student, candidate_id=candidate.pk)
+        assert_no_supporting_role(
+            student_id=row.profile.student_id if panel else row.student_id,
+            candidate_id=candidate.pk,
+        )
+    except (AppointmentRoleConflict, CoSupervisionConflict) as exc:
+        return f"{exc} Review the student’s supervisory team before completing this approval."
     if not user_is_assignable_lecturer(candidate):
         return "Ask Registry Management to verify that the nominated lecturer is eligible for assignment."
+    if lock:
+        Lecturer.objects.select_for_update().get(pk=candidate.pk)
     if not _request_capacity_available(row):
         return "Review the nominated lecturer’s capacity and availability for the request’s semester in Lecturer capacity."
 
     if panel:
-        if not row.replaces_appointment_id and PanelAppointment.objects.filter(
+        if row.replaces_appointment_id and row.replaces_appointment.profile_id != row.profile_id:
+            return "The predecessor belongs to another research profile. Refer the approval for review."
+        if PanelAppointment.objects.filter(
             profile=row.profile, status=PanelAppointment.Status.ACTIVE
-        ).exists():
+        ).exclude(pk=row.replaces_appointment_id).exists():
             return "Review the student’s active Panel appointment before creating another appointment."
+    elif row.replaces_appointment_id and row.replaces_appointment.student_id != row.student_id:
+        return "The predecessor belongs to another student. Refer the approval for review."
     elif SupervisorAppointment.objects.filter(
         student=row.student, status=SupervisorAppointment.Status.ACTIVE
-    ).exists():
+    ).exclude(pk=row.replaces_appointment_id).exists():
         return "Review the student’s active Supervisor appointment before creating another appointment."
     return None
 
@@ -757,6 +787,9 @@ def detect_reconciliation_issues(*, include_accepted=False):
         if len(active_appointments) != 1:
             continue
         authoritative = active_appointments[0]
+        if profile.student_id is None or profile.student_id != authoritative.student_id:
+            # Resolve ownership in the identity/unlinked finding before offering any sync.
+            continue
         if profile.supervisor_id == authoritative.supervisor_id:
             continue
         issues.append(
@@ -777,6 +810,7 @@ def detect_reconciliation_issues(*, include_accepted=False):
                 programme=profile.programme,
                 student_id=profile.matric_no,
                 current_state={
+                    "studentUserId": profile.student_id,
                     "profileSupervisorId": profile.supervisor_id,
                     "activeAppointmentId": authoritative.pk,
                     "activeSupervisorId": authoritative.supervisor_id,
@@ -821,6 +855,8 @@ def detect_reconciliation_issues(*, include_accepted=False):
                     "appointmentId": None,
                     "coordinatorDecisionAt": application.coordinator_decided_at,
                     "approvalEventId": approval_event.pk if approval_event else None,
+                    "replacesId": application.replaces_appointment_id,
+                    "candidateId": application.proposed_supervisor_id,
                 },
                 suggestion=(
                     {"action": "COMPLETE_SUPERVISOR_HANDOFF"} if repairable else {}
@@ -861,6 +897,10 @@ def detect_reconciliation_issues(*, include_accepted=False):
                     "appointmentId": None,
                     "coordinatorDecisionAt": recommendation.coordinator_decided_at,
                     "approvalEventId": approval_event.pk if approval_event else None,
+                    "replacesId": recommendation.replaces_appointment_id,
+                    "candidateId": recommendation.recommended_member_id,
+                    "linkedStudentId": recommendation.profile.student_id,
+                    "nominatorId": recommendation.supervisor_id,
                 },
                 suggestion={"action": "COMPLETE_PANEL_HANDOFF"} if repairable else {},
                 dependencies=[blocker] if blocker else [],
@@ -875,34 +915,60 @@ def detect_reconciliation_issues(*, include_accepted=False):
     return [issue for issue in issues if issue.issue_id not in accepted]
 
 
-def _task_student(task):
-    if task.profile.student_id:
-        return Student.objects.filter(user_id=task.profile.student_id).first()
-    return Student.objects.filter(matric_no__iexact=task.profile.matric_no).first()
+def _duplicate_marks_issues(submissions):
+    duplicates = {ids[0]: ids for ids in submissions.values() if len(ids) > 1}
+    records = {t.pk: t for t in EvaluationTask.objects.filter(
+        pk__in=[pk for ids in duplicates.values() for pk in ids], mark_entry__status='SUBMITTED'
+    ).select_related('profile', 'period', 'evaluator', 'mark_entry').prefetch_related('mark_entry__scores')}
+    for first, ids in duplicates.items():
+        if not all(pk in records for pk in ids):
+            continue
+        task = records[first]
+        yield ReconciliationIssue(
+            issue_id=_issue_id('MARKS_DUPLICATE_SUBMISSION', 'EVALUATION_TASK', task.pk),
+            module='MARKS', issue_type='MARKS_DUPLICATE_SUBMISSION', severity='BLOCKING',
+            repairability='REVIEW_REQUIRED', title='Conflicting final evaluations',
+            summary=f'Multiple {task.get_evaluator_role_display()} submissions exist for {task.period.name}.',
+            record_type='EVALUATION_TASK', record_id=str(task.pk), programme=task.profile.programme,
+            student_id=task.profile.matric_no,
+            current_state={'periodId': task.period_id, 'evaluationPeriod': task.period.name,
+                           'evaluatorRole': task.evaluator_role, 'taskIds': ids, 'semesterId': task.period.academic_semester_id,
+                           'submissions': [submitted_evidence(records[pk]) for pk in ids]},
+        )
 
 
-def _task_evaluator_and_appointment_valid(task):
-    if not user_is_assignable_lecturer(task.evaluator):
+def _submitted_before_final_leave(task, student):
+    """An exit from leave keeps that semester's leave row and earlier results."""
+    if not student or student.status not in (
+        Student.Status.WITHDRAWN, Student.Status.TERMINATED, Student.Status.DECEASED,
+    ):
         return False
-    if task.evaluator_role == EvaluationTask.EvaluatorRole.SUPERVISOR:
-        return SupervisorAppointment.objects.filter(
-            student__matric_no__iexact=task.profile.matric_no,
-            supervisor=task.evaluator,
-            status=SupervisorAppointment.Status.ACTIVE,
-        ).exists()
-    if task.evaluator_role == EvaluationTask.EvaluatorRole.PANEL:
-        return PanelAppointment.objects.filter(
-            profile=task.profile,
-            panel_member=task.evaluator,
-            status=PanelAppointment.Status.ACTIVE,
-        ).exists()
-    return True
+    semester = task.period.academic_semester
+    submitted_at = task.mark_entry.submitted_at
+    if not submitted_at or not semester:
+        return False
+    transitions = list(student.lifecycle_audits.order_by('-created_at', '-pk')[:2])
+    if len(transitions) != 2:
+        return False
+    exit_event, leave = transitions
+    return (
+        exit_event.new_status == student.status.upper()
+        and exit_event.previous_status == leave.new_status == 'DEFERRED'
+        and submitted_at <= leave.created_at
+        and semester.starts_on <= timezone.localdate(leave.created_at) <= semester.ends_on
+    )
 
 
 def _detect_marks_issues():
     from marks.completion_windows import task_due_at, task_eligible, task_window_active
+    from marks.stage_eligibility import assignment_key, profile_stage_eligibility, submission_index
+    from marks.targeting import (
+        assignment_gaps, matching_appointment_ids, period_recipients, profile_in_scope,
+        profile_student, recipient_preview,
+    )
 
-    issues = []
+    submissions = submission_index()
+    issues = list(_duplicate_marks_issues(submissions))
     tasks = EvaluationTask.objects.filter(
         lifecycle_status__in=[
             EvaluationTask.Lifecycle.ACTIVE,
@@ -910,7 +976,6 @@ def _detect_marks_issues():
         ]
     ).select_related("profile__student__student", "evaluator__lecturer", "period__academic_semester", "mark_entry").prefetch_related("completion_windows__granted_by", 'lifecycle_audits')
     from marks.stage_corrections import stage_review_pending, stage_review_resolution
-    from marks.stage_eligibility import profile_stage_eligibility
 
     # Include retired correction evidence too; never offer automatic regeneration.
     review_tasks = EvaluationTask.objects.filter(lifecycle_audits__action='STAGE_REVIEW').distinct().select_related(
@@ -931,20 +996,40 @@ def _detect_marks_issues():
             student_id=task.profile.matric_no,
             current_state={'lifecycleStatus': task.lifecycle_status, 'reviewAuditId': review.pk,
                 'entryStatus': getattr(getattr(task, 'mark_entry', None), 'status', 'NOT_STARTED'),
-                'stageCorrection': review.entry_snapshot.get('stageCorrection', {})},
+                'stageCorrection': review.entry_snapshot.get('stageCorrection', {}),
+                **submitted_stage_evidence(task, submissions.get(assignment_key(task)))},
             suggestion={'action': resolution} if resolution else {},
             navigation={'targetModule': 'MARKS', 'recordType': 'MARKS_TASK', 'recordId': str(task.pk)},
         ))
-    submitted_ids = set(
-        MarkEntry.objects.filter(
-            task__in=tasks,
-            status=MarkEntry.Status.SUBMITTED,
-        ).values_list("task_id", flat=True)
-    )
+    current_appointments = matching_appointment_ids(tasks)
+    available = set(available_students().filter(
+        pk__in={task.profile.student_id for task in tasks}).values_list('pk', flat=True))
     for task in tasks:
         if task.pk in held_ids:
             continue
-        if not profile_stage_eligibility(task.period, task.profile).eligible:
+        student = profile_student(task.profile)
+        student_status = student.status if student else None
+        submitted = task.pk in submissions.get(assignment_key(task), ())
+        deferred = student_status == Student.Status.DEFERRED
+        if deferred and task.lifecycle_status == EvaluationTask.Lifecycle.PAUSED:
+            continue
+        if not submitted and student_status == Student.Status.ACTIVE and student.pk not in available:
+            issues.append(ReconciliationIssue(
+                issue_id=_issue_id('MARKS_TASK_INCONSISTENT', 'EVALUATION_TASK', task.pk),
+                module='MARKS', issue_type='MARKS_TASK_INCONSISTENT', severity='BLOCKING',
+                repairability='REVIEW_REQUIRED', title='Check student eligibility before marking',
+                summary='This student is marked Active but is ineligible for marking. '
+                        'Check account status, intake semester, completion and current leave with Registry.',
+                record_type='EVALUATION_TASK', record_id=str(task.pk), programme=task.profile.programme,
+                student_id=task.profile.matric_no,
+                current_state={'lifecycleStatus': task.lifecycle_status, 'registryReviewRequired': True},
+                navigation={'targetModule': 'MARKS', 'recordType': 'MARKS_TASK', 'recordId': str(task.pk)},
+            ))
+            continue
+        stage = profile_stage_eligibility(task.period, task.profile)
+        if submitted and stage.reason == 'ON_LEAVE' and _submitted_before_final_leave(task, student):
+            continue
+        if not stage.eligible and not (deferred and stage.reason == 'ON_LEAVE'):
             issues.append(ReconciliationIssue(
                 issue_id=_issue_id('MARKS_STAGE_REVIEW', 'EVALUATION_TASK', task.pk),
                 module='MARKS', issue_type='MARKS_STAGE_REVIEW', severity='BLOCKING',
@@ -953,22 +1038,24 @@ def _detect_marks_issues():
                 record_type='EVALUATION_TASK', record_id=str(task.pk), programme=task.profile.programme,
                 student_id=task.profile.matric_no,
                 current_state={'lifecycleStatus': task.lifecycle_status,
-                    'reason': profile_stage_eligibility(task.period, task.profile).reason},
+                    'reason': stage.reason,
+                    **submitted_stage_evidence(task, submissions.get(assignment_key(task)))},
             ))
             continue
-        if task.pk in submitted_ids:
+        if submitted:
             continue
-        student = _task_student(task)
-        student_status = student.status if student else None
-        appointment_valid = _task_evaluator_and_appointment_valid(task)
-        period_valid = task.period.accepts_submissions or bool(task_window_active(task))
+        appointment_valid = user_is_assignable_lecturer(task.evaluator) and task.pk in current_appointments
+        period_valid = task.period.allows_assignment or bool(task_window_active(task))
         action = None
         reason = None
         review_required = False
         title = 'Evaluation task lifecycle is inconsistent'
         recovery_state = {}
-        if task.lifecycle_status == EvaluationTask.Lifecycle.ACTIVE:
-            if student and student.status == Student.Status.DEFERRED:
+        if assignment_key(task) in submissions:
+            action = "RETIRE_MARKS_TASK"
+            reason = "This role already has a submitted evaluation for this student and period."
+        elif task.lifecycle_status == EvaluationTask.Lifecycle.ACTIVE:
+            if deferred:
                 action = "PAUSE_MARKS_TASK"
                 reason = (
                     "The Student is deferred but the unfinished task remains active."
@@ -1015,11 +1102,10 @@ def _detect_marks_issues():
                     action = "RETIRE_MARKS_TASK"
                     reason = "The evaluation period no longer accepts submissions."
         elif task.lifecycle_status == EvaluationTask.Lifecycle.PAUSED:
-            if student and student.status == Student.Status.DEFERRED:
-                continue
             if (
                 student
                 and student_is_workflow_eligible(student)
+                and profile_in_scope(task.period, task.profile, task.evaluator_role)
                 and appointment_valid
                 and period_valid
             ):
@@ -1064,18 +1150,29 @@ def _detect_marks_issues():
         )
 
     for period in EvaluationPeriod.objects.select_related("academic_semester").all():
-        if not period.accepts_submissions:
+        if not period.allows_assignment or period.assessment not in {'P1', 'P2'}:
             continue
-        from marks.targeting import official_assignment_blocked, period_recipients
-        expected = {row.key for row in period_recipients(period)
-            if not official_assignment_blocked(period, row.profile, row.role)}
-        existing = set(
-            EvaluationTask.objects.filter(
-                period=period,
-                lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
-            ).values_list("profile_id", "evaluator_id", "evaluator_role")
-        )
-        missing = expected - existing
+        recipients = period_recipients(period)
+        preview = recipient_preview(period, recipients=recipients)
+        covered = set(period.tasks.filter(
+            Q(lifecycle_status__in=['ACTIVE', 'PAUSED']) | Q(pk__in=held_ids)
+            | Q(mark_entry__status=MarkEntry.Status.SUBMITTED)
+        ).values_list('profile__student_id', 'evaluator_role'))
+        for row, role in assignment_gaps(period, preview, covered):
+            key = f"{period.pk}.{row['studentId']}.{role or 'PROFILE'}"
+            issues.append(ReconciliationIssue(
+                issue_id=_issue_id('MARKS_ASSIGNMENT_GAP', 'EVALUATION_PERIOD', key),
+                module='MARKS', issue_type='MARKS_ASSIGNMENT_GAP', severity='BLOCKING',
+                repairability='REVIEW_REQUIRED', title='Evaluation assignment needs review',
+                summary=f"Check the registration and appointment evidence for {period.name}.",
+                record_type='EVALUATION_PERIOD', record_id=str(period.pk),
+                programme=row['programme'], student_id=row['matricNo'],
+                current_state={'semesterId': period.academic_semester_id, 'periodId': period.pk,
+                               'evaluationPeriod': period.name, 'evaluatorRole': role, 'reason': row['reason'],
+                               'semesterLabel': period.academic_semester.label,
+                               **({'evaluatorId': row['evaluatorId']} if row.get('evaluatorId') else {})},
+            ))
+        missing = {row.key for row in recipients if (row.student.pk, row.role) not in covered}
         if not missing:
             continue
         issues.append(
@@ -1195,6 +1292,27 @@ def _detect_appointment_integrity_issues():
     return issues
 
 
+def assignment_follow_up(issue_id, issues):
+    """After a prerequisite changes, offer only the matching student's next check."""
+    parts = issue_id.split('.')
+    if len(parts) != 5 or parts[:2] != ['MARKS_ASSIGNMENT_GAP', 'EVALUATION_PERIOD']:
+        return None
+    _, _, period, student, role = parts
+    if not student.isascii() or not student.isdigit() or len(student) > 18:
+        return None
+    profile = StudentResearchProfile.objects.filter(student_id=int(student)).values_list('pk', flat=True).first()
+    for item in issues:
+        if item.record_id != period:
+            continue
+        if item.issue_type == 'MARKS_TASKS_MISSING' and any(
+                pk == profile and role in (task_role, 'PROFILE')
+                for pk, _, task_role in item.current_state['missingAssignments']):
+            return {'issueId': item.issue_id, 'title': 'Review eligible tasks for this period'}
+        if item.issue_type == 'MARKS_ASSIGNMENT_GAP' and item.issue_id.split('.')[3] == student:
+            return {'issueId': item.issue_id, 'title': 'Review remaining assignment requirements'}
+    return None
+
+
 def get_reconciliation_issue(issue_id):
     return next(
         (
@@ -1266,9 +1384,26 @@ def accept_reconciliation_issue(*, issue_id, expected_fingerprint, reason, actor
     return {"accepted": True, "issueId": issue.issue_id, "acceptance": acceptance_payload(audit)}
 
 
+def review_for_actor(issue, actor):
+    from accounts.authorization import can_correct_marks
+
+    if issue and (issue.issue_type == 'MARKS_DUPLICATE_SUBMISSION' or issue.current_state.get('submittedDecision')):
+        if can_correct_marks(actor):
+            return replace(issue, repairability='REPAIRABLE')
+    return issue
+
+
 def allowed_resolutions(issue):
     if issue.repairability != "REPAIRABLE":
         return []
+    if issue.issue_type == 'MARKS_DUPLICATE_SUBMISSION':
+        return [{'action': 'SELECT_OFFICIAL_MARK', 'taskId': row['taskId'],
+                 'label': f"Keep MRK-{row['taskId']:05d} from {row['evaluator']} as the official result"}
+                for row in issue.current_state['submissions']]
+    if issue.issue_type == 'MARKS_STAGE_REVIEW' and issue.current_state.get('submittedDecision'):
+        decision = issue.current_state['submittedDecision']
+        return [{'action': decision, 'label': 'Confirm result for the verified registration'
+                 if decision == 'CONFIRM_SUBMITTED_STAGE' else 'Set aside the mismatched result and preserve its scores'}]
     if issue.issue_type == "SEMESTER_UNASSIGNED" and issue.suggestion.get("semesterId"):
         return [
             {
@@ -1319,6 +1454,8 @@ def allowed_resolutions(issue):
                 "supervisorId": issue.suggestion.get("supervisorId"),
             }
         ]
+    if issue.issue_type == "CO_SUPERVISOR_HANDOFF_MISSING":
+        return [{"action": "COMPLETE_CO_SUPERVISOR_HANDOFF", "label": "Create the approved co-supervisor appointment"}]
     if issue.issue_type == "SUPERVISOR_HANDOFF_INCOMPLETE":
         return [
             {
@@ -1415,6 +1552,11 @@ def _validated_programme(resolution):
     programme = str(resolution.get("programme") or "").strip()
     if not programme:
         raise ReconciliationError("A managed programme is required.")
+    from accounts.staff_accounts import _lock_staff_accounts, programme_coordinator
+
+    _lock_staff_accounts()
+    if programme_coordinator(programme) is not None:
+        raise ReconciliationConflict("An active Coordinator already manages this programme. Review Staff accounts.")
     canonical = (
         Student.objects.exclude(programme="")
         .filter(programme__iexact=programme)
@@ -1537,6 +1679,10 @@ def _apply_profile_supervisor_sync(issue):
             "There is no longer one authoritative active appointment."
         )
     appointment = appointments[0]
+    if (profile.student_id != appointment.student_id or profile.student_id != issue.current_state['studentUserId']
+            or appointment.pk != issue.current_state['activeAppointmentId']
+            or profile.supervisor_id != issue.current_state['profileSupervisorId']):
+        raise ReconciliationConflict("Profile ownership or the appointment changed. Review both records again.")
     if appointment.supervisor_id != issue.suggestion.get("supervisorId"):
         raise ReconciliationConflict(
             "The authoritative Supervisor changed after preview."
@@ -1591,32 +1737,15 @@ def _apply_supervisor_handoff(issue, actor):
     if SupervisorAppointment.objects.filter(application=application).exists():
         raise ReconciliationConflict("The Supervisor appointment already exists.")
     approval_event = _approval_event_for(application)
-    if not approval_event or not application.coordinator_decided_at:
-        raise ReconciliationConflict(
-            "Authoritative Coordinator approval metadata is missing."
-        )
-    if not coordinator_manages_programme(
-        approval_event.actor, application.student.programme
-    ):
-        raise ReconciliationConflict(
-            "The original approval actor is no longer authoritative for this programme."
-        )
-    if not application.academic_semester_id:
-        raise ReconciliationConflict(
-            "The workflow must have an academic semester before handoff."
-        )
-    if not student_is_workflow_eligible(application.student):
-        raise ReconciliationConflict(
-            "The Student is not currently eligible for appointment activation."
-        )
-    if not user_is_assignable_lecturer(application.proposed_supervisor):
-        raise ReconciliationConflict("The proposed Supervisor is no longer assignable.")
-    Lecturer.objects.select_for_update().get(pk=application.proposed_supervisor_id)
-    if not _request_capacity_available(application):
-        raise ReconciliationConflict(
-            "The proposed Supervisor has reached the workload limit."
-        )
+    if application.student_id != student_id:
+        raise ReconciliationConflict("The linked student changed. Review the application again.")
+    blocker = _handoff_review_blocker(application, approval_event, lock=True)
+    if blocker:
+        raise ReconciliationConflict(blocker)
+    from appointments.supervisor_replacement import ReplacementConflict, assert_current_predecessor
+    _revalidate_locked_issue(issue)
     try:
+        assert_current_predecessor(application)
         profile = _resolve_research_profile(application)
         appointment = activate_replacement(
             model=SupervisorAppointment,
@@ -1632,7 +1761,7 @@ def _apply_supervisor_handoff(issue, actor):
                 ).date(),
             },
         )
-    except (SupervisorApprovalConflict, AppointmentLifecycleConflict) as exc:
+    except (SupervisorApprovalConflict, AppointmentLifecycleConflict, ReplacementConflict) as exc:
         raise ReconciliationConflict(str(exc)) from exc
     from appointments.capacity_closure import close_capacity_full_requests
     close_capacity_full_requests(supervisor=application.proposed_supervisor, actor=actor)
@@ -1658,7 +1787,7 @@ def _apply_panel_handoff(issue, actor):
     if student_id:
         Student.objects.select_for_update().filter(pk=student_id).first()
     recommendation = (
-        PanelRecommendation.objects.select_for_update(of=("self",))
+        PanelRecommendation.objects.select_for_update(of=("self", "profile"))
         .select_related(
             "profile",
             "recommended_member",
@@ -1677,45 +1806,12 @@ def _apply_panel_handoff(issue, actor):
     if PanelAppointment.objects.filter(recommendation=recommendation).exists():
         raise ReconciliationConflict("The Panel appointment already exists.")
     approval_event = _approval_event_for(recommendation)
-    if not approval_event or not recommendation.coordinator_decided_at:
-        raise ReconciliationConflict(
-            "Authoritative Coordinator approval metadata is missing."
-        )
-    if not coordinator_manages_programme(
-        approval_event.actor, recommendation.profile.programme
-    ):
-        raise ReconciliationConflict(
-            "The original approval actor is no longer authoritative for this programme."
-        )
-    if not recommendation.academic_semester_id:
-        raise ReconciliationConflict(
-            "The workflow must have an academic semester before handoff."
-        )
-    if not profile_student_is_workflow_eligible(recommendation.profile):
-        raise ReconciliationConflict(
-            "The Student is not currently eligible for appointment activation."
-        )
-    if recommendation.supervisor_id == recommendation.recommended_member_id:
-        raise ReconciliationConflict(
-            "A Supervisor cannot be appointed as the same Student's Panel member."
-        )
-    if not SupervisorAppointment.objects.filter(
-        student__matric_no__iexact=recommendation.profile.matric_no,
-        supervisor=recommendation.supervisor,
-        status=SupervisorAppointment.Status.ACTIVE,
-    ).exists():
-        raise ReconciliationConflict(
-            "The submitting Supervisor has no authoritative active appointment."
-        )
-    if not user_is_assignable_lecturer(recommendation.recommended_member):
-        raise ReconciliationConflict(
-            "The selected Panel lecturer is no longer assignable."
-        )
-    Lecturer.objects.select_for_update().get(pk=recommendation.recommended_member_id)
-    try:
-        assert_request_capacity(recommendation)
-    except CapacityConflict as exc:
-        raise ReconciliationConflict(str(exc)) from exc
+    if recommendation.profile.student_id != student_id:
+        raise ReconciliationConflict("The linked student changed. Review the recommendation again.")
+    blocker = _handoff_review_blocker(recommendation, approval_event, lock=True)
+    if blocker:
+        raise ReconciliationConflict(blocker)
+    _revalidate_locked_issue(issue)
     try:
         appointment = activate_replacement(
             model=PanelAppointment,
@@ -1852,7 +1948,7 @@ def _apply_capacity_plan_copy(issue, actor):
 def apply_reconciliation_issue(
     *, issue_id, expected_fingerprint, reason, resolution, actor
 ):
-    issue = get_reconciliation_issue(issue_id)
+    issue = review_for_actor(get_reconciliation_issue(issue_id), actor)
     if issue is None:
         raise ReconciliationConflict("This issue has already been resolved or removed.")
     if issue.fingerprint != expected_fingerprint:
@@ -1860,6 +1956,8 @@ def apply_reconciliation_issue(
             "The issue changed after preview. Refresh and review it again."
         )
     if issue.repairability != "REPAIRABLE":
+        if issue.issue_type in {"SUPERVISOR_HANDOFF_INCOMPLETE", "PANEL_HANDOFF_INCOMPLETE"} and issue.dependencies:
+            raise ReconciliationConflict(issue.dependencies[0])
         raise ReconciliationConflict(
             "This issue requires manual review and cannot be repaired here."
         )
@@ -1872,7 +1970,22 @@ def apply_reconciliation_issue(
         )
 
     # Write handlers lock their affected rows and recheck their prerequisites.
-    if action == "ASSIGN_SEMESTER":
+    if action in {'SELECT_OFFICIAL_MARK', 'CONFIRM_SUBMITTED_STAGE', 'SET_ASIDE_SUBMISSION'}:
+        task_ids = issue.current_state.get('taskIds', [int(issue.record_id)])
+        official_id = None
+        if action == 'SELECT_OFFICIAL_MARK':
+            official_id = resolution.get('taskId')
+            if type(official_id) is not int or official_id not in task_ids:
+                raise ReconciliationError("Choose one of the reviewed submissions.")
+        elif action == 'CONFIRM_SUBMITTED_STAGE':
+            official_id = int(issue.record_id)
+        try:
+            before, after, affected = record_decision(
+                actor=actor, reason=reason, task_ids=task_ids, official_id=official_id,
+                revalidate=lambda: _revalidate_locked_issue(issue))
+        except MarksStateConflict as exc:
+            raise ReconciliationConflict(str(exc)) from exc
+    elif action == "ASSIGN_SEMESTER":
         before, after, affected = _apply_semester_assignment(issue, resolution)
     elif action == "CREATE_COORDINATOR_PROFILE":
         before, after, affected = _apply_coordinator_profile(issue, resolution)
@@ -1882,6 +1995,15 @@ def apply_reconciliation_issue(
         before, after, affected = _apply_research_profile_link(issue)
     elif action == "SYNC_PROFILE_SUPERVISOR":
         before, after, affected = _apply_profile_supervisor_sync(issue)
+    elif action == "COMPLETE_CO_SUPERVISOR_HANDOFF":
+        from appointments.co_supervision import CoSupervisionConflict, recover_supporting_handoff
+        try:
+            appointment = recover_supporting_handoff(issue.record_id, actor=actor, expected=issue.current_state)
+        except (CoSupervisionConflict, IntegrityError) as exc:
+            raise ReconciliationConflict(str(exc) if isinstance(exc, CoSupervisionConflict)
+                                         else "The appointment changed. Review it again.") from exc
+        before, after = {"appointmentId": None}, {"appointmentId": appointment.pk}
+        affected = {"nominationId": appointment.nomination_id, "approvedById": appointment.approved_by_id}
     elif action == "COMPLETE_SUPERVISOR_HANDOFF":
         before, after, affected = _apply_supervisor_handoff(issue, actor)
     elif action == "COMPLETE_PANEL_HANDOFF":
@@ -1907,7 +2029,14 @@ def apply_reconciliation_issue(
         after_values=after,
         affected_records=affected,
     )
-    return {"resolved": True, "issueId": issue.issue_id, "action": action}
+    remaining = detect_reconciliation_issues()
+    follow_ups = [item for item in remaining if item.issue_id == issue.issue_id
+                  or (issue.student_id and item.student_id == issue.student_id)
+                  or (issue.module == 'MARKS' and item.issue_type == 'MARKS_TASKS_MISSING'
+                      and item.record_id == str(issue.current_state.get('periodId')))]
+    return {"resolved": not any(item.issue_id == issue.issue_id for item in remaining),
+            "issueId": issue.issue_id, "action": action,
+            "followUps": [{"issueId": item.issue_id, "title": item.title} for item in follow_ups]}
 
 
 def filter_reconciliation_issues(issues, params):
