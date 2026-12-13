@@ -13,7 +13,7 @@ from .participant_lifecycle import (
     transition_student,
 )
 from .registry_views import _find_student, _require_office_admin, to_record
-from .semester_rules import LEAVE_OUTCOMES, STUDIED, active_semester, is_waiting, record_semester, starts_later, sync_current
+from .semester_rules import LEAVE_OUTCOMES, active_semester, is_waiting, record_semester, starts_later, sync_current
 
 LEAVE, END_LEAVE, WITHDRAW, TERMINATE, DECEASED, REINSTATE = "LEAVE", "END_LEAVE", "WITHDRAW", "TERMINATE", "DECEASED", "REINSTATE"
 
@@ -65,16 +65,6 @@ def _record_leave(student, outcome, actor, reason):
         sync_current(student)
 
 
-def _end_leave(student, actor, reason):
-    _change(student, actor, "ACTIVE", reason)
-    semester = active_semester()
-    row = _active_row(student, semester) if semester else None
-    if row is not None and row.outcome in LEAVE_OUTCOMES:
-        row.outcome = STUDIED
-        row.note = ""
-        row.save(update_fields=["outcome", "note", "updated_at"])
-
-
 def _leave_studies(student, actor, target, reason, exit_reason=""):
     StudentCompletion.objects.filter(pk=student.pk, senate_decision__isnull=True).delete()
     _change(student, actor, target, reason)
@@ -114,7 +104,7 @@ def student_status_action_view(request, matric_no):
             if action == LEAVE:
                 _record_leave(student, data["outcome"], request.user, reason)
             elif action == END_LEAVE:
-                _end_leave(student, request.user, reason)
+                _change(student, request.user, "ACTIVE", reason)
             elif action == WITHDRAW:
                 _leave_studies(student, request.user, "WITHDRAWN", reason)
             elif action == TERMINATE:

@@ -491,18 +491,35 @@ def semester_move_view(request):
             {"error": f"The active semester is now {semester.label}. Reload the page and check the list again."},
             status=status.HTTP_409_CONFLICT,
         )
-    wanted = {matric.strip().casefold(): matric.strip() for matric in data["matrics"] if matric.strip()}
+    from academics.services import SemesterConflict
+
+    try:
+        return _move_students(portal, semester, data["matrics"], request.user)
+    except SemesterConflict as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_409_CONFLICT)
+
+
+def _move_students(portal, semester, matrics, actor):
+    from academics.services import SemesterConflict, lock_academic_semesters
+    from appointments.rp_rollover import release_completed_rp2_appointments
+
+    wanted = {matric.strip().casefold(): matric.strip() for matric in matrics if matric.strip()}
     with transaction.atomic():
+        portal = lock_academic_semesters([portal.pk]).get(portal.pk)
+        if not portal or not portal.is_active or from_parts(portal.academic_session, portal.term) != semester:
+            raise SemesterConflict("The active semester changed. Reload the page and check the list again.")
         first_update = not StudentSemesterMove.objects.filter(session=semester.session, term=semester.term).exists()
-        back = end_leaves(semester, actor=request.user) if first_update else []
+        back = end_leaves(semester, actor=actor) if first_update else []
+        active = list(Student.objects.filter(status=Student.Status.ACTIVE).exclude(
+            pk__in=waiting_ids()).select_for_update().order_by("pk"))
         on_it = set(on_semester(semester).values_list("student_id", flat=True))
         if semester.is_special:
             on_it.update(back)
-        active = list(Student.objects.filter(status=Student.Status.ACTIVE).exclude(pk__in=waiting_ids()).select_for_update())
         waiting = [student for student in active if student.pk not in on_it and not starts_later(student, semester)]
         moving = [student for student in waiting if student.matric_no.casefold() in wanted]
         known = {student.matric_no.casefold() for student in active}
-        put_on_semester(moving, semester, outcome=StudentSemester.Outcome.STUDIED, actor=request.user)
+        put_on_semester(moving, semester, outcome=StudentSemester.Outcome.STUDIED, actor=actor)
+        release_completed_rp2_appointments(portal, actor=actor, moved_ids={student.pk for student in moving})
         left_out = len(waiting) - len(moving)
         StudentSemesterMove.objects.create(
             session=semester.session,
@@ -510,7 +527,7 @@ def semester_move_view(request):
             moved_count=len(moving),
             left_out_count=left_out,
             back_from_leave_count=len(back),
-            moved_by=request.user,
+            moved_by=actor,
         )
     return Response(
         {

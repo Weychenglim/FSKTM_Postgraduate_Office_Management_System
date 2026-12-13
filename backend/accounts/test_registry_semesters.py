@@ -587,17 +587,34 @@ class SemesterMovesOnActivationTests(APITestCase):
 
         self.assertEqual(limit_warnings(progress), [])
 
-    def test_a_failed_move_leaves_the_semester_active_and_can_be_redone(self):
+    def test_a_failed_move_rolls_back_the_handover_and_can_be_retried(self):
         from unittest.mock import patch
+        from academics.models import AcademicSemester, AcademicSemesterAudit
 
-        with patch("accounts.semester_rules.move_everyone_on", side_effect=RuntimeError("no")), self.assertLogs("django.test", "ERROR"):
+        previous = AcademicSemester.objects.get(lifecycle_status="ACTIVE")
+        audits = AcademicSemesterAudit.objects.count()
+        with patch("accounts.semester_rules.move_everyone_on", side_effect=RuntimeError("no")), self.assertRaises(RuntimeError):
             self.activate()
         self.target.refresh_from_db()
-        self.assertEqual(self.target.lifecycle_status, "ACTIVE")
-        self.assertEqual(self.client.get(self.url, {"summary": "1"}).data["waiting"], 1)
-        done = self.client.post(self.url, {"semesterId": self.target.pk, "matrics": ["AM1"]}, format="json")
-        self.assertEqual(done.data["moved"], 1)
-        self.assertEqual(self.client.get(self.url, {"summary": "1"}).data["lastMove"]["automatic"], False)
+        previous.refresh_from_db()
+        self.assertEqual((previous.lifecycle_status, self.target.lifecycle_status), ("ACTIVE", "DRAFT"))
+        self.assertEqual(AcademicSemesterAudit.objects.count(), audits)
+        self.assertFalse(StudentSemesterMove.objects.exists())
+        self.activate()
+        self.assertTrue(StudentSemesterMove.objects.get().automatic)
+        self.assertEqual(self.one.semesters.count(), 2)
+
+    def test_leave_transition_conflict_prevents_activation(self):
+        from unittest.mock import patch
+        from academics.services import SemesterConflict
+        from accounts.participant_lifecycle import ParticipantLifecycleConflict
+
+        with patch("accounts.participant_lifecycle.transition_student", side_effect=ParticipantLifecycleConflict("changed")):
+            with self.assertRaises(SemesterConflict):
+                self.activate()
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.lifecycle_status, "DRAFT")
+        self.assertFalse(StudentSemesterMove.objects.exists())
 
     def test_not_registered_is_recorded_and_does_not_count_as_studied(self):
         self.activate()

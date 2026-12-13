@@ -48,6 +48,95 @@ class OperationalPeriodTests(TestCase):
     def test_disabled_enforcement_preserves_existing_intake(self):
         self.assertTrue(self.availability()['canSubmit'])
 
+    def grant(self, period, deadline):
+        return self.client.post(f'{BASE}{period["id"]}/exceptions/', {
+            'studentId': self.user.pk, 'participantId': self.user.pk,
+            'deadline': deadline.isoformat(), 'reason': 'Extra time',
+        }, format='json')
+
+    def test_grant_and_renewal_cannot_reach_next_inclusive_opening(self):
+        from academics.models import OperationalException
+        first = self.publish(self.create_period())
+        opening = timezone.now() + timedelta(days=4)
+        self.publish(self.create_period(name='Next intake', opensAt=opening.isoformat(),
+            closesAt=(opening + timedelta(days=1)).isoformat()))
+        self.assertEqual(self.grant(first, opening).status_code, 400)
+        self.assertEqual(self.grant(first, opening - timedelta(seconds=1)).status_code, 201)
+        self.assertEqual(self.grant(first, opening + timedelta(days=2)).status_code, 400)
+        self.assertEqual(OperationalException.objects.count(), 1)
+
+    def test_publish_checks_existing_personal_deadlines_until_revoked(self):
+        first = self.publish(self.create_period())
+        opening = timezone.now() + timedelta(days=4)
+        grant = self.grant(first, opening)
+        self.assertEqual(grant.status_code, 201)
+        later = self.create_period(name='Next intake', opensAt=opening.isoformat(),
+            closesAt=(opening + timedelta(days=1)).isoformat())
+        url = f'{BASE}{later["id"]}/publish/'
+        self.assertEqual(self.client.post(url, {'reason': 'Publish'}, format='json').status_code, 400)
+        revoke = f'/api/academics/operational-exceptions/{grant.data["id"]}/revoke/'
+        self.assertEqual(self.client.post(revoke, {'reason': 'Cancelled'}, format='json').status_code, 200)
+        self.publish(later)
+
+    def test_extra_time_allows_other_activities_and_disjoint_programmes(self):
+        from accounts.programmes import APPROVED_PROGRAMMES
+        first = self.publish(self.create_period())
+        opening = timezone.now() + timedelta(days=4)
+        dates = dict(opensAt=opening.isoformat(), closesAt=(opening + timedelta(days=1)).isoformat())
+        self.publish(self.create_period(activity='PANEL_RECOMMENDATION', **dates))
+        self.publish(self.create_period(programmeScope='SELECTED', programmes=[APPROVED_PROGRAMMES[0]], **dates))
+        self.assertEqual(self.grant(first, opening).status_code, 201)
+
+    def test_leave_and_pending_completion_block_intake_and_extra_time(self):
+        from accounts.models import StudentCompletion, StudentSemester
+        period = self.publish(self.create_period())
+        url = f'{BASE}{period["id"]}/exception-candidates/'
+        completion = StudentCompletion.objects.create(student=self.student,
+            last_session=self.semester.academic_session, last_term=self.semester.term)
+        with self.subTest(enforced=False):
+            self.assertFalse(self.availability()['canSubmit'])
+        self.client.force_authenticate(self.office)
+        self.assertEqual(self.enable().status_code, 200)
+        for reason in ('completion', 'leave'):
+            if reason == 'leave':
+                completion.delete()
+                leave = StudentSemester.objects.create(student=self.student, session=self.semester.academic_session,
+                    term=self.semester.term, outcome='LEAVE_MEDICAL')
+            with self.subTest(reason=reason, action='availability'):
+                self.assertEqual(self.availability()['status'], 'INELIGIBLE')
+            self.client.force_authenticate(self.office)
+            with self.subTest(reason=reason, action='candidates'):
+                self.assertEqual(self.client.get(url).data['candidates'], [])
+            with self.subTest(reason=reason, action='grant'):
+                self.assertEqual(self.grant(period, timezone.now()+timedelta(days=3)).status_code, 400)
+        leave.delete()
+        self.assertTrue(self.availability()['canSubmit'])
+
+    def test_future_intake_cannot_apply_receive_extra_time_or_trigger_reminders(self):
+        from announcements.connected_reminders import operation_notices
+        now = timezone.now()
+        period = self.publish(self.create_period(closesAt=(now + timedelta(days=1)).isoformat()))
+        self.student.intake_semester = 'Semester II, 2026/2027 Session'
+        self.student.save(update_fields=['intake_semester'])
+        with self.subTest(enforced=False):
+            self.assertFalse(self.availability()['canSubmit'])
+        self.client.force_authenticate(self.office)
+        self.assertEqual(self.enable().status_code, 200)
+        with self.subTest(enforced=True):
+            self.assertEqual(self.availability()['status'], 'INELIGIBLE')
+        self.client.force_authenticate(self.office)
+        candidates = f'{BASE}{period["id"]}/exception-candidates/'
+        with self.subTest(action='candidates'):
+            self.assertEqual(self.client.get(candidates).data['candidates'], [])
+        with self.subTest(action='reminders'):
+            self.assertEqual(operation_notices(now, 3), [])
+        with self.subTest(action='grant'):
+            self.assertEqual(self.grant(period, now + timedelta(days=3)).status_code, 400)
+        self.student.intake_semester = 'Semester I, 2026/2027 Session'
+        self.student.save(update_fields=['intake_semester'])
+        self.assertTrue(self.availability()['canSubmit'])
+        self.assertTrue(operation_notices(now, 3))
+
     def test_enabling_requires_a_published_period(self):
         self.assertEqual(self.enable().status_code, 400)
 
@@ -320,6 +409,21 @@ class AppointmentIntakeGuardTests(TestCase):
         with self.assertRaisesMessage(OperationalConflict,'deadline has passed'):
             self.panel_serializer().is_valid(raise_exception=True)
 
+    def test_panel_supervisor_gets_no_action_for_future_student(self):
+        from announcements.connected_reminders import operation_notices
+        from academics.operational_periods import resolve_availability
+        self.panel_context()
+        period = self.configure(activity='PANEL_RECOMMENDATION')
+        student = self.student_user.student
+        now = timezone.now()
+        self.assertTrue(operation_notices(now, 3, period_id=period.pk))
+        student.intake_semester = 'Semester I, 2090/2091 Session'
+        student.save(update_fields=['intake_semester'])
+        access = resolve_availability(semester=self.academic_semester, activity=period.activity,
+                                      student=student, participant=self.supervisor_user)
+        self.assertEqual(access['status'], 'INELIGIBLE')
+        self.assertEqual(operation_notices(now, 3, period_id=period.pk), [])
+
     def test_panel_availability_requires_current_active_primary(self):
         appointment,profile=self.panel_context()
         self.configure(activity='PANEL_RECOMMENDATION')
@@ -440,6 +544,49 @@ from django.test import TransactionTestCase, skipUnlessDBFeature
 
 
 class OperationalPeriodLockingTests(TransactionTestCase):
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_publication_racing_personal_deadline_commits_only_one(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.core.exceptions import ValidationError
+        from django.db import connections
+        from academics.models import OperationalPeriod, OperationalException
+        from academics.operational_periods import grant_exception, mutate_period
+
+        office = User.objects.create_user('race-office@test.local', full_name='Office', role=User.Role.OFFICE_ADMIN)
+        user = User.objects.create_user('race-student@test.local', full_name='Student', role=User.Role.STUDENT)
+        student = Student.objects.create(user=user, matric_no='RACE1', programme='Programme')
+        now = timezone.now()
+        semester = AcademicSemester.objects.create(code='2026-2027-S1', academic_session='2026/2027',
+            term='SEMESTER_I', starts_on=timezone.localdate()-timedelta(days=30),
+            ends_on=timezone.localdate()+timedelta(days=30), lifecycle_status='ACTIVE', created_by=office)
+        first = OperationalPeriod.objects.create(academic_semester=semester, activity=ACTIVITY,
+            name='First', opens_at=now-timedelta(days=1), closes_at=now+timedelta(days=1),
+            lifecycle_status='PUBLISHED', created_by=office)
+        second = OperationalPeriod.objects.create(academic_semester=semester, activity=ACTIVITY,
+            name='Second', opens_at=now+timedelta(days=2), closes_at=now+timedelta(days=3),
+            created_by=office)
+        barrier = Barrier(2)
+
+        def attempt(command):
+            try:
+                barrier.wait(timeout=10)
+                command()
+                return 'accepted'
+            except ValidationError as exc:
+                self.assertIn('intake', str(exc))
+                return 'rejected'
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            grant = pool.submit(attempt, lambda: grant_exception(actor=office, period=first,
+                student=student, participant=user, deadline=second.opens_at, reason='Extra time'))
+            publish = pool.submit(attempt, lambda: mutate_period(actor=office, period=second, action='PUBLISH'))
+            self.assertCountEqual([grant.result(timeout=20), publish.result(timeout=20)], ['accepted', 'rejected'])
+        second.refresh_from_db()
+        self.assertEqual(OperationalException.objects.exists(), second.lifecycle_status == 'DRAFT')
+
     @skipUnlessDBFeature('has_select_for_update')
     def test_intake_guard_holds_semester_lock_until_creation_transaction_finishes(self):
         import threading

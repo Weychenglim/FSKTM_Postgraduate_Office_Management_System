@@ -193,7 +193,8 @@ def exception_candidates(request,pk):
             if not profile:
                 continue
             participant = profile.supervisor
-        if service.eligible_participant(activity=period.activity,student=student,participant=participant):
+        if service.eligible_participant(activity=period.activity, student=student,
+                participant=participant, semester=period.academic_semester):
             candidates.append(dict(studentId=student.pk,studentName=student.user.full_name,matricNo=student.matric_no,
                 programme=student.programme,participantId=participant.pk,participantName=participant.full_name))
     return Response({'candidates':candidates})

@@ -237,13 +237,16 @@ def activate_semester(semester, *, actor, reason, preview_token=None, acknowledg
     )
     from accounts.semester_rules import move_everyone_on
     from appointments.rp_rollover import release_completed_rp2_appointments
+    from .capacity_services import validate_published_capacity_ready
 
-    # Runs after the commit so a failed move leaves the semester active. Registry still offers it.
-    def advance_registry_and_release_appointments():
-        move_everyone_on(semester, actor)
-        release_completed_rp2_appointments(semester, actor=actor)
-
-    transaction.on_commit(advance_registry_and_release_appointments, robust=True)
+    # Capacity at activation assumes the forecast RP2 releases take effect.
+    # Commit the handover only after progression and release both succeed.
+    move_everyone_on(semester, actor)
+    release_completed_rp2_appointments(semester, actor=actor)
+    # The now-active semester uses actual workload without forecast deductions.
+    remaining_errors = validate_published_capacity_ready(semester, check_workload=True)
+    if remaining_errors:
+        raise SemesterConflict("Check lecturer capacity after RP2 release. " + "; ".join(remaining_errors))
     return semester
 
 
