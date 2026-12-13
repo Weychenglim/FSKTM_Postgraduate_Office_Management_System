@@ -106,7 +106,7 @@ export const MarksEntryHistory: React.FC<MarksEntryHistoryProps> = ({ onBack, on
                   <td role="cell" className="data-td col-span-2 block min-w-0 px-0 py-2 [overflow-wrap:anywhere] sm:table-cell sm:max-w-[300px] sm:px-5 sm:py-4">
                     <span className="card-value line-clamp-2">{task.researchTitle}</span>
                     <p className="card-description mt-1">{task.periodName ? `${task.periodName} · ${task.semester}` : task.semester}</p>
-                    {task.taskLifecycleStatus && task.taskLifecycleStatus !== 'ACTIVE' ? <StatusBadge tone="neutral">{task.taskLifecycleStatus === 'RETIRED' ? 'Assignment ended' : 'Assignment paused'}</StatusBadge> : null}
+                    {task.superseded ? <StatusBadge tone="neutral">Superseded</StatusBadge> : task.taskLifecycleStatus && task.taskLifecycleStatus !== 'ACTIVE' ? <StatusBadge tone="neutral">{task.taskLifecycleStatus === 'RETIRED' ? 'Assignment ended' : 'Assignment paused'}</StatusBadge> : null}
                   </td>
                   <td role="cell" className="data-td-strong block min-w-0 px-0 py-2 sm:table-cell sm:px-5 sm:py-4">
                     <span className="card-label mb-1 block sm:hidden">Total mark</span>{task.totalMark ?? '—'}

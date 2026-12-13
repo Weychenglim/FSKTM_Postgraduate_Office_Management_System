@@ -40,6 +40,7 @@ const entryStatusLabel = (status: MarkRecordDetail['entry']['status']) => ({
   NOT_STARTED: 'Not Started',
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
+  SUPERSEDED: 'Superseded',
 })[status];
 
 export const MarkEntryRecordDetail: React.FC<MarkEntryRecordDetailProps> = ({
@@ -104,7 +105,7 @@ export const MarkEntryRecordDetail: React.FC<MarkEntryRecordDetailProps> = ({
   }
 
   const trackDeadline = record.assignment.lifecycleStatus === 'ACTIVE'
-    && record.entry.status !== 'SUBMITTED' && !record.stageReviewRequired;
+    && record.entry.status !== 'SUBMITTED' && record.entry.status !== 'SUPERSEDED' && !record.stageReviewRequired;
   const extraTime = trackDeadline && record.canGrantCompletionWindow && record.completionWindow?.status === 'ACTIVE'
     ? record.completionWindow : null;
   const overdue = trackDeadline && !extraTime && record.period.deadlineState === 'OVERDUE';
@@ -139,6 +140,15 @@ export const MarkEntryRecordDetail: React.FC<MarkEntryRecordDetailProps> = ({
       >
 
       {loading ? <p role="status" className="card-description text-slate-600">Refreshing mark record…</p> : null}
+      {record.entry.status === 'SUPERSEDED' && (
+        <p role="status" className="rounded-lg bg-slate-100 p-4 text-sm">This result is preserved for review. It is excluded from official results and completion totals.</p>
+      )}
+      {record.submissionConflict && (
+        <p role="status" className="rounded-lg bg-amber-50 p-4 text-sm text-amber-950">
+          Multiple final submissions exist for this student, period and role. All are excluded from completion totals.
+          Review the affected records in Workflow Reconciliation before correcting any scores.
+        </p>
+      )}
       {error ? <ErrorState message={error} onRetry={() => { void loadRecord(); }} /> : null}
 
 

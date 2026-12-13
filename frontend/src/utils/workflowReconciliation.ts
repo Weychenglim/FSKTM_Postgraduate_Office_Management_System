@@ -37,6 +37,7 @@ export const resolutionPayload = (
   programme?: string,
 ): ReconciliationResolution => ({
   action: resolution.action,
+  ...(resolution.taskId ? { taskId: resolution.taskId } : {}),
   ...(resolution.semesterId ? { semesterId: resolution.semesterId } : {}),
   ...(resolution.requiresProgramme && programme ? { programme } : {}),
 });
@@ -84,6 +85,36 @@ export const reconciliationRecordRoute = (
 
 const capacityIssueTypes = new Set(['CAPACITY_PLAN_MISSING', 'CAPACITY_MULTIPLE_PUBLISHED', 'CAPACITY_PLAN_INCOMPLETE', 'CAPACITY_ENTRY_ROLE_MISMATCH', 'CAPACITY_LEGACY_LIMIT_DIVERGENCE', 'CAPACITY_AVAILABILITY_OVERLAP']);
 
+export function assignmentGapStep(issue: ReconciliationIssue) {
+  const state = issue.currentState;
+  const record = issue.studentId ? routeForStudentRecord(issue.studentId) : APP_ROUTES.registryStudents;
+  switch (state.reason) {
+    case 'NO_SEMESTER_ROW':
+      return { title: 'Semester missing', route: record, label: 'Review student semesters',
+        next: 'Office should verify enrolment for the affected semester. In Semesters, choose View all semesters, then Add semester if the record is missing. Verify the outcome before saving.' };
+    case 'NOT_ANSWERED':
+      return { title: 'Registration unanswered', route: APP_ROUTES.registryProjectStages, label: 'Open RP Registration',
+        next: 'Ask the student to answer the RP question. The Programme Coordinator can verify and correct the current registration. Search by student ID in RP Registration.' };
+    case 'BREAK_AFTER_P1':
+      return { title: 'Registration after RP1', route: APP_ROUTES.registryProjectStages, label: 'Open RP Registration',
+        next: 'Ask the Programme Coordinator to verify the stage after the study break. Search by student ID and check the affected semester before any correction.' };
+    case 'MISSING_RESEARCH_PROFILE':
+      return { title: 'Research profile missing', route: APP_ROUTES.supervisorAppointmentRequests, label: 'Review Supervisor approvals',
+        next: 'Check the approved Supervisor application and any unlinked profile finding for this student. Recover a verified missing appointment or link the existing profile. If the appointment exists without a profile, refer both records to Registry.' };
+    case 'MISSING_SUPERVISOR_APPOINTMENT':
+      return { title: 'Appointment missing', route: APP_ROUTES.supervisorAppointmentRequests, label: 'Review Supervisor applications',
+        next: 'Search for the Supervisor application. Follow the approval process or complete a verified missing handoff in Reconciliation.' };
+    case 'MISSING_PANEL_APPOINTMENT':
+      return { title: 'Appointment missing', route: APP_ROUTES.panelAppointments, label: 'Review Panel appointments',
+        next: 'Check the Panel recommendation. Ask the Supervisor to initiate one if needed, or complete the verified handoff after approval.' };
+    case 'INELIGIBLE_EVALUATOR':
+      return { title: 'Evaluator ineligible', route: typeof state.evaluatorId === 'number' ? routeForStaffAccount(String(state.evaluatorId)) : APP_ROUTES.registryStaff,
+        label: 'Review evaluator account', next: 'Check the lecturer account, duties and active appointment. Correct an account error or arrange an approved replacement for this role.' };
+    default:
+      return { title: 'Assignment needs review', route: record, label: 'Review student record', next: issue.summary };
+  }
+}
+
 export function reconciliationOwningRoute(issue: ReconciliationIssue) {
   const recovery = reconciliationMarksRecovery(issue);
   if (recovery) return recovery.route;
@@ -97,12 +128,17 @@ export function reconciliationOwningRoute(issue: ReconciliationIssue) {
     if (typeof staffNo === 'string' && staffNo) params.set('lecturer', staffNo);
     return params.size ? `${APP_ROUTES.dashboardLecturerCapacity}?${params}` : APP_ROUTES.dashboardLecturerCapacity;
   }
+  if (issue.issueType === 'MARKS_ASSIGNMENT_GAP') return assignmentGapStep(issue).route;
+  if (issue.issueType === 'MARKS_TASK_INCONSISTENT' && state.registryReviewRequired === true) {
+    return issue.studentId ? routeForStudentRecord(issue.studentId) : APP_ROUTES.registryStudents;
+  }
   if (issue.module === 'MARKS' && issue.recordType === 'EVALUATION_TASK' && /^\d+$/.test(issue.recordId)) {
     return routeForMarkRecord(`MRK-${issue.recordId.padStart(5, '0')}`);
   }
   if (issue.module === 'MARKS' && issue.recordType === 'EVALUATION_PERIOD' && typeof state.semesterId === 'number' && /^\d+$/.test(issue.recordId)) {
     return marksConfigurationRoute(state.semesterId, Number(issue.recordId));
   }
+  if (['RESEARCH_PROFILE_UNLINKED', 'RESEARCH_PROFILE_IDENTITY_MISMATCH'].includes(issue.issueType)) return APP_ROUTES.registryStudents;
   if (issue.recordType === 'RESEARCH_PROFILE' && issue.studentId && state.studentUserId !== null
     && issue.issueType !== 'RESEARCH_PROFILE_IDENTITY_MISMATCH') return routeForStudentRecord(issue.studentId);
   if (issue.recordType === 'CO_SUPERVISOR_NOMINATION') return routeForSupportingSupervisorRequest(issue.recordId);
@@ -144,12 +180,17 @@ export function reconciliationIdentity(issue: ReconciliationIssue) {
 /** Keep the list scannable; the review page retains the full title and explanation. */
 export function reconciliationListSummary(issue: ReconciliationIssue) {
   switch (issue.issueType) {
+    case 'MARKS_ASSIGNMENT_GAP': {
+      const role = issue.currentState.evaluatorRole;
+      return { title: [role ? sentenceLabel(String(role)) : '', assignmentGapStep(issue).title].filter(Boolean).join(' · '),
+        fact: String(issue.currentState.evaluationPeriod ?? '') };
+    }
     case 'CAPACITY_ENTRY_ROLE_MISMATCH':
       return { title: 'Capacity roles differ', fact: '' };
     case 'SEMESTER_UNASSIGNED':
       return { title: 'Semester not linked', fact: '' };
     case 'CAPACITY_PLAN_MISSING':
-      return { title: 'No capacity plan', fact: '' };
+      return { title: issue.currentState.capacityPlanIds ? 'No published capacity plan' : 'No capacity plan', fact: '' };
     case 'CAPACITY_LEGACY_LIMIT_DIVERGENCE': {
       const state = issue.currentState;
       const fact = [['Supervisor', 'supervisorLimit', 'legacySupervisorLimit'], ['Panel', 'panelLimit', 'legacyPanelLimit']]
@@ -214,7 +255,8 @@ export function reconciliationExplanation(issue: ReconciliationIssue) {
         : 'There is no single verified semester match. Review the recorded label and dates with a system administrator before linking this record.';
       break;
     case 'CAPACITY_PLAN_MISSING':
-      why = 'This semester has no saved capacity plan.';
+      why = Array.isArray(state.capacityPlanIds) && state.capacityPlanIds.length
+        ? 'This semester has saved capacity versions, but none is published.' : 'This semester has no saved capacity plan.';
       effect = state.lifecycleStatus === 'DRAFT'
         ? 'A complete published policy is needed before semester activation.'
         : 'Lecturer capacity cannot be resolved from a published policy for this semester.';
@@ -241,11 +283,33 @@ export function reconciliationExplanation(issue: ReconciliationIssue) {
       next = 'Compare both restrictions and their reasons. For a current or scheduled restriction, ask the lecturer to cancel the duplicate in My availability. For historical records requiring correction, send the role and dates to a system administrator.';
       actionLabel = 'Review lecturer availability';
       break;
+    case 'MARKS_DUPLICATE_SUBMISSION': {
+      const records = Array.isArray(state.taskIds)
+        ? state.taskIds.map(id => `MRK-${String(id).padStart(5, '0')}`).join(', ')
+        : 'the listed Marks records';
+      effect = 'All conflicting submissions are preserved and excluded from completion totals.';
+      next = `Compare ${records} with the appointment history. Ask the Programme Coordinator to confirm the official result before any correction.`;
+      next += repairable ? ' Select the verified official record and cite the decision in your reason. The other results will be preserved as superseded history.' : ' An Office reviewer with Marks correction permission must record the decision.';
+      actionLabel = 'View Marks record';
+      break;
+    }
+    case 'MARKS_ASSIGNMENT_GAP':
+      effect = 'Task generation will skip this student for the affected assignment until eligibility is confirmed.';
+      why = assignmentGapStep(issue).title + '. ' + issue.summary;
+      next = assignmentGapStep(issue).next + ' Recheck this issue after the change. If eligible tasks are missing, review the period and generate them.';
+      actionLabel = assignmentGapStep(issue).label;
+      break;
     case 'MARKS_TASKS_MISSING':
-      effect = 'Some eligible evaluators have no active task in this open evaluation period.';
+      effect = 'Some eligible evaluators have no active task in this published evaluation period.';
       next = 'Review the affected period and missing evaluator assignments, then generate the missing eligible tasks using the repair below.';
       break;
     case 'MARKS_TASK_INCONSISTENT': {
+      if (state.registryReviewRequired === true) {
+        effect = 'Marking is on hold. The existing task and any draft remain on file.';
+        next = 'Ask Registry to check account status, intake semester, completion and current semester leave. After any correction, recheck this finding before resuming work.';
+        actionLabel = 'Review student eligibility';
+        break;
+      }
       const recovery = reconciliationMarksRecovery(issue);
       if (!recovery) {
         actionLabel = 'View Marks record';
@@ -269,6 +333,11 @@ export function reconciliationExplanation(issue: ReconciliationIssue) {
       next = repairable
         ? 'Check the student’s RP Registration for the evaluation’s semester and compare it with the Marks record before applying the available action.'
         : 'Use the semester on the Marks record to check the student in RP Registration. If the stage needs correcting, ask the Programme Coordinator to correct it. If the stage is correct, ask the Coordinator to review the evaluation.';
+      if (state.submittedDecision && repairable) {
+        next = state.submittedDecision === 'CONFIRM_SUBMITTED_STAGE'
+          ? 'The registration matches again. Verify the Programme Coordinator decision before releasing the hold on this submitted result.'
+          : 'The registered stage differs. Verify the Programme Coordinator decision before excluding this result from completion. All scores will remain in history.';
+      }
       actionLabel = 'View Marks record';
       break;
     case 'SUPERVISOR_HANDOFF_INCOMPLETE':
@@ -285,25 +354,29 @@ export function reconciliationExplanation(issue: ReconciliationIssue) {
       actionLabel = issue.recordType === 'PANEL_APPOINTMENT' ? 'View Panel appointment' : 'View Supervisor application';
       break;
     case 'CO_SUPERVISOR_HANDOFF_MISSING':
+      actionLabel = 'View co-supervisor nomination';
+      next = repairable ? 'Verify the original approval, candidate and supervisory team before creating the missing appointment.'
+        : 'Check the original approval and the blocker below. Resolve any eligibility issue before rechecking. Refer missing decision evidence to an administrator.';
+      break;
     case 'CO_SUPERVISOR_RECORD_INCONSISTENT':
       next = 'Review the nomination and its decision history. Send the references and discrepancies shown here to the system administrator for a controlled correction.';
       actionLabel = 'View co-supervisor nomination';
       break;
     case 'CO_SUPERVISOR_PRIMARY_INCONSISTENT':
-      next = 'Compare the nomination with the student’s current supervisory team. Ask the active primary Supervisor and Programme Coordinator to review the pending nomination.';
+      next = 'Compare the nomination with the student’s current supervisory team. Verify the change with the Programme Coordinator. If the nomination is no longer valid, cancel it with a reason and ask the active primary Supervisor to nominate again.';
       actionLabel = 'View co-supervisor nomination';
       break;
     case 'CO_SUPERVISOR_PANEL_OVERLAP':
     case 'CO_SUPERVISOR_PRIMARY_OVERLAP':
     case 'CO_SUPERVISOR_TEAM_INCONSISTENT':
-      next = 'Verify the current team and pending requests with the Programme Coordinator. Use the appointment or request workflow to record any approved correction, then recheck this finding.';
+      next = 'Verify the current team and pending requests with the Programme Coordinator. Cancel an invalid pending nomination or record the approved end or replacement of the conflicting appointment. Then recheck this finding.';
       actionLabel = issue.recordType === 'CO_SUPERVISOR_NOMINATION' ? 'View co-supervisor nomination' : 'View supervisory team';
       break;
     case 'COORDINATOR_PROFILE_MISSING':
     case 'COORDINATOR_PROGRAMME_MISSING':
       effect = 'The Coordinator cannot receive programme-specific workflow decisions until the assignment is valid.';
       next = repairable
-        ? 'Verify the staff account and intended programme, then select that managed programme in the repair below.'
+        ? 'Check Staff accounts for an existing Coordinator. Select the verified programme only if there is no active holder.'
         : 'Check the staff account and ask the registry administrator to verify the Coordinator duty and managed programme.';
       actionLabel = 'Review staff account';
       break;
@@ -323,12 +396,14 @@ export function reconciliationExplanation(issue: ReconciliationIssue) {
       actionLabel = 'View research amendment';
       break;
     case 'RESEARCH_PROFILE_UNLINKED':
+      actionLabel = 'Check Student Registry';
       effect = 'The Student account and the approved research record cannot be checked together.';
       next = repairable
         ? 'Verify that the matched Student account belongs to this matric number, then confirm the link below.'
         : 'Ask Registry Management to verify ownership using the matric number and existing profile links. Include this issue’s references and any downstream records already using the profile.';
       break;
     case 'RESEARCH_PROFILE_IDENTITY_MISMATCH':
+      actionLabel = 'Compare identities in Student Registry';
       effect = 'The profile is linked to a different matric identity or its linked Student record is missing.';
       next = 'Ask Registry Management to verify both identities and confirm ownership with a system administrator before changing either record.';
       break;

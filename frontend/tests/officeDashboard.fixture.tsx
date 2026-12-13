@@ -182,7 +182,9 @@ await scenario('Calendar Entries stacks dates and keeps window management in the
   try {
     await mount('calendar','/dashboard/timeline?semester=9');
     await click('Entries');
-    const table=visible<HTMLTableElement>('table[aria-label="Calendar entries"]')[0];
+    const selector='table[aria-label="Timeline entries"]';
+    await until(()=>visible<HTMLTableElement>(selector)[0]?.tBodies[0]?.rows.length);
+    const table=visible<HTMLTableElement>(selector)[0];
     const rows=[...table.tBodies[0].rows];
     check([...table.tHead!.rows[0].cells].map(cell=>cell.textContent).join(',')==='Event,Category,Schedule,Audience,Status,Action','Schedule did not replace the separate date columns');
     check(!table.querySelector('tbody a'),'Window management still appears in the table');

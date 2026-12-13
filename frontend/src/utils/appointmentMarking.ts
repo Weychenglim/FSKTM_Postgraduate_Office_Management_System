@@ -3,7 +3,7 @@ import {markingRole} from './lecturerMarking';
 
 export interface AppointmentMarkingTarget {studentId:string;role:'SUPERVISOR'|'PANEL';taskId?:number}
 export function appointmentMarkingShortcut(tasks:EvaluationTask[],studentId:string,role:AppointmentMarkingTarget['role']) {
-  const matches=tasks.filter(task=>task.studentId===studentId && markingRole(task)===role && (task.status==='SUBMITTED'||!task.taskLifecycleStatus||task.taskLifecycleStatus==='ACTIVE'));
+  const matches=tasks.filter(task=>!task.superseded && task.studentId===studentId && markingRole(task)===role && (task.status==='SUBMITTED'||!task.taskLifecycleStatus||task.taskLifecycleStatus==='ACTIVE'));
   if(!matches.length)return null;
   const single=matches.length===1?matches[0]:null;
   return {label:!single?'View marking tasks':single.status==='SUBMITTED'?'View submitted marks':single.canEdit!==true?'View marking task':single.status==='DRAFT SAVED'?'Continue marking':'Enter marks',target:{studentId,role,...(single?.id?{taskId:single.id}:{})} satisfies AppointmentMarkingTarget};

@@ -37,7 +37,13 @@ const STATUS_OPTIONS: MarkRecordStatusTab[] = [
 function MarkRecordStatus({ record: rec }: { record: MarkRecord }) {
   return (
     <>
-    {rec.taskLifecycleStatus === 'RETIRED' ? (
+    {rec.submissionConflict ? (
+      <StatusBadge tone="warning">Conflicting submissions</StatusBadge>
+    ) : rec.status === 'Superseded' ? (
+      <StatusBadge tone="neutral">Superseded</StatusBadge>
+    ) : rec.countsTowardsCompletion && rec.status === 'Submitted' ? (
+      <StatusBadge tone="success">Submitted</StatusBadge>
+    ) : rec.taskLifecycleStatus === 'RETIRED' ? (
       <span title={rec.retirementReason || undefined}><StatusBadge tone="neutral">Retired</StatusBadge></span>
     ) : rec.taskLifecycleStatus === 'PAUSED' ? (
       <span title={rec.pauseReason || undefined}><StatusBadge tone="neutral">Paused</StatusBadge></span>
@@ -60,7 +66,7 @@ function MarkRecordStatus({ record: rec }: { record: MarkRecord }) {
 }
 
 function MarkRecordDeadline({ record, card = false }: { record: MarkRecord; card?: boolean }) {
-  const onHold = record.stageReviewRequired && record.status !== 'Submitted';
+  const onHold = record.submissionConflict || (record.stageReviewRequired && record.status !== 'Submitted');
   const overdue = !onHold && record.deadlineState === 'OVERDUE';
   return <>
     <span className={`${card ? 'block' : 'table-primary'}${overdue ? ' text-rose-600' : ''}`}>

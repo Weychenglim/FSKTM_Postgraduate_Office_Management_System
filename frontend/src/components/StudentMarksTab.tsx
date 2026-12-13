@@ -37,9 +37,12 @@ export function StudentMarksTab({ marks, office, onNavigate }: {
                     <span className="table-note md:hidden">{task.evaluator} · {formatProgressStatus(task.evaluatorRole)} · Due {dateText(task.dueAt)}</span>
                   </td>
                   <td className="data-td">
-                    <StatusBadge tone={task.taskLifecycleStatus === 'RETIRED' ? 'neutral' : statusTone(task.status)}>
-                      {task.taskLifecycleStatus === 'RETIRED' ? 'Retired' : formatProgressStatus(task.status)}
+                    <StatusBadge tone={task.status === 'RETIRED' ? 'neutral' : statusTone(task.status)}>
+                      {formatProgressStatus(task.status)}
                     </StatusBadge>
+                    {task.taskLifecycleStatus === 'RETIRED' && task.status !== 'RETIRED' && (
+                      <span className="table-note">Assignment ended</span>
+                    )}
                     {task.retirementReason && (
                       <span className="card-caption block mt-1 text-slate-400">{task.retirementReason}</span>
                     )}

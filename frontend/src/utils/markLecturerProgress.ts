@@ -51,13 +51,14 @@ export function buildLecturerMarkProgress(periods: MarkRecordPeriod[], records: 
     const assignmentKey = `${record.studentId}|${record.evaluatorRole}`;
     const key = historyOnly ? `${assignmentKey}|retired` : assignmentKey;
     const paused = record.taskLifecycleStatus === 'PAUSED';
-    const status = review ? 'Stage review' : historyOnly ? 'Retired' : paused ? 'Paused' : submitted ? 'Submitted'
+    const status = record.submissionConflict ? 'Conflicting submissions'
+      : review ? 'Stage review' : record.status === 'Superseded' ? 'Superseded' : historyOnly ? 'Retired' : submitted ? 'Submitted' : paused ? 'Paused'
       : ['CLOSED', 'ARCHIVED'].includes(period.effectiveStatus) && !record.hasActiveCompletionWindow ? 'Closed unfinished'
         : record.status === 'Draft' ? 'Draft saved' : record.status;
     const task = {
       studentId: record.studentId, studentName: record.studentName, role: record.evaluatorRole,
       status, recordId: record.id, dueAt: record.effectiveDueAt ?? record.dueAt,
-      countsTowardsProgress: !historyOnly && !paused && (!review || submitted), submitted,
+      countsTowardsProgress: record.countsTowardsCompletion ?? (!historyOnly && !paused && (!review || submitted)), submitted,
     };
     if (!tasks.has(key) || (!paused && !retired)) tasks.set(key, task);
   }
@@ -88,7 +89,7 @@ export function lecturerTaskCounts(tasks: LecturerMarkTask[]) {
     submitted: progress.filter(task => task.submitted).length,
     missing: tasks.filter(task => task.status === 'Task missing').length,
     overdue: tasks.filter(task => task.status === 'Overdue').length,
-    review: tasks.filter(task => task.status === 'Stage review').length,
+    review: tasks.filter(task => ['Stage review', 'Conflicting submissions'].includes(task.status)).length,
     paused: tasks.filter(task => task.status === 'Paused').length,
     closed: tasks.filter(task => task.status === 'Closed unfinished').length,
   };

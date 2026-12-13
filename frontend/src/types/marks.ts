@@ -5,7 +5,7 @@
 
 // Marks Entry & Management domain models (UC24-UC29).
 
-export type MarkStatus = 'Submitted' | 'Draft' | 'Not Started' | 'Overdue' | 'Closed' | 'Review Required';
+export type MarkStatus = 'Superseded' | 'Submitted' | 'Draft' | 'Not Started' | 'Overdue' | 'Closed' | 'Review Required';
 export type MarkAssessment = '' | 'P1' | 'P2';
 
 export type DeadlineState =
@@ -33,6 +33,7 @@ export interface MarkRecord extends DeadlineMetadata {
   periodName?: string;
   assessment?: MarkAssessment;
   stageReviewRequired?: boolean;
+  submissionConflict?: boolean;
   hasActiveCompletionWindow?: boolean;
   id: string; // Record ID e.g. "MRK-2025-021"
   studentId: string;
@@ -47,6 +48,7 @@ export interface MarkRecord extends DeadlineMetadata {
   programme: string;
   totalMark: number | null | 'Draft'; // numeric, 'Draft' if draft, or null if not started
   status: MarkStatus;
+  countsTowardsCompletion?: boolean;
   submittedDate: string; // "12 Dec 2025" or "-"
   rubricScores?: Record<string, number>;
   taskLifecycleStatus?: 'ACTIVE' | 'PAUSED' | 'RETIRED';
@@ -172,6 +174,7 @@ export interface MarkRecordDetail extends DeadlineMetadata {
   recordId: string;
   needsLateSubmissionDecision?: boolean;
   stageReviewRequired?: boolean;
+  submissionConflict?: boolean;
   officeActions?: {
     canCorrect: boolean;
     canReopen: boolean;
@@ -229,7 +232,7 @@ export interface MarkRecordDetail extends DeadlineMetadata {
     }>;
   };
   entry: {
-    status: 'NOT_STARTED' | 'DRAFT' | 'SUBMITTED';
+    status: 'NOT_STARTED' | 'DRAFT' | 'SUBMITTED' | 'SUPERSEDED';
     totalMark: string | null;
     comments: string;
     submittedAt: string | null;
@@ -316,6 +319,7 @@ export interface EvaluationTaskComponent {
 }
 
 export interface EvaluationTask extends DeadlineMetadata {
+  superseded?: boolean;
   assessment?: MarkAssessment;
   opensAt?: string | null;
   closesAt?: string | null;
@@ -373,6 +377,7 @@ export interface CompletionWindow {
   }
 export interface ClosureCounts { submitted: number; notStarted: number; draft: number; paused: number; activeWindows: number; unfinished: number }
 export interface ClosurePreview {
+  disputedAssignments?: number;
   expiringAppointments?: { kind: string; id: number; student: string; matricNo: string; status: string; needsSupervisor?: boolean }[];
   previewToken: string;
   semesterId: number | null;

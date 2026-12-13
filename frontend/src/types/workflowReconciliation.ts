@@ -54,6 +54,7 @@ export interface ReconciliationListResponse {
 }
 
 export interface ReconciliationAllowedResolution {
+  taskId?: number;
   action: string;
   label: string;
   semesterId?: number;
@@ -80,6 +81,7 @@ export interface ReconciliationFilters {
 }
 
 export interface ReconciliationResolution {
+  taskId?: number;
   action: string;
   semesterId?: number;
   programme?: string;

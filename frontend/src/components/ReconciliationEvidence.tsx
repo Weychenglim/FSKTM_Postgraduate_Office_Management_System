@@ -5,6 +5,7 @@ import { getReconciliationAudits } from '../services/workflowReconciliationApi';
 import { reconciliationErrorMessage } from '../utils/workflowReconciliation';
 import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
+import { routeForMarkRecord } from '../constants/routes';
 import { formatMalaysiaDateTime } from '../utils/malaysiaDateTime';
 
 export const humanizeReconciliationLabel = (value: string) => value
@@ -46,7 +47,7 @@ export function ReconciliationEvidence({ issue }: { issue: ReconciliationIssue }
     ? savedCorrection as Record<string, unknown> : null;
   const correctionNote = correction && typeof correction.action === 'string' ? stageCorrectionNotes[correction.action] : undefined;
   const values = Object.entries(issue.currentState).filter(([key]) => !contextKeys.has(key)
-    && !['closedWithUnfinishedWork', 'canGrantCompletionWindow', 'completionWindowBlocker'].includes(key)
+    && !['submissions', 'submissionVersion', 'submittedDecision', 'closedWithUnfinishedWork', 'canGrantCompletionWindow', 'completionWindowBlocker'].includes(key)
     && !(stageReview && key === 'stageCorrection'));
   const facts = values.filter(([key]) => !technicalKey(key));
   const identifiers = values.filter(([key]) => technicalKey(key));
@@ -61,6 +62,20 @@ export function ReconciliationEvidence({ issue }: { issue: ReconciliationIssue }
           issue.currentState[current] === issue.currentState[old] ? 'Matches' : <span className="font-semibold text-amber-800">Different</span>],
       })), issue.issueId);
   return <section aria-label="Evidence" className="space-y-5">
+    {issue.issueType === 'MARKS_DUPLICATE_SUBMISSION' && Array.isArray(issue.currentState.submissions) &&
+      <div className="grid gap-3 sm:grid-cols-2">
+        {issue.currentState.submissions.map(row => {
+          const reference = 'MRK-' + String(row.taskId).padStart(5, '0');
+          return <article key={row.taskId} className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 [overflow-wrap:anywhere]">
+            <h3 className="card-value">{row.evaluator}</h3>
+            <p className="card-description">{row.currentAppointment ? 'Current appointment' : 'No matching current appointment'}</p>
+            <p className="text-lg font-bold text-slate-900">{row.total} marks</p>
+            <p className="card-description">{row.submittedAt ? formatMalaysiaDateTime(row.submittedAt) : 'Submission date unavailable'}</p>
+            <a target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-blue-700 underline underline-offset-4"
+              href={routeForMarkRecord(reference)}>View {reference} in a new tab</a>
+          </article>;
+        })}
+      </div>}
     {correctionNote && <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
       <h3 className="card-value">What happened</h3>
       <p className="card-description mt-1">{correctionNote}</p>
@@ -75,6 +90,7 @@ export function ReconciliationEvidence({ issue }: { issue: ReconciliationIssue }
           : stageReview && key === 'entryStatus' ? 'Marks entry'
           : humanizeReconciliationLabel(key)}</dt>
         <dd className="card-value mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{key === 'effectiveDeadline' && typeof value === 'string' ? formatMalaysiaDateTime(value)
+          : issue.issueType === 'MARKS_ASSIGNMENT_GAP' && (key === 'reason' || key === 'evaluatorRole') && typeof value === 'string' ? humanizeReconciliationLabel(value)
           : stageReview && typeof value === 'string' ? (key === 'entryStatus' && marksEntryLabels[value]) || humanizeReconciliationLabel(value)
           : stateValue(value)}</dd>
       </div>)}</dl> : <p className="card-description">{issue.summary}</p>}

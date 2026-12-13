@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useInRouterContext, useSearchParams } from 'react-router';
 import { Download } from 'lucide-react';
 import type { UserRole, WorkflowReport, WorkflowReportFilters } from '../types';
 import { downloadWorkflowReport, getWorkflowReport } from '../services';
@@ -26,13 +27,31 @@ function useReportViewState<T>(office: boolean, field: string, initial: T) {
   return office ? stored : local;
 }
 
-const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
+const filterKeys = ['semester', 'programme', 'startDate', 'endDate'] as const;
+
+const WorkflowReportsContent: React.FC<WorkflowReportsProps & { route?: ReturnType<typeof useSearchParams> }> = ({
   currentUserRole,
   onBack,
+  route,
 }) => {
   const office = currentUserRole === 'Office Staff/Admin';
   const [report, setReport] = useState<WorkflowReport | null>(null);
-  const [filters, setFilters] = useReportViewState<WorkflowReportFilters>(office, 'filters', { semester: 'active' });
+  const [savedFilters, saveFilters] = useReportViewState<WorkflowReportFilters>(office, 'filters', { semester: 'active' });
+  const params = route?.[0];
+  // A shared scope replaces the entire remembered selection, including omitted fields.
+  const linkedFilters = useMemo(() => {
+    if (!params || !filterKeys.some(key => params.has(key))) return null;
+    const scope: WorkflowReportFilters = { semester: 'active' };
+    for (const key of filterKeys) {
+      const value = params.get(key)?.trim();
+      if (value && (office || key !== 'programme')) scope[key] = value;
+    }
+    return scope;
+  }, [params, office]);
+  const filters = linkedFilters ?? savedFilters;
+  useEffect(() => {
+    if (linkedFilters) saveFilters(linkedFilters);
+  }, [linkedFilters, saveFilters]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const validationError = filters.startDate && filters.endDate && filters.startDate > filters.endDate
@@ -66,12 +85,20 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
     return () => { requestGeneration.current++; };
   }, [loadReport]);
 
-  const updateFilters = (patch: Partial<WorkflowReportFilters>) => {
-    setFilters(current => ({ ...current, ...patch }));
+  const setFilters = (next: WorkflowReportFilters) => {
+    if (!route) return saveFilters(next);
+    const [search, setSearch] = route;
+    const updated = new URLSearchParams(search);
+    for (const key of filterKeys) updated.delete(key);
+    if (next.semester === 'active' && !next.programme && !next.startDate && !next.endDate) {
+      saveFilters(next);
+    } else {
+      new URLSearchParams(buildWorkflowReportQuery(next)).forEach((value, key) => updated.set(key, value));
+    }
+    setSearch(updated, { replace: true, preventScrollReset: true });
   };
-  const resetFilters = () => {
-    setFilters({ semester: 'active' });
-  };
+  const updateFilters = (patch: Partial<WorkflowReportFilters>) => setFilters({ ...filters, ...patch });
+  const resetFilters = () => setFilters({ semester: 'active' });
 
   const exportWorkbook = async () => {
     if (exportInFlight.current || !report || reportPending || validationError || error || exporting) return;
@@ -262,8 +289,15 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps> = ({
   );
 };
 
-export const WorkflowReports: React.FC<WorkflowReportsProps> = props => (
-  <DecisionFeedbackProvider scopeKey="workflow-reports">
-    <WorkflowReportsContent {...props} />
-  </DecisionFeedbackProvider>
+const RoutedWorkflowReports = (props: WorkflowReportsProps) => (
+  <WorkflowReportsContent {...props} route={useSearchParams()} />
 );
+
+export const WorkflowReports: React.FC<WorkflowReportsProps> = props => {
+  const routed = useInRouterContext();
+  return (
+    <DecisionFeedbackProvider scopeKey="workflow-reports">
+      {routed ? <RoutedWorkflowReports {...props} /> : <WorkflowReportsContent {...props} />}
+    </DecisionFeedbackProvider>
+  );
+};

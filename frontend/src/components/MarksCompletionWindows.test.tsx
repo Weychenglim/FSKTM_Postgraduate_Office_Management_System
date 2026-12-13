@@ -24,4 +24,7 @@ assert.match(periodPreview,/Closing this period retires all unfinished evaluatio
 assert.match(periodPreview,/Submitted marks, saved drafts and history will be preserved/);
 assert.doesNotMatch(periodPreview,/Only separately granted completion windows/);
 assert.match(preview,/Only separately granted completion windows/);
+const disputed=renderToStaticMarkup(<ClosureSummary preview={{previewToken:'token',semesterId:1,periods:[{...counts,periodId:2,name:'Previous period'}],totals:counts,disputedAssignments:1,requiresAcknowledgement:true}}/>);
+assert.match(disputed,/1 disputed assignment.*Reconciliation/);
+assert.doesNotMatch(preview,/disputed assignment/);
 console.log('Completion history, eligible historical tasks, Malaysia time and closure summary passed');

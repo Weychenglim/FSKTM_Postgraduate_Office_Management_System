@@ -18,8 +18,9 @@ export interface MarkRecordSummary {
 }
 
 export const getOperationalMarkRecords = (records: MarkRecord[]): MarkRecord[] =>
-  records.filter(record => (!record.taskLifecycleStatus || record.taskLifecycleStatus === 'ACTIVE')
-    && record.status !== 'Review Required');
+  records.filter(record => record.countsTowardsCompletion ?? (
+    (!record.taskLifecycleStatus || record.taskLifecycleStatus === 'ACTIVE')
+    && record.status !== 'Review Required' && record.status !== 'Superseded'));
 
 export const getMarkMonitoringSemesterLabel = (records: MarkRecord[]): string => {
   const semesters = [...new Set(getOperationalMarkRecords(records).map(record => record.semester))];

@@ -1,3 +1,4 @@
+import { useLocation, useSearchParams } from 'react-router';
 import { PortalSelect } from './PortalSelect';
 import { DecisionDialog } from './DecisionDialog';
 import { completeDecision } from '../utils/decisionSubmission';
@@ -42,12 +43,17 @@ import {
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
 import { OfficeToolSection } from './OfficeToolPrimitives';
-import { APP_ROUTES } from '../constants/routes';
+import { APP_ROUTES, routeForStudentRecord, routeForSupervisorSupervisee } from '../constants/routes';
+import { ApiError } from '../services/apiClient';
+import { marksConfigurationRoute } from '../utils/periodPresentation';
+
 import { CoordinatorDataTable } from './CoordinatorBrowsePrimitives';
 import { AppointmentViewSwitch, WorkspaceFilterCard, TablePagination } from './RequestWorkspacePrimitives';
 import { AppointmentSummaryCard } from './AppointmentPrimitives';
 import { ReconciliationEvidence, ReconciliationAuditHistory, humanizeReconciliationLabel } from './ReconciliationEvidence';
 export { humanizeReconciliationLabel } from './ReconciliationEvidence';
+
+type IssueRef = Pick<ReconciliationIssue, 'issueId' | 'title'> & { programme?: string | null };
 
 interface WorkflowReconciliationCentreProps {
   onBack: () => void;
@@ -71,7 +77,13 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
   const currentFilters = useRef(filters);
   currentFilters.current = filters;
   const [preview, setPreview] = useState<ReconciliationPreview | null>(null);
-  const [requestedIssue, setRequestedIssue] = useState<ReconciliationIssue | null>(null);
+  const [requestedIssue, setRequestedIssue] = useState<IssueRef | null>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof applyReconciliationIssue>> | null>(null);
+  const [cleared, setCleared] = useState(false);
+  const [followUp, setFollowUp] = useState<IssueRef | null>(null);
+  const [query, setQuery] = useSearchParams();
+  const location = useLocation();
+  const initialIssue = useRef(query.get('issue'));
   const previewVersion = useRef(0);
   const listVersion = useRef(0);
   const [repairApplied, setRepairApplied] = useState(false);
@@ -117,9 +129,17 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
   }, [filters, load]);
 
   useReturnToFocusReload(() => void load(), !loading && !saving && !previewing && !requestedIssue && !reason.trim());
-  const openIssue = async (issue: ReconciliationIssue, propagateError = false) => {
+  const openIssue = async (issue: IssueRef, propagateError = false) => {
     const version = ++previewVersion.current;
-    const sameIssue = requestedIssue?.issueId === issue.issueId;
+    const sameIssue = requestedIssue?.issueId === issue.issueId && !repairApplied;
+    setCleared(false);
+    setFollowUp(null);
+    if (query.get('issue') !== issue.issueId) {
+      const params = new URLSearchParams(query);
+      params.set('issue', issue.issueId);
+      setQuery(params, { replace: true, preventScrollReset: true, state: location.state });
+    }
+    setResult(null);
     setRequestedIssue(issue);
     setPreviewing(true);
     setDrawerError(null);
@@ -137,8 +157,17 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
       const response = await previewReconciliationIssue(issue.issueId);
       if (version !== previewVersion.current) return;
       setPreview(response);
-      setSelectedResolution(current => (sameIssue && response.allowedResolutions.find(item => item.action === current?.action)) || response.allowedResolutions[0] || null);
+      setSelectedResolution(response.allowedResolutions.length === 1 && !response.allowedResolutions[0].taskId
+        ? response.allowedResolutions[0] : null);
     } catch (previewError) {
+      if (version === previewVersion.current && previewError instanceof ApiError && previewError.status === 404 && !propagateError) {
+        const body = previewError.body as {followUp?: IssueRef} | undefined;
+        setFollowUp(body?.followUp ?? null);
+        setCleared(true);
+        setPreview(null);
+        void load();
+        return;
+      }
       if (version === previewVersion.current) setDrawerError(reconciliationErrorMessage(previewError));
       if (propagateError) throw previewError;
     } finally {
@@ -146,7 +175,19 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
     }
   };
 
+  // Browser Back from a source workspace must load fresh evidence, never a saved decision.
+  useEffect(() => {
+    const id = initialIssue.current;
+    if (id && /^[A-Z0-9_.a-f]+$/.test(id)) {
+      initialIssue.current = null;
+      void openIssue({issueId: id, title: 'Rechecking issue'});
+    }
+  }, []);
+
   const closePreview = () => {
+    const params = new URLSearchParams(query);
+    params.delete('issue');
+    setQuery(params, {replace: true, preventScrollReset: true, state: location.state});
     previewVersion.current += 1;
     setRequestedIssue(null);
     setRepairApplied(false);
@@ -164,10 +205,11 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
     setSaving(true);
     try {
       return await completeDecision(async () => {
-        await applyReconciliationIssue(preview.issue.issueId, {
+        const outcome = await applyReconciliationIssue(preview.issue.issueId, {
           expectedFingerprint: preview.issue.fingerprint, reason: reason.trim(),
           resolution: resolutionPayload(selectedResolution, programme),
         });
+        setResult(outcome);
         setRepairApplied(true); setReason(''); setConfirmed(false);
       }, () => load(true));
     } finally { setSaving(false); }
@@ -206,6 +248,11 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
   const owningRoute = preview ? reconciliationOwningRoute(preview.issue) : null;
   const explanation = preview ? reconciliationExplanation(preview.issue) : null;
   const identity = preview ? reconciliationIdentity(preview.issue) : null;
+  const duplicate = preview?.issue.issueType === 'MARKS_DUPLICATE_SUBMISSION';
+  const gap = preview?.issue.issueType === 'MARKS_ASSIGNMENT_GAP';
+  const student = preview?.issue.studentId;
+  const semesterId = preview?.issue.currentState.semesterId;
+  const periodId = preview?.issue.currentState.periodId;
   const stageReview = preview?.issue.issueType === 'MARKS_STAGE_REVIEW';
   const repairDetails = preview ? reconciliationRepairDetails(preview.issue, selectedResolution, programme) : [];
   const overdueRetirement = preview?.issue.currentState.closedWithUnfinishedWork === true && selectedResolution?.action === 'RETIRE_MARKS_TASK';
@@ -314,6 +361,11 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
       </OfficeToolSection>
       {requestedIssue && <RecordPage title={preview?.issue.title ?? requestedIssue.title} backLabel="Back to Workflow Reconciliation" onBack={closePreview}
         pageKey="reconciliation-review" dirty={!!reason.trim() || confirmed} busy={saving}>
+        {cleared && <OfficeToolSection title="This issue is no longer detected">
+          <div className="space-y-4 p-5"><p className="card-description">Check the refreshed list for any remaining assignments or registration issues.</p>
+            {followUp && <PortalButton variant="primary" onClick={() => void openIssue(followUp)}>{followUp.title}</PortalButton>}
+            <PortalButton onClick={closePreview}>Return to issues</PortalButton></div>
+        </OfficeToolSection>}
         {drawerError && <ErrorState compact title="Unable to validate this issue" message={drawerError} onRetry={() => void openIssue(requestedIssue)} />}
         {previewing && !preview ? <LoadingState message="Validating current issue state…" /> : preview && explanation && identity && <div className="reconciliation-review space-y-5">
           {!repairApplied && <OfficeToolSection title={identity.name} description={identity.context} actions={<StatusBadge tone={preview.issue.severity === 'BLOCKING' ? 'danger' : 'warning'} icon={AlertTriangle}>{humanize(preview.issue.severity)}</StatusBadge>}>
@@ -325,8 +377,18 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
           {!repairApplied && <OfficeToolSection title={preview.issue.issueType === 'CAPACITY_LEGACY_LIMIT_DIVERGENCE' ? 'Compare the saved limits' : 'Recorded evidence'}>
             <div className="p-5"><ReconciliationEvidence issue={preview.issue} /></div>
           </OfficeToolSection>}
-          {repairApplied ? <OfficeToolSection title={overdueRetirement ? 'Task retired' : 'Repair completed'} description={`${identity.name}: the change has been saved and recorded in repair history.`} actions={<StatusBadge tone="success">Saved</StatusBadge>}>
-            <div className="p-5"><PortalButton onClick={closePreview}>Return to issues</PortalButton></div>
+          {repairApplied ? <OfficeToolSection title={result?.resolved === false ? 'Saved · further review required' : overdueRetirement ? 'Task retired' : 'Repair completed'} description={`${identity.name}: the change has been saved and recorded in repair history.`} actions={<StatusBadge tone="success">Saved</StatusBadge>}>
+            <div className="space-y-4 p-5">
+              {result?.resolved && <p className="card-description">Rechecked. This issue is no longer detected.</p>}
+              {selectedResolution?.action === 'COPY_CAPACITY_PLAN' && owningRoute &&
+                <PortalButton onClick={() => onNavigateToRoute(owningRoute)}>Review and publish the draft</PortalButton>}
+              {Boolean(result?.followUps?.length) && <div className="space-y-2">
+                <h3 className="card-value">Related issues still open</h3>
+                {result?.followUps?.map(row => <div key={row.issueId}><PortalButton disabled={saving}
+                  onClick={() => void openIssue(row)}>{row.title}</PortalButton></div>)}
+              </div>}
+              <PortalButton onClick={closePreview}>Return to issues</PortalButton>
+            </div>
           </OfficeToolSection> : acceptance ? <OfficeToolSection title="Accepted as intentional" actions={<StatusBadge tone="neutral">Accepted</StatusBadge>}>
             <div className="space-y-4 p-5">
               <p className="card-description">Reviewed by {acceptance.actor.name} on {new Date(acceptance.createdAt).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })} (Malaysia time).</p>
@@ -363,18 +425,34 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
               <div className="flex flex-wrap gap-2.5">
                 {stageReview && <PortalButton variant="primary" icon={ArrowUpRight} disabled={saving || previewing || !!drawerError}
                   onClick={() => onNavigateToRoute(APP_ROUTES.registryProjectStages)}>Open RP Registration</PortalButton>}
-                {owningRoute && <PortalButton variant={stageReview || preview.allowedResolutions.length ? undefined : 'primary'} icon={ArrowUpRight} disabled={saving || previewing || !!drawerError} onClick={() => onNavigateToRoute(owningRoute)}>{explanation.actionLabel}</PortalButton>}
+                {owningRoute && !duplicate && <PortalButton variant={stageReview || preview.allowedResolutions.length ? undefined : 'primary'} icon={ArrowUpRight} disabled={saving || previewing || !!drawerError} onClick={() => onNavigateToRoute(owningRoute)}>{explanation.actionLabel}</PortalButton>}
+                {(gap || duplicate || stageReview) && student && owningRoute !== routeForStudentRecord(student) &&
+                  <PortalButton disabled={saving || previewing} onClick={() => onNavigateToRoute(routeForStudentRecord(student))}>View student record</PortalButton>}
+                {(duplicate || (gap && preview.issue.currentState.reason === 'INELIGIBLE_EVALUATOR')) && student &&
+                  <PortalButton disabled={saving || previewing} onClick={() => onNavigateToRoute(routeForSupervisorSupervisee(student))}>Review supervisory team</PortalButton>}
+                {gap && typeof semesterId === 'number' && typeof periodId === 'number' &&
+                  <PortalButton disabled={saving || previewing} onClick={() => onNavigateToRoute(marksConfigurationRoute(semesterId, periodId))}>Review evaluation period</PortalButton>}
+                <PortalButton disabled={saving || previewing || !!reason.trim() || confirmed} onClick={() => void openIssue(preview.issue)}>Recheck this issue</PortalButton>
               </div>
               {preview.issue.repairability === 'REPAIRABLE' && preview.allowedResolutions.length > 0 ? <fieldset disabled={saving || previewing || !!drawerError} className="min-w-0 space-y-5 border-t border-slate-200 pt-5">
-                <label className="form-label">Proposed change<PortalSelect className="form-control form-control-md mt-2" value={selectedResolution?.action ?? ''} onChange={event => setSelectedResolution(preview.allowedResolutions.find(item => item.action === event.target.value) ?? null)}>
+                {duplicate ? <fieldset className="space-y-3">
+                  <legend className="form-label">Choose the official result</legend>
+                  {preview.allowedResolutions.map(item => <label key={item.taskId} className="card-description flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3">
+                    <input type="radio" name="officialSubmission" className="mt-1 shrink-0" checked={item.taskId === selectedResolution?.taskId}
+                      onChange={() => { setSelectedResolution(item); setConfirmed(false); }} />
+                    <span>{item.label}</span>
+                  </label>)}
+                </fieldset> : <label className="form-label">Proposed change<PortalSelect className="form-control form-control-md mt-2" value={selectedResolution?.action ?? ''} onChange={event => setSelectedResolution(preview.allowedResolutions.find(item => item.action === event.target.value) ?? null)}>
                   {preview.allowedResolutions.map(item => <option key={item.action} value={item.action}>{item.label}</option>)}
-                </PortalSelect></label>
+                </PortalSelect></label>}
                 <ReconciliationRepairSummary details={repairDetails} />
                 {selectedResolution?.requiresProgramme && <label className="form-label">Managed programme<PortalSelect className="form-control form-control-md mt-2" value={programme} onChange={event => setProgramme(event.target.value)}>
                   <option value="">Select managed programme</option>{data?.availableProgrammes.map(item => <option key={item} value={item}>{item}</option>)}
                 </PortalSelect></label>}
                 <label className="form-label">Reason for repair<textarea className="form-control form-control-md mt-2 min-h-24" placeholder="Explain what you verified and why this repair is appropriate." value={reason} onChange={event => setReason(event.target.value)} /></label>
-                <label className="card-description flex items-start gap-3"><input type="checkbox" className="mt-0.5 shrink-0" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /><span>I confirm this individual repair after reviewing the current state and affected identifiers.</span></label>
+                <label className="card-description flex items-start gap-3"><input type="checkbox" className="mt-0.5 shrink-0" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /><span>{duplicate || Boolean(preview.issue.currentState.submittedDecision)
+                    ? 'I verified this academic decision with the Programme Coordinator and recorded the justification.'
+                    : 'I confirm this individual repair after reviewing the current state and affected identifiers.'}</span></label>
                 <PortalButton variant="primary" icon={Wrench} isLoading={saving} disabled={!canApply} onClick={() => { setDecisionMode('repair'); setConfirmOpen(true); }}>Review and confirm repair</PortalButton>
               </fieldset> : preview.canAccept ? <div className="flex justify-end border-t border-slate-200 pt-4">
                 <PortalButton size="sm" icon={ShieldCheck} className="w-full sm:w-auto" disabled={saving || previewing || !!drawerError} onClick={() => { setDecisionMode('accept'); setConfirmOpen(true); }}>Accept as intentional</PortalButton>
