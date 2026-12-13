@@ -2,12 +2,14 @@
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
-from accounts.eligibility import profile_student_is_workflow_eligible, user_is_assignable_lecturer
+from accounts.eligibility import user_is_assignable_lecturer
+from appointments.student_eligibility import profile_student_is_workflow_eligible
 from accounts.models import Student, User
 from accounts.authorization import office_actor as is_office_actor
 from academics.models import AcademicSemester
 from .models import EvaluationPeriod, EvaluationTask, MarkEntry, TaskCompletionWindow, TaskCompletionWindowAudit
-from .stage_eligibility import profile_stage_eligibility
+from .stage_eligibility import profile_stage_eligibility, stage_ready_ids, uncontested_tasks
+from .targeting import appointment_matches, has_other_submission, matching_appointment_ids, other_role_tasks
 
 
 def office_actor(actor):
@@ -15,28 +17,42 @@ def office_actor(actor):
         raise PermissionError('Only Office Staff/Admin may manage completion windows.')
 
 
-def task_eligible(task, now=None):
-    from .services import _task_appointment_is_active
+def assignment_eligible(task, *, allow_untracked=False):
     from .stage_corrections import stage_review_pending
-    now = now or timezone.now()
+    return bool(task.lifecycle_status == 'ACTIVE'
+        and not stage_review_pending(task)
+        and profile_student_is_workflow_eligible(task.profile)
+        and profile_stage_eligibility(task.period, task.profile).eligible
+        and (not task.profile.student_id or task.profile.student.is_active)
+        and task.evaluator.is_active and task.evaluator.role == User.Role.LECTURER
+        and appointment_matches(task, allow_untracked=allow_untracked)
+        and not has_other_submission(task))
+
+
+def can_reopen_submission(task):
+    return (task.period.accepts_submissions
+        and assignment_eligible(task, allow_untracked=True)
+        and not other_role_tasks(task).filter(lifecycle_status__in=['ACTIVE', 'PAUSED']).exists())
+
+
+def task_eligible(task, now=None):
+    return _window_candidate(task, now or timezone.now()) and assignment_eligible(task)
+
+
+def _window_candidate(task, now):
     period = task.period
     return bool(task.lifecycle_status == 'ACTIVE'
         and not _submitted(task)
-        and not stage_review_pending(task)
         and period.lifecycle_status in ('PUBLISHED', 'CLOSED')
         and (not period.opens_at or period.opens_at <= now)
         and period.academic_semester_id
         and period.academic_semester.lifecycle_status in ('ACTIVE', 'CLOSED')
-        and profile_student_is_workflow_eligible(task.profile)
-        and profile_stage_eligibility(period, task.profile).eligible
-        and (not task.profile.student_id or task.profile.student.is_active)
-        and user_is_assignable_lecturer(task.evaluator)
-        and _task_appointment_is_active(task))
+        and user_is_assignable_lecturer(task.evaluator))
 
 
 def _submitted(task):
     try:
-        return task.mark_entry.status == 'SUBMITTED'
+        return task.mark_entry.is_locked
     except MarkEntry.DoesNotExist:
         return False
 
@@ -74,13 +90,24 @@ def task_due_at(task, now=None):
     return task.period.closes_at
 
 
+def _window_status(window, now, submitted):
+    if window.end_kind:
+        return window.end_kind
+    if submitted:
+        return 'COMPLETED'
+    return 'EXPIRED' if window.deadline <= now else 'ACTIVE'
+
+
+def latest_window_status(task, now, *, submitted):
+    windows = _windows(task)
+    return _window_status(windows[0], now, submitted) if windows else None
+
+
 def window_payload(window, now=None, *, submitted=None):
     now = now or timezone.now()
-    state = window.end_kind or ('EXPIRED' if window.deadline <= now else 'ACTIVE')
     if not window.end_kind and submitted is None:
         submitted = MarkEntry.objects.filter(task_id=window.task_id, status='SUBMITTED').exists()
-    if not window.end_kind and submitted:
-        state = 'COMPLETED'
+    state = _window_status(window, now, submitted)
     return {'id':window.pk, 'taskId':window.task_id, 'deadline':window.deadline,
         'status':state, 'reason':window.reason,
         'grantedBy':{'id':window.granted_by_id,'name':window.granted_by.full_name},
@@ -90,28 +117,46 @@ def window_payload(window, now=None, *, submitted=None):
 
 
 def task_access(task, now=None):
-    from .stage_corrections import stage_review_pending
     now = now or timezone.now()
     eligible = task_eligible(task, now)
     window = task_window_active(task, now) if eligible else None
+    return _access_payload(task, now, eligible, window)
+
+
+def lecturer_queue(tasks):
+    """Request-local access for visible tasks. Writes always check task_access live."""
+    now = timezone.now()
+    tasks = uncontested_tasks(tasks)
+    # Unfinished rows already passed student, ownership and duplicate checks.
+    unfinished = [t for t in tasks if t.lifecycle_status == 'ACTIVE' and not _submitted(t)]
+    ready = stage_ready_ids(unfinished)
+    # Legacy tasks without appointment history can use normal marking only.
+    appointed = matching_appointment_ids(unfinished)
+    access = {}
+    for task in tasks:
+        assigned = (task.pk in ready and task.evaluator.is_active
+                    and task.evaluator.role == User.Role.LECTURER)
+        eligible = assigned and task.pk in appointed and _window_candidate(task, now)
+        window = _current_window(task) if eligible else None
+        access[task.pk] = _access_payload(task, now, eligible, window, assigned=assigned)
+    return tasks, access
+
+
+def _access_payload(task, now, eligible, window, *, assigned=None):
     windows = _windows(task)
     latest = windows[0] if windows else None
-    normal_open = task.period.status_at(now) == 'OPEN' and task.period.academic_semester_id and task.period.academic_semester.is_active
-    # Existing assigned tasks retain their normal-period access. Completion
-    # exceptions require the stronger current-appointment eligibility above.
-    ordinary_eligible = (
-        task.lifecycle_status == 'ACTIVE' and not _submitted(task)
-        and not stage_review_pending(task)
-        and task.evaluator.is_active and task.evaluator.role == User.Role.LECTURER
-        and profile_student_is_workflow_eligible(task.profile)
-        and profile_stage_eligibility(task.period, task.profile).eligible
-        and (not task.profile.student_id or task.profile.student.is_active)
-    )
-    allowed = bool(window) or (ordinary_eligible and normal_open)
+    status = task.period.status_at(now)
+    normal_open = status == 'OPEN' and task.period.academic_semester_id and task.period.academic_semester.is_active
+    allowed = window is not None and window.deadline > now
+    if not allowed and normal_open and not _submitted(task):
+        if assigned is None:
+            assigned = eligible or assignment_eligible(task, allow_untracked=True)
+        allowed = assigned
+    submitted = getattr(getattr(task, 'mark_entry', None), 'status', None) == MarkEntry.Status.SUBMITTED
     return {'canEdit':bool(allowed),'canSubmit':bool(allowed),
-        'periodEffectiveStatus':task.period.status_at(now),
+        'periodEffectiveStatus':status,
         'effectiveDueAt':task_due_at(task, now),
-        'completionWindow':window_payload(latest, now) if latest else None,
+        'completionWindow':window_payload(latest, now, submitted=submitted) if latest else None,
         'canGrantCompletionWindow':eligible and (task.period.lifecycle_status == 'CLOSED' or task.period.closes_at is not None), 'taskLifecycleStatus':task.lifecycle_status}
 
 

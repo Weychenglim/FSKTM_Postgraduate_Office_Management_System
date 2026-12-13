@@ -153,6 +153,7 @@ class MarksConfigurationAuditAdmin(ReadOnlyMarksAdmin):
 
 @admin.register(EvaluationTask)
 class EvaluationTaskAdmin(ReadOnlyMarksAdmin):
+    list_select_related = ("profile__student", "evaluator", "period")
     list_display = (
         "profile",
         "evaluator",
@@ -164,6 +165,7 @@ class EvaluationTaskAdmin(ReadOnlyMarksAdmin):
     list_filter = ("period", "evaluator_role", "lifecycle_status")
     search_fields = (
         "profile__matric_no",
+        "profile__student__full_name",
         "profile__student_name",
         "evaluator__full_name",
     )
@@ -244,6 +246,7 @@ class MarkEntryAdmin(ReadOnlyMarksAdmin):
     list_filter = ("status", "task__period")
     search_fields = (
         "task__profile__matric_no",
+        "task__profile__student__full_name",
         "task__profile__student_name",
         "task__evaluator__full_name",
     )

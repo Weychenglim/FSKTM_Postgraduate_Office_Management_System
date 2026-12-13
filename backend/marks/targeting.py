@@ -8,6 +8,7 @@ from django.utils import timezone
 from accounts.eligibility import student_is_workflow_eligible, user_is_assignable_lecturer
 from accounts.models import Student
 from accounts.semester_rules import active_semester
+from appointments.student_eligibility import available_students
 from appointments.models import PanelAppointment, StudentResearchProfile, SupervisorAppointment
 from .models import EvaluationTask, MarkEntry
 from .stage_eligibility import period_stage_eligibility
@@ -93,11 +94,50 @@ def submitted_assignments(period):
     return EvaluationTask.objects.filter(period=period, mark_entry__status=MarkEntry.Status.SUBMITTED)
 
 
+def other_role_tasks(task):
+    return EvaluationTask.objects.filter(
+        period_id=task.period_id, profile_id=task.profile_id, evaluator_role=task.evaluator_role,
+    ).exclude(pk=task.pk)
+
+
+def has_other_submission(task):
+    return other_role_tasks(task).filter(mark_entry__status=MarkEntry.Status.SUBMITTED).exists()
+
+
+def matching_appointment_ids(tasks, *, allow_untracked=False):
+    """Return task IDs with the current owner, checking appointment history in bulk."""
+    matched = set()
+    for role, model, subject, owner in (
+        ('SUPERVISOR', SupervisorAppointment, 'student_id', 'supervisor_id'),
+        ('PANEL', PanelAppointment, 'profile_id', 'panel_member_id'),
+    ):
+        subjects = {t.pk: t.profile.student_id if role == 'SUPERVISOR' else t.profile_id
+                    for t in tasks if t.evaluator_role == role}
+        if not subjects:
+            continue
+        tracked, active = set(), set()
+        history = model.objects.filter(**{f'{subject}__in': set(subjects.values())})
+        for key, evaluator_id, status in history.values_list(subject, owner, 'status'):
+            tracked.add(key)
+            if status == 'ACTIVE':
+                active.add((key, evaluator_id))
+        for task in tasks:
+            if task.pk in subjects:
+                key = subjects[task.pk]
+                if (key, task.evaluator_id) in active or (allow_untracked and key not in tracked):
+                    matched.add(task.pk)
+    return matched
+
+
+def appointment_matches(task, *, allow_untracked=False):
+    return task.pk in matching_appointment_ids([task], allow_untracked=allow_untracked)
+
+
 def official_assignment_blocked(period, profile, role):
     """A replacement must not duplicate a submission or bypass held work for this role."""
     from .stage_corrections import assignment_stage_review_pending
     return submitted_assignments(period).filter(profile=profile, evaluator_role=role).exists() or EvaluationTask.objects.filter(
-        period=period, profile=profile, evaluator_role=role, lifecycle_status='PAUSED',
+        period=period, profile=profile, evaluator_role=role, lifecycle_status__in=['ACTIVE', 'PAUSED'],
     ).exists() or assignment_stage_review_pending(period, profile, role)
 
 
@@ -107,11 +147,12 @@ def period_recipients(period):
     linked = {profile.student_id: profile for profile in profiles if profile.student_id}
     stages = period_stage_eligibility(period, linked)
     current_semester = active_semester()
+    students = available_students(current_semester=current_semester).values("pk")
     recipients = {}
     if "SUPERVISOR" in period.evaluator_roles:
         appointments = SupervisorAppointment.objects.filter(
             status=SupervisorAppointment.Status.ACTIVE,
-            student__status=Student.Status.ACTIVE,
+            student_id__in=students,
         ).select_related("student__user", "supervisor__lecturer")
         for appointment in appointments:
             student = appointment.student
@@ -124,7 +165,7 @@ def period_recipients(period):
             recipients[recipient.key] = recipient
     if "PANEL" in period.evaluator_roles:
         appointments = PanelAppointment.objects.filter(
-            status=PanelAppointment.Status.ACTIVE,
+            status=PanelAppointment.Status.ACTIVE, profile__student_id__in=students,
         ).select_related("profile__student__student", "panel_member__lecturer")
         for appointment in appointments:
             profile = appointment.profile
@@ -139,17 +180,18 @@ def period_recipients(period):
     return sorted(recipients.values(), key=lambda row: (row.profile.matric_no, row.role, row.evaluator.pk))
 
 
-def recipient_preview(period):
-    recipients = period_recipients(period)
+def recipient_preview(period, *, recipients=None):
+    if recipients is None:
+        recipients = period_recipients(period)
     existing = {
         (profile_id, evaluator_id, role): lifecycle
         for profile_id, evaluator_id, role, lifecycle in EvaluationTask.objects.filter(
             period=period, lifecycle_status__in=['ACTIVE', 'PAUSED'],
         ).values_list('profile_id', 'evaluator_id', 'evaluator_role', 'lifecycle_status')
     }
-    paused_roles = {(profile_id, role) for (profile_id, _, role), state in existing.items() if state == 'PAUSED'}
+    assigned_roles = {(profile_id, role) for profile_id, _, role in existing}
     from .stage_corrections import stage_review_pending
-    paused_roles.update((task.profile_id, task.evaluator_role) for task in
+    assigned_roles.update((task.profile_id, task.evaluator_role) for task in
         EvaluationTask.objects.filter(period=period, lifecycle_audits__action='STAGE_REVIEW')
         .distinct().prefetch_related('lifecycle_audits') if stage_review_pending(task))
     completed_roles = set(submitted_assignments(period).values_list('profile_id', 'evaluator_role'))
@@ -160,16 +202,16 @@ def recipient_preview(period):
         if row.key in existing:
             return 'EXISTING'
         role_key = (row.profile.pk, row.role)
-        if role_key in paused_roles:
-            return 'BLOCKED'
         if role_key in completed_roles:
             return 'ALREADY_SUBMITTED'
+        if role_key in assigned_roles:
+            return 'BLOCKED'
         return 'NEW'
 
     rows = [{
         "studentId": row.student.pk if row.student else None,
         "matricNo": row.profile.matric_no,
-        "studentName": row.student.user.full_name if row.student else row.profile.student_name,
+        "studentName": row.profile.display_name,
         "programme": profile_programme(row.profile),
         "evaluatorId": row.evaluator.pk,
         "evaluatorName": row.evaluator.full_name,
@@ -190,16 +232,19 @@ def recipient_preview(period):
             candidates.setdefault(('student', student.pk), (student, None))
     stages = period_stage_eligibility(period, [student.pk for student, _ in candidates.values() if student])
     current_semester = active_semester()
+    available = set(available_students(current_semester=current_semester).filter(
+        pk__in=stages).values_list('pk', flat=True))
     expected_students, exclusions, reason_counts = set(), [], {}
     for key, (student, profile) in candidates.items():
         reason = stages[student.pk].reason if student else 'STUDENT_NOT_LINKED'
-        if not reason and not student_is_workflow_eligible(student, current_semester=current_semester):
+        if not reason and (student.pk not in available or not student_is_workflow_eligible(
+                student, current_semester=current_semester)):
             reason = 'STUDENT_INELIGIBLE'
         if reason:
             exclusions.append({
                 'studentId': student.pk if student else None,
                 'matricNo': student.matric_no if student else profile.matric_no,
-                'studentName': student.user.full_name if student else profile.student_name,
+                'studentName': student.user.full_name if student else profile.display_name,
                 'programme': student.programme if student else profile.programme,
                 'reason': reason,
             })
@@ -219,6 +264,7 @@ def recipient_preview(period):
                 missing_assignments.append({
                     'studentId': student.pk, 'matricNo': student.matric_no,
                     'studentName': student.user.full_name, 'programme': student.programme,
+                    'evaluatorRole': role if profile else None,
                     'reason': 'MISSING_RESEARCH_PROFILE' if profile is None else f'MISSING_{role}_APPOINTMENT',
                 })
     return {
@@ -241,3 +287,39 @@ def recipient_preview(period):
         "configurationIssues": (["PERIOD_SEMESTER_NOT_CONFIGURED"] if not period.academic_semester_id else [])
             + (["PERIOD_STAGE_NOT_CONFIGURED"] if period.assessment not in {'P1', 'P2'} else []),
     }
+
+
+def assignment_gaps(period, preview, covered):
+    """Explain missing prerequisites without making excluded students recipients."""
+    from accounts.project_stages import BREAK_AFTER_P1, NO_SEMESTER_ROW, NOT_ANSWERED
+
+    uncertain = {row['studentId']: row for row in preview['exclusions']
+                 if row['reason'] in {NO_SEMESTER_ROW, BREAK_AFTER_P1, NOT_ANSWERED}}
+    appointments = {}
+    if 'SUPERVISOR' in period.evaluator_roles:
+        appointments.update({(pk, 'SUPERVISOR'): evaluator for pk, evaluator in SupervisorAppointment.objects.filter(
+            status='ACTIVE').values_list('student_id', 'supervisor_id')})
+    if 'PANEL' in period.evaluator_roles:
+        appointments.update({(pk, 'PANEL'): evaluator for pk, evaluator in PanelAppointment.objects.filter(
+            status='ACTIVE').values_list('profile__student_id', 'panel_member_id')})
+
+    for row in preview['missingAssignments']:
+        if row['reason'] == 'MISSING_RESEARCH_PROFILE':
+            yield row, None
+            continue
+        role = row['evaluatorRole']
+        key = row['studentId'], role
+        if key not in covered:
+            if key in appointments:
+                row = {**row, 'reason': 'INELIGIBLE_EVALUATOR', 'evaluatorId': appointments[key]}
+            yield row, role
+
+    # Missing registration is ambiguous. Require a current official appointment
+    # and an otherwise eligible student before asking Office to investigate.
+    semester = active_semester()
+    uncovered = appointments.keys() - covered
+    for student in available_students(current_semester=semester).filter(pk__in=uncertain).order_by('pk'):
+        if student_is_workflow_eligible(student, current_semester=semester):
+            for role in period.evaluator_roles:
+                if (student.pk, role) in uncovered:
+                    yield uncertain[student.pk], role

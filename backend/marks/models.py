@@ -200,6 +200,14 @@ class EvaluationPeriod(models.Model):
         return self.status_at()
 
     @property
+    def allows_assignment(self):
+        return (
+            self.effective_status in {"SCHEDULED", "OPEN"}
+            and self.academic_semester_id is not None
+            and self.academic_semester.is_active
+        )
+
+    @property
     def accepts_submissions(self):
         return (
             self.effective_status == "OPEN"
@@ -471,6 +479,7 @@ class MarkEntry(models.Model):
         NOT_STARTED = "NOT_STARTED", "Not Started"
         DRAFT = "DRAFT", "Draft"
         SUBMITTED = "SUBMITTED", "Submitted"
+        SUPERSEDED = "SUPERSEDED", "Superseded"
 
     task = models.OneToOneField(
         EvaluationTask,
@@ -501,7 +510,7 @@ class MarkEntry(models.Model):
 
     @property
     def is_locked(self):
-        return self.status == self.Status.SUBMITTED
+        return self.status in (self.Status.SUBMITTED, self.Status.SUPERSEDED)
 
     def recalculate_total(self, save=True):
         total = self.scores.aggregate(total=Sum("marks_awarded"))["total"] or Decimal(

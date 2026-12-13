@@ -33,6 +33,29 @@ class MarksPortalCorrectionConcurrencyTests(APITransactionTestCase):
             futures = [pool.submit(run, operation) for operation in operations]
             return [future.result(timeout=15) for future in futures]
 
+    def test_conflicting_academic_decisions_have_only_one_winner(self):
+        from dashboard.reconciliation import _detect_marks_issues
+        from dashboard.models import WorkflowReconciliationAudit
+        from .models import EvaluationTask
+        other = EvaluationTask.objects.create(period=self.period, profile=self.task.profile,
+            evaluator=self.other_lecturer, evaluator_role=self.task.evaluator_role)
+        MarkEntry.objects.create(task=other, status='SUBMITTED', total_mark=80)
+        issue = next(i for i in _detect_marks_issues() if i.issue_type == 'MARKS_DUPLICATE_SUBMISSION')
+        barrier = Barrier(2)
+
+        def decide(pk):
+            client = APIClient()
+            client.force_authenticate(self.office_admin)
+            barrier.wait(timeout=5)
+            return client.post(f'/api/dashboard/reconciliation/issues/{issue.issue_id}/apply/', {
+                'expectedFingerprint': issue.fingerprint, 'reason': 'Verified decision',
+                'resolution': {'action': 'SELECT_OFFICIAL_MARK', 'taskId': pk},
+            }, format='json').status_code
+
+        self.assertCountEqual(self.run_threads(lambda: decide(self.task.pk), lambda: decide(other.pk)), [200, 409])
+        self.assertEqual(MarkEntry.objects.filter(status='SUBMITTED').count(), 1)
+        self.assertEqual(WorkflowReconciliationAudit.objects.filter(action='SELECT_OFFICIAL_MARK').count(), 1)
+
     def test_two_corrections_of_the_same_version_have_one_winner(self):
         version = submitted_marks_version(self.entry)
         barrier = Barrier(2)

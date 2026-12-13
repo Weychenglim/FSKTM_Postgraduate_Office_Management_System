@@ -11,15 +11,13 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
 from academics.models import AcademicSemester
+from accounts.eligibility import user_is_assignable_lecturer
 from accounts.models import Lecturer, Student
 from accounts.authorization import office_actor, can_correct_marks
-from appointments.models import (
-    PanelAppointment,
-    StudentResearchProfile,
-    SupervisorAppointment,
-)
+from appointments.models import StudentResearchProfile
+from appointments.student_eligibility import profile_student_is_workflow_eligible
 
-from .completion_windows import invalidate_task_windows, lock_tasks
+from .completion_windows import can_reopen_submission, invalidate_task_windows, lock_tasks
 from .models import (
     EvaluationPeriod,
     EvaluationTask,
@@ -32,7 +30,10 @@ from .models import (
     Rubric,
     RubricComponent,
 )
-from .targeting import normalize_period_targeting, official_assignment_blocked, period_recipients, profile_in_scope
+from .targeting import (
+    appointment_matches, has_other_submission, normalize_period_targeting,
+    official_assignment_blocked, period_recipients, profile_in_scope,
+)
 from .stage_eligibility import profile_stage_eligibility
 
 
@@ -46,12 +47,7 @@ class MarksStateConflict(Exception):
 def _assert_period_allows_task_creation(period):
     if period.assessment not in {'P1', 'P2'}:
         raise MarksStateConflict('Configure the evaluation period as P1 or P2 before creating tasks.')
-    if (
-        period.lifecycle_status != EvaluationPeriod.Lifecycle.PUBLISHED
-        or (period.closes_at and period.closes_at < timezone.now())
-        or period.academic_semester_id is None
-        or not period.academic_semester.is_active
-    ):
+    if not period.allows_assignment:
         raise MarksStateConflict(
             "Evaluation tasks can only be created for a published period "
             "that has not ended."
@@ -859,8 +855,15 @@ def ensure_period_tasks(period, *, actor=None):
 
 
 def ensure_active_period_tasks():
+    created = 0
     for period in _active_periods():
-        ensure_period_tasks(period)
+        try:
+            created += ensure_period_tasks(period)["total"]
+        except MarksStateConflict:
+            # Office may close the period while this run waits for its lock.
+            if _active_periods().filter(pk=period.pk).exists():
+                raise
+    return created
 
 
 def _draft_snapshot(task):
@@ -919,7 +922,8 @@ def retire_official_evaluation_tasks(
             ]
         )
         replacement_task = None
-        if (replacement_evaluator is not None and task.period.accepts_submissions
+        if (replacement_evaluator is not None and task.period.allows_assignment
+                and profile_student_is_workflow_eligible(profile)
                 and profile_in_scope(task.period, profile, evaluator_role)
                 and not official_assignment_blocked(task.period, profile, evaluator_role)
                 and profile_stage_eligibility(task.period, profile).eligible):
@@ -990,7 +994,7 @@ def ensure_replacement_evaluation_tasks(
             old_entry = None
         if old_entry and old_entry.status == MarkEntry.Status.SUBMITTED:
             continue
-        if old_task.period.status_at() not in {"SCHEDULED", "OPEN"}:
+        if not old_task.period.allows_assignment or not profile_student_is_workflow_eligible(profile):
             continue
         if not profile_in_scope(old_task.period, profile, evaluator_role):
             continue
@@ -1092,23 +1096,6 @@ def pause_student_evaluation_tasks(*, profile, actor, reason):
     return paused
 
 
-def _task_appointment_is_active(task):
-    if task.evaluator_role == EvaluationTask.EvaluatorRole.SUPERVISOR:
-        return SupervisorAppointment.objects.filter(
-            student__matric_no=task.profile.matric_no,
-            supervisor=task.evaluator,
-            status=SupervisorAppointment.Status.ACTIVE,
-        ).exists()
-    if task.evaluator_role == EvaluationTask.EvaluatorRole.PANEL:
-        return PanelAppointment.objects.filter(
-            profile=task.profile,
-            panel_member=task.evaluator,
-            status=PanelAppointment.Status.ACTIVE,
-        ).exists()
-
-    return False
-
-
 @transaction.atomic
 def resume_student_evaluation_tasks(*, profile, actor, reason):
     locked_student_id = profile.student_id
@@ -1127,14 +1114,15 @@ def resume_student_evaluation_tasks(*, profile, actor, reason):
         from .stage_corrections import stage_review_pending
         if stage_review_pending(task):
             continue
-        if not profile_stage_eligibility(task.period, profile).eligible:
+        if (not profile_student_is_workflow_eligible(profile)
+                or not profile_stage_eligibility(task.period, profile).eligible):
             # Stage correction handling belongs to the coordinated correction flow.
             # Keep the paused work intact rather than resuming or retiring it here.
             continue
         snapshot = _task_entry_snapshot(task)
-        from accounts.eligibility import profile_student_is_workflow_eligible
-        if (task.period.accepts_submissions and _task_appointment_is_active(task)
-                and profile_student_is_workflow_eligible(profile)
+        if (task.period.allows_assignment and appointment_matches(task)
+                and user_is_assignable_lecturer(task.evaluator)
+                and not has_other_submission(task)
                 and profile_in_scope(task.period, profile, task.evaluator_role)):
             task.lifecycle_status = EvaluationTask.Lifecycle.ACTIVE
             action = EvaluationTaskLifecycleAudit.Action.RESUMED
@@ -1288,14 +1276,15 @@ def reconcile_evaluation_task(*, task_id, action, actor, reason, expected_stage_
     elif action == EvaluationTaskLifecycleAudit.Action.RESUMED:
         if task.lifecycle_status != EvaluationTask.Lifecycle.PAUSED:
             raise MarksStateConflict("Only a paused evaluation task can be resumed.")
-        from accounts.eligibility import profile_student_is_workflow_eligible
 
         if (
             not profile_student_is_workflow_eligible(task.profile)
             or not profile_stage_eligibility(task.period, task.profile).eligible
             or not profile_in_scope(task.period, task.profile, task.evaluator_role)
-            or not task.period.accepts_submissions
-            or not _task_appointment_is_active(task)
+            or not task.period.allows_assignment
+            or not appointment_matches(task)
+            or not user_is_assignable_lecturer(task.evaluator)
+            or has_other_submission(task)
         ):
             raise MarksStateConflict(
                 "The participant, appointment, evaluator, or period is no longer eligible."
@@ -1367,6 +1356,8 @@ def correct_submitted_marks(
     entry = _lock_reviewed_mark_entry(entry, expected_version)
     if entry.status != MarkEntry.Status.SUBMITTED:
         raise ValidationError("Only submitted marks can be corrected.")
+    if has_other_submission(entry.task):
+        raise MarksStateConflict("Resolve the conflicting submissions in Workflow Reconciliation before correcting scores.")
     before = entry_snapshot(entry, include_feedback=True)
     scores = {
         score.component_id: score
@@ -1419,6 +1410,10 @@ def reopen_submitted_marks(*, entry, actor, reason, expected_version=None):
     if not entry.task.period.accepts_submissions:
         raise ValidationError(
             "Marks may only be reopened while the evaluation period is open."
+        )
+    if not can_reopen_submission(entry.task):
+        raise MarksStateConflict(
+            "This assignment can no longer be reopened. Review the evaluator and other marks for this role."
         )
     before = entry_snapshot(entry)
     entry.status = MarkEntry.Status.DRAFT

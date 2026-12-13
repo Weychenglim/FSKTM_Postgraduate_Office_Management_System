@@ -26,6 +26,7 @@ def task_status(task):
         MarkEntry.Status.NOT_STARTED: "NOT STARTED",
         MarkEntry.Status.DRAFT: "DRAFT SAVED",
         MarkEntry.Status.SUBMITTED: "SUBMITTED",
+        MarkEntry.Status.SUPERSEDED: "SUBMITTED",  # Retained in the evaluator's read-only submission history.
     }[status]
 
 
@@ -137,7 +138,7 @@ class EvaluationTaskSerializer(serializers.ModelSerializer):
     closesAt = serializers.DateTimeField(source="period.closes_at", read_only=True, allow_null=True)
     assignedAt = serializers.DateTimeField(source="assigned_at", read_only=True)
     studentId = serializers.CharField(source="profile.matric_no")
-    studentName = serializers.CharField(source="profile.student_name")
+    studentName = serializers.CharField(source="profile.display_name")
     initials = serializers.SerializerMethodField()
     researchTitle = serializers.CharField(source="profile.proposed_topic")
     semester = serializers.CharField(source="period.semester")
@@ -181,17 +182,18 @@ class EvaluationTaskSerializer(serializers.ModelSerializer):
         ]
 
     def to_representation(self, obj):
-        return {**super().to_representation(obj), **task_access(obj)}
+        access = self.context.get("access")
+        return {**super().to_representation(obj), **(access[obj.pk] if access is not None else task_access(obj))}
 
     def get_initials(self, obj):
-        return initials(obj.profile.student_name)
+        return initials(obj.profile.display_name)
 
     def get_writeVersion(self, obj):
         return entry_version(obj, getattr(obj, 'mark_entry', None))
 
     def get_deadline(self, obj):
         closes_at = task_due_at(obj)
-        return closes_at.strftime("%d %b %Y") if closes_at else "-"
+        return timezone.localtime(closes_at).strftime("%d %b %Y") if closes_at else "-"
 
     def get_status(self, obj):
         return task_status(obj)
@@ -220,7 +222,7 @@ class EvaluationTaskSerializer(serializers.ModelSerializer):
         if obj.pk in cache:
             return cache[obj.pk]
         try:
-            is_submitted = obj.mark_entry.status == MarkEntry.Status.SUBMITTED
+            is_submitted = obj.mark_entry.is_locked
         except MarkEntry.DoesNotExist:
             is_submitted = False
         cache[obj.pk] = mark_deadline_metadata(
@@ -284,6 +286,7 @@ class SubmittedEvaluationSerializer(EvaluationTaskSerializer):
         return {
             **serializers.ModelSerializer.to_representation(self, obj),
             "canEdit": False, "canSubmit": False,
+            "superseded": obj.mark_entry.status == MarkEntry.Status.SUPERSEDED,
             "periodEffectiveStatus": obj.period.effective_status,
             "effectiveDueAt": task_due_at(obj),
         }
@@ -382,7 +385,7 @@ class MarkDraftSerializer(serializers.Serializer):
 def save_draft_locked(task, entry, data):
     if entry is None:
         entry = MarkEntry.objects.create(task=task)
-    if entry.status == MarkEntry.Status.SUBMITTED:
+    if entry.is_locked:
         raise MarksStateConflict("Submitted marks are locked.")
     entry.status = MarkEntry.Status.DRAFT
     entry.comments = data.get("comments", "")
@@ -445,6 +448,11 @@ def assert_task_accepts_marks(task):
     if not decision.eligible:
         raise MarksStateConflict(f'This task is not eligible for the period stage ({decision.reason}). Ask Office to review Project stages.')
     if not task_access(task)["canEdit"]:
+        from .targeting import appointment_matches, has_other_submission
+        if has_other_submission(task):
+            raise MarksStateConflict("A submission already exists for this student, period and role.")
+        if not appointment_matches(task, allow_untracked=True):
+            raise MarksStateConflict("This evaluator appointment is no longer current.")
         raise MarksStateConflict(
             "Marks can only be saved while the evaluation period is open."
         )
@@ -464,7 +472,7 @@ def submit_entry(task):
 
 def submit_entry_locked(task, entry):
     assert_task_accepts_marks(task)
-    if entry.status == MarkEntry.Status.SUBMITTED:
+    if entry.is_locked:
         raise MarksStateConflict("Marks have already been submitted.")
     required_ids = set(
         task.period.rubric.components.filter(

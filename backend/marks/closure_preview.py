@@ -1,6 +1,7 @@
 """Locked closure snapshots and signed acknowledgement of unfinished Marks work."""
 import hashlib
 import json
+from collections import Counter
 
 from django.core import signing
 from django.db import transaction
@@ -9,6 +10,7 @@ from django.utils import timezone
 from academics.models import AcademicSemester
 from academics.services import SemesterConflict, lock_academic_semesters
 from .models import EvaluationPeriod, EvaluationTask, MarkEntry
+from .stage_eligibility import assignment_key
 
 COUNT_KEYS = ('submitted', 'notStarted', 'draft', 'paused', 'activeWindows', 'unfinished')
 TOKEN_SALT = 'marks.closure-preview.v1'
@@ -55,24 +57,27 @@ def _snapshot(semester, *, period=None, target_semester=None):
     now = timezone.now()
     active_task_ids = {window.task_id for window in windows if window.ended_at is None and window.deadline > now}
     rows = {p.pk: {'periodId': p.pk, 'name': p.name, **_counts()} for p in periods}
+    # Use the locked entries for both the counts and the signed snapshot.
+    submissions = Counter(assignment_key(task) for task in tasks
+                          if task.pk in entries_by_task and entries_by_task[task.pk].status == MarkEntry.Status.SUBMITTED)
+    for (_, period_id, _), count in submissions.items():
+        if count == 1:
+            rows[period_id]['submitted'] += 1
     protected = False
     for task in tasks:
-        if task.lifecycle_status == EvaluationTask.Lifecycle.RETIRED:
+        entry = entries_by_task.get(task.pk)
+        if task.lifecycle_status == EvaluationTask.Lifecycle.RETIRED or (entry and entry.is_locked):
             continue
         row = rows[task.period_id]
-        entry = entries_by_task.get(task.pk)
-        if entry and entry.status == MarkEntry.Status.SUBMITTED:
-            row['submitted'] += 1
+        row['unfinished'] += 1
+        if task.lifecycle_status == EvaluationTask.Lifecycle.PAUSED:
+            row['paused'] += 1
+        elif entry and entry.status == MarkEntry.Status.DRAFT:
+            row['draft'] += 1
         else:
-            row['unfinished'] += 1
-            if task.lifecycle_status == EvaluationTask.Lifecycle.PAUSED:
-                row['paused'] += 1
-            elif entry and entry.status == MarkEntry.Status.DRAFT:
-                row['draft'] += 1
-            else:
-                row['notStarted'] += 1
-            protected = protected or task.pk in active_task_ids
-        if task.pk in active_task_ids and not (entry and entry.status == MarkEntry.Status.SUBMITTED):
+            row['notStarted'] += 1
+        if task.pk in active_task_ids:
+            protected = True
             row['activeWindows'] += 1
     totals = {key: sum(row[key] for row in rows.values()) for key in COUNT_KEYS}
     state = {
@@ -91,6 +96,7 @@ def _snapshot(semester, *, period=None, target_semester=None):
         state['expiringAppointments'] = expiry_preview(semester) if semester else []
     digest = hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
     payload = {'semesterId': semester.pk if semester else None, 'periods': list(rows.values()), 'totals': totals, 'requiresAcknowledgement': bool(totals['unfinished'])}
+    payload['disputedAssignments'] = sum(count > 1 for count in submissions.values())
     if period is not None:
         payload['periodId'] = period.pk
     if period is None:

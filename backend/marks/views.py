@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import F, Q
@@ -10,15 +12,16 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from academics.models import AcademicSemester
-from accounts.models import Lecturer, Student
+from accounts.models import Lecturer
 from accounts.authorization import office_actor, can_correct_marks
 from academics.services import current_effective_semester
 from appointments.models import StudentResearchProfile
 
-from .completion_windows import task_access, task_due_at, task_window_active, window_payload, grant_completion_windows, revoke_completion_window
+from .completion_windows import can_reopen_submission, lecturer_queue, task_access, task_due_at, task_window_active, window_payload, grant_completion_windows, revoke_completion_window
 from .deadlines import mark_deadline_metadata
 from .stage_corrections import stage_review_pending, stage_review_resolution
-from .stage_eligibility import stage_monitoring_tasks
+from appointments.student_eligibility import available_students
+from .stage_eligibility import monitoring_scope, assignment_key, stage_monitoring_tasks, submission_index
 from .targeting import profile_programme, programme_options, recipient_preview
 from .models import (
     EvaluationPeriod,
@@ -53,7 +56,6 @@ from .services import (
     create_rubric_component,
     correct_submitted_marks,
     delete_draft_evaluation_period,
-    ensure_active_period_tasks,
     ensure_period_tasks,
     publish_evaluation_period,
     reopen_submitted_marks,
@@ -120,6 +122,8 @@ def task_display_status(task):
 
 
 def mark_record_display_status(task, entry):
+    if entry and entry.status == MarkEntry.Status.SUPERSEDED:
+        return "Superseded"
     if entry and entry.status == MarkEntry.Status.SUBMITTED:
         return "Submitted"
     if task_due_at(task) and task_due_at(task) < timezone.now():
@@ -137,13 +141,17 @@ def mark_record_needs_stage_review(task, entry):
     return stage_review_resolution(task) == 'RELEASE_STAGE_REVIEW'
 
 
-def period_task_totals(period):
+def _monitored_period_tasks(period_ids):
     tasks = EvaluationTask.objects.filter(
-        period=period,
-        lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
+        monitoring_scope(), period_id__in=period_ids,
     ).select_related("mark_entry", "period__academic_semester", "profile__student__student").prefetch_related(
         "completion_windows", "lifecycle_audits")
-    tasks = stage_monitoring_tasks(tasks)
+    return stage_monitoring_tasks(tasks)
+
+
+def period_task_totals(period, *, tasks=None):
+    if tasks is None:
+        tasks = _monitored_period_tasks([period.pk])
     total = len(tasks)
     submitted = sum(getattr(task, 'mark_entry', None) is not None
         and task.mark_entry.status == MarkEntry.Status.SUBMITTED for task in tasks)
@@ -162,7 +170,7 @@ def period_task_totals(period):
     }
 
 
-def period_payload(period):
+def period_payload(period, *, tasks=None, rubric_data=None):
     return {
         "assessment": period.assessment,
         "programmeScope": period.programme_scope,
@@ -191,8 +199,8 @@ def period_payload(period):
         "archivedAt": (
             period.archived_at.isoformat() if period.archived_at else None
         ),
-        "rubric": rubric_payload(period.rubric),
-        "taskTotals": period_task_totals(period),
+        "rubric": rubric_payload(period.rubric) if rubric_data is None else rubric_data,
+        "taskTotals": period_task_totals(period, tasks=tasks),
     }
 
 
@@ -304,7 +312,7 @@ def task_option_payload(task):
         "id": f"EVT-{task.pk:05d}",
         "periodId": task.period_id,
         "studentId": task.profile.matric_no,
-        "studentName": task.profile.student_name,
+        "studentName": task.profile.display_name,
         "researchTitle": task.profile.proposed_topic,
         "panelMember": task.evaluator.full_name,
         "evaluatorId": task.evaluator_id,
@@ -330,7 +338,7 @@ def lecturer_task_or_none(user, pk):
             evaluator=user,
             lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
         )
-        .select_related("profile", "period", "period__rubric", "mark_entry")
+        .select_related("profile__student", "period", "period__rubric", "mark_entry")
         .prefetch_related(
             "period__rubric__components",
             "mark_entry__scores__component",
@@ -422,8 +430,19 @@ def evaluation_periods_view(request):
             lifecycle_status=EvaluationPeriod.Lifecycle.ARCHIVED
         )
     semester = request.query_params.get('semester', '').strip()
-    periods = periods.filter(semester=semester) if semester else periods[:100]
-    return Response([period_payload(period) for period in periods])
+    if semester:
+        periods = periods.filter(semester=semester)
+    periods = list(periods.order_by("-created_at", "-pk"))
+    tasks = defaultdict(list)
+    for task in _monitored_period_tasks([period.pk for period in periods]):
+        tasks[task.period_id].append(task)
+    rubrics = {}
+    rows = []
+    for period in periods:
+        if period.rubric_id not in rubrics:
+            rubrics[period.rubric_id] = rubric_payload(period.rubric)
+        rows.append(period_payload(period, tasks=tasks[period.pk], rubric_data=rubrics[period.rubric_id]))
+    return Response(rows)
 
 
 @api_view(["GET", "PATCH", "DELETE"])
@@ -810,7 +829,7 @@ def assignment_options_view(request):
                 "supervisor", "student__student",
             ).filter(
                 Q(student__isnull=True)
-                | Q(student__student__status=Student.Status.ACTIVE)
+                | Q(student_id__in=available_students().values('pk'))
             )
             if period.programme_scope == "SELECTED":
                 programme_names = [
@@ -829,9 +848,10 @@ def assignment_options_view(request):
                         _legacy_programme__in=programme_names,
                     )
                 )
+            students = students.alias(current_name=StudentResearchProfile.display_name_expression())
             if query:
                 students = students.filter(
-                    Q(student_name__icontains=query)
+                    Q(current_name__icontains=query)
                     | Q(matric_no__icontains=query)
                     | Q(student__isnull=True, programme__icontains=query)
                     | Q(
@@ -843,13 +863,13 @@ def assignment_options_view(request):
             results = [
                 {
                     "studentId": student.matric_no,
-                    "studentName": student.student_name,
+                    "studentName": student.display_name,
                     "programme": profile_programme(student),
                     "semester": student.semester,
                     "researchTitle": student.proposed_topic,
                     "supervisorName": student.supervisor.full_name,
                 }
-                for student in students.order_by("student_name", "matric_no")[:limit]
+                for student in students.order_by("current_name", "matric_no")[:limit]
             ]
         else:
             lecturers = User.objects.filter(
@@ -882,9 +902,9 @@ def assignment_options_view(request):
         return Response({"results": results, "total": total, "limit": limit})
 
     students = StudentResearchProfile.objects.select_related("supervisor", "student__student").order_by(
-        "student_name",
+        StudentResearchProfile.display_name_expression(), "matric_no",
     ).filter(
-        Q(student__isnull=True) | Q(student__student__status=Student.Status.ACTIVE)
+        Q(student__isnull=True) | Q(student_id__in=available_students().values('pk'))
     )
     lecturers = User.objects.filter(
         role=User.Role.LECTURER,
@@ -894,7 +914,7 @@ def assignment_options_view(request):
     tasks = EvaluationTask.objects.filter(
         lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
     ).select_related(
-        "profile",
+        "profile__student",
         "evaluator",
         "period",
         "mark_entry",
@@ -904,7 +924,7 @@ def assignment_options_view(request):
             "students": [
                 {
                     "studentId": student.matric_no,
-                    "studentName": student.student_name,
+                    "studentName": student.display_name,
                     "programme": profile_programme(student),
                     "semester": student.semester,
                     "researchTitle": student.proposed_topic,
@@ -943,19 +963,23 @@ def my_evaluation_tasks_view(request):
             {"error": "Only lecturers can view assigned evaluation tasks."},
             status=status.HTTP_403_FORBIDDEN,
         )
-    ensure_active_period_tasks()
     tasks = (
         EvaluationTask.objects.filter(
             evaluator=request.user,
             lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
         )
-        .select_related("profile", "period", "period__rubric", "mark_entry")
+        .select_related("profile__student", "evaluator__lecturer", "period__academic_semester",
+                        "period__rubric", "mark_entry")
         .prefetch_related(
+            "completion_windows__granted_by",
+            "lifecycle_audits",
             "period__rubric__components",
             "mark_entry__scores__component",
         )
+        .order_by(StudentResearchProfile.display_name_expression("profile__"), "pk")
     )
-    return Response(EvaluationTaskSerializer(tasks, many=True).data)
+    tasks, access = lecturer_queue(tasks)
+    return Response(EvaluationTaskSerializer(tasks, many=True, context={"access": access}).data)
 
 
 @api_view(["GET"])
@@ -965,8 +989,9 @@ def my_submitted_evaluations_view(request):
         return Response({"error": "Only lecturers can view their submitted evaluations."}, status=status.HTTP_403_FORBIDDEN)
     # A history read is independent of current appointment, semester and task generation.
     tasks = (
-        EvaluationTask.objects.filter(evaluator=request.user, mark_entry__status=MarkEntry.Status.SUBMITTED)
-        .select_related("profile", "period", "period__rubric", "mark_entry")
+        EvaluationTask.objects.filter(evaluator=request.user, mark_entry__status__in=[
+            MarkEntry.Status.SUBMITTED, MarkEntry.Status.SUPERSEDED])
+        .select_related("profile__student", "period", "period__rubric", "mark_entry")
         .prefetch_related("period__rubric__components", "mark_entry__scores__component")
         .order_by(F("mark_entry__submitted_at").desc(nulls_last=True), "-id")
     )
@@ -1027,16 +1052,20 @@ def mark_records_view(request):
         "evaluator",
         "period__academic_semester",
         "mark_entry",
-    ).prefetch_related("completion_windows", "lifecycle_audits"))
+    ).prefetch_related("completion_windows", "lifecycle_audits").order_by(
+        StudentResearchProfile.display_name_expression("profile__"), "pk",
+    ))
     active_tasks = [task for task in tasks if task.lifecycle_status == EvaluationTask.Lifecycle.ACTIVE]
-    monitoring_ids = {task.pk for task in stage_monitoring_tasks(active_tasks)}
+    submissions = submission_index(tasks)
+    monitoring_ids = {task.pk for task in stage_monitoring_tasks(active_tasks, submissions=submissions)}
     records = []
     for task in tasks:
         try:
             entry = task.mark_entry
         except MarkEntry.DoesNotExist:
             entry = None
-        blocked = task.lifecycle_status == EvaluationTask.Lifecycle.ACTIVE and task.pk not in monitoring_ids
+        conflict = len(submissions.get(assignment_key(task), ())) > 1
+        blocked = conflict or (task.lifecycle_status == EvaluationTask.Lifecycle.ACTIVE and task.pk not in monitoring_ids)
         display_status = "Review Required" if blocked else mark_record_display_status(task, entry)
         deadline_metadata = mark_deadline_metadata(
             task_due_at(task),
@@ -1044,17 +1073,17 @@ def mark_records_view(request):
                 entry and entry.status == MarkEntry.Status.SUBMITTED
             ),
         )
-        needs_stage_review = blocked or mark_record_needs_stage_review(task, entry)
+        needs_stage_review = (blocked and not conflict) or mark_record_needs_stage_review(task, entry)
         period_status = task.period.effective_status
-        if needs_stage_review and display_status != "Submitted":
+        if display_status == "Superseded" or ((conflict or needs_stage_review) and display_status != "Submitted"):
             deadline_metadata.update(deadlineState=None, daysUntilDue=None)
         records.append(
             {
                 "id": f"MRK-{task.pk:05d}",
                 "studentId": task.profile.matric_no,
-                "studentName": task.profile.student_name,
+                "studentName": task.profile.display_name,
                 "studentInitials": "".join(
-                    part[0] for part in task.profile.student_name.split()[:2]
+                    part[0] for part in task.profile.display_name.split()[:2]
                 ).upper(),
                 "researchTitle": task.profile.proposed_topic,
                 "panelMember": task.evaluator.full_name,
@@ -1065,6 +1094,8 @@ def mark_records_view(request):
                 "periodName": task.period.name,
                 "assessment": task.period.assessment,
                 "stageReviewRequired": needs_stage_review,
+                "submissionConflict": conflict,
+                "countsTowardsCompletion": task.pk in monitoring_ids or display_status == "Submitted",
                 "periodLifecycleStatus": task.period.lifecycle_status,
                 "periodEffectiveStatus": period_status,
                 "hasActiveCompletionWindow": period_status == "CLOSED" and task_window_active(task) is not None,
@@ -1072,7 +1103,7 @@ def mark_records_view(request):
                 "programme": task.profile.programme,
                 "totalMark": (
                     f"{entry.total_mark:.2f}"
-                    if entry and entry.status == MarkEntry.Status.SUBMITTED
+                    if entry and entry.is_locked
                     else "Draft"
                     if entry and entry.status == MarkEntry.Status.DRAFT
                     else None
@@ -1110,7 +1141,7 @@ def mark_record_detail_view(request, record_id):
     task = (
         EvaluationTask.objects.filter(pk=int(record_id[4:]))
         .select_related(
-            "profile",
+            "profile__student",
             "evaluator",
             "evaluator__lecturer",
             "assigned_by",
@@ -1152,16 +1183,19 @@ def mark_record_detail_view(request, record_id):
     lecturer_profile = getattr(task.evaluator, "lecturer", None)
     authorized = may_edit_submitted_marks(request.user)
     submitted = bool(entry and entry.status == MarkEntry.Status.SUBMITTED)
+    submissions = submission_index([task])
+    conflict = len(submissions.get(assignment_key(task), ())) > 1
     return Response(
         {
             "recordId": f"MRK-{task.pk:05d}",
+            "submissionConflict": conflict,
             "stageReviewRequired": mark_record_needs_stage_review(task, entry) or (
-                task.lifecycle_status == EvaluationTask.Lifecycle.ACTIVE
-                and not stage_monitoring_tasks([task])
+                not conflict and task.lifecycle_status == EvaluationTask.Lifecycle.ACTIVE
+                and not stage_monitoring_tasks([task], submissions=submissions)
             ),
             "officeActions": {
-                "canCorrect": authorized and submitted,
-                "canReopen": authorized and submitted and task.period.accepts_submissions,
+                "canCorrect": authorized and submitted and not conflict,
+                "canReopen": authorized and submitted and can_reopen_submission(task),
                 "version": submitted_marks_version(entry) if authorized and submitted else None,
             },
             **access,
@@ -1170,7 +1204,7 @@ def mark_record_detail_view(request, record_id):
             "taskId": task.pk,
             "student": {
                 "studentId": task.profile.matric_no,
-                "name": task.profile.student_name,
+                "name": task.profile.display_name,
                 "programme": task.profile.programme,
                 "semester": task.profile.semester,
                 "researchTitle": task.profile.proposed_topic,
@@ -1379,11 +1413,11 @@ def evaluation_preview_tasks_view(request):
     tasks = EvaluationTask.objects.filter(
         lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
     ).select_related(
-        "profile",
+        "profile__student",
         "evaluator",
         "period",
         "mark_entry",
-    )
+    ).order_by(StudentResearchProfile.display_name_expression("profile__"), "pk")
     return Response([task_option_payload(task) for task in tasks])
 
 
@@ -1438,7 +1472,7 @@ def period_completion_windows_view(request, pk):
     if not EvaluationPeriod.objects.filter(pk=pk).exists():
         return Response({'error': 'Period not found.'}, status=404)
     windows = TaskCompletionWindow.objects.filter(task__period_id=pk).select_related(
-        'granted_by', 'task__profile', 'task__evaluator', 'task__mark_entry'
+        'granted_by', 'task__profile__student', 'task__evaluator', 'task__mark_entry'
     ).order_by('-created_at', '-pk')
     rows = []
     for window in windows:
@@ -1448,7 +1482,7 @@ def period_completion_windows_view(request, pk):
         except MarkEntry.DoesNotExist:
             submission = 'PENDING'
         rows.append({**window_payload(window, submitted=submission == 'SUBMITTED'),
-            'studentId': task.profile.matric_no, 'studentName': task.profile.student_name,
+            'studentId': task.profile.matric_no, 'studentName': task.profile.display_name,
             'programme': task.profile.programme, 'evaluatorName': task.evaluator.full_name,
             'evaluatorRole': task.get_evaluator_role_display(), 'submissionStatus': submission})
     return Response({'windows': rows})

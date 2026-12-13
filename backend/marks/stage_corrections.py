@@ -25,16 +25,18 @@ def stage_review_pending(task):
 
 def stage_review_resolution(task):
     """Offer only existing eligible recovery; submitted academic decisions stay manual."""
-    from accounts.eligibility import profile_student_is_workflow_eligible
-    from .services import _task_appointment_is_active, _task_is_submitted
+    from accounts.eligibility import user_is_assignable_lecturer
+    from appointments.student_eligibility import profile_student_is_workflow_eligible
+    from .services import _task_is_submitted
     from .stage_eligibility import profile_stage_eligibility
-    from .targeting import profile_in_scope
-    if (_task_is_submitted(task) or not task.period.accepts_submissions
+    from .targeting import appointment_matches, has_other_submission, profile_in_scope
+    if (_task_is_submitted(task) or has_other_submission(task) or not task.period.allows_assignment
             or not profile_student_is_workflow_eligible(task.profile)
             or not profile_stage_eligibility(task.period, task.profile).eligible
             or not profile_in_scope(task.period, task.profile, task.evaluator_role)):
         return None
-    if task.lifecycle_status == 'PAUSED' and not _task_appointment_is_active(task):
+    if task.lifecycle_status == 'PAUSED' and (
+            not appointment_matches(task) or not user_is_assignable_lecturer(task.evaluator)):
         return 'RETIRE_MARKS_TASK'
     return {'PAUSED': 'RESUME_MARKS_TASK', 'RETIRED': 'RELEASE_STAGE_REVIEW'}.get(task.lifecycle_status)
 
@@ -72,6 +74,8 @@ def _preview_stage_change(student, academic_semester, proposed_stage, *, tasks, 
     for task in tasks:
         entry = getattr(task, 'mark_entry', None)
         state = entry.status if entry else MarkEntry.Status.NOT_STARTED
+        if state == MarkEntry.Status.SUPERSEDED:
+            continue
         legacy = task.period.assessment not in ('P1', 'P2')
         ineligible = stage_context.get('lookupState') == NOT_STUDYING or proposed_stage != task.period.assessment or proposed_stage not in ('P1', 'P2')
         evidence.append({

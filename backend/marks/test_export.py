@@ -33,8 +33,8 @@ class MarksExportTests(APITestCase):
 
     def test_five_tabs_numeric_results_and_safe_text(self):
         self.client.force_authenticate(self.office_admin)
-        self.profile.student_name = '=1+1'
-        self.profile.save()
+        self.student_user.full_name = '=1+1'
+        self.student_user.save(update_fields=['full_name'])
         self.submit()
         response = self.export()
         self.assertEqual(response.status_code, 200)

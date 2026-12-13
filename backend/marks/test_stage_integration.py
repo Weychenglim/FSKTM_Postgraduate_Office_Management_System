@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from academics.models import AcademicSemester
-from accounts.models import ProjectRegistration, StudentSemester
+from accounts.models import ProjectRegistration, StudentSemester, User
 from . import test_period_targeting as fixtures
 from .completion_windows import grant_completion_windows, task_access
 from .models import EvaluationTask, MarkEntry
@@ -156,7 +156,7 @@ class StageIntegrationTests(APITestCase):
 
     def test_confirmed_student_without_profile_is_listed_as_missing_profile(self):
         from accounts.models import Student
-        student = Student.objects.create(user=self.user('without-profile', 'STUDENT'), matric_no='NO-PROFILE', programme='Programme A')
+        student = Student.objects.create(user=self.user('without-profile', User.Role.STUDENT), matric_no='NO-PROFILE', programme='Programme A')
         StudentSemester.objects.create(student=student, session=self.semester.academic_session,
             term=self.semester.term, outcome='STUDIED')
         ProjectRegistration.objects.create(student=student, academic_semester=self.semester, stage='P1')
@@ -289,7 +289,7 @@ class StageIntegrationTests(APITestCase):
         period = self.period()
         self.publish(period)
         task = self.task(legacy, period, lifecycle_status='PAUSED')
-        student = Student.objects.create(user=self.user('legacy-linked', 'STUDENT'), matric_no=legacy.matric_no)
+        student = Student.objects.create(user=self.user('legacy-linked', User.Role.STUDENT), matric_no=legacy.matric_no)
         StudentSemester.objects.create(student=student, session=self.semester.academic_session,
             term=self.semester.term, outcome='STUDIED')
         ProjectRegistration.objects.create(student=student, academic_semester=self.semester, stage='P1')
