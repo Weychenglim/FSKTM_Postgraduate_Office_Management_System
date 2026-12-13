@@ -597,7 +597,7 @@ export interface SupervisorApplicationDocument {
     | null;
   size: number;
   checksum: string | null;
-  availability: 'AVAILABLE' | 'LEGACY_METADATA';
+  availability: 'AVAILABLE' | 'UNAVAILABLE' | 'LEGACY_METADATA';
   uploadedAt: string;
 }
 

@@ -44,6 +44,16 @@ class ResearchPagingTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return response.data
 
+    def test_pending_search_uses_current_name_and_history_keeps_request_snapshot(self):
+        pending = self.row()
+        closed = self.row('APPROVED')
+        User.objects.filter(pk__in=[pending.student_id, closed.student_id]).update(full_name='Zara Idris')
+        data = self.get(self.office, page=1, q='Zara')
+        self.assertEqual([item['studentName'] for item in data['requests']], ['Zara Idris'])
+        self.assertEqual(self.get(self.office, page=1, q=pending.student_name)['requests'], [])
+        history = self.get(self.office, page=1, view='history', q=closed.student_name)
+        self.assertEqual([item['studentName'] for item in history['requests']], [closed.student_name])
+
     def test_page_count_and_slice_happen_before_record_serialization(self):
         rows = [self.row('PENDING_SOURCE_COORDINATOR', kind='TRANSFER') for _ in range(12)]
         self.row('PENDING_SOURCE_COORDINATOR', programme='OUTSIDE PROGRAMME', kind='TRANSFER')

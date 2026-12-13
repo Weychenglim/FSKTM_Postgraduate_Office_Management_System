@@ -20,6 +20,7 @@ from academics.services import current_effective_semester
 from academics.operational_periods import assert_intake_allowed
 from accounts.models import Lecturer, Student
 
+from .student_eligibility import profile_student_is_workflow_eligible, student_is_workflow_eligible
 from .ageing import panel_waiting_metadata, supervisor_waiting_metadata
 from .section_a import SectionAField, capture_section_a
 from .research_intent import ResearchIntentField
@@ -49,6 +50,12 @@ class NoEffectiveSemester(APIException):
     status_code = 409
     default_detail = "No active academic semester is currently accepting new workflows."
     default_code = "academic_semester_unavailable"
+
+
+class DocumentChecklistChanged(APIException):
+    status_code = 409
+    default_detail = "The document checklist changed. Refresh the application and review the requirements before submitting again."
+    default_code = "document_checklist_changed"
 
 
 class NoActiveSupervisorAppointment(APIException):
@@ -177,7 +184,7 @@ def appointment_lifecycle_serializer_payload(appointment):
 class StudentResearchProfileSerializer(serializers.ModelSerializer):
     studentUserId = serializers.IntegerField(source="student_id", read_only=True, allow_null=True)
     studentId = serializers.CharField(source="matric_no")
-    studentName = serializers.CharField(source="student_name")
+    studentName = serializers.CharField(source="display_name", read_only=True)
     proposedTopic = serializers.CharField(source="proposed_topic")
     researchArea = serializers.CharField(source="research_area")
     supervisorName = serializers.CharField(source="supervisor.full_name")
@@ -419,7 +426,7 @@ class PanelRecommendationSerializer(serializers.ModelSerializer):
     participantLifecycleStatus = serializers.SerializerMethodField()
     participantEligible = serializers.SerializerMethodField()
     studentId = serializers.CharField(source="profile.matric_no", read_only=True)
-    studentName = serializers.CharField(source="profile.student_name", read_only=True)
+    studentName = serializers.CharField(source="profile.display_name", read_only=True)
     programme = serializers.CharField(source="profile.programme", read_only=True)
     semester = serializers.SerializerMethodField()
     semesterId = serializers.SerializerMethodField()
@@ -520,7 +527,7 @@ class PanelRecommendationSerializer(serializers.ModelSerializer):
             return None
 
     def get_participantEligible(self, obj):
-        return self.get_participantLifecycleStatus(obj) in {None, "ACTIVE"}
+        return profile_student_is_workflow_eligible(obj.profile)
 
     def get_semester(self, obj):
         return (
@@ -618,10 +625,7 @@ class PanelRecommendationCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 "Only lecturers can submit panel recommendations."
             )
-        from accounts.eligibility import (
-            profile_student_is_workflow_eligible,
-            user_is_assignable_lecturer,
-        )
+        from accounts.eligibility import user_is_assignable_lecturer
 
         if not user_is_assignable_lecturer(user):
             raise serializers.ValidationError(
@@ -745,7 +749,7 @@ class PanelRecommendationCreateSerializer(serializers.Serializer):
         if profile.student_id:
             student = Student.objects.select_for_update().get(pk=profile.student_id)
             enforce_no_pending_transfer(student.pk)
-            if student.status != Student.Status.ACTIVE:
+            if not student_is_workflow_eligible(student):
                 raise serializers.ValidationError(
                     "This student's lifecycle status does not permit a new panel recommendation."
                 )
@@ -833,7 +837,12 @@ class SupervisorApplicationDocumentSerializer(serializers.ModelSerializer):
         return obj.content_type if obj.file else None
 
     def get_availability(self, obj):
-        return "AVAILABLE" if obj.file else "LEGACY_METADATA"
+        if not obj.file:
+            return "LEGACY_METADATA"
+        try:
+            return "AVAILABLE" if obj.file.storage.exists(obj.file.name) else "UNAVAILABLE"
+        except OSError:
+            return "UNAVAILABLE"
 
 
 class SupervisorDocumentRequirementSerializer(serializers.ModelSerializer):
@@ -1058,7 +1067,7 @@ class SupervisorApplicationSerializer(serializers.ModelSerializer):
         return obj.student.status.upper()
 
     def get_participantEligible(self, obj):
-        return obj.student.status == Student.Status.ACTIVE
+        return student_is_workflow_eligible(obj.student)
 
     def get_researchProfileReady(self, obj):
         if obj.status != SupervisorApplication.Status.APPROVED:
@@ -1159,10 +1168,7 @@ class SupervisorApplicationCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 "The student profile is not available."
             ) from exc
-        from accounts.eligibility import (
-            student_is_workflow_eligible,
-            user_is_assignable_lecturer,
-        )
+        from accounts.eligibility import user_is_assignable_lecturer
 
         if not student_is_workflow_eligible(student):
             raise serializers.ValidationError(
@@ -1227,7 +1233,7 @@ class SupervisorApplicationCreateSerializer(serializers.Serializer):
     def create(self, validated_data):
         assert_intake_allowed(semester=validated_data["academic_semester"], activity="SUPERVISOR_APPLICATION",
             student=validated_data["student"], participant=self.context["request"].user, lock=True)
-        documents = validated_data.pop("validated_documents", [])
+        reviewed = validated_data.pop("validated_documents", None)
         self.saved_file_names = []
         student = Student.objects.select_for_update().get(
             pk=validated_data["student"].pk
@@ -1258,7 +1264,7 @@ class SupervisorApplicationCreateSerializer(serializers.Serializer):
             assert_no_panel_role, student=student,
             candidate_id=validated_data["supervisor"].pk,
         )
-        if student.status != Student.Status.ACTIVE:
+        if not student_is_workflow_eligible(student):
             raise serializers.ValidationError(
                 "Your current lifecycle status does not permit a new supervisor application."
             )
@@ -1274,6 +1280,8 @@ class SupervisorApplicationCreateSerializer(serializers.Serializer):
             semester=validated_data["academic_semester"],
             role=CapacityRole.SUPERVISOR,
         )
+        if reviewed is None or not reviewed.lock_and_verify():
+            raise DocumentChecklistChanged()
         application = SupervisorApplication.objects.create(
             student=student,
             academic_semester=validated_data["academic_semester"],
@@ -1290,7 +1298,7 @@ class SupervisorApplicationCreateSerializer(serializers.Serializer):
             replaces_appointment=validated_data.get("replaces_appointment"),
             replacement_reason=validated_data.get("replacement_reason", ""),
         )
-        for document in documents:
+        for document in reviewed.documents:
             record = SupervisorApplicationDocument(
                 application=application,
                 requirement=document.requirement,
@@ -1449,7 +1457,7 @@ class PanelAssignmentSerializer(serializers.ModelSerializer):
         return staff_no_for_user(obj.panel_member)
 
     studentId = serializers.CharField(source="profile.matric_no")
-    studentName = serializers.CharField(source="profile.student_name")
+    studentName = serializers.CharField(source="profile.display_name")
     researchTitle = serializers.CharField(source="profile.proposed_topic")
     researchArea = serializers.CharField(source="profile.research_area")
     supervisor = serializers.CharField(source="supervisor.full_name")
@@ -1527,7 +1535,7 @@ class PanelAssignmentSerializer(serializers.ModelSerializer):
         return semester.code if semester else None
 
     def get_initials(self, obj):
-        return "".join(part[0] for part in obj.profile.student_name.split()[:2]).upper()
+        return "".join(part[0] for part in obj.profile.display_name.split()[:2]).upper()
 
     def get_supervisorDepartment(self, obj):
         return department_for_user(obj.supervisor)
@@ -1578,7 +1586,7 @@ def student_panel_appointment_payload(profile):
     base = {
         "status": "PENDING",
         "readinessState": "READY_FOR_PANEL_RECOMMENDATION",
-        "studentName": profile.student_name,
+        "studentName": profile.display_name,
         "studentId": profile.matric_no,
         "programme": profile.programme,
         "semester": "Legacy / Unassigned",

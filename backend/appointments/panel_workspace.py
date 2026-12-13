@@ -12,7 +12,8 @@ from rest_framework.response import Response
 from academics.capacity import CapacityRole, derive_capacity_resolution
 from academics.models import LecturerAvailabilityWindow, LecturerCapacityEntry, SemesterCapacityPlan
 from academics.services import current_effective_semester
-from accounts.models import Lecturer, Student, User
+from accounts.models import Lecturer, User
+from .student_eligibility import available_students
 from . import coordinator_workspace as browse
 from .ageing import elapsed_calendar_days
 from .attention_project_stages import filter_attention_stages, project_stage_filter, stage_coverage_page
@@ -65,7 +66,7 @@ def options(params):
 
 
 def active_student_q(prefix):
-    return Q(**{f'{prefix}__student__status': Student.Status.ACTIVE,
+    return Q(**{f'{prefix}__pk__in': available_students().values('pk'),
                 f'{prefix}__is_active': True, f'{prefix}__role': User.Role.STUDENT})
 
 

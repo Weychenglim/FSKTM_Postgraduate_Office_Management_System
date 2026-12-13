@@ -218,6 +218,49 @@ class SupervisorDocumentTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertFalse(SupervisorApplication.objects.exists())
 
+    def submit_during_checklist_change(self, change, **kwargs):
+        from .supervisor_documents import validate_application_documents
+
+        def validate_then_change(*args):
+            reviewed = validate_application_documents(*args)
+            change()
+            return reviewed
+
+        with patch("appointments.views.validate_application_documents", validate_then_change):
+            response = self.submit_application(**kwargs)
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertIn("refresh", str(response.data).lower())
+        self.assertFalse(SupervisorApplication.objects.exists())
+        self.assertFalse(SupervisorApplicationDocument.objects.exists())
+        self.assertFalse(any(path.is_file() for path in Path(self.media_root).rglob("*")))
+
+    def test_new_required_item_after_validation_blocks_submission(self):
+        from .supervisor_documents import create_requirement
+
+        self.create_requirement()
+        self.submit_during_checklist_change(
+            lambda: create_requirement(actor=self.office_user, values={"label": "Transcript"}),
+            file=valid_pdf(),
+        )
+
+    def test_changed_requirement_with_same_code_blocks_stale_upload(self):
+        from .supervisor_documents import update_requirement
+
+        item = self.create_requirement()
+        self.submit_during_checklist_change(
+            lambda: update_requirement(item, actor=self.office_user, values={"label": "Revised proposal"},
+                                       reason="Office updated the checklist"),
+            file=valid_pdf(),
+        )
+
+    def test_revoked_no_documents_mode_blocks_empty_submission(self):
+        from .supervisor_documents import set_document_setup
+
+        set_document_setup(actor=self.office_user, no_documents_required=True, reason="Temporarily waived")
+        self.submit_during_checklist_change(
+            lambda: set_document_setup(actor=self.office_user, no_documents_required=False, reason="Waiver ended")
+        )
+
     def test_valid_pdf_is_persisted_with_requirement_snapshot_and_checksum(self):
         self.create_requirement()
 
@@ -398,6 +441,27 @@ class SupervisorDocumentTests(APITestCase):
             [path for path in Path(self.media_root).rglob("*") if path.is_file()],
             [],
         )
+
+    def test_missing_stored_upload_is_unavailable_and_keeps_its_metadata(self):
+        self.create_requirement()
+        submitted = self.submit_application(file=valid_pdf())
+        self.assertEqual(submitted.status_code, 201, submitted.data)
+        document = SupervisorApplicationDocument.objects.get()
+        document.file.storage.delete(document.file.name)
+        url = f"/api/appointments/supervisor/applications/{document.application_id}/"
+        self.assertEqual(self.client.get(f"{url}documents/{document.pk}/download/").status_code, 404)
+        detail = self.client.get(url).data["documents"][0]
+        self.assertEqual(detail["availability"], "UNAVAILABLE")
+        self.assertEqual(detail["checksum"], document.checksum_sha256)
+        self.assertEqual(detail["name"], document.name)
+
+    def test_storage_error_keeps_application_readable(self):
+        self.create_requirement()
+        submitted = self.submit_application(file=valid_pdf())
+        with patch.object(default_storage, "exists", side_effect=OSError("Storage unavailable")):
+            response = self.client.get(f"/api/appointments/supervisor/applications/{submitted.data['id']}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["documents"][0]["availability"], "UNAVAILABLE")
 
     def test_legacy_metadata_is_visible_without_download(self):
         application = SupervisorApplication.objects.create(

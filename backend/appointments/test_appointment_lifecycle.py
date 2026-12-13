@@ -18,6 +18,7 @@ from accounts.models import (
     Student,
     Supervisor,
 )
+from marks.services import ensure_active_period_tasks
 from marks.models import (
     EvaluationPeriod,
     EvaluationTask,
@@ -544,6 +545,8 @@ class AppointmentLifecycleTests(APITestCase):
         self.client.force_authenticate(self.new_supervisor)
         refreshed = self.client.get("/api/marks/my-evaluation-tasks/")
         self.assertEqual(refreshed.status_code, status.HTTP_200_OK, refreshed.data)
+        self.assertEqual(period.tasks.count(), 1)
+        self.assertEqual(ensure_active_period_tasks(), 1)
         self.assertEqual(set(period.tasks.values_list("evaluator_id", "evaluator_role")),
                          {(self.supervisor.pk, "SUPERVISOR"), (self.panel.pk, "PANEL")})
         entry.refresh_from_db()

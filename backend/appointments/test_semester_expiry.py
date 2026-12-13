@@ -42,6 +42,14 @@ class SemesterExpiryTests(APITestCase):
             academic_semester=self.semester, status="PENDING_COORDINATOR",
         )
 
+    def test_pending_requests_use_same_corrected_name_in_expiry_preview(self):
+        from .semester_expiry import expiry_preview
+        self.student_user.full_name = "Zara Idris"
+        self.student_user.save(update_fields=["full_name"])
+        rows = expiry_preview(self.semester)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual({row["student"] for row in rows}, {"Zara Idris"})
+
     def transition(self, semester, preview, action):
         url = f"/api/academics/semesters/{semester.pk}"
         response = self.client.get(f"{url}/{preview}/")

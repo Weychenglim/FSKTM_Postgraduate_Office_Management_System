@@ -89,6 +89,24 @@ class CoSupervisionLifecycleTests(APITestCase):
     decide = fixture.CoSupervisionTests.decide
     activate = fixture.CoSupervisionTests.activate
 
+    def test_replacement_cannot_overwrite_a_withdrawal_after_loading_the_nomination(self):
+        from .co_supervision import CoSupervisionConflict, _activate_approved
+
+        outgoing = self.activate()
+        nomination = CoSupervisorNomination.objects.create(
+            student=self.student, primary_appointment=self.supervisor_appointment,
+            nominator=self.supervisor, candidate=self.panel, academic_semester=self.semester,
+            replaces_appointment=outgoing, justification="Change of supervision",
+            status="APPROVED", candidate_decided_at=timezone.now(), coordinator_decided_at=timezone.now(),
+        )
+        end_appointment(appointment_id=outgoing.pk, actor=self.office,
+                        outcome="WITHDRAWN", reason="Withdrawn before handover")
+        with self.assertRaises(CoSupervisionConflict):
+            _activate_approved(nomination, actor=self.coordinator, approver=self.coordinator)
+        outgoing.refresh_from_db()
+        self.assertEqual(outgoing.end_outcome, "WITHDRAWN")
+        self.assertFalse(hasattr(outgoing, "replacement_appointment"))
+
     def test_graduation_closes_supporting_appointments_preserving_submitted_marks(self):
         appointment = self.activate()
         entry, _ = submitted_marks(self)

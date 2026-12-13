@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 PANEL_WORKLOAD_LIMIT = 10
@@ -40,8 +41,18 @@ class StudentResearchProfile(models.Model):
     class Meta:
         ordering = ["student_name"]
 
+    @property
+    def display_name(self):
+        """Use the linked account for live reads, retaining unlinked legacy profiles."""
+        return self.student.full_name if self.student_id is not None else self.student_name
+
+    @staticmethod
+    def display_name_expression(prefix=""):
+        """SQL equivalent of display_name for searching, sorting and projections."""
+        return Coalesce(f"{prefix}student__full_name", f"{prefix}student_name")
+
     def __str__(self):
-        return f"{self.student_name} ({self.matric_no})"
+        return f"{self.display_name} ({self.matric_no})"
 
 
 class PanelRecommendation(models.Model):
@@ -920,6 +931,11 @@ class ResearchAmendment(ImmutableAmendmentRecord):
     matric_no = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def display_student_name(self):
+        # Closed decisions retain the name captured when the request was filed.
+        return self.student.user.full_name if self.status in self.PENDING_STATUSES else self.student_name
 
     class Meta:
         ordering = ["-created_at", "-pk"]

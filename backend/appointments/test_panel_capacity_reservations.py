@@ -27,7 +27,7 @@ class PanelCapacityReservationTests(APITestCase):
 
     def nomination(self, status='SUBMITTED_TO_PANEL', semester=None):
         number = Student.objects.count() + 1
-        user = User.objects.create_user(email=f'panel-capacity-{number}@example.test', full_name=f'Applicant {number}', role='STUDENT')
+        user = User.objects.create_user(email=f'panel-capacity-{number}@example.test', full_name=f'Applicant {number}', role=User.Role.STUDENT)
         student = Student.objects.create(user=user, matric_no=f'PC-{number}', programme=self.student.programme)
         application = SupervisorApplication.objects.create(student=student, proposed_supervisor=self.supervisor,
             academic_semester=self.semester, status='APPROVED', research_title='Synthetic research', research_abstract='Synthetic abstract')

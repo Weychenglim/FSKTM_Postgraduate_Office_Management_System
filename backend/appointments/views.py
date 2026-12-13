@@ -20,11 +20,8 @@ from accounts.authorization import (
     coordinator_programme, coordinator_programmes, coordinator_scope_q,
     coordinator_manages_programme, programme_coordinators,
 )
-from accounts.eligibility import (
-    profile_student_is_workflow_eligible,
-    student_is_workflow_eligible,
-    user_is_assignable_lecturer,
-)
+from accounts.eligibility import user_is_assignable_lecturer
+from appointments.student_eligibility import student_is_workflow_eligible, profile_student_is_workflow_eligible, available_students
 from accounts.models import Lecturer, Student
 from academics.capacity import (
     CapacityConflict,
@@ -63,7 +60,7 @@ from .appointment_lifecycle import (
 )
 from .notifications import publish_workflow_notification
 from .panel_access import (can_view_panel_recommendation, coordinator_can_decide_panel,
-                           coordinator_panel_scope_q)
+                           coordinator_panel_scope_q, has_current_nominator)
 from .serializers import (
     PanelAssignmentSerializer,
     PanelCandidateSerializer,
@@ -125,7 +122,7 @@ def panel_record_from_appointment(appointment):
         "recommendation": PanelRecommendationSerializer(recommendation).data,
         "recommendationId": recommendation.pk,
         "id": appointment.profile.matric_no,
-        "studentName": appointment.profile.student_name,
+        "studentName": appointment.profile.display_name,
         "programme": appointment.profile.programme,
         **workflow_semester_payload(recommendation),
         "researchTitle": appointment.profile.proposed_topic,
@@ -191,7 +188,7 @@ def panel_record_from_recommendation(recommendation):
         "recommendation": PanelRecommendationSerializer(recommendation).data,
         "recommendationId": recommendation.pk,
         "id": recommendation.profile.matric_no,
-        "studentName": recommendation.profile.student_name,
+        "studentName": recommendation.profile.display_name,
         "programme": recommendation.profile.programme,
         **workflow_semester_payload(recommendation),
         "researchTitle": recommendation.profile.proposed_topic,
@@ -226,7 +223,7 @@ def panel_record_from_profile(profile):
         "recordId": f"profile-{profile.pk}",
         "recommendationId": None,
         "id": profile.matric_no,
-        "studentName": profile.student_name,
+        "studentName": profile.display_name,
         "programme": profile.programme,
         "semester": "Legacy / Unassigned",
         "semesterId": None,
@@ -385,13 +382,15 @@ def panel_workload_row(lecturer, academic_semester=None):
         PanelAppointment.objects.filter(
             panel_member=lecturer,
             status=PanelAppointment.Status.ACTIVE,
-        ).select_related("profile")
+        ).select_related("profile__student").order_by(
+            "-appointment_date", StudentResearchProfile.display_name_expression("profile__"), "pk",
+        )
     )
     pending_nominations = list(
         PanelRecommendation.objects.filter(
             recommended_member=lecturer,
             status__in=PanelRecommendation.WORKLOAD_RESERVED_STATUSES,
-        ).select_related("profile")
+        ).select_related("profile__student")
     )
     capacity = capacity_workload_payload(
         lecturer=lecturer,
@@ -404,7 +403,7 @@ def panel_workload_row(lecturer, academic_semester=None):
     workload_items = [
         {
             "type": "Confirmed Appointment",
-            "studentName": appointment.profile.student_name,
+            "studentName": appointment.profile.display_name,
             "studentId": appointment.profile.matric_no,
             "researchTitle": appointment.profile.proposed_topic,
             "date": format_display_date(appointment.appointment_date),
@@ -413,7 +412,7 @@ def panel_workload_row(lecturer, academic_semester=None):
     ] + [
         {
             "type": "Pending Nomination",
-            "studentName": recommendation.profile.student_name,
+            "studentName": recommendation.profile.display_name,
             "studentId": recommendation.profile.matric_no,
             "researchTitle": recommendation.profile.proposed_topic,
             "date": format_display_date(
@@ -597,7 +596,7 @@ def panel_records_view(request):
 
     appointments = list(
         PanelAppointment.objects.select_related(
-            "profile", "supervisor", "panel_member", "recommendation"
+            "profile__student", "supervisor", "panel_member", "recommendation"
         ).prefetch_related("recommendation__workflow_events__actor")
     )
     appointment_recommendation_ids = {
@@ -605,7 +604,7 @@ def panel_records_view(request):
     }
     recommendations = list(
         PanelRecommendation.objects.select_related(
-            "profile", "supervisor", "recommended_member"
+            "profile__student", "supervisor", "recommended_member"
         )
         .prefetch_related("workflow_events__actor")
         .exclude(pk__in=appointment_recommendation_ids)
@@ -630,9 +629,9 @@ def panel_records_view(request):
         appointment.profile_id for appointment in appointments
     } | {recommendation.profile_id for recommendation in recommendations}
     no_panel_profiles = (
-        StudentResearchProfile.objects.select_related("supervisor")
+        StudentResearchProfile.objects.select_related("supervisor", "student")
         .exclude(pk__in=profiles_with_workflow)
-        .order_by("student_name")
+        .order_by(StudentResearchProfile.display_name_expression(), "matric_no")
     )
     records = [record for _, record in workflow_records]
     records.extend(panel_record_from_profile(profile) for profile in no_panel_profiles)
@@ -753,7 +752,7 @@ def eligible_supervisees_view(request):
     profiles = (
         StudentResearchProfile.objects.filter(
             supervisor=request.user,
-            student__student__status=Student.Status.ACTIVE,
+            student_id__in=available_students().values('pk'),
             student__student__supervisor_appointments__supervisor=request.user,
             student__student__supervisor_appointments__status=SupervisorAppointment.Status.ACTIVE,
         )
@@ -762,7 +761,8 @@ def eligible_supervisees_view(request):
                 active_appointment.values("pk")[:1]
             )
         )
-        .select_related("supervisor", "supervisor__lecturer")
+        .select_related("student", "supervisor", "supervisor__lecturer")
+        .order_by(StudentResearchProfile.display_name_expression(), "matric_no")
         .distinct()
     )
     return Response(StudentResearchProfileSerializer(profiles, many=True).data)
@@ -819,7 +819,7 @@ def student_panel_appointment_view(request):
         )
 
     try:
-        profile = StudentResearchProfile.objects.select_related("supervisor").get(
+        profile = StudentResearchProfile.objects.select_related("supervisor", "student").get(
             student=request.user
         )
     except StudentResearchProfile.DoesNotExist:
@@ -846,7 +846,7 @@ def recommendations_view(request):
         recommendations = PanelRecommendation.objects.filter(
             supervisor=request.user
         ).select_related(
-            "profile", "recommended_member", "recommended_member__lecturer"
+            "profile__student", "recommended_member", "recommended_member__lecturer"
         )
         return Response(PanelRecommendationSerializer(recommendations, many=True, context={"request": request}).data)
 
@@ -868,7 +868,7 @@ def recommendations_view(request):
             actor=request.user,
             event_key=f"panel:{recommendation.pk}:submit",
             title="Panel recommendation requires your review",
-            summary=f"{recommendation.profile.student_name} was recommended for your panel review.",
+            summary=f"{recommendation.profile.display_name} was recommended for your panel review.",
             message="Open Panel Appointments to accept or reject this recommendation.",
             module_label="Panel Appointment",
             target_module="PANEL_APPOINTMENTS",
@@ -914,7 +914,7 @@ def review_queue_view(request):
     recommendations = PanelRecommendation.objects.filter(
         recommended_member=request.user,
         status=PanelRecommendation.Status.SUBMITTED_TO_PANEL,
-    ).select_related("profile", "recommended_member", "recommended_member__lecturer")
+    ).select_related("profile__student", "recommended_member", "recommended_member__lecturer")
     return Response(PanelRecommendationSerializer(recommendations, many=True, context={"request": request}).data)
 
 
@@ -930,7 +930,7 @@ def coordinator_queue_view(request):
         coordinator_panel_scope_q(request.user),
         status=PanelRecommendation.Status.PENDING_COORDINATOR,
     ).select_related(
-        "profile", "supervisor", "recommended_member", "recommended_member__lecturer"
+        "profile__student", "supervisor", "recommended_member", "recommended_member__lecturer"
     )
     return Response(PanelRecommendationSerializer(recommendations, many=True, context={"request": request}).data)
 
@@ -962,7 +962,7 @@ def coordinator_workspace_view(request):
         PanelRecommendation.objects.filter(coordinator_panel_scope_q(request.user, include_legacy=True))
         .select_related(
             "panel_appointment__profile",
-            "profile",
+            "profile__student",
             "supervisor",
             "recommended_member",
             "recommended_member__lecturer",
@@ -1020,7 +1020,7 @@ def review_history_view(request):
             ])
         )
         .select_related(
-            "profile",
+            "profile__student",
             "supervisor",
             "recommended_member",
             "recommended_member__lecturer",
@@ -1042,7 +1042,7 @@ def cancel_panel_recommendation_view(request, pk):
                 Student.objects.select_for_update().get(pk=student_id)
             recommendation = (
                 PanelRecommendation.objects.select_for_update(of=("self",))
-                .select_related("profile", "supervisor", "recommended_member")
+                .select_related("profile__student", "supervisor", "recommended_member")
                 .get(pk=pk)
             )
         except PanelRecommendation.DoesNotExist:
@@ -1093,7 +1093,7 @@ def cancel_panel_recommendation_view(request, pk):
             actor=request.user,
             event_key=f"panel:{recommendation.pk}:supervisor-cancel",
             title="Panel recommendation cancelled",
-            summary=f"The recommendation for {recommendation.profile.student_name} was cancelled.",
+            summary=f"The recommendation for {recommendation.profile.display_name} was cancelled.",
             message=recommendation.cancellation_reason,
             module_label="Panel Appointment",
             target_module="PANEL_APPOINTMENTS",
@@ -1124,6 +1124,7 @@ def panel_accept_view(request, pk):
     if not profile_student_is_workflow_eligible(recommendation.profile):
         return participant_ineligible_response()
 
+    student_id = recommendation.profile.student_id
     with transaction.atomic():
         recommendation = lock_request(recommendation)
         try:
@@ -1132,6 +1133,8 @@ def panel_accept_view(request, pk):
             return error_response(str(exc), status.HTTP_409_CONFLICT)
         if recommendation.status != "SUBMITTED_TO_PANEL":
             return error_response("The approval stage changed; refresh before retrying.", status.HTTP_409_CONFLICT)
+        if recommendation.profile.student_id != student_id or not has_current_nominator(recommendation):
+            return error_response("The nominating Supervisor is no longer current.", status.HTTP_409_CONFLICT)
         if not profile_student_is_workflow_eligible(recommendation.profile):
             return participant_ineligible_response()
         Lecturer.objects.select_for_update().get(pk=recommendation.recommended_member_id)
@@ -1159,7 +1162,7 @@ def panel_accept_view(request, pk):
             actor=request.user,
             event_key=f"panel:{recommendation.pk}:panel-accept",
             title="Panel recommendation accepted",
-            summary=f"{request.user.full_name} accepted the recommendation for {recommendation.profile.student_name}.",
+            summary=f"{request.user.full_name} accepted the recommendation for {recommendation.profile.display_name}.",
             message="The recommendation is now awaiting Programme Coordinator confirmation.",
             module_label="Panel Appointment",
             target_module="PANEL_APPOINTMENTS",
@@ -1229,7 +1232,7 @@ def panel_reject_view(request, pk):
             actor=request.user,
             event_key=f"panel:{recommendation.pk}:panel-reject",
             title="Panel recommendation rejected",
-            summary=f"The selected panel rejected the recommendation for {recommendation.profile.student_name}.",
+            summary=f"The selected panel rejected the recommendation for {recommendation.profile.display_name}.",
             message=recommendation.panel_rejection_reason,
             module_label="Panel Appointment",
             target_module="PANEL_APPOINTMENTS",
@@ -1315,6 +1318,8 @@ def coordinator_approve_view(request, pk):
             return error_response(str(exc), status.HTTP_409_CONFLICT)
         if not coordinator_can_access_recommendation(request.user, recommendation, lock=True):
             return error_response("Your authority for this programme is no longer active.", status.HTTP_403_FORBIDDEN)
+        if not has_current_nominator(recommendation):
+            return error_response("The nominating Supervisor is no longer current.", status.HTTP_409_CONFLICT)
         if recommendation.status != PanelRecommendation.Status.PENDING_COORDINATOR:
             return error_response(
                 "This recommendation is not awaiting Programme Coordinator review.",
@@ -1364,7 +1369,7 @@ def coordinator_approve_view(request, pk):
             actor=request.user,
             event_key=f"panel:{recommendation.pk}:coordinator-approve",
             title="Panel appointment confirmed",
-            summary=f"The panel appointment for {recommendation.profile.student_name} was confirmed.",
+            summary=f"The panel appointment for {recommendation.profile.display_name} was confirmed.",
             message="The Programme Coordinator approved the panel recommendation.",
             module_label="Panel Appointment",
             target_module="PANEL_APPOINTMENTS",
@@ -1406,7 +1411,7 @@ def coordinator_reject_view(request, pk):
         from .capacity_reassessment import lock_policy_semesters
         lock_policy_semesters()
         locked_student = Student.objects.select_for_update().get(pk=recommendation.profile.student_id)
-        recommendation = PanelRecommendation.objects.select_for_update(of=("self",)).select_related("profile").get(pk=pk)
+        recommendation = PanelRecommendation.objects.select_for_update(of=("self",)).select_related("profile__student").get(pk=pk)
         if recommendation.profile.student_id != locked_student.pk:
             return error_response("The linked student changed. Review the latest recommendation.", status.HTTP_409_CONFLICT)
         try:
@@ -1444,7 +1449,7 @@ def coordinator_reject_view(request, pk):
             actor=request.user,
             event_key=f"panel:{recommendation.pk}:coordinator-reject",
             title="Panel recommendation rejected by coordinator",
-            summary=f"The recommendation for {recommendation.profile.student_name} was not approved.",
+            summary=f"The recommendation for {recommendation.profile.display_name} was not approved.",
             message=recommendation.coordinator_rejection_reason,
             module_label="Panel Appointment",
             target_module="PANEL_APPOINTMENTS",
@@ -1464,7 +1469,11 @@ def assignments_view(request):
         )
     appointments = PanelAppointment.objects.filter(
         panel_member=request.user
-    ).select_related("profile", "profile__student", "supervisor", "panel_member", "recommendation", "recommendation__replaces_appointment__panel_member").prefetch_related("recommendation__workflow_events__actor", "lifecycle_events__actor")
+    ).select_related(
+        "profile__student", "supervisor", "panel_member", "recommendation__replaces_appointment__panel_member",
+    ).prefetch_related("recommendation__workflow_events__actor", "lifecycle_events__actor").order_by(
+        "-appointment_date", StudentResearchProfile.display_name_expression("profile__"), "pk",
+    )
     semester = current_effective_semester()
     stages = panel_appointment_stages(appointments, semester)
     records = PanelAssignmentSerializer(appointments, many=True).data
@@ -2487,7 +2496,7 @@ def panel_record_detail_view(request, record_id):
     if not separator or not identity.isdecimal():
         return error_response("Panel record was not found.", status.HTTP_404_NOT_FOUND)
     if kind == "appointment":
-        row = PanelAppointment.objects.select_related("profile", "supervisor", "panel_member", "recommendation").filter(pk=identity).first()
+        row = PanelAppointment.objects.select_related("profile__student", "supervisor", "panel_member", "recommendation").filter(pk=identity).first()
         payload = panel_record_from_appointment(row) if row else None
         if row and row.status == PanelAppointment.Status.ACTIVE:
             payload.update(current_stage_fields(row.profile.student_id))
@@ -2501,7 +2510,7 @@ def panel_record_detail_view(request, record_id):
         else:
             payload = None
     elif kind == "profile":
-        row = StudentResearchProfile.objects.select_related("supervisor").filter(pk=identity).first()
+        row = StudentResearchProfile.objects.select_related("supervisor", "student").filter(pk=identity).first()
         if row:
             current = row.panel_appointments.filter(status=PanelAppointment.Status.ACTIVE).first()
             pending = row.panel_recommendations.filter(status__in=PanelRecommendation.PENDING_STATUSES).order_by("-submitted_at", "-pk").first()

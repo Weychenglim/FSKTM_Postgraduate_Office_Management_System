@@ -9,7 +9,8 @@ from rest_framework import serializers
 
 from academics.models import AcademicSemester
 from accounts.authorization import coordinator_scope_q
-from accounts.models import Student, User
+from accounts.models import User
+from .student_eligibility import available_students
 from . import research_amendments as service
 from .models import ResearchAmendment, ResearchAmendmentEvent
 
@@ -46,7 +47,7 @@ class BrowseInput(serializers.Serializer):
 def decision_scope(actor):
     if actor.role != User.Role.COORDINATOR:
         return Q(pk__in=[])
-    return Q(kind='TRANSFER', student__status=Student.Status.ACTIVE, student__user__is_active=True) & (
+    return Q(kind='TRANSFER', student_id__in=available_students().values('pk'), student__user__is_active=True) & (
         (Q(status='PENDING_SOURCE_COORDINATOR') & coordinator_scope_q(actor, 'source_programme')) |
         (Q(status='PENDING_DESTINATION_COORDINATOR') & coordinator_scope_q(actor, 'destination_programme')))
 
@@ -94,7 +95,9 @@ def collection_page(rows, actor, params):
         rows = rows.filter(permitted_decisions)
     if opts['q']:
         query = opts['q']
-        search = Q(student_name__icontains=query) | Q(matric_no__icontains=query) | Q(after_values__title__icontains=query) | Q(changeLabel__icontains=query)
+        name_match = (Q(student_name__icontains=query) if opts['view'] == 'history'
+                      else Q(student__user__full_name__icontains=query))
+        search = name_match | Q(matric_no__icontains=query) | Q(after_values__title__icontains=query) | Q(changeLabel__icontains=query)
         reference = re.fullmatch(r'(?:(?:research\s+)?(?:request|amendment)\s*#?\s*)?#?(\d+)', query, re.IGNORECASE)
         if reference:
             search |= Q(pk=int(reference.group(1)))

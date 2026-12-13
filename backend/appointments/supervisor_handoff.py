@@ -8,15 +8,12 @@ from academics.capacity import (
     assert_capacity_allows_assignment,
 )
 from accounts.authorization import coordinator_manages_programme
-from accounts.eligibility import (
-    student_is_workflow_eligible,
-    user_is_assignable_lecturer,
-)
+from accounts.eligibility import user_is_assignable_lecturer
+from appointments.student_eligibility import student_is_workflow_eligible
 from accounts.models import Lecturer
 
 from .models import (
     AppointmentWorkflowEvent,
-    PanelRecommendation,
     StudentResearchProfile,
     SupervisorApplication,
     SupervisorAppointment,
@@ -222,37 +219,6 @@ def approve_supervisor_application(*, application_id, actor):
         )
     except AppointmentLifecycleConflict as exc:
         raise SupervisorApprovalConflict(str(exc)) from exc
-    if application.replaces_appointment_id:
-        now = timezone.now()
-        pending_recommendations = (
-            PanelRecommendation.objects.select_for_update().filter(
-                profile__student=application.student.user,
-                supervisor=application.replaces_appointment.supervisor,
-                status__in=PanelRecommendation.PENDING_STATUSES,
-            )
-        )
-        for recommendation in pending_recommendations:
-            previous_panel_status = recommendation.status
-            recommendation.status = PanelRecommendation.Status.CANCELLED_BY_SUPERVISOR
-            recommendation.cancellation_reason = "Automatically cancelled because the Supervisor appointment was replaced."
-            recommendation.cancelled_at = now
-            recommendation.save(
-                update_fields=[
-                    "status",
-                    "cancellation_reason",
-                    "cancelled_at",
-                    "updated_at",
-                ]
-            )
-            AppointmentWorkflowEvent.objects.create(
-                actor=actor,
-                actor_role=actor.role,
-                action="SYSTEM_CANCEL_SUPERVISOR_REPLACED",
-                previous_status=previous_panel_status,
-                new_status=recommendation.status,
-                reason=recommendation.cancellation_reason,
-                panel_recommendation=recommendation,
-            )
     AppointmentWorkflowEvent.objects.create(
         actor=actor,
         actor_role=actor.role,

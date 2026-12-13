@@ -65,6 +65,12 @@ class OfficeAttentionTests(APITestCase):
         self.assertEqual(self.get(q=never.matric_no, semester='Intake 1').data['total'], 1)
         self.assertEqual(self.summary().data['withoutSupervisor'], 3)
 
+    def test_future_intake_excluded_from_missing_primary_list_and_count(self):
+        self.never_applied(1, intake_semester='Semester II, 2150/2151 Session')
+        current = self.never_applied(2, intake_semester=self.semester.label)
+        self.assertEqual([row['id'] for row in self.get().data['results']], [current.pk])
+        self.assertEqual(self.summary().data['withoutSupervisor'], 1)
+
     def test_supporting_only_and_ended_primary_do_not_mask_missing_primary(self):
         supporting = self.nomination(status='APPROVED')
         CoSupervisorAppointment.objects.create(nomination=supporting, student=self.student,

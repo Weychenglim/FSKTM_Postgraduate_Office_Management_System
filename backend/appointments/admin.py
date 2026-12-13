@@ -59,16 +59,19 @@ class AppointmentLifecycleEventAdmin(admin.ModelAdmin):
 
 @admin.register(StudentResearchProfile)
 class StudentResearchProfileAdmin(ReadOnlyWorkflowAdmin):
-    list_display = ("matric_no", "student_name", "programme", "supervisor")
-    search_fields = ("matric_no", "student_name", "proposed_topic", "supervisor__full_name")
+    list_display = ("matric_no", "display_name", "programme", "supervisor")
+    list_select_related = ("student", "supervisor")
+    search_fields = ("matric_no", "student__full_name", "student_name", "proposed_topic", "supervisor__full_name")
     list_filter = ("programme", "semester")
 
 
 @admin.register(PanelRecommendation)
 class PanelRecommendationAdmin(ReadOnlyWorkflowAdmin):
+    list_select_related = ("profile__student", "recommended_member", "supervisor")
     list_display = ("profile", "recommended_member", "supervisor", "status", "updated_at")
     search_fields = (
         "profile__matric_no",
+        "profile__student__full_name",
         "profile__student_name",
         "recommended_member__full_name",
         "supervisor__full_name",
@@ -79,7 +82,8 @@ class PanelRecommendationAdmin(ReadOnlyWorkflowAdmin):
 @admin.register(PanelAppointment)
 class PanelAppointmentAdmin(ReadOnlyWorkflowAdmin):
     list_display = ("profile", "panel_member", "supervisor", "approved_by", "appointment_date", "status")
-    search_fields = ("profile__matric_no", "profile__student_name", "panel_member__full_name")
+    list_select_related = ("profile__student", "panel_member", "supervisor", "approved_by")
+    search_fields = ("profile__matric_no", "profile__student__full_name", "profile__student_name", "panel_member__full_name")
     list_filter = ("status", "appointment_date")
 
 

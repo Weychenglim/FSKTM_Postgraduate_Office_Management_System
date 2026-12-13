@@ -13,10 +13,10 @@ from academics.capacity_services import (
     update_capacity_entry, validate_capacity_plan_ready,
 )
 from academics.models import AcademicSemester
-from academics.services import activate_semester
+from academics.services import SemesterConflict, activate_semester
 from academics.serializers import capacity_plan_payload
 from academics.test_capacity_helpers import publish_test_capacity_plan
-from accounts.models import ProjectRegistration, Student, StudentRegistry, StudentSemester, User
+from accounts.models import ProjectRegistration, Student, StudentRegistry, StudentSemester, StudentSemesterMove, User
 from accounts.project_stages import project_stages
 from accounts.semesters import from_parts, read
 from marks.models import EvaluationPeriod, EvaluationTask, MarkEntry, Rubric
@@ -24,6 +24,7 @@ from marks.closure_preview import semester_closure_preview
 from marks.services import ensure_period_tasks
 from marks.stage_changes import apply_stage_change, preview_stage_change
 from . import test_appointment_lifecycle as fixtures
+from . import appointment_lifecycle
 from .models import (CoSupervisorAppointment, CoSupervisorNomination, PanelAppointment,
                      PanelRecommendation, SupervisorApplication, SupervisorAppointment)
 
@@ -219,6 +220,12 @@ class RPStageAppointmentHandoffTests(APITestCase):
                     expected_fingerprint=capacity_plan_content_fingerprint(draft))
                 self.assertEqual(self.workload(third), (1, 1))
 
+        # The zero limit is only safe if the projected release really happens.
+        with patch('appointments.rp_rollover.release_completed_rp2_appointments'):
+            with self.assertRaisesRegex(SemesterConflict, 'committed workload'):
+                self.activate_next(third)
+        self.assertEqual(self.workload(third), (1, 1))
+
         # Office can activate throughout the semester, even after the planned start.
         with patch('django.utils.timezone.now', return_value=timezone.now() + timezone.timedelta(days=1)):
             self.activate_next(third)
@@ -228,6 +235,73 @@ class RPStageAppointmentHandoffTests(APITestCase):
             self.assertEqual((row.status, row.end_outcome), ('ENDED', 'COMPLETED'))
         submitted.refresh_from_db()
         self.assertEqual((submitted.status, submitted.comments), ('SUBMITTED', 'Keep RP2'))
+
+    def prepare_rp2_exit(self):
+        self.semester = self.advance(starts_on=timezone.localdate()-timezone.timedelta(days=10))
+        self.assertEqual(self.stage(self.semester).stage, 'P2')
+        return self.prepare_next(term='SEMESTER_I', session='2100/2101')
+
+    def fail_panel_release(self):
+        end = appointment_lifecycle.end_appointment
+
+        def fail_panel(**kwargs):
+            if kwargs['model'] is PanelAppointment:
+                raise appointment_lifecycle.AppointmentLifecycleConflict('Panel changed')
+            return end(**kwargs)
+
+        return patch.object(appointment_lifecycle, 'end_appointment', side_effect=fail_panel)
+
+    def test_release_failure_rolls_back_activation_progression_and_prior_release(self):
+        target = self.prepare_rp2_exit()
+        before = self.appointment_snapshot()
+        with self.fail_panel_release(), self.assertRaises(SemesterConflict):
+            self.activate_next(target)
+        self.semester.refresh_from_db()
+        target.refresh_from_db()
+        self.assertEqual((self.semester.lifecycle_status, target.lifecycle_status), ('ACTIVE', 'DRAFT'))
+        self.assertFalse(StudentSemester.objects.filter(session=target.academic_session).exists())
+        self.assertFalse(StudentSemesterMove.objects.filter(session=target.academic_session).exists())
+        self.assertEqual(self.appointment_snapshot(), before)
+
+    def legacy_pending_move(self):
+        target = self.prepare_rp2_exit()
+        # Reproduce a legacy active semester with progression still outstanding.
+        AcademicSemester.objects.filter(pk=self.semester.pk).update(lifecycle_status='CLOSED', closed_at=timezone.now())
+        AcademicSemester.objects.filter(pk=target.pk).update(lifecycle_status='ACTIVE', activated_at=timezone.now())
+        target.refresh_from_db()
+        self.client.force_authenticate(self.office)
+        return target
+
+    def test_manual_progression_does_not_release_an_unselected_completed_student(self):
+        from accounts.test_registry_semesters import make_student
+
+        target = self.legacy_pending_move()
+        StudentSemester.objects.create(student=self.student, session=target.academic_session,
+                                       term=target.term, outcome='STUDIED')
+        self.assertEqual(self.stage(target).state, 'COMPLETED')
+        other = make_student('LATE99', intake=target.label)
+        response = self.client.post('/api/registry/semester-move/', {
+            'semesterId': target.pk, 'matrics': [other.matric_no],
+        }, format='json')
+        self.assertEqual(response.data['moved'], 1)
+        self.assertEqual(self.workload(target), (1, 1))
+
+    def test_manual_progression_releases_only_moved_students_and_retries_safely(self):
+        target = self.legacy_pending_move()
+        url = '/api/registry/semester-move/'
+        data = {'semesterId': target.pk, 'matrics': [self.student.matric_no]}
+        with self.fail_panel_release():
+            response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertFalse(StudentSemester.objects.filter(session=target.academic_session).exists())
+        self.assertFalse(StudentSemesterMove.objects.filter(session=target.academic_session).exists())
+        self.assertEqual(self.workload(target), (1, 1))
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.data['moved'], 1)
+        self.assertEqual(self.workload(target), (0, 0))
+        after = self.appointment_snapshot()
+        self.assertEqual(self.client.post(url, data, format='json').data['moved'], 0)
+        self.assertEqual(self.appointment_snapshot(), after)
 
     def test_explicit_new_rp1_overrides_automatic_release(self):
         self.semester = self.advance(starts_on=timezone.localdate()-timezone.timedelta(days=10))
