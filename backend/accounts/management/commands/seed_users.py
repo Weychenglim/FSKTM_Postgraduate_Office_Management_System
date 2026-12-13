@@ -122,15 +122,9 @@ DEMO_USERS = [
         "student_registry": {
             "ic_number": "",
             "passport_number": "DEMO-PASSPORT-NOT-VALID",
-            "nationality": "Fictional Demo Nationality",
             "address": "Demo Address Only, Not a Deliverable Location",
-            "programme_mode": StudentRegistry.ProgrammeMode.COURSEWORK,
-            "field_of_study": "Demo Computer Science",
-            "mode_of_study": StudentRegistry.StudyMode.FULL_TIME,
             "current_semester": "Semester II, 2025/2026 Session",
-            "max_semester": "Semester I, 2027/2028 Session",
             "expected_completion": "Semester I, 2027/2028 Session",
-            "sponsor": "Demo Sponsor",
         },
     },
     {

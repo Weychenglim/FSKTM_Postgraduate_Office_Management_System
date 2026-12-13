@@ -23,5 +23,5 @@ export interface CoordinatorDelegationInput {
 }
 export interface CoordinatorDelegationOptions {
   programmes: string[];
-  coordinators: (DelegationPerson & { programme: string })[];
+  coordinators: (DelegationPerson & { programme: string; since?: string | null })[];
 }

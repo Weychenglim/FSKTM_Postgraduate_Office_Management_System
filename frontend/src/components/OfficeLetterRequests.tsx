@@ -28,7 +28,7 @@ import {
   getLetterRequests,
   rejectLetterRequest,
 } from '../services';
-import { PENDING_REFERENCE, fillLetterTags, formatLetterDate, isAppointmentLetter, letterClosing, renderLetterBodyHtml } from '../utils/letterDocument';
+import { PENDING_REFERENCE, fillLetterTags, formatLetterDate, isAppointmentLetter, letterClosing, malayTypedValue, renderLetterBodyHtml } from '../utils/letterDocument';
 import { letterOrigin, recipientsLine } from '../utils/appointmentLetters';
 import { RECIPIENT_PURPOSE_LABELS, chosenDetailLabels, recipientAddressLines } from '../utils/letterRecipients';
 
@@ -38,7 +38,7 @@ const QUEUE_FILTERS: readonly QueueFilter[] = ['Pending', 'Issued', 'Rejected', 
 const ALWAYS_SHOWN: readonly QueueFilter[] = ['Pending', 'Issued', 'Rejected', 'All'];
 const FILTER_LABEL: Record<QueueFilter, string> = {
   Pending: 'Pending',
-  Issued: 'Approved',
+  Issued: 'Issued',
   Rejected: 'Rejected',
   Withdrawn: 'Withdrawn',
   Revoked: 'Revoked',
@@ -348,10 +348,7 @@ const LetterRequestReview: React.FC<{
     const typed = Object.fromEntries(
       fields
         .filter((field) => field.needed)
-        .map((field) => {
-          const value = values[field.name] ?? '';
-          return [field.name, field.name.startsWith('BALANCE_SEMESTERS') ? value.replace('SEMESTER(S)', 'SEMESTER') : value];
-        }),
+        .map((field) => [field.name, malayTypedValue(field.name, values[field.name] ?? '')]),
     );
     const malay = { ...filled, ...request.malayValues, ...typed, REFERENCE_NUMBER: PENDING_REFERENCE };
     return [render(request.templateContent, filled), request.templateContentMs?.trim() ? render(request.templateContentMs, malay) : ''];
@@ -518,7 +515,7 @@ const LetterRequestReview: React.FC<{
                 <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-semibold text-amber-900 flex items-start gap-2">
                   <AlertTriangle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
                   {`Approving replaces the student's current ${request.templateName} (${request.replaces
-                    .map((old) => `${old.referenceNumber}${old.issuedAt ? `, approved ${shortDate(old.issuedAt)}` : ''}`)
+                    .map((old) => `${old.referenceNumber}${old.issuedAt ? `, issued ${shortDate(old.issuedAt)}` : ''}`)
                     .join('; ')}). That copy will no longer be valid.`}
                 </p>
               )}

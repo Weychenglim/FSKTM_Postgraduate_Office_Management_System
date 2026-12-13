@@ -16,8 +16,8 @@ assert.equal(isScheduledFor('2026-10-11T12:30', now), true);
 assert.equal(isScheduledFor('2026-10-11T11:30', now), false);
 assert.equal(isScheduledFor('not a date', now), false);
 
-assert.equal(formatScheduleMoment('2026-10-12T09:00:00+08:00'), '12 Oct 2026, 9:00 am');
-assert.equal(formatScheduleMoment('2026-10-12T13:30:00Z'), '12 Oct 2026, 9:30 pm');
+assert.equal(formatScheduleMoment('2026-10-12T09:00:00+08:00'), '12 Oct 2026, 09:00 am');
+assert.equal(formatScheduleMoment('2026-10-12T13:30:00Z'), '12 Oct 2026, 09:30 pm');
 assert.equal(formatScheduleMoment(null), '');
 
 // the multipart form sends the schedule and the lists the server expects

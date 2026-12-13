@@ -1,5 +1,5 @@
 import type { DocumentKind, DocumentStudentRef } from '../types';
-import { formatMalaysiaDate } from './malaysiaDateTime';
+import { formatMalaysiaDate, formatMalaysiaDateTimeCompact } from './malaysiaDateTime';
 
 export const KIND_SHORT: Record<DocumentKind, string> = {
   PDF: 'PDF',
@@ -40,25 +40,15 @@ export function uploadedLine(name: string, isMe: boolean): string {
 
 export const shortDocumentDate = (value: string | null | undefined): string => (value ? formatMalaysiaDate(value) : '');
 
-const HISTORY_TIME = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Kuala_Lumpur',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
-/** "14 Oct 2026, 10:05" in Malaysia time. */
+/** "14 Oct 2026, 10:05 am" in Malaysia time. */
 export const historyTime = (value: string): string => {
   const parsed = new Date(value);
-  return Number.isFinite(parsed.getTime()) ? HISTORY_TIME.format(parsed) : '';
+  return Number.isFinite(parsed.getTime()) ? formatMalaysiaDateTimeCompact(parsed.toISOString()) : '';
 };
 
 type SubmissionLink = { title: string; dueAt: string; open: boolean; student: string };
 
-/** ", due 20 Nov 2026, 23:59", with "(closed)" once the submission takes no more files. */
+/** ", due 20 Nov 2026, 11:59 pm", with "(closed)" once the submission takes no more files. */
 export const submissionDueLine = (link: Pick<SubmissionLink, 'dueAt' | 'open'>): string =>
   `, due ${historyTime(link.dueAt)}${link.open ? '' : ' (closed)'}`;
 

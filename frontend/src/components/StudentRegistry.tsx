@@ -45,6 +45,7 @@ import { THIN_SCROLLBAR } from '../utils/scrollbar';
 import { matchPath, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { APP_ROUTES, routeForStudentRecord } from '../constants/routes';
 import { getSemesterMoveSummary, type MoveSummary } from '../services/registrySemestersApi';
+import { ApiError } from '../services/apiClient';
 import { displaySemester, intakeFilterOptions, matchesIntake, semesterChoices, semesterMovedNotice, semesterMoveWaiting, shortSemester, studentCount } from '../utils/registrySemesters';
 import { LoadingState, ErrorState } from './StateViews';
 import { RegistryModuleTabs } from './RegistryModuleTabs';
@@ -223,9 +224,10 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
       return;
     }
     let cancelled = false;
-    const missing = () => {
+    const missing = (err?: unknown) => {
       if (cancelled) return;
-      feedback?.('This student record could not be found.', 'warning');
+      const removed = err instanceof ApiError && (err.body as { removed?: boolean } | undefined)?.removed;
+      feedback?.(removed ? "This student's data has been removed." : 'This student record could not be found.', 'warning');
       navigate(APP_ROUTES.registry, { replace: true });
     };
     getStudentById(openStudent).then((row) => {

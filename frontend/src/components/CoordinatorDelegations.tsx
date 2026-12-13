@@ -11,6 +11,7 @@ import { malaysiaToday, validateDelegation } from '../utils/coordinatorDelegatio
 import { PortalButton, StatusBadge } from './PortalPrimitives';
 import { DateField } from './DateFields';
 import { ErrorState, LoadingState } from './StateViews';
+import { ProgrammeCoordinators } from './ProgrammeCoordinators';
 
 export function CoordinatorDelegationCard({ grant, office, onRevoke }: { grant: CoordinatorDelegation; office: boolean; onRevoke: (grant: CoordinatorDelegation) => void }) {
   return <article className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
@@ -110,7 +111,9 @@ function DelegationsContent({ office = false, regularProgramme = '', effectivePr
     } finally { inFlight.current = false; setSaving(false); }
   };
   if (!office) return <CoordinatorProgrammeSummary regularProgramme={regularProgramme} effectiveProgrammes={effectiveProgrammes} rows={rows} loading={loading} error={error} onRetry={() => void load()} />;
-  return <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4 text-xs" aria-label="Acting coordinator delegations">
+  return <div className="space-y-6">
+  {options.programmes.length > 0 && <ProgrammeCoordinators options={options} grants={rows} />}
+  <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4 text-xs" aria-label="Acting coordinator delegations">
     <DraftNavigationGuard dirty={dirty} busy={saving}/>{discard.dialog}
     {needsReview && <PortalButton disabled={loading || saving} onClick={() => void reviewLatest()}>Review latest delegations</PortalButton>}
     <div className="flex flex-wrap justify-end gap-3"><div className="flex gap-2">{office && !creating && !revoking && <PortalButton disabled={loading || saving || needsReview} onClick={() => { const next = blank(); setValues(next); setBaseline(next); setCreating(true); setError(null); }}>Grant acting access</PortalButton>}</div></div>
@@ -126,7 +129,8 @@ function DelegationsContent({ office = false, regularProgramme = '', effectivePr
       <div className="flex gap-2"><PortalButton disabled={needsReview || loading} type="submit" variant={revoking ? 'danger' : 'primary'} isLoading={saving}>{revoking ? 'Confirm revocation' : 'Create grant'}</PortalButton><PortalButton disabled={saving} onClick={() => discard.request(cancel)}>Cancel</PortalButton></div>
     </form>}
     {loading ? <LoadingState message="Loading coordinator delegations…" /> : <><h4 className="section-label">Current, scheduled and historical grants</h4>{rows.length === 0 ? <p className="card-description">No coordinator delegations recorded.</p> : rows.map(grant => <CoordinatorDelegationCard key={grant.id} grant={{ ...grant, canRevoke: grant.canRevoke && !saving && !needsReview }} office={office} onRevoke={grant => discard.request(() => { setRevoking(grant); setCreating(false); setReason(''); setError(null); })} />)}</>}
-  </section>;
+  </section>
+  </div>;
 }
 
 export function CoordinatorDelegations(props: Parameters<typeof DelegationsContent>[0]) {return <DecisionFeedbackProvider scopeKey="coordinator-delegations"><DelegationsContent {...props}/></DecisionFeedbackProvider>;}

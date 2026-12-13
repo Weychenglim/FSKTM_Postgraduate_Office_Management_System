@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   GraduationCap,
   LayoutDashboard,
@@ -46,14 +46,37 @@ const ITEM_META: Record<string, { label: string; icon: LucideIcon }> = {
   [SIDEBAR_ITEMS.SETTINGS]: { label: 'Settings', icon: SettingsIcon },
 };
 
+export const SIDEBAR_TOGGLE_ID = 'portal-menu-button';
+
+const isNarrowScreen = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
+
 export const Sidebar: React.FC<SidebarProps> = ({ activeItem, onNavigate, isOpen, onClose, userRole, badges }) => {
+  const menuRef = useRef<HTMLDivElement>(null);
+
   // On mobile the sidebar is an overlay drawer; dismiss it after navigating.
   const handleNavigate = (item: string) => {
     onNavigate(item);
-    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
+    if (isNarrowScreen()) {
       onClose();
     }
   };
+
+  useEffect(() => {
+    if (!isOpen || !isNarrowScreen()) return;
+    const menu = menuRef.current;
+    (menu?.querySelector<HTMLElement>('[aria-current="page"]') ?? menu?.querySelector<HTMLElement>('button'))?.focus();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !isNarrowScreen()) return;
+      onClose();
+      document.getElementById(SIDEBAR_TOGGLE_ID)?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   // Build the menu from the canonical order, scoped to the role's permissions.
   const filteredMenuItems = allowedModulesFor(userRole, SIDEBAR_MENU_ORDER).map((id) => ({
@@ -67,6 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeItem, onNavigate, isOpen
   return (
     <div
       id="portal-sidebar"
+      inert={!isOpen}
       className={`fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen w-[15.5rem] sm:w-64 shrink-0 bg-[#f8fafc] border-r border-[#e2e8f0] flex flex-col justify-between font-sans overflow-hidden transition-[width,transform] duration-300 ease-in-out ${
         isOpen ? 'translate-x-0 lg:w-72' : '-translate-x-full lg:w-0 lg:border-r-0'
       }`}
@@ -93,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeItem, onNavigate, isOpen
       </div>
 
       {/* Navigation List items */}
-      <div id="sidebar-nav-list" className="flex-1 px-4 py-2 overflow-y-auto space-y-1">
+      <div id="sidebar-nav-list" ref={menuRef} className="flex-1 px-4 py-2 overflow-y-auto space-y-1">
         {filteredMenuItems.map((item) => {
           const Icon = item.icon;
           const isActive = mappedActiveItem === item.id;
@@ -104,6 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeItem, onNavigate, isOpen
             <button
               key={item.id}
               onClick={() => handleNavigate(item.id)}
+              aria-current={isActive ? 'page' : undefined}
               aria-label={showBadge ? `${displayLabel}, ${badge?.label}` : undefined}
               className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-xs font-bold transition-all text-left cursor-pointer group ${
                 isActive 

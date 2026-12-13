@@ -133,6 +133,7 @@ def options_view(request):
         "currentSemester": {"id": current.pk, "label": current.label} if current else None,
         "maxBytes": max_upload_bytes(),
         "isOffice": scope.office,
+        "isCoordinator": bool(scope.coordinated),
         "canUploadStaffFiles": scope.office or is_staff_member(user),
         "canSeeSubmissions": bool(scope.coordinated),
         "canSeeArchived": bool(scope.coordinated) or scope.office,
@@ -223,6 +224,8 @@ def student_header_view(request, matric):
         student = taggable_students(request.user, scope).filter(matric_no__iexact=matric.strip()).first()
     if student is None and scope.coordinated:
         student = Student.objects.select_related("user").filter(scope.covered_q(), matric_no__iexact=matric.strip()).first()
+    if student is None and scope.taught:
+        student = Student.objects.select_related("user").filter(scope.taught_q(), matric_no__iexact=matric.strip()).first()
     if student is None:
         return Response({"detail": "This student isn't available to you."}, status=status.HTTP_404_NOT_FOUND)
     ids = {student.user_id}

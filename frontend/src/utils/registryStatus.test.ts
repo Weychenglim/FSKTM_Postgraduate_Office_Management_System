@@ -5,7 +5,7 @@ import { describeBlockers, distinctValues, inRegistryView, registryViewOptions, 
 
 assert.equal(shownStatus({ academicStatus: 'Deferred' }), 'On semester leave');
 assert.equal(shownStatus({ academicStatus: 'Deceased' }), 'Passed away');
-assert.equal(shownStatus({ academicStatus: 'Active', displayStatus: 'Waiting for Senate' }), 'Waiting for Senate');
+assert.equal(shownStatus({ academicStatus: 'Active', displayStatus: 'Not started' }), 'Not started');
 
 assert.deepEqual(
   describeBlockers({
@@ -32,10 +32,10 @@ assert.deepEqual(
     record({ academicStatus: 'Graduated' }),
     record({ academicStatus: 'Withdrawn', activated: false }),
   ]),
-  { total: 5, notStarted: 0, active: 2, onLeave: 1, waiting: 0, graduated: 1, withdrawn: 1, terminated: 0, passedAway: 0, awaitingActivation: 2, nearMaximum: 0 },
+  { total: 5, notStarted: 0, active: 2, onLeave: 1, graduated: 1, withdrawn: 1, terminated: 0, passedAway: 0, awaitingActivation: 2, nearMaximum: 0 },
 );
 const noStudents = summariseRegistry([]);
-assert.deepEqual(noStudents, { total: 0, notStarted: 0, active: 0, onLeave: 0, waiting: 0, graduated: 0, withdrawn: 0, terminated: 0, passedAway: 0, awaitingActivation: 0, nearMaximum: 0 });
+assert.deepEqual(noStudents, { total: 0, notStarted: 0, active: 0, onLeave: 0, graduated: 0, withdrawn: 0, terminated: 0, passedAway: 0, awaitingActivation: 0, nearMaximum: 0 });
 
 const names = (summary: ReturnType<typeof summariseRegistry>, selected: Parameters<typeof registryViewOptions>[1], office = true) =>
   registryViewOptions(summary, selected, office).map(({ view }) => view);

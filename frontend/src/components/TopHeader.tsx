@@ -16,6 +16,7 @@ import { categoryOf, detailOf, receivedDate } from '../utils/notificationList';
 import { greetingFor } from '../utils/greeting';
 import { THIN_SCROLLBAR } from '../utils/scrollbar';
 import { PortalButton } from './PortalPrimitives';
+import { SIDEBAR_TOGGLE_ID } from './Sidebar';
 
 interface TopHeaderProps {
   userName: string;
@@ -23,6 +24,7 @@ interface TopHeaderProps {
   onLogout: () => void;
   onNotificationsTrigger: () => void;
   onToggleSidebar: () => void;
+  sidebarOpen?: boolean;
   menuAlert?: string;
 }
 
@@ -32,6 +34,7 @@ const TopHeaderContent: React.FC<TopHeaderProps> = ({
   onLogout,
   onNotificationsTrigger,
   onToggleSidebar,
+  sidebarOpen = false,
   menuAlert
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -70,8 +73,11 @@ const TopHeaderContent: React.FC<TopHeaderProps> = ({
       {/* Left: sidebar toggle + greeting */}
       <div className="flex items-center gap-3 min-w-0">
         <button
+          id={SIDEBAR_TOGGLE_ID}
           type="button"
           onClick={onToggleSidebar}
+          aria-expanded={sidebarOpen}
+          aria-controls="portal-sidebar"
           className="relative w-10 h-10 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-all cursor-pointer shrink-0"
           title="Toggle sidebar"
           aria-label={menuAlert ? `Toggle sidebar. ${menuAlert}` : 'Toggle sidebar'}

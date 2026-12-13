@@ -11,7 +11,7 @@
 // invisible to the compiler but breaks status colours and filters at runtime.
 export type StudentAcademicStatus = 'Active' | 'Graduated' | 'Deferred' | 'Withdrawn' | 'Terminated' | 'Deceased';
 
-export type StudentDisplayStatus = 'Not started' | 'Active' | 'On semester leave' | 'Waiting for Senate' | 'Graduated' | 'Withdrawn' | 'Terminated' | 'Passed away';
+export type StudentDisplayStatus = 'Not started' | 'Active' | 'On semester leave' | 'Graduated' | 'Withdrawn' | 'Terminated' | 'Passed away';
 
 // Derived from User.is_active by the registry serializer.
 export type StudentAccountStatus = 'Verified' | 'Suspended';
@@ -27,7 +27,6 @@ export interface StudentRecord {
   academicStatus: StudentAcademicStatus;
   displayStatus?: StudentDisplayStatus;
   exitReasonLabel?: string;
-  senateDate?: string | null;
   accountStatus: StudentAccountStatus;
   semester: string;
   email: string;

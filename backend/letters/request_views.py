@@ -16,8 +16,9 @@ Mounted under ``/api/letters/`` by the project URLconf.
 - Students whose status is not Active can neither request nor view letters.
 
 Appointment letters (UC22, see ``appointment_letters.py``) use the same
-records. Their lecturers may open them too, students see them only once
-issued, and the office can make missing ones or reissue them.
+records. Their lecturers and the coordinator of the student's programme may
+open them too, students see them only once issued, and the office can make
+missing ones or reissue them.
 """
 import re
 from datetime import date
@@ -33,6 +34,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.authorization import coordinator_manages_programme, coordinator_scope_q
 from accounts.models import User
 from accounts.semester_rules import enrolment_problem
 from announcements.emails import LETTER, SIGN_OFF, email_users, portal_link
@@ -42,6 +44,7 @@ from .appointment_letters import (
     KINDS,
     LetterRefused,
     LetterValuesMissing,
+    appointed,
     create_letters,
     letter_values,
     missing_appointment_letters,
@@ -98,10 +101,15 @@ def _inactive_refusal(request):
     return Response(refusal, status=status.HTTP_403_FORBIDDEN) if refusal else None
 
 
+def _coordinates(user, letter):
+    return letter.student_id is not None and coordinator_manages_programme(user, letter.student.programme)
+
+
 def _letter_for(request, pk):
-    """The letter if the caller is its student, one of its lecturers or office
-    staff, else 404. Appointment letters are shown only once issued."""
-    letter = get_object_or_404(GeneratedLetter.objects.select_related("decided_by"), pk=pk)
+    """The letter if the caller is its student, one of its lecturers, the
+    coordinator of the student's programme or office staff, else 404.
+    Appointment letters are shown only once issued."""
+    letter = get_object_or_404(GeneratedLetter.objects.select_related("decided_by", "student"), pk=pk)
     if _is_office(request.user):
         return letter
     if letter.is_automatic and letter.status not in SEEN_BY_RECIPIENTS:
@@ -109,7 +117,9 @@ def _letter_for(request, pk):
     student = _own_student(request)
     if student is not None and letter.student_id == student.pk:
         return letter
-    if letter.is_automatic and student is None and letter.recipients.filter(pk=request.user.pk).exists():
+    if letter.is_automatic and student is None and (
+        letter.recipients.filter(pk=request.user.pk).exists() or _coordinates(request.user, letter)
+    ):
         return letter
     raise NotFound("Letter not found.")
 
@@ -388,10 +398,8 @@ def _current_student_problem(student):
 
 def _audience_problem(student, template):
     if template.audience == LetterAudience.FINISHED:
-        return "This letter is for students who have finished their studies, so reject this request with the reason."
-    return _current_student_problem(student) or (
-        "This letter is for international students, so reject this request with the reason."
-    )
+        return "This letter is for graduated students, so reject this request with the reason."
+    return _current_student_problem(student)
 
 
 def _review(letter):
@@ -804,15 +812,30 @@ def create_missing_letters(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def received_letters(request):
-    """The appointment letters the caller received as a lecturer. ``?student=``
-    narrows them to one student's matric number."""
-    letters = GeneratedLetter.objects.filter(
-        recipients=request.user, purpose__in=AUTOMATIC_PURPOSES, status__in=SEEN_BY_RECIPIENTS
-    ).select_related("decided_by")
+    """The appointment letters the caller received as a lecturer and, for a
+    programme coordinator, every one about a student of their programmes.
+    ``?student=`` narrows them to one student's matric number."""
+    shown = GeneratedLetter.objects.filter(
+        Q(recipients=request.user) | coordinator_scope_q(request.user, "student__programme"),
+        purpose__in=AUTOMATIC_PURPOSES,
+        status__in=SEEN_BY_RECIPIENTS,
+    )
     matric = (request.query_params.get("student") or "").strip()
     if matric:
-        letters = letters.filter(student__matric_no__iexact=matric)
-    return Response([letter.to_public_dict(include_content=False) for letter in letters])
+        shown = shown.filter(student__matric_no__iexact=matric)
+    letters = GeneratedLetter.objects.filter(pk__in=shown.values("pk")).select_related(
+        "decided_by",
+        "supervisor_appointment__supervisor",
+        "panel_appointment__panel_member",
+        "co_supervisor_appointment__supervisor",
+    )
+    rows = []
+    for letter in letters:
+        row = letter.to_public_dict(include_content=False)
+        lecturer = appointed(letter)
+        row["lecturer"] = lecturer.full_name if lecturer else ""
+        rows.append(row)
+    return Response(rows)
 
 
 @api_view(["POST"])

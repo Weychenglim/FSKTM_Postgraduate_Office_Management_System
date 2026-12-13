@@ -26,6 +26,7 @@ import { APP_ROUTES, routeForDocument } from '../constants/routes';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { displaySemester } from '../utils/registrySemesters';
 import { notificationRoute } from '../utils/notificationLinks';
+import { receivedMoment } from '../utils/notificationList';
 import {
   RECORD_CATEGORIES,
   RecordCategory,
@@ -277,7 +278,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
                           </button>
                         </td>
                         <td className="data-td">{item.service}</td>
-                        <td className="data-td whitespace-nowrap">{item.timeAgo}</td>
+                        <td className="data-td whitespace-nowrap">{receivedMoment(item)}</td>
                         <td className="data-td text-right">
                           <StatusBadge tone={item.isUnread ? 'info' : 'neutral'}>{item.isUnread ? 'Unread' : 'Read'}</StatusBadge>
                         </td>

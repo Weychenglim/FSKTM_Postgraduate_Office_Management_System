@@ -15,7 +15,7 @@ export type LetterTemplateStatus = 'Active' | 'Draft' | 'Archived';
 export type LetterPurpose = 'REQUEST' | 'SUPERVISOR_APPOINTMENT' | 'PANEL_APPOINTMENT' | 'CO_SUPERVISOR_APPOINTMENT';
 
 /** Which students may ask for a request letter. */
-export type LetterAudience = 'CURRENT' | 'FINISHED' | 'INTERNATIONAL';
+export type LetterAudience = 'CURRENT' | 'FINISHED';
 
 /** One placeholder a template may use, from `GET /api/letter-templates/placeholders/`. */
 export interface LetterPlaceholder {
@@ -307,6 +307,8 @@ export interface GeneratedLetter {
   signatoryTitleMs?: string;
   /** Appointment letters: who it was sent to. */
   recipients?: LetterRecipient[];
+  /** Appointment letter lists: the lecturer the letter appoints. */
+  lecturer?: string;
   status: GeneratedLetterStatus;
   /** Issue date as printed on the letter, e.g. "11 October 2026"; blank until approved. */
   date: string;

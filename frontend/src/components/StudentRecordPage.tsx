@@ -321,11 +321,6 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
 
   const statusNotes = (
     <>
-      {status === 'Graduated' && student.senateDate && (
-        <p className="text-[13px] text-slate-600">
-          Senate decision: {new Date(`${student.senateDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
-        </p>
-      )}
       {status === 'Terminated' && student.exitReasonLabel && <p className="text-[13px] text-slate-600">{student.exitReasonLabel}</p>}
     </>
   );

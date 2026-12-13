@@ -332,7 +332,7 @@ export const StudentLetterRequestForm: React.FC<StudentLetterRequestFormProps> =
                     <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12.5px] font-medium text-amber-900">
                       <AlertTriangle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>
-                        You already have this letter{recipientQuestion ? ` for ${replaces.requestDetails?.organisation}` : ''} ({replaces.referenceNumber}, approved{' '}
+                        You already have this letter{recipientQuestion ? ` for ${replaces.requestDetails?.organisation}` : ''} ({replaces.referenceNumber}, issued{' '}
                         {shortDate(replaces.decidedAt)}). Once the office approves the new one, it replaces that copy, which will no longer be valid.
                       </span>
                     </p>

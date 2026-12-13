@@ -33,16 +33,12 @@ NOTICES = {
         "Your candidature has ended",
         "You can still sign in to see your records. Contact the PG office about appeals.",
     ),
-    "WAITING_FOR_SENATE": (
-        "Your studies are marked as finished",
-        "The PG office is waiting for the Senate's decision. You can still ask for letters.",
-    ),
 }
 CORRECTED_NOTICE = (
     "Your graduation record was corrected",
-    "You are back to waiting for the Senate's decision.",
+    "You can upload files and ask for letters again.",
 )
-STATUS_WORDS = {"DEFERRED": "On semester leave", "WAITING_FOR_SENATE": "Waiting for Senate"}
+STATUS_WORDS = {"DEFERRED": "On semester leave"}
 
 
 def send_status_notice(audit_id):
@@ -52,7 +48,7 @@ def send_status_notice(audit_id):
     if notice is None or user is None or not user.is_active:
         return
     title, advice = notice
-    words = "Waiting for Senate" if audit.affected_records.get("correction") else STATUS_WORDS.get(audit.new_status, audit.new_status.capitalize())
+    words = STATUS_WORDS.get(audit.new_status, audit.new_status.capitalize())
     Notification.objects.bulk_create(
         [
             Notification(

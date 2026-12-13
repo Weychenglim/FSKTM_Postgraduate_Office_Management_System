@@ -31,13 +31,20 @@ assert.doesNotMatch(none, /bg-rose-600/);
 assert.match(none, new RegExp(HERE_DOT));
 assert.doesNotMatch(sidebar(SIDEBAR_ITEMS.FILE_MANAGEMENT), /bg-rose-600/);
 
-const header = (menuAlert?: string) => renderToStaticMarkup(
+assert.doesNotMatch(onFiles, /id="portal-sidebar"[^>]*inert/, 'an open menu can be used');
+assert.match(onFiles, /aria-current="page"[^>]*aria-label="File Submission/, 'the current page is marked');
+const closed = renderToStaticMarkup(<Sidebar activeItem={SIDEBAR_ITEMS.DASHBOARD} onNavigate={() => {}} isOpen={false} onClose={() => {}} userRole="Student" />);
+assert.match(closed, /id="portal-sidebar"[^>]*inert=""/, 'a closed menu takes no keyboard focus');
+
+const header = (menuAlert?: string, sidebarOpen = false) => renderToStaticMarkup(
   <MemoryRouter>
     <NotificationsProvider>
-      <TopHeader userName="Ku Kian Xiang" userRole="Student" onLogout={() => {}} onNotificationsTrigger={() => {}} onToggleSidebar={() => {}} menuAlert={menuAlert} />
+      <TopHeader userName="Ku Kian Xiang" userRole="Student" onLogout={() => {}} onNotificationsTrigger={() => {}} onToggleSidebar={() => {}} sidebarOpen={sidebarOpen} menuAlert={menuAlert} />
     </NotificationsProvider>
   </MemoryRouter>,
 );
+assert.match(header(''), /id="portal-menu-button"[^>]*aria-expanded="false"[^>]*aria-controls="portal-sidebar"/);
+assert.match(header('', true), /aria-expanded="true"/);
 const alerted = header(toDoLabel(1));
 assert.match(alerted, /aria-label="Toggle sidebar\. 1 document to hand in"/);
 assert.match(alerted, /bg-rose-600 ring-2 ring-white/);

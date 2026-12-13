@@ -261,7 +261,7 @@ export const StudentLetterGeneration: React.FC<StudentLetterGenerationProps> = (
                           <p className="card-description">
                             {template.asksRecipient
                               ? `You have ${copies.length === 1 ? 'a copy' : `${copies.length} copies`} for ${listInWords(copies.map((copy) => copy.requestDetails?.organisation || copy.referenceNumber))}.`
-                              : `Your current copy: ${copies[0].referenceNumber}, approved ${shortDate(copies[0].decidedAt)}.`}
+                              : `Your current copy: ${copies[0].referenceNumber}, issued ${shortDate(copies[0].decidedAt)}.`}
                           </p>
                         )}
                         {pending && <p className="card-description text-amber-800">Requested on {shortDate(pending.requestedAt)}, waiting for the office.</p>}

@@ -194,7 +194,7 @@ class LecturerAdmin(ProfileOwnerAdmin):
 class StudentRegistryInline(admin.StackedInline):
     model = StudentRegistry
     extra = 0
-    verbose_name_plural = "Registry details (for official letters)"
+    verbose_name_plural = "Registry details"
 
 
 @admin.register(Student)

@@ -53,7 +53,7 @@ function submissionRow(submission: MySubmission, name: string, type: DocumentTyp
 }
 
 function fileRow(document: PortalDocument, name: string, type: DocumentTypeOption | null, action: SlotAction): DocumentSlot {
-  return { key: `d${document.id}`, name, line: `Sent ${shortDocumentDate(document.uploadedAt)}`, tone: 'sent', action, type, submission: null, document };
+  return { key: `d${document.id}`, name, line: `Sent ${shortDocumentDate(document.file?.uploadedAt ?? document.uploadedAt)}`, tone: 'sent', action, type, submission: null, document };
 }
 
 /** The rows of the student's Documents view. */

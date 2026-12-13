@@ -206,6 +206,17 @@ def relation(letter, user):
     return SUPERVISOR_ROLE
 
 
+def appointed(letter):
+    """The lecturer ``letter`` appoints, or None once the appointment is gone."""
+    if letter.panel_appointment_id:
+        return letter.panel_appointment.panel_member
+    if letter.co_supervisor_appointment_id:
+        return letter.co_supervisor_appointment.supervisor
+    if letter.supervisor_appointment_id:
+        return letter.supervisor_appointment.supervisor
+    return None
+
+
 ROLE_ORDER = {STUDENT: 0, PANEL_ROLE: 1, SUPPORTING_ROLE: 1, SUPERVISOR_ROLE: 2}
 
 

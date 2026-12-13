@@ -6,7 +6,7 @@
 // Publish times for announcements. Form values are datetime-local strings
 // read as Malaysia time, like the rest of the portal.
 
-import { malaysiaDeadline } from './malaysiaDateTime';
+import { formatMalaysiaDateTimeCompact, malaysiaDeadline } from './malaysiaDateTime';
 
 /** A date was chosen but not its time. */
 export const timeMissing = (value: string) => value.endsWith('T');
@@ -35,18 +35,10 @@ export function scheduleProblem(publishAt: string | null, expiresAt: string | nu
   return null;
 }
 
-/** "12 Oct 2026, 9:00 am" in Malaysia time, for list rows and messages. */
+/** "12 Oct 2026, 09:00 am" in Malaysia time, for list rows and messages. */
 export function formatScheduleMoment(iso: string | null | undefined): string {
   if (!iso) return '';
   const parsed = new Date(iso);
   if (!Number.isFinite(parsed.getTime())) return '';
-  return parsed.toLocaleString('en-GB', {
-    timeZone: 'Asia/Kuala_Lumpur',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
+  return formatMalaysiaDateTimeCompact(parsed.toISOString());
 }

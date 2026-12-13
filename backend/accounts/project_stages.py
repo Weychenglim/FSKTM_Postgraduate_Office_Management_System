@@ -158,7 +158,7 @@ def _walk(semesters, own, records, approval):
     return stage, source, earlier
 
 
-def _answer(student_id, target, facts, deferred, finished, waiting):
+def _answer(student_id, target, facts, deferred, finished):
     own = facts.rows.get(student_id, {})
     records = facts.records.get(student_id, {})
     record = records.get(target.key) if target else None
@@ -189,7 +189,7 @@ def _answer(student_id, target, facts, deferred, finished, waiting):
         return made(COMPLETED)
     if stage == _BREAK:
         return made(NOT_CONFIRMED, reason=BREAK_AFTER_P1)
-    asked = source == AUTO and earlier and student is not None and student.status == Student.Status.ACTIVE and student_id not in waiting
+    asked = source == AUTO and earlier and student is not None and student.status == Student.Status.ACTIVE
     return made(NOT_STARTED, reason=NOT_ANSWERED if asked else "", source=source)
 
 
@@ -201,13 +201,12 @@ def project_stages(academic_semester, student_ids):
     deferred = set()
     if target and target == active_semester():
         deferred = {pk for pk, student in facts.students.items() if student.status == Student.Status.DEFERRED}
-    waiting, finished = set(), set()
-    for row in StudentCompletion.objects.filter(student_id__in=ids, senate_decision__isnull=True):
-        waiting.add(row.student_id)
+    finished = set()
+    for row in StudentCompletion.objects.filter(student_id__in=ids):
         last = from_parts(row.last_session, row.last_term)
         if last and target and last.key < target.key:
             finished.add(row.student_id)
-    return {student_id: _answer(student_id, target, facts, deferred, finished, waiting) for student_id in ids}
+    return {student_id: _answer(student_id, target, facts, deferred, finished) for student_id in ids}
 
 
 def shown(answer):

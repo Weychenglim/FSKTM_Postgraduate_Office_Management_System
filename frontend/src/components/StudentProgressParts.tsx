@@ -1,17 +1,12 @@
 import React from 'react';
 import { ArrowUpRight, History } from 'lucide-react';
 import type { SupervisorWorkflowEvent } from '../types';
+import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
 import { formatProgressStatus, resolveStudentProgressRecordRoute } from '../utils/studentProgress';
 import { PortalButton, getStatusBadgeTone } from './PortalPrimitives';
 
 export const dateText = (value: string | null | undefined): string =>
-  value
-    ? new Date(value).toLocaleDateString('en-MY', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
-    : 'Not recorded';
+  value ? formatMalaysiaDate(value) : 'Not recorded';
 
 export const statusTone = (status: string | null | undefined) => {
   const normalized = formatProgressStatus(status);

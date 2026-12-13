@@ -13,7 +13,7 @@ from django.db.models import Max, Q
 from django.utils import timezone
 from django.utils.text import slugify
 
-from accounts.models import Student, StudentCompletion, StudentSemester, User
+from accounts.models import Student, StudentSemester, User
 from accounts.project_stages import project_stages
 from accounts.semester_rules import STUDIED
 from announcements.emails import DEADLINE, SIGN_OFF, email_users, portal_link
@@ -31,6 +31,7 @@ EXTENSION_REASONS = {
     "OTHER": "Other",
 }
 RECORD = "SUBMISSION"
+WITHDRAWN = "This submission has been withdrawn."
 INSTRUCTIONS_LIMIT = 2000
 CLOSE, ACCEPT_LATE = Submission.AfterDue.CLOSE, Submission.AfterDue.ACCEPT_LATE
 ALL = Submission.Stage.ALL
@@ -85,16 +86,13 @@ def _programme_q(programmes, prefix=""):
 
 
 def expected_students(submission):
-    """Who must send it: Active students studying in its semester, in its programmes and, if set, on its RP stage.
-    Students waiting for the Senate have finished, so they are not expected."""
+    """Who must send it: Active students studying in its semester, in its programmes and, if set, on its RP stage."""
     semester = submission.academic_semester
     studying = StudentSemester.objects.filter(
         session=semester.academic_session, term=semester.term, outcome=STUDIED,
     ).values("student_id")
-    waiting = StudentCompletion.objects.filter(senate_decision__isnull=True).values("student_id")
     students = list(
         Student.objects.filter(status=Student.Status.ACTIVE, pk__in=studying)
-        .exclude(pk__in=waiting)
         .filter(_programme_q(submission.programmes))
         .select_related("user")
         .order_by("user__full_name")
@@ -209,7 +207,9 @@ def send(submission, student, *, actor, checked):
     """A student sends their file. A second file before the window closes becomes a new version, and the latest counts."""
     at = now()
     with transaction.atomic():
-        submission = Submission.objects.select_for_update().select_related("doc_type", "academic_semester").get(pk=submission.pk)
+        submission = Submission.objects.select_for_update().select_related("doc_type", "academic_semester").filter(pk=submission.pk).first()
+        if submission is None:
+            raise SubmissionRefused(WITHDRAWN)
         entry = SubmissionEntry.objects.select_for_update().filter(submission=submission, student=student).select_related("document").first()
         if entry is not None and entry.document.archived_at is not None:
             entry = None
@@ -546,8 +546,28 @@ def remind(submission, *, actor):
     return len(recipients)
 
 
+def remove(submission):
+    """A coordinator takes away a submission set up by mistake. Files students already sent stay as their own files."""
+    with transaction.atomic():
+        submission = Submission.objects.select_for_update().select_related("doc_type", "academic_semester").filter(pk=submission.pk).first()
+        if submission is None:
+            raise SubmissionRefused(WITHDRAWN)
+        told = Notification.objects.filter(event_key__startswith=f"documents:submission:{submission.pk}:")
+        people = {row.student.user: row.entry is not None for row in standings(submission)}
+        for note in told.select_related("recipient"):
+            people.setdefault(note.recipient, False)
+        recipients = [(user, sent) for user, sent in people.items() if user.is_active and user.role == User.Role.STUDENT]
+        told.delete()
+        pk, title, doc_type = submission.pk, submission.title, submission.doc_type
+        submission.delete()
+        _drop_if_unused(doc_type)
+        transaction.on_commit(lambda: tell_withdrawn(pk, title, recipients))
+    return len(recipients)
+
+
 def due_text(when):
-    return timezone.localtime(when).strftime("%d %b %Y, %I:%M %p").replace(" 0", " ")
+    when = timezone.localtime(when)
+    return f"{when:%d %b %Y, %I:%M} {'am' if when.hour < 12 else 'pm'}"
 
 
 def tell_students(submission, recipients, *, reminder):
@@ -585,3 +605,41 @@ def tell_students(submission, recipients, *, reminder):
         f"{SIGN_OFF}",
         wait=False,
     )
+
+
+def withdrawn_text(title, sent):
+    text = f"{title} has been withdrawn. You do not need to send this file."
+    return f"{text} The file you sent is kept." if sent else text
+
+
+def tell_withdrawn(pk, title, recipients):
+    subject = f"Submission withdrawn: {title}"
+    Notification.objects.bulk_create(
+        [
+            Notification(
+                recipient=user,
+                event_key=f"documents:submission:{pk}:withdrawn",
+                title=subject[:255],
+                service="Postgraduate Office",
+                summary="You do not need to send this file.",
+                message=withdrawn_text(title, sent),
+                is_announcement=False,
+                module_label="File Management",
+                target_module="FILES",
+                record_type=RECORD,
+                record_id=str(pk),
+            )
+            for user, sent in recipients
+        ],
+        ignore_conflicts=True,
+    )
+    for sent in (False, True):
+        email_users(
+            [user for user, was_sent in recipients if was_sent == sent],
+            DEADLINE,
+            subject,
+            f"{withdrawn_text(title, sent)}\n\n"
+            "You get this email because deadline reminders are on in your Settings.\n\n"
+            f"{SIGN_OFF}",
+            wait=False,
+        )

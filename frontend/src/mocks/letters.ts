@@ -52,8 +52,13 @@ export const MOCK_LETTER_TEMPLATES: LetterTemplate[] = [
     modifiedBy: 'Postgraduate Office',
     description: 'EMGS / Immigration confirmation letter supporting a student pass (visa) renewal.',
     referencePrefix: 'UM.W/606/2',
-    // Auto-filled fields use the standard placeholders; immigration-specific
-    // fields have no system data source, so they render as blank fill-in lines.
+    customFields: [
+      { name: 'PASSPORT_NUMBER', label: 'Passport No.', hint: '' },
+      { name: 'COUNTRY', label: 'Country', hint: '' },
+      { name: 'PROGRAMME_MODE', label: 'Programme Mode', hint: '' },
+      { name: 'FIELD_OF_RESEARCH', label: 'Field of Research', hint: '' },
+      { name: 'MODE_OF_STUDY', label: 'Mode of Study', hint: '' },
+    ],
     content: `HEAD OF STUDENT PASS UNIT
 Immigration Department of Malaysia
 Wilayah Persekutuan Kuala Lumpur EMGS Branch
@@ -100,6 +105,6 @@ Thank you.`,
     modifiedBy: 'Admin',
     description: 'Confirms that the student has completed the programme.',
     referencePrefix: 'UMF/PG/CMP',
-    content: `To Whom It May Concern,\n\nWe are pleased to verify that {{STUDENT_NAME}} (Matric No: {{STUDENT_ID}}) has satisfactorily fulfilled all academic requirements for the {{PROGRAMME_NAME}}.\n\nThe final Senate approval is pending formal conferral at the upcoming university graduation ceremony.`,
+    content: `To Whom It May Concern,\n\nWe are pleased to verify that {{STUDENT_NAME}} (Matric No: {{STUDENT_ID}}) has satisfactorily fulfilled all academic requirements for the {{PROGRAMME_NAME}}.`,
   },
 ];

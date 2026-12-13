@@ -137,9 +137,11 @@ export const FileRepository: React.FC = () => {
     };
   }, [filters.student]);
 
-  // A lecturer's own appointment letters about this student, from Letter Generation.
+  // Appointment letters about this student, from Letter Generation: a lecturer's
+  // own, and every one for the coordinator of the student's programme.
   const [appointmentLetters, setAppointmentLetters] = useState<GeneratedLetter[]>([]);
   const lecturerView = options !== null && !options.isOffice;
+  const coordinatorView = Boolean(options?.isCoordinator);
   useEffect(() => {
     if (!filters.student || !lecturerView) {
       setAppointmentLetters([]);
@@ -255,7 +257,7 @@ export const FileRepository: React.FC = () => {
                 {student.letters !== null && <div><dt className="text-slate-500">Letters approved</dt><dd className="font-bold text-slate-800">{student.letters}</dd></div>}
                 {appointmentLetters.length > 0 && (
                   <div>
-                    <dt className="text-slate-500">Your appointment letters</dt>
+                    <dt className="text-slate-500">{coordinatorView ? 'Appointment letters' : 'Your appointment letters'}</dt>
                     <dd className="font-bold">
                       {appointmentLetters.map(letter => (
                         <Link key={letter.id} to={routeForFileLetter(letter.id)} state={{ from }} className="block text-blue-700 hover:underline">
@@ -289,7 +291,7 @@ export const FileRepository: React.FC = () => {
       {filters.view === 'submissions' && !filters.student ? (
         options?.canSeeSubmissions ? <SubmissionsBoard /> : null
       ) : filters.view === 'letters' && !filters.student ? (
-        lecturerView ? <ReceivedAppointmentLetters /> : null
+        lecturerView ? <ReceivedAppointmentLetters coordinator={coordinatorView} /> : null
       ) : (
         <section aria-label="Files" className="app-card readable-list space-y-4 p-4 sm:p-5">
           <ListToolbar>

@@ -441,21 +441,25 @@ export const LetterTypeEditor: React.FC<LetterTypeEditorProps> = ({ template, pl
 
           <AppointmentSection title="Name and description" icon={FileSignature}>
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Name" htmlFor="letter-template-name" error={problems.name}>
-                <input
-                  id="letter-template-name"
-                  type="text"
-                  value={draft.name}
-                  maxLength={255}
-                  onChange={(event) => { set({ name: event.target.value }); clearProblem('name'); }}
-                  aria-invalid={problems.name ? true : undefined}
-                  className={`form-control form-control-md ${problems.name ? 'form-control-error' : ''}`}
-                  placeholder="For example: Student Confirmation Letter"
-                />
-              </Field>
-              <Field label="Category" htmlFor="letter-template-type">
-                <SelectMenu id="letter-template-type" value={draft.type} options={typeOptions.map((type) => ({ value: type, label: type }))} onChange={(type) => set({ type })} />
-              </Field>
+              <div className={request ? '' : 'md:col-span-2'}>
+                <Field label="Name" htmlFor="letter-template-name" error={problems.name}>
+                  <input
+                    id="letter-template-name"
+                    type="text"
+                    value={draft.name}
+                    maxLength={255}
+                    onChange={(event) => { set({ name: event.target.value }); clearProblem('name'); }}
+                    aria-invalid={problems.name ? true : undefined}
+                    className={`form-control form-control-md ${problems.name ? 'form-control-error' : ''}`}
+                    placeholder="For example: Student Confirmation Letter"
+                  />
+                </Field>
+              </div>
+              {request && (
+                <Field label="Category" htmlFor="letter-template-type">
+                  <SelectMenu id="letter-template-type" value={draft.type} options={typeOptions.map((type) => ({ value: type, label: type }))} onChange={(type) => set({ type })} />
+                </Field>
+              )}
               <div className="md:col-span-2">
                 <Field label="Short description" htmlFor="letter-template-description" hint={request ? 'Students see this when choosing a letter.' : 'Staff see this in the list of letter types.'} error={problems.description}>
                   <textarea

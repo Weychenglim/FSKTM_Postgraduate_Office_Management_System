@@ -29,7 +29,7 @@ assert.equal(announcementName(item('1', { title: '  ' })), 'Untitled draft');
 const published = item('2', { publishAt: '2026-10-19T10:00:00+08:00' });
 assert.equal(listDate(published), '19 Oct 2026');
 assert.equal(listDate(item('3')), '05 Oct 2026');
-assert.equal(listDate(item('4', { status: 'Scheduled', publishAt: '2026-12-10T09:00:00+08:00' })), '10 Dec 2026, 9:00 am');
+assert.equal(listDate(item('4', { status: 'Scheduled', publishAt: '2026-12-10T09:00:00+08:00' })), '10 Dec 2026, 09:00 am');
 assert.equal(listDate(item('5', { status: 'Draft', publishAt: '2026-12-10T09:00:00+08:00' })), '05 Oct 2026');
 
 assert.equal(announcementPeriod(published), '19 Oct 2026, 10:00 am');
@@ -40,7 +40,7 @@ assert.equal(
 assert.equal(announcementPeriod(item('5', { status: 'Draft' })), 'Created 05 Oct 2026');
 assert.equal(
   announcementPeriod(item('5', { status: 'Draft', publishAt: '2026-12-10T09:00:00+08:00', expiresAt: '2026-12-20T09:00:00+08:00' })),
-  'Publishes 10 Dec 2026, 9:00 am, expires 20 Dec 2026, 9:00 am',
+  'Publishes 10 Dec 2026, 09:00 am, expires 20 Dec 2026, 09:00 am',
 );
 
 // newest first by that date, and scheduled ones by what goes out next

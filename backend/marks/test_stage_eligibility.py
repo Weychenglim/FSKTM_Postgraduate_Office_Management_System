@@ -119,7 +119,7 @@ class StageEligibilityTests(TestCase):
                 self.assertFalse(decision.eligible)
                 self.assertEqual(decision.reason, "ON_LEAVE")
 
-    def test_waiting_senate_excludes_later_semester_but_not_finished_semester(self):
+    def test_finished_student_excludes_later_semester_but_not_finished_semester(self):
         self.registration()
         self.studied()
         completion = StudentCompletion.objects.create(

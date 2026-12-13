@@ -238,7 +238,7 @@ def _detail(request, scope, submission):
     })
 
 
-@api_view(["GET", "PATCH"])
+@api_view(["GET", "PATCH", "DELETE"])
 @permission_classes([IsAuthenticated])
 def submission_view(request, pk):
     if request.method == "GET":
@@ -249,6 +249,12 @@ def submission_view(request, pk):
     scope, submission, refused = _manageable(request, pk)
     if refused:
         return refused
+    if request.method == "DELETE":
+        try:
+            rules.remove(submission)
+        except rules.SubmissionRefused as gone:
+            return Response({"detail": str(gone)}, status=status.HTTP_404_NOT_FOUND)
+        return Response(status=status.HTTP_204_NO_CONTENT)
     values, errors = _values(request, scope)
     errors.update(rules.check_values(values, creating=False) if not errors else {})
     if errors:

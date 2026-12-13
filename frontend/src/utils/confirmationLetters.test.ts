@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { LETTER_WORDS, buildLetterHtml, malayLetterDate, renderLetterBodyHtml } from './letterDocument';
+import { LETTER_WORDS, buildLetterHtml, malayLetterDate, malayTypedValue, renderLetterBodyHtml } from './letterDocument';
 import { COUNTRIES, MALAYSIA, MALAYSIAN_STATES } from './addressPlaces';
 import {
   OPTIONAL_DETAIL_LABELS,
@@ -111,5 +111,12 @@ assert.match(editor, /<LetterQuestionsEditor\b/);
 assert.match(builder, /id="letter-questions-heading" className="section-label">Questions</);
 assert.match(builder, /What the student sees/);
 assert.match(builder, /<LetterFormFields\b[\s\S]*?preview/, 'the preview is the real form');
+
+// what the office types reads the same on the Malay preview as on the issued letter
+assert.equal(malayTypedValue('MODE_OF_STUDY', 'Full Time'), 'Sepenuh Masa');
+assert.equal(malayTypedValue('MODE_OF_STUDY', 'PART TIME'), 'SEPARUH MASA');
+assert.equal(malayTypedValue('MODE_OF_STUDY', 'Online'), 'Online');
+assert.equal(malayTypedValue('BALANCE_SEMESTERS_MIN', '2 SEMESTER(S)'), '2 SEMESTER');
+assert.equal(malayTypedValue('ATTENDANCE', 'Full Time'), 'Full Time');
 
 console.log('Confirmation letter tests passed.');

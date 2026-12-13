@@ -14,7 +14,6 @@ const ACADEMIC_TONE = {
   'Not started': 'neutral',
   Active: 'success',
   'On semester leave': 'warning',
-  'Waiting for Senate': 'info',
   Graduated: 'info',
   Withdrawn: 'danger',
   Terminated: 'danger',

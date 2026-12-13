@@ -51,7 +51,6 @@ from .registry_programmes import programme_values, remember_choices
 from .semesters import read as read_semester
 from .semester_rules import (
     active_semester,
-    completion_of,
     expected_completion,
     intake_label,
     progress_of,
@@ -114,7 +113,7 @@ def _registry_scope(user):
     supervise or co-supervise.
     """
     if user.role == User.Role.OFFICE_ADMIN:
-        return Student.objects.all()
+        return Student.objects.filter(data_removed_on__isnull=True)
     if user.role not in (User.Role.COORDINATOR, User.Role.LECTURER):
         return None
     scope = Q(
@@ -128,7 +127,7 @@ def _registry_scope(user):
     taught = (Lecturer.objects.filter(user=user).values_list("programme", flat=True).first() or "").strip()
     if taught:
         scope |= Q(programme__trim__iexact=taught)
-    return Student.objects.filter(scope).distinct()
+    return Student.objects.filter(scope, data_removed_on__isnull=True).distinct()
 
 
 def _require_registry_reader(request):
@@ -183,8 +182,6 @@ def to_record(student, rules=None, active=...) -> dict:
     """Shape a Student (+ optional registry row) as the frontend expects."""
     user = student.user
     registry = _registry_or_none(student)
-    completion = completion_of(student)
-    senate = completion.senate_decision if completion else None
     supervisor = _supervisor_of(student)
     supervisor_profile = supervisor._related_or_none("lecturer") if supervisor else None
     return {
@@ -198,7 +195,6 @@ def to_record(student, rules=None, active=...) -> dict:
         "displayStatus": shown_status(student, active),
         "exitReason": student.exit_reason,
         "exitReasonLabel": student.get_exit_reason_display() if student.exit_reason else "",
-        "senateDate": senate.decided_on.isoformat() if senate else None,
         "accountStatus": "Verified" if user.is_active else "Suspended",
         "semester": (registry.current_semester if registry else "")
         or student.intake_semester,
@@ -350,7 +346,7 @@ def student_records_view(request):
         return _create_student(request)
 
     queryset = _require_registry_reader(request).select_related(
-        "user", "user__research_profile", "registry", "completion__senate_decision"
+        "user", "user__research_profile", "registry"
     ).prefetch_related(_active_supervision(), "semesters")
     search = (request.query_params.get("search") or "").strip()
     if search:
@@ -820,6 +816,11 @@ def _find_student(matric_no, queryset=None):
     Pass the caller's registry scope as ``queryset`` so a student outside it
     reads as not found rather than confirming the record exists.
     """
+    if Student.objects.filter(matric_no__iexact=matric_no, data_removed_on__isnull=False).exists():
+        return None, Response(
+            {"error": "This student's data has been removed.", "removed": True},
+            status=status.HTTP_404_NOT_FOUND,
+        )
     queryset = Student.objects.all() if queryset is None else queryset
     matches = list(
         queryset.select_related("user", "registry").filter(

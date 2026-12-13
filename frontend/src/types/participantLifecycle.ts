@@ -6,7 +6,6 @@ export type ParticipantLifecycleStatus =
   | 'WITHDRAWN'
   | 'TERMINATED'
   | 'DECEASED'
-  | 'WAITING_FOR_SENATE'
   | 'RETIRING'
   | 'RETIRED'
   | 'RESIGNED';

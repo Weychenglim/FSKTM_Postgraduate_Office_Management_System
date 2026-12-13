@@ -57,6 +57,8 @@ class DelegationTests(TestCase):
         from .programmes import APPROVED_PROGRAMMES
         options = self.client.get('/api/accounts/coordinator-delegations/options/').data
         self.assertEqual(options['programmes'], APPROVED_PROGRAMMES)
+        mine = next(row for row in options['coordinators'] if row['id'] == self.user.pk)
+        self.assertEqual(set(mine), {'id', 'name', 'programme', 'since'})
         response = self.client.post('/api/accounts/coordinator-delegations/', {
             'coordinatorId': self.user.pk, 'programme': APPROVED_PROGRAMMES[0], 'startsOn': str(today()),
             'endsOn': str(today()), 'justification': 'Covering',

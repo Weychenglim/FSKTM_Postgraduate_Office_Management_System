@@ -38,7 +38,7 @@ export const EXIT_REASON_OPTIONS = [
   { value: 'FAILED', label: 'Failed' },
   { value: 'FAILED_AND_EXIT', label: 'Failed and Exit' },
   { value: 'LAPSED', label: 'Lapsed' },
-  { value: 'SENATE', label: 'Senate decision' },
+  { value: 'OTHER', label: 'Other' },
 ];
 
 /** Sessions run on consecutive years, like 2026/2027. */
