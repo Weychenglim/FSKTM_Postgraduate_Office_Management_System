@@ -59,6 +59,12 @@ const records: MarkRecord[] = [
 ];
 
 const summary = getMarkRecordSummary(records);
+const adjudicated = getMarkRecordSummary([
+  {...records[0], taskLifecycleStatus:'RETIRED', countsTowardsCompletion:true},
+  {...records[0], taskLifecycleStatus:'RETIRED', status:'Superseded', countsTowardsCompletion:false},
+]);
+assert.equal(adjudicated.submitted, 1);
+assert.equal(adjudicated.total, 1);
 
 assert.equal(getMarkMonitoringSemesterLabel(records), 'Sem 1 2025/2026');
 assert.equal(getMarkMonitoringSemesterLabel([...records, { ...records[0], semester: 'Semester I 2026/2027' }]), 'Multiple semesters (2)');
@@ -111,6 +117,11 @@ const lecturerTasks = buildLecturerMarkProgress([period], [
   { ...heldSubmission, periodId: period.id },
   { ...historical[0], periodId: period.id, stageReviewRequired: false },
 ], [])[0].periods.get(period.id)!.tasks;
+const conflicts = buildLecturerMarkProgress([period], [
+  { ...explicitActive, periodId: period.id, status: 'Review Required', submissionConflict: true },
+], [])[0].periods.get(period.id)!.tasks;
+assert.deepEqual([...conflicts.values()].map(task => [task.status, task.countsTowardsProgress]),
+  [['Conflicting submissions', false]]);
 assert.deepEqual([...lecturerTasks.values()].map(task => [task.recordId, task.status]), [
   [heldSubmission.id, 'Stage review'], [historical[0].id, 'Retired'],
 ]);

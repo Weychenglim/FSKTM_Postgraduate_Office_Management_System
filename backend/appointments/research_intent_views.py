@@ -6,7 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from accounts.eligibility import student_is_workflow_eligible
+from .student_eligibility import student_is_workflow_eligible
 from accounts.models import Student, User
 
 from .models import SupervisorApplicationDraft

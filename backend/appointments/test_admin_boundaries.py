@@ -43,6 +43,23 @@ class AppointmentAdminBoundaryTests(APITestCase):
         request.user = self.technical
         return request
 
+    def test_technical_search_finds_linked_records_under_corrected_name(self):
+        request = self.admin_request()
+        panel = self._panel_appointment()
+        rubric = Rubric.objects.create(code="name-search", name="Name search")
+        period = EvaluationPeriod.objects.create(name="Search", semester=self.semester.label,
+                                                  academic_semester=self.semester, rubric=rubric)
+        task = EvaluationTask.objects.create(profile=self.profile, period=period,
+                                             evaluator=self.supervisor, evaluator_role="SUPERVISOR")
+        entry = MarkEntry.objects.create(task=task, status="DRAFT")
+        self.student_user.full_name = "Zara Idris"
+        self.student_user.save(update_fields=["full_name"])
+        for record in [self.profile, panel, panel.recommendation, task, entry]:
+            with self.subTest(model=record._meta.model_name):
+                model_admin = admin.site._registry[type(record)]
+                results, _ = model_admin.get_search_results(request, model_admin.get_queryset(request), "Zara")
+                self.assertTrue(results.filter(pk=record.pk).exists())
+
     def test_governed_records_are_viewable_with_no_editable_fields_or_write_permissions(self):
         request = self.admin_request()
         for record in self.records():

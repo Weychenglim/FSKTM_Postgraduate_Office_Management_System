@@ -62,9 +62,11 @@ window.fetch = async (input, init) => {
   } else if (url.pathname.endsWith('/preview/')) {
     const id = decodeURIComponent(url.pathname.split('/').at(-3)!);
     const issue = issues.find(row => row.issueId === id);
-    if (!issue || previewFailure) { status = 409; body = { error: 'The issue changed after preview.' }; }
+    if (!issue && id === 'GAP.82') { status = 404; body = {error: 'Issue not found', followUp: {issueId:'MISSING.13',title:'Review eligible tasks'}}; }
+    else if (!issue || previewFailure) { status = 409; body = { error: 'The issue changed after preview.' }; }
     else body = { issue: issuePayload(issue), canAccept: eligible(issue) && !accepted(issue), allowedResolutions: issue.repairability === 'REPAIRABLE'
       ? issue.issueType === 'SEMESTER_UNASSIGNED' ? [{ action: 'ASSIGN_SEMESTER', label: 'Assign verified academic semester', semesterId: issue.suggestion.semesterId }]
+      : issue.issueType === 'MARKS_DUPLICATE_SUBMISSION' ? [81,82].map(taskId=>({taskId,action:'SELECT_OFFICIAL_MARK',label:'Keep MRK-000'+taskId}))
       : issue.issueType === 'MARKS_TASK_INCONSISTENT' ? [{ action: 'RETIRE_MARKS_TASK', label: 'Retire this task' }]
       : [{ action: 'COPY_CAPACITY_PLAN', label: 'Copy verified earlier policy as a draft' }] : [] };
   } else if (url.pathname.endsWith('/audits/')) {
@@ -207,6 +209,40 @@ await run('Marks registration finding shows evidence and offers its exact record
   check(!button('Review and confirm repair'), 'Review-only finding offered a repair');
   await click('Open RP Registration'); check(route === '/registry/project-stages', 'Registration shortcut should open the existing Registry workspace');
   await click('View Marks record'); check(route === '/marks/records/MRK-00052', 'Marks finding lost its exact task');
+});
+await run('Compare both results and require an explicit selection before saving', async () => {
+  await mount();
+  issues.push({...initialIssues()[0], issueId:'CONFLICT.81', issueType:'MARKS_DUPLICATE_SUBMISSION', module:'MARKS',
+    title:'Conflicting final evaluations', recordType:'EVALUATION_TASK', recordId:'81', studentId:'S081',
+    severity:'BLOCKING',repairability:'REPAIRABLE', currentState:{taskIds:[81,82], evaluatorRole:'PANEL',
+      submissions:[{taskId:81,evaluator:'Dr First',total:'71.00',version:'private-token'},
+        {taskId:82,evaluator:'Dr Second',total:'82.00',currentAppointment:true}]}
+  });
+  await review('CONFLICT.81');
+  check(!text().includes('private-token') && text().includes('Dr First') && text().includes('Dr Second'), 'Missing comparison or leaked internal version');
+  const choices = active<HTMLInputElement>('input[type=radio]');
+  check(choices.length===2 && !choices.some(item=>item.checked), 'Result must be chosen explicitly');
+  choices[1].click(); await pause();
+  enter('textarea','Verified decision REF-001'); active<HTMLInputElement>('input[type=checkbox]')[0].click();
+  await click('Review and confirm repair');
+  check(text().includes('Keep MRK-00082'), 'Wrong official record');
+  await click('Apply audited repair');
+  check(payloads.length===1 && payloads[0].resolution.taskId===82, 'Selected result did not reach the server');
+});
+await run('Gap provides a registration shortcut and a recheck', async () => {
+  await mount();
+  issues.push({...initialIssues()[0], issueId:'GAP.82', issueType:'MARKS_ASSIGNMENT_GAP', module:'MARKS',
+    severity:'BLOCKING',recordType:'EVALUATION_PERIOD',recordId:'8',studentId:'S082',
+    currentState:{reason:'BREAK_AFTER_P1',evaluatorRole:'PANEL',periodId:8,semesterId:1}});
+  await review('GAP.82');
+  await click('Open RP Registration');
+  check(route==='/registry/project-stages', 'Wrong destination');
+  await click('Recheck this issue');
+  check(requests.filter(url=>url.pathname.includes('GAP.82/preview')).length===2 && !payloads.length, 'Expected a fresh read');
+  issues = issues.filter(issue => issue.issueId !== 'GAP.82');
+  await click('Recheck this issue');
+  await click('Review eligible tasks');
+  check(text().includes('Review the proposed repair') && payloads.length===0, 'Expected a fresh review before generation');
 });
 await run('Overdue retirement preserves the choice to grant extra time and requires confirmation', async () => {
   await mount();

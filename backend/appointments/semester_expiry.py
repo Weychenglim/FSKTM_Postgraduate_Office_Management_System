@@ -5,7 +5,7 @@ from accounts.authorization import programme_coordinators
 from accounts.models import Student
 
 from .capacity_reassessment import KINDS
-from .models import AppointmentWorkflowEvent, SupervisorAppointment
+from .models import AppointmentWorkflowEvent, StudentResearchProfile, SupervisorAppointment
 from .notifications import publish_workflow_notification
 
 
@@ -41,7 +41,7 @@ def expiry_preview(semester):
     for kind, _, requests in pending_requests(semester):
         label = REQUEST_DETAILS[kind][0]
         name_field, matric_field = (
-            ("profile__student_name", "profile__matric_no")
+            (StudentResearchProfile.display_name_expression("profile__"), "profile__matric_no")
             if kind == "PANEL" else ("student__user__full_name", "student__matric_no")
         )
         if kind == "SUPERVISOR":

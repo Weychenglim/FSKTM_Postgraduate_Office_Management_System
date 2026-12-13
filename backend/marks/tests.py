@@ -600,7 +600,11 @@ class MarkEntryWorkflowTests(APITestCase):
             ).exists()
         )
 
-    def test_active_period_safety_generation_runs_when_lecturer_loads_tasks(self):
+    def test_active_period_safety_generation_runs_outside_page_reads(self):
+        from django.core.management import call_command
+        from io import StringIO
+        from unittest.mock import patch
+
         self.task.delete()
         application = SupervisorApplication.objects.create(
             student=self.student_user.student,
@@ -617,6 +621,17 @@ class MarkEntryWorkflowTests(APITestCase):
         )
         self.authenticate(self.other_lecturer)
 
+        for url in ("/api/marks/my-evaluation-tasks/", "/api/dashboard/tasks/", "/api/dashboard/summary/"):
+            self.assertEqual(self.client.get(url).status_code, 200)
+            self.assertFalse(EvaluationTask.objects.exists(), url)
+
+        with patch("maintenance.state.is_on", return_value=True):
+            call_command("generate_missing_marks_tasks", stdout=StringIO())
+            self.assertFalse(EvaluationTask.objects.exists())
+        for count in (1, 0):
+            output = StringIO()
+            call_command("generate_missing_marks_tasks", stdout=output)
+            self.assertIn(f"Created {count} ", output.getvalue())
         response = self.client.get("/api/marks/my-evaluation-tasks/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -664,15 +679,23 @@ class MarkEntryWorkflowTests(APITestCase):
         self.assertEqual(response.data[0]["taskTotals"]["submitted"], 1)
         self.assertEqual(response.data[0]["taskTotals"]["incomplete"], 1)
 
-    def test_period_list_filters_semester_before_the_unscoped_limit(self):
+    def test_period_list_includes_older_periods_and_preserves_semester_filter(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
         EvaluationPeriod.objects.bulk_create([
             EvaluationPeriod(name=f'Later period {index}', semester='Other semester', rubric=self.rubric)
             for index in range(101)
         ])
         self.authenticate(self.office_admin)
 
-        unscoped = self.client.get('/api/marks/periods/')
-        self.assertNotIn(self.period.pk, [row['id'] for row in unscoped.data])
+        with CaptureQueriesContext(connection) as queries:
+            unscoped = self.client.get('/api/marks/periods/')
+        self.assertLess(len(queries), 40, 'Shared rubrics and empty periods should not need a query per period.')
+        self.assertEqual(len(unscoped.data), 102)
+        self.assertIn(self.period.pk, [row['id'] for row in unscoped.data])
+        self.assertEqual(unscoped.data[-1]['taskTotals']['total'], 1)
+        self.assertEqual(unscoped.data[0]['taskTotals']['total'], 0)
         scoped = self.client.get('/api/marks/periods/', {'semester': self.period.semester})
         self.assertEqual([row['id'] for row in scoped.data], [self.period.pk])
 

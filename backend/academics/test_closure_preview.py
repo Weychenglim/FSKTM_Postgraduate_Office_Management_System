@@ -56,7 +56,7 @@ class ClosurePreviewTests(APITestCase):
         response = self.client.post(self.base + '/close/', {'reason': 'Close', 'previewToken': payload['previewToken'], 'acknowledgeUnfinished': True}, format='json')
         self.assertEqual(response.status_code, 409)
 
-    def test_paused_and_submitted_are_disjoint_and_retired_excluded(self):
+    def test_submission_counts_once_across_pause_and_retirement(self):
         self.task.lifecycle_status = 'PAUSED'
         self.task.save()
         self.assertEqual(self.preview()['totals']['paused'], 1)
@@ -66,7 +66,15 @@ class ClosurePreviewTests(APITestCase):
         self.assertEqual(totals['paused'], 0)
         self.task.lifecycle_status = 'RETIRED'
         self.task.save()
-        self.assertEqual(self.preview()['totals']['submitted'], 0)
+        totals = self.preview()['totals']
+        self.assertEqual(totals['submitted'], 1)
+        self.assertEqual(totals['unfinished'], 0)
+
+    def test_retired_unsubmitted_task_is_excluded(self):
+        self.task.lifecycle_status = 'RETIRED'
+        self.task.save()
+        totals = self.preview()['totals']
+        self.assertEqual((totals['submitted'], totals['unfinished']), (0, 0))
 
     def window(self):
         from marks.models import TaskCompletionWindow

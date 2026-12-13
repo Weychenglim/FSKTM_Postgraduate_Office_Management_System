@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from accounts.project_stages import ON_PROJECT, project_stages
+from appointments.student_eligibility import available_students
 
 
 @dataclass(frozen=True)
@@ -48,27 +49,67 @@ def period_stage_eligibility(period, student_ids):
     return decisions
 
 
-def stage_monitoring_tasks(tasks):
-    """Keep eligible unfinished work and submitted facts for operational totals.
+def assignment_key(task):
+    return task.profile_id, task.period_id, task.evaluator_role
 
-    Callers retain lifecycle/role/semester filters. Submitted facts remain during
-    review; inclusion does not establish academic validity. Prefetch task entries
-    and lifecycle audits to avoid per-task evidence queries.
-    """
-    from .stage_corrections import stage_review_pending
+
+def monitoring_scope():
+    """History may carry a verified final result without restoring the old assignment."""
+    from django.db.models import Q
+    return Q(lifecycle_status='ACTIVE') | Q(mark_entry__status='SUBMITTED')
+
+
+def submission_index(tasks=None):
+    """Include history and assignments outside the caller's evaluator/status filter."""
+    from .models import EvaluationTask
+
+    rows = EvaluationTask.objects.filter(mark_entry__status='SUBMITTED')
+    if tasks is not None:
+        rows = rows.filter(profile_id__in={t.profile_id for t in tasks},
+                           period_id__in={t.period_id for t in tasks})
+    result = defaultdict(list)
+    for profile, period, role, pk in rows.order_by('pk').values_list(
+            'profile_id', 'period_id', 'evaluator_role', 'pk'):
+        result[profile, period, role].append(pk)
+    return result
+
+
+def uncontested_tasks(tasks, *, submissions=None):
+    """Keep the single submitted fact or the unfinished work of a current owner."""
+    from .targeting import matching_appointment_ids
 
     tasks = list(tasks)
+    if submissions is None:
+        submissions = submission_index(tasks)
+    unfinished = [t for t in tasks if assignment_key(t) not in submissions
+                  and getattr(getattr(t, 'mark_entry', None), 'status', None) != 'SUPERSEDED']
+    if unfinished:
+        available = set(available_students().filter(
+            pk__in={t.profile.student_id for t in unfinished}).values_list('pk', flat=True))
+        unfinished = [t for t in unfinished if t.profile.student_id in available]
+    current = matching_appointment_ids(unfinished, allow_untracked=True)
+    return [t for t in tasks if t.pk in current or submissions.get(assignment_key(t)) == [t.pk]]
+
+
+def stage_ready_ids(tasks):
+    """Check unfinished tasks once per semester and assessment."""
+    from .stage_corrections import stage_review_pending
+
     allowed, groups = set(), defaultdict(list)
     for task in tasks:
-        entry = getattr(task, 'mark_entry', None)
-        if entry and entry.status == 'SUBMITTED':
-            allowed.add(task.pk)
-        else:
-            groups[task.period_id].append(task)
+        groups[task.period.academic_semester_id, task.period.assessment].append(task)
     for group in groups.values():
         decisions = period_stage_eligibility(group[0].period,
             [task.profile.student_id for task in group])
         for task in group:
             if decisions[task.profile.student_id].eligible and not stage_review_pending(task):
                 allowed.add(task.pk)
-    return [task for task in tasks if task.pk in allowed]
+    return allowed
+
+
+def stage_monitoring_tasks(tasks, *, submissions=None):
+    """Preserve submitted facts during stage review. Never count a disputed role."""
+    tasks = uncontested_tasks(tasks, submissions=submissions)
+    submitted = {t.pk for t in tasks if getattr(getattr(t, 'mark_entry', None), 'status', None) == 'SUBMITTED'}
+    ready = stage_ready_ids(t for t in tasks if t.pk not in submitted)
+    return [t for t in tasks if t.pk in submitted or t.pk in ready]

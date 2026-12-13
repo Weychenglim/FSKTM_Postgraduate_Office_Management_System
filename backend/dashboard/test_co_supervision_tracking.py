@@ -175,6 +175,40 @@ class CoSupervisionTrackingTests(APITestCase):
         self.assertEqual(issue.repairability, "REVIEW_REQUIRED")
         self.assertEqual(issue.issue_type, "CO_SUPERVISOR_HANDOFF_MISSING")
 
+    def test_recovery_allows_the_approved_current_primary_replacement(self):
+        from appointments.models import AppointmentWorkflowEvent, SupervisorApplication
+        row = SupervisorApplication.objects.create(student=self.student, academic_semester=self.semester,
+            proposed_supervisor=self.new_supervisor, replaces_appointment=self.supervisor_appointment,
+            replacement_reason='Approved replacement', status='APPROVED', coordinator_decided_at=timezone.now(),
+            research_title=self.profile.proposed_topic, research_area='AI', research_abstract='Approved')
+        for actor, action, state in [(self.office, 'SUBMIT', 'SUBMITTED_TO_SUPERVISOR'),
+                                     (self.coordinator, 'COORDINATOR_APPROVE', 'APPROVED')]:
+            AppointmentWorkflowEvent.objects.create(supervisor_application=row, actor=actor,
+                actor_role=actor.role, action=action, new_status=state)
+        issue = next(i for i in detect_reconciliation_issues() if i.issue_type == 'SUPERVISOR_HANDOFF_INCOMPLETE')
+        self.assertEqual(issue.repairability, 'REPAIRABLE')
+        self.client.force_authenticate(user=self.office)
+        result = self.client.post(f'/api/dashboard/reconciliation/issues/{issue.issue_id}/apply/', {
+            'resolution': {'action': 'COMPLETE_SUPERVISOR_HANDOFF'},
+            'expectedFingerprint': issue.fingerprint, 'reason': 'Verified replacement'}, format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(row.appointment.supersedes_id, self.supervisor_appointment.pk)
+
+    def test_verified_supporting_approval_can_recover_a_missing_appointment(self):
+        from appointments.models import AppointmentWorkflowEvent
+        row = self.nomination(status='APPROVED', candidate_decided_at=timezone.now(), coordinator_decided_at=timezone.now())
+        AppointmentWorkflowEvent.objects.create(co_supervisor_nomination=row, actor=self.coordinator,
+            actor_role=self.coordinator.role, action='APPROVE', previous_status='PENDING_COORDINATOR', new_status='APPROVED')
+        self.client.force_authenticate(user=self.office)
+        issue = next(i for i in detect_reconciliation_issues() if i.issue_type == 'CO_SUPERVISOR_HANDOFF_MISSING')
+        url = f'/api/dashboard/reconciliation/issues/{issue.issue_id}/apply/'
+        payload = {'resolution': {'action': 'COMPLETE_CO_SUPERVISOR_HANDOFF'},
+                   'expectedFingerprint': issue.fingerprint, 'reason': 'Verified approval'}
+        result = self.client.post(url, payload, format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(CoSupervisorAppointment.objects.get(nomination=row).approved_by, self.coordinator)
+        self.assertEqual(self.client.post(url, payload, format='json').status_code, 409)
+
     def test_reconciliation_detects_corrupt_team_and_panel_overlap(self):
         row = self.nomination(status="APPROVED")
         appointment = CoSupervisorAppointment.objects.create(

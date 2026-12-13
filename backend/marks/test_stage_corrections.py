@@ -310,8 +310,10 @@ class StageCorrectionTests(APITestCase):
         issue = next(issue for issue in _detect_marks_issues()
             if issue.issue_type == 'MARKS_STAGE_REVIEW' and issue.record_id == str(task.pk))
         self.assertEqual(issue.suggestion['action'], 'RETIRE_MARKS_TASK')
-        apply_reconciliation_issue(issue_id=issue.issue_id, expected_fingerprint=issue.fingerprint,
+        result = apply_reconciliation_issue(issue_id=issue.issue_id, expected_fingerprint=issue.fingerprint,
             actor=self.office, reason='Preserve draft after evaluator replacement', resolution={'action': 'RETIRE_MARKS_TASK'})
+        self.assertFalse(result['resolved'])
+        self.assertIn(issue.issue_id, [item['issueId'] for item in result['followUps']])
         task.refresh_from_db()
         self.assertEqual(task.lifecycle_status, 'RETIRED')
         self.assertEqual(task.mark_entry.comments, 'Keep my comments')

@@ -15,6 +15,9 @@ export function ClosureSummary({ preview, retireUnfinished = false }: { preview:
     .map((count, index) => <td className="data-td p-2" key={index}>{count}</td>);
   return <section aria-label="Closure preview" className="space-y-3 text-xs">
     <h3 className="section-label">Unfinished marks review</h3>
+    {!!preview.disputedAssignments && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900">
+      {preview.disputedAssignments} disputed assignment{preview.disputedAssignments === 1 ? ' is' : 's are'} excluded from submitted totals. Review duplicate marks in Reconciliation.
+    </p>}
     {retireUnfinished ? <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-5 text-rose-900">
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
       <div className="space-y-2"><h4 className="text-sm font-bold">Closing this period retires all unfinished evaluation tasks</h4>

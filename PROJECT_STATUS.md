@@ -1,3 +1,91 @@
+## Main integration · Portal consistency and toast (13 December 2026)
+
+- Merged main through commit 6ebd5dc3. Semester activation and manual moves retain ordered student locks and use the one-step graduation model; leave restoration remains in the shared lifecycle transition.
+- Passed 329 focused backend tests on fresh PostgreSQL test databases, covering semesters, lifecycle, stages, appointments, retention, documents and letters. Django's system and migration checks, the frontend TypeScript check and production build, and focused Registry, coordinator and submission checks also passed. Whole-system staging verification remains pending.
+
+## A10–A11 · Lecturer queue and workflow reports (13 December 2026)
+
+- With 1 and 16 panel tasks in a single period, the queue used 17 SQL queries at both sizes (previously 28 and 343). Reports used 22 at both sizes (previously 33 and 198). These counts cover the lecturer fixture only. Load testing remains pending.
+- The deadline label now shows the correct Malaysian date for a 1 am deadline. All 232 focused Marks and Dashboard tests passed on fresh migrated PostgreSQL, including mixed permissions and completion windows. No frontend, schema or existing data changes. Whole-system staging verification remains pending.
+
+## A06–A08 · Supervisor documents and student milestones (13 December 2026)
+
+- A06 rejects checklist changes during submission before any upload or application is saved. A07 shows missing uploads as unavailable while preserving metadata. A08 hides Marks-linked events from student progress while retaining lecturer calendar visibility.
+- Passed 199 focused backend tests on fresh migrated PostgreSQL, 80 frontend tests and TypeScript checking. No existing records or uploads changed. Browser acceptance and whole-system staging verification remain pending.
+
+## A04, A05 and A09 · Marks and student eligibility (13 December 2026)
+
+- Closure and progress totals include official submissions from ended assignments. Closure warns about disputed results, and student progress displays the result separately from assignment history.
+- Appointment intake and extensions respect completion and leave. Inactive accounts and future intakes are excluded from new work and missing-supervisor counts. Reconciliation guidance now includes account and intake checks.
+- Passed 187 focused backend tests on fresh migrated PostgreSQL, 52 frontend tests and TypeScript checking. Updated affected fixtures to use the portal student role. No existing data changed. Browser acceptance and whole-system staging verification remain pending.
+
+## A01–A03 · Appointment integrity (13 December 2026)
+
+- Ending a primary appointment now cancels and audits its pending panel recommendations, including during replacement recovery. Stale nominations cannot advance. Confirmed panel appointments remain intact.
+- Reconciliation checks conflicting roles and the original coordinator’s authority before offering recovery and again under lock. Coordinator tasks, totals, reports and exports exclude programme mismatches. Office can still review them.
+- The Appointments and Dashboard suites passed 689 tests on isolated PostgreSQL. A separate 104-test run passed after the final preview and conflict-message changes, including stale approvals, capacity reservations and Excel export checks. These runs overlap. The capacity recovery test now uses a real reconciliation issue and fingerprint.
+- No existing data was repaired. Next audit batch covers marks and eligibility (A04, A05, A09). The joint Letters blocker below remains open.
+
+## H06 · Appointment handoff verified, Letters race open (13 December 2026)
+
+- Supporting-supervisor replacement now locks and rechecks the predecessor, preserving a withdrawal that occurred after the nomination was loaded.
+- 125 tests passed on a freshly migrated PostgreSQL test database, including real closure callbacks, retries, normal completion and rollback.
+- **Staging blocker** — All 12 cases in the separate [joint check](backend/appointments/letter_race_acceptance.py) failed on isolated PostgreSQL with the current models. Automatic and manual creation left issued letters after withdrawal. Pending approval and reissue sent issuance notices before revocation. The [Letters handoff](docs/TEAMMATE_STAGING_HANDOFF_2026-12-13.md) includes reproduction steps. No live letters or records were changed.
+
+## H03 · Student name consistency (13 December 2026)
+
+- The five modules now use corrected account names in current records, queues, dashboard tasks, workflow reports and new Marks workbooks. Supervisor records already used the account name. Closed amendment snapshots and unlinked profile names remain available.
+- All 451 targeted Django tests passed on a fresh PostgreSQL test database. Coverage includes a rename after submission, alphabetical queues, search, preview without a profile, semester expiry, saved history and Excel output. Django detected no migration changes for appointments, dashboard or marks.
+- H03 stays open for the Registry owner to synchronise stored profile copies, report existing mismatches and jointly verify a correction through Registry. See the [teammate handoff](docs/TEAMMATE_STAGING_HANDOFF_2026-12-13.md).
+
+## C04 · Five-module integration (13 December 2026)
+
+- Appointment decisions, dashboard actions and pending counts check current semester leave and completion records. Existing appointments still count toward workload during leave. Supporting nominations remain open to rejection.
+- Marks excludes blocked work from generation, marking, reopening and operational totals. Reconciliation directs Office to verify the student's Registry record and preserves earlier results after an audited exit from leave.
+- Registry entry points, status rules and existing data remain with the Registry owner. C04 stays open for joint verification on the integrated revision.
+- Verification passed on isolated PostgreSQL with 303 tests on a migrated database and 70 additional tests using the current models without migrations. All 15 reconciliation presentation tests and the TypeScript check passed. The tests covered dashboard counts, both evaluator roles, workload, history, Excel export and the Registry review link.
+
+## Teammate staging handoff (13 December 2026)
+
+- [Teammate handoff and joint verification checklist](docs/TEAMMATE_STAGING_HANDOFF_2026-12-13.md) tracks 12 remaining items from the earlier review, including shared C04, H03 and H06. H09 needs a programme decision. M04 is covered by Batch 6.
+- Documentation only. Database counts are prior observations. Integrated verification and deployment configuration remain open.
+
+## Batch 6 · Semester progression (13 December 2026)
+
+- M03 and M04 cover atomic semester activation and scoped RP2 release at the manual progression handoff. No schema changes, UI changes or historical data updates.
+- The broader 370-test PostgreSQL suite passed. After adding the final capacity check, 67 focused tests passed, including rollback, safe retry, unselected students and workload limits.
+
+## Batch 5 · Workflow Reconciliation (12 December 2026)
+
+- Office can review the seven assignment-gap causes, open the relevant workflow, and recheck after correcting a prerequisite. Rechecking can lead to a separate period generation review. A repair now shows related open findings and identifies any additional release decision.
+- Office reviewers with Marks correction permission can compare conflicting submissions, select one official result, confirm a submitted registration hold after a matching correction, or set aside a verified stage mismatch. Superseded work stays readable. An unresolved duplicate blocks ordinary score correction and reopening.
+- Coordinator repairs check current programme ownership. Supervisor sync requires a matching student identity. Missing supporting appointments with verified approvals and valid current prerequisites can be recovered. Active semesters remain flagged without a published policy.
+- Fixed shared workflow report links losing their filters. All 17 Timeline and workflow browser scenarios passed at desktop and phone widths, including the copied scope, role restrictions and matching export request.
+- Verification included 591 targeted Django tests and a later 129-test regression run on fresh PostgreSQL databases. TypeScript and the presentation checks for all 30 finding types passed. All 22 reconciliation browser scenarios passed at 1440, 390 and 320 pixels. The focused Marks browser check covered five affected pages at three widths.
+- Four additional desktop and phone browser journeys passed against an isolated Django server and PostgreSQL. They covered role-scoped XLSX downloads, stale repair rejection, a single audited semester repair and the resulting report and issue list.
+- Deployment must include Marks migration 0016. No existing data were converted. Coordinator verification is recorded through Office confirmation and a reason. Ambiguous approvals, identity conflicts, damaged history and unresolved registration evidence still require human investigation. Registry and deployment configuration remain outside this batch.
+
+## Batch 4 · Five-module appointment and Marks consistency (12 December 2026)
+
+- **Verification** All 611 targeted Django tests passed on fresh PostgreSQL, including concurrent publication versus a personal deadline, repeated task generation, maintenance and the 102-period listing. All 75 frontend checks across 40 files, 10 browser suites and TypeScript passed. The scoped Django migration check found no changes.
+- **H07 and H08** Supervisor and Panel intake now check future starts, including extra time and the reminder handoff. The appointment service rejects overlapping personal deadlines in either write order. Existing records were preserved.
+- **M01 and M05** Marks period lists include older matches and retain per-period totals. Lecturer queue and Dashboard reads no longer generate assignments. Office generation and handover remain available. Schedule `python manage.py generate_missing_marks_tasks` from `backend` for recurring catch-up when configuring the host. This batch did not install a schedule.
+- **Browser regressions** Calendar Drafts now checks all 34 mounted scenarios. The Office Dashboard fixture waits for the current Timeline entries table. Both passed across their configured viewports. The other eight selected appointment, period and Marks browser suites also passed.
+- **Data check** A read-only check found zero live personal extensions and zero open Marks periods in development and UAT. Isolated PostgreSQL fixtures cover those cases. No migration or existing data changes were needed.
+- **Outside the five modules** FAQ pagination (M02) and the Registry Project Stages browser fixture remain pending.
+
+## Batch 1 · Marks integrity and reconciliation (12 December 2026)
+
+- **C01** Replaced evaluators cannot reopen their old result through Office or submit stale tasks. Locked writes check the entire role, including historical submissions. The lecturer queue, dashboard, reports and workbook exclude conflicting results from operational totals. Reviewers retain the original scores and assignment IDs.
+- **H01 and H02** Ending current-semester leave restores eligible paused work with its original draft. Scheduled assignments survive reconciliation and remain locked for marking until opening.
+- **M07** Reconciliation separates generatable tasks from registration, research profile and evaluator gaps in scheduled and open periods. Duplicate finals and missing prerequisites require human review.
+- **Read-only data check** Development and UAT had no duplicate submissions. UAT has no scheduled or open period. Four appointed students lack a current semester row. Their appointments postdate the published deadlines. Verify registration before the next period. UAT also retains one overdue draft and one registration review. No records were repaired.
+- **Verification** All 579 targeted Django tests passed on fresh PostgreSQL, including two evaluators submitting separate tasks for one role concurrently. Use a freshly migrated test database for repeated integration runs because transaction tests clear the seeded programme rules. All 39 targeted frontend checks and TypeScript passed. Django detected no migration changes. Deployment configuration remains outside this batch.
+
+## FYP2 report diagrams (10 December 2026)
+
+Updated the editable [class diagram](docs/diagrams/FYP_ClassDiagram_FYP2.drawio) and [ERD](docs/diagrams/ERDDiagram_FYP2.drawio) from the current Django models. Each report figure shows 28 selected models across five groups. Checked the displayed fields, keys and 22 relationship cardinalities against Django metadata and inspected both renders in the diagrams.net viewer.
+
 ## Staging integration with main (8 December 2026)
 
 Merged the latest main into the staging branch. The branch keeps its workflow export and paginated My Profile files alongside the consolidated Student Record from main.

@@ -10,6 +10,8 @@ from rest_framework.exceptions import APIException
 
 from accounts.models import Student, User
 from accounts.eligibility import user_is_assignable_lecturer
+from accounts.semesters import from_parts
+from appointments.student_eligibility import student_is_workflow_eligible
 from .models import AcademicSemester, OperationalPeriod, OperationalEnforcement, OperationalException, OperationalPeriodAudit
 from .operational_period_models import programme_identity
 
@@ -90,6 +92,17 @@ def _validate_publication(period):
     for other in others:
         if period.programme_scope == 'ALL' or other.programme_scope == 'ALL' or {programme_identity(value) for value in period.programmes} & {programme_identity(value) for value in other.programmes}:
             raise ValidationError('Published periods overlap for the same activity and programme scope.')
+
+    # Publication and grants take the same semester lock. Check both write orders.
+    grants = OperationalException.objects.filter(
+        period__academic_semester=period.academic_semester, period__activity=period.activity,
+        period__lifecycle_status='PUBLISHED', period__closes_at__lt=period.opens_at,
+        revoked_at__isnull=True, deadline__gte=period.opens_at,
+    ).select_related('period', 'student__student')
+    for grant in grants:
+        student = getattr(grant.student, 'student', None)
+        if student and applies(grant.period, student) and applies(period, student):
+            raise ValidationError('This opening overlaps personal extra time in an earlier intake. Review the extra time or choose a later opening.')
 
 
 @transaction.atomic
@@ -208,9 +221,16 @@ def enforcement_payload(semester):
     return result
 
 
-def eligible_participant(*, activity, student, participant):
+def _student_eligible(student, semester):
+    if semester is None:
+        return student_is_workflow_eligible(student)
+    return student_is_workflow_eligible(
+        student, current_semester=from_parts(semester.academic_session, semester.term))
+
+
+def eligible_participant(*, activity, student, participant, semester=None):
     from appointments.models import StudentResearchProfile, SupervisorAppointment, ResearchAmendment
-    if not student or student.status != Student.Status.ACTIVE or not student.user.is_active or student.user.role != User.Role.STUDENT:
+    if not _student_eligible(student, semester) or not student.user.is_active or student.user.role != User.Role.STUDENT:
         return False
     if ResearchAmendment.objects.filter(student=student,kind='TRANSFER',status__in=ResearchAmendment.PENDING_STATUSES).exists():
         return False
@@ -227,7 +247,8 @@ def exception_payload(exception, *, history=True):
     eligible = False
     student = Student.objects.select_related('user').filter(pk=exception.student_id).first()
     if student and applies(exception.period,student):
-        eligible = eligible_participant(activity=exception.period.activity,student=student,participant=exception.participant)
+        eligible = eligible_participant(activity=exception.period.activity, student=student,
+            participant=exception.participant, semester=exception.period.academic_semester)
     superseded = OperationalException.objects.filter(period=exception.period,student_id=exception.student_id,
         participant_id=exception.participant_id,pk__gt=exception.pk).exists()
     status = 'REVOKED' if exception.revoked_at else ('SUPERSEDED' if superseded else ('EXPIRED' if timezone.now() > exception.deadline else 'ACTIVE'))
@@ -258,12 +279,18 @@ def grant_exception(*, actor, period, student, participant, deadline, reason, ex
         raise ValidationError('Appointment extra time requires an effective active semester.')
     if period.lifecycle_status != 'PUBLISHED':
         raise ValidationError('Extra time requires a published period.')
-    if not applies(period,student) or not eligible_participant(activity=period.activity,student=student,participant=participant):
+    if not applies(period,student) or not eligible_participant(
+            activity=period.activity, student=student, participant=participant, semester=semester):
         raise ValidationError('The student and participant are no longer eligible for this activity and scope.')
     if deadline <= period.closes_at or deadline <= timezone.now():
         raise ValidationError({'deadline':'Extra time must be in the future and extend the standard deadline.'})
     if timezone.localtime(deadline).date() > semester.ends_on:
         raise ValidationError({'deadline':'The deadline must fall within the semester.'})
+    later = OperationalPeriod.objects.filter(
+        academic_semester=semester, activity=period.activity, lifecycle_status='PUBLISHED',
+        opens_at__gt=period.closes_at, opens_at__lte=deadline)
+    if any(applies(other, student) for other in later):
+        raise ValidationError({'deadline': 'Extra time must end before the next applicable intake opens.'})
     previous = OperationalException.objects.filter(period=period,student=student.user,participant=participant,revoked_at__isnull=True).order_by('-deadline').first()
     if previous and deadline <= previous.deadline:
         raise ValidationError({'deadline':'Renewal must extend the previous personal deadline.'})
@@ -314,10 +341,13 @@ def resolve_availability(*, semester, activity, student, participant, now=None):
     enabled = OperationalEnforcement.objects.filter(academic_semester=semester,activity=activity,enabled=True).exists()
     result['enforcementEnabled'] = enabled
     if not enabled:
+        if student and not _student_eligible(student, semester):
+            result.update(status='INELIGIBLE', message='This student is not eligible for new submissions.')
+            return result
         # Existing serializer eligibility remains authoritative until Office opts in.
         result.update(canSubmit=True,status='UNRESTRICTED',message='Submissions are available during the current semester.')
         return result
-    if not eligible_participant(activity=activity,student=student,participant=participant):
+    if not eligible_participant(activity=activity, student=student, participant=participant, semester=semester):
         result.update(status='INELIGIBLE',message='This student and participant are not eligible for new submissions.')
         return result
     periods = [p for p in OperationalPeriod.objects.filter(academic_semester=semester,activity=activity,lifecycle_status='PUBLISHED') if applies(p,student)]

@@ -3,6 +3,7 @@
 from django.utils import timezone
 
 from appointments.ageing import elapsed_calendar_days
+from appointments.student_eligibility import available_students
 
 
 def amendment_waiting_metadata(row, *, now=None):
@@ -22,7 +23,8 @@ def amendment_actions(actor, now):
     from appointments.research_amendments import can_decide, scoped_requests
 
     result = []
-    for row in scoped_requests(actor).filter(status__in=ResearchAmendment.PENDING_STATUSES):
+    for row in scoped_requests(actor).filter(
+            student_id__in=available_students().values('pk'), status__in=ResearchAmendment.PENDING_STATUSES):
         if actor.role not in {User.Role.OFFICE_ADMIN, User.Role.STUDENT} and not can_decide(row, actor):
             continue
         metadata = amendment_waiting_metadata(row, now=now)
@@ -55,7 +57,7 @@ def amendment_report_rows(actor, programme, start_date, end_date, now, selector,
         metadata = amendment_waiting_metadata(row, now=now)
         result.append({
             'recordId': str(row.pk), 'recordType': 'RESEARCH_AMENDMENT',
-            'studentId': row.matric_no, 'studentName': row.student_name,
+            'studentId': row.matric_no, 'studentName': row.display_student_name,
             'programme': row.source_programme, 'kind': row.kind, 'status': review_status(row),
             'sourceProgramme': row.source_programme, 'destinationProgramme': row.destination_programme,
             'baselineRevision': row.baseline_revision,

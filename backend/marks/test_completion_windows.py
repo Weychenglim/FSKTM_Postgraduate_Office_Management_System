@@ -24,6 +24,46 @@ class CompletionWindowTests(APITestCase):
     def grant(self, **values):
         return self.client.post('/api/marks/completion-windows/', {'taskIds': [self.task.pk], 'deadline': (timezone.now()+timezone.timedelta(days=10)).isoformat(), 'reason': 'Approved additional time', **values}, format='json')
 
+    def test_lecturer_queue_matches_live_access_for_mixed_assignments(self):
+        from .completion_windows import task_access
+        from .models import EvaluationTaskLifecycleAudit, MarkEntry
+
+        self.assertEqual(self.grant().status_code, 201)
+        def assignment(name, appointed=True):
+            return EvaluationTask.objects.create(
+                period=self.period_obj, evaluator=self.supervisor, evaluator_role="SUPERVISOR",
+                profile=self.profile(name, appointed=appointed))
+
+        legacy = assignment("no-history", appointed=False)
+        held = assignment("review")
+        EvaluationTaskLifecycleAudit.objects.create(
+            task=held, actor=self.office, action="STAGE_REVIEW", reason="Check registration")
+        submitted = assignment("submitted")
+        MarkEntry.objects.create(task=submitted, status="SUBMITTED", total_mark="75.00")
+        self.client.force_authenticate(self.supervisor)
+
+        def check_queue():
+            response = self.client.get("/api/marks/my-evaluation-tasks/")
+            self.assertEqual(response.status_code, 200)
+            rows = {row["id"]: row for row in response.data}
+            self.assertEqual(set(rows), {self.task.pk, legacy.pk, held.pk, submitted.pk})
+            for task in EvaluationTask.objects.filter(pk__in=rows):
+                for key, value in task_access(task).items():
+                    self.assertEqual(rows[task.pk][key], value, (task.pk, key))
+            return rows
+
+        rows = check_queue()
+        self.assertTrue(rows[legacy.pk]["canEdit"])
+        self.assertFalse(rows[legacy.pk]["canGrantCompletionWindow"])
+        self.assertFalse(rows[held.pk]["canSubmit"])
+        self.period_obj.closes_at = timezone.now() - timezone.timedelta(minutes=1)
+        self.period_obj.save()
+        rows = check_queue()
+        self.assertEqual([pk for pk, row in rows.items() if row["canEdit"]], [self.task.pk])
+        report = self.client.get("/api/dashboard/reports/").data["marks"]["records"]
+        self.assertEqual({row["recordId"] for row in report if row["completionWindowStatus"] == "ACTIVE"},
+                         {str(self.task.pk)})
+
     def test_period_extension_list_includes_replaced_grants_and_task_identity(self):
         self.assertEqual(self.grant().status_code, 201)
         self.assertEqual(self.grant(reason='Renewed time').status_code, 201)
@@ -33,7 +73,7 @@ class CompletionWindowTests(APITestCase):
         rows = response.data['windows']
         self.assertEqual(len(rows), 2)
         self.assertEqual({row['status'] for row in rows}, {'ACTIVE', 'SUPERSEDED'})
-        self.assertEqual(rows[0]['studentName'], self.student_profile.student_name)
+        self.assertEqual({row['studentName'] for row in rows}, {self.student_profile.student.full_name})
         self.assertEqual(rows[0]['studentId'], self.student_profile.matric_no)
         self.assertEqual(rows[0]['programme'], self.student_profile.programme)
         self.assertEqual(rows[0]['evaluatorName'], self.supervisor.full_name)

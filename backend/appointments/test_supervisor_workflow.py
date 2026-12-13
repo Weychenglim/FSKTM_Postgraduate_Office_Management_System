@@ -1204,8 +1204,18 @@ class SupervisorAppointmentWorkflowTests(APITestCase):
         self.assertEqual(records.data[0]["status"], "Pending")
 
     def test_panel_actions_are_written_to_shared_workflow_audit(self):
-        from .models import PanelRecommendation, StudentResearchProfile
-
+        application = SupervisorApplication.objects.create(
+            student=self.student_user.student,
+            proposed_supervisor=self.supervisor_user,
+            academic_semester=self.academic_semester,
+            status=SupervisorApplication.Status.APPROVED,
+        )
+        SupervisorAppointment.objects.create(
+            application=application,
+            student=self.student_user.student,
+            supervisor=self.supervisor_user,
+            approved_by=self.coordinator,
+        )
         profile = StudentResearchProfile.objects.create(
             student=self.student_user,
             matric_no=self.student_user.student.matric_no,

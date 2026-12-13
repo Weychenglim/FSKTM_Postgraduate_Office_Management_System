@@ -24,6 +24,11 @@ assert.equal(supervisorRequestMetadata(request).submittedBy, 'Actual applicant')
 assert.equal(supervisorRequestMetadata(request).submittedAt, record.submittedAt, 'Header dates retain the raw timestamp for Malaysia formatting');
 const render = (value = request, actions?: React.ReactNode) => renderToStaticMarkup(<SupervisorRequestDetail request={value} actions={actions} administration={<p>Lifecycle record</p>} />);
 const html = render(request, <button>Authorized decision</button>);
+const missing = render({...request, documents: request.documents?.map(doc => ({...doc, availability: 'UNAVAILABLE'}))});
+assert.match(missing, /proposal\.pdf/);
+assert.match(missing, />Unavailable</);
+assert.doesNotMatch(missing, /Download proposal\.pdf/);
+assert.match(html, /Download proposal\.pdf/);
 for (const text of ['Actual applicant', 'PG001', 'MSc Computing', 'Semester I', 'Dr Selected', 'Immutable submitted title', 'Networks', 'Recorded abstract', 'CSE500', 'Original appointment ended', 'proposal.pdf', 'Authorized decision', 'Lifecycle record', 'Recorded reason', 'Lecturer']) assert.ok(html.includes(text), `Details preserve ${text}`);
 assert.doesNotMatch(html, /SV-REQ-00127|Copy reference/, 'Reference belongs in the RecordPage metadata slot');
 assert.ok(html.indexOf('Research details') >= 0 && html.indexOf('Research details') < html.indexOf('Supporting documents'));

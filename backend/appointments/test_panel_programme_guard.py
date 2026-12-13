@@ -1,4 +1,7 @@
+from io import BytesIO
+
 from django.db import transaction
+from openpyxl import load_workbook
 from django.test import override_settings
 from unittest.mock import patch
 from accounts.models import User
@@ -56,6 +59,25 @@ class PanelProgrammeGuardTests(APITestCase):
         self.client.force_authenticate(self.coordinator)
         team = self.client.get(f'/api/appointments/co-supervisor/students/{self.student.pk}/').data
         self.assertFalse(team['panel']['pending']['canView'])
+
+    def test_mismatch_excluded_from_coordinator_dashboard_and_reports(self):
+        self.mismatch()
+        row = self.pending()
+        for actor in (self.other_coordinator, self.coordinator):
+            self.client.force_authenticate(actor)
+            with self.subTest(actor=actor.pk, location="tasks"):
+                tasks = self.client.get('/api/dashboard/tasks/').data['tasks']
+                self.assertNotIn(f'panel_{row.pk}', [task['id'] for task in tasks])
+            with self.subTest(actor=actor.pk, location="summary"):
+                self.assertEqual(self.client.get('/api/dashboard/summary/').data['pendingPanelApprovals'], 0)
+            with self.subTest(actor=actor.pk, location="report"):
+                self.assertEqual(self.client.get('/api/dashboard/reports/').data['panel']['total'], 0)
+                export = self.client.get('/api/dashboard/reports/export/')
+                self.assertEqual(export.status_code, 200)
+                workbook = load_workbook(BytesIO(export.content))
+                self.assertNotIn(str(row.pk), [str(cell.value) for cell in workbook['Panel']['A'][1:]])
+        self.client.force_authenticate(self.office)
+        self.assertEqual(self.client.get('/api/dashboard/reports/').data['panel']['total'], 1)
 
     def test_mismatch_preserves_office_and_assigned_lecturer_audit(self):
         self.mismatch()

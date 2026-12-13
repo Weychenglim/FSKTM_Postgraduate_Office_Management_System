@@ -231,8 +231,7 @@ class SupervisorCapacityReservationTests(ReservationFixture, APITestCase):
         self.assertEqual(response.status_code, 409)
 
     def test_reconciliation_activation_closes_waiting_requests_at_capacity(self):
-        from types import SimpleNamespace
-        from dashboard.reconciliation import _apply_supervisor_handoff
+        from dashboard.reconciliation import detect_reconciliation_issues, apply_reconciliation_issue
         from .models import AppointmentWorkflowEvent
         self.limit(1)
         historical, waiting = self.application(), self.application()
@@ -241,7 +240,14 @@ class SupervisorCapacityReservationTests(ReservationFixture, APITestCase):
         historical.save()
         AppointmentWorkflowEvent.objects.create(supervisor_application=historical, actor=self.coordinator,
             actor_role=self.coordinator.role, action="COORDINATOR_APPROVE", new_status="APPROVED")
-        _apply_supervisor_handoff(SimpleNamespace(record_id=historical.pk), self.office_admin)
+        issue = next(row for row in detect_reconciliation_issues()
+                     if row.issue_type == "SUPERVISOR_HANDOFF_INCOMPLETE"
+                     and str(row.record_id) == str(historical.pk))
+        apply_reconciliation_issue(
+            issue_id=issue.issue_id, expected_fingerprint=issue.fingerprint,
+            reason="Recover approved supervisor appointment.", actor=self.office_admin,
+            resolution={"action": "COMPLETE_SUPERVISOR_HANDOFF"},
+        )
         waiting.refresh_from_db()
         self.assertEqual(waiting.status, "CANCELLED_CAPACITY_FULL")
 

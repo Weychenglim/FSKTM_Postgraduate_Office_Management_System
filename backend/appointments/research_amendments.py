@@ -1,4 +1,5 @@
 """Audited changes to current research records; applications remain historical."""
+from .student_eligibility import student_is_workflow_eligible
 from .request_visibility import routine_research_requests
 from django.db import models, transaction
 from django.db.models import Q
@@ -109,7 +110,7 @@ def _reason(value):
 
 
 def _eligible(student):
-    if student.status != Student.Status.ACTIVE or not student.user.is_active:
+    if not student_is_workflow_eligible(student) or not student.user.is_active:
         raise AmendmentConflict('The student must be active for an academic amendment.')
 
 
@@ -425,7 +426,7 @@ def current_profiles(actor):
 
 def revision_payload(row):
     return {'id': row.pk, 'revision': row.revision, 'studentId': row.profile.student_id,
-            'studentName': row.profile.student_name, 'kind': row.kind, 'before': row.before_values,
+            'studentName': row.profile.display_name, 'kind': row.kind, 'before': row.before_values,
             'after': row.after_values, 'reason': row.reason, 'requestId': row.request_id,
             'actorName': row.actor.full_name if row.actor else 'Initial record', 'createdAt': row.created_at.isoformat()}
 
@@ -438,10 +439,10 @@ def request_payload(row, actor):
     if current_access or row.status == 'PENDING_DESTINATION_COORDINATOR' and can_decide(row, actor):
         unfinished = EvaluationTask.objects.filter(profile_id=row.profile_id, lifecycle_status__in=['ACTIVE', 'PAUSED']).exclude(mark_entry__status='SUBMITTED').count()
     return {'id': row.pk, 'kind': row.kind, 'status': row.status, 'studentId': row.student_id,
-            'studentName': row.student_name, 'matricNo': row.matric_no, 'sourceProgramme': row.source_programme,
+            'studentName': row.display_student_name, 'matricNo': row.matric_no, 'sourceProgramme': row.source_programme,
             'destinationProgramme': row.destination_programme, 'before': row.before_values, 'after': row.after_values,
             'reason': row.reason, 'createdAt': row.created_at.isoformat(), 'updatedAt': row.updated_at.isoformat(),
-            'stageLabel': ResearchAmendment.Status(review_status(row)).label, 'canDecide': can_decide(row, actor) and row.student.status == Student.Status.ACTIVE,
+            'stageLabel': ResearchAmendment.Status(review_status(row)).label, 'canDecide': can_decide(row, actor) and student_is_workflow_eligible(row.student),
             'canCancel': can_cancel(row, actor), 'requiresTeamAcknowledgement': row.kind == 'TRANSFER',
             'teamSnapshot': row.team_snapshot, 'unfinishedTaskCount': unfinished,
             'events': [{'id': e.pk, 'action': e.action, 'actorName': e.actor_name, 'actorRole': e.actor_role,

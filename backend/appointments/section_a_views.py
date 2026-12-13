@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework import serializers
 
 from academics.services import current_effective_semester
-from accounts.eligibility import student_is_workflow_eligible
+from .student_eligibility import student_is_workflow_eligible
 from accounts.models import User, StudentRegistry
 from accounts.validators import validate_phone
 

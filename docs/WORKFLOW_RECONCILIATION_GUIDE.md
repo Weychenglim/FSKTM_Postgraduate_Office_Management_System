@@ -1,10 +1,22 @@
 # Workflow reconciliation: plain-language guide
 
-Checked against the current detectors on 23 October 2026.
+Updated on 13 December 2026 for the student eligibility review.
 
 The page compares saved records using fixed rules. It runs when the list loads, filters change, records are rechecked, or an issue is opened. Reading the page does not repair anything. A flag describes a saved state; it does not prove who caused it or that the data was entered incorrectly.
 
 A **warning** asks for review. A **blocking issue** identifies an inconsistency that can hold up the affected workflow; it does not mean the whole portal is blocked. **Repair available** means the server currently allows a specific repair after review, a reason and confirmation. **Source review** means this page cannot safely choose a correction for you.
+
+## Where to resolve each finding
+
+Of the 30 current checks, 13 can offer a repair here when the evidence and permissions allow it. The other 17 direct you to the workflow owner or a reviewer. If a repair is unavailable, check the reason before changing any records.
+
+| Area | Can offer a repair in Reconciliation | Requires a source correction or investigation |
+|---|---|---|
+| Semester and capacity | Link a record to a verified semester. Copy a verified earlier policy into a draft. | Review conflicting published versions with an administrator. Revise incomplete policies or mismatched lecturer limits in Lecturer capacity. Check overlapping availability with the lecturer. |
+| Coordinator | Create a missing profile or assign a missing programme after verifying ownership. | Verify an incorrect role or a programme without an eligible Coordinator in Staff accounts. |
+| Research | Link an exact student match or sync the verified primary Supervisor. | Ask Registry to verify identity or programme conflicts. Review stale amendments with the approver. Refer broken revision history to an administrator. |
+| Appointments | Complete a verified missing Supervisor, Panel or co-supervisor appointment after approval. | Escalate inconsistent appointment history or a damaged co-supervisor record. Review the nomination if its primary Supervisor changed. Check the supervisory team for Panel overlap, primary role overlap or inconsistent team membership. |
+| Marks | Generate missing eligible tasks, correct a task state, resolve a registration hold or select an official submission. | Correct the prerequisite for an assignment gap using the seven causes below. Recheck before generating tasks. |
 
 ## Open, accepted and repaired
 
@@ -20,13 +32,13 @@ A **repair** changes the underlying data and records before/after evidence. Once
 
 ### No capacity plan
 
-**How it is identified:** a draft or active academic semester has no saved capacity-plan versions at all.
+A draft semester is flagged when it has no saved versions. An active semester is flagged whenever it lacks a published policy.
 
-**Why it matters:** the semester needs lecturer Supervisor and Panel limits. For a draft semester, this is a preparation warning. For an active semester, the detector classifies it as blocking because the semester has no versioned capacity policy.
+The semester needs lecturer Supervisor and Panel limits. A missing plan is a preparation warning for a draft semester. An active semester without a published plan has a blocking issue, even if a draft or older version exists.
 
 **What to do:** prepare the limits in Lecturer capacity. If the semester is still a draft and exactly one published policy exists from semesters ending before it starts, this page can offer to copy that policy into a new draft. It does not publish the copy. If there are several earlier published policies, it does not guess which one to copy.
 
-**Important distinction:** this check means *no saved plan*. It is not a list of every unpublished or unready semester. A saved draft already counts as a plan; publication readiness is checked separately by the normal capacity/semester workflow.
+A draft by itself cannot clear the active-semester warning. Review the limits and publish the approved version in Lecturer capacity.
 
 ### Semester not linked
 
@@ -90,7 +102,7 @@ These are possible checks, not a claim that they currently exist in your live da
 
 ### Co-supervision
 
-All of these require source review; this page does not automatically rewrite supporting appointment history.
+For an approved nomination with no appointment, check the recorded decisions and current team. Office can recover the appointment when approval, candidate, primary Supervisor, available places and capacity are verified. Otherwise review the listed blocker. Conflicting history requires investigation.
 
 | Issue | How it is identified | Why it matters |
 |---|---|---|
@@ -116,7 +128,24 @@ These also require source review to preserve approved academic history.
 | Issue | How it is identified | Why it matters |
 |---|---|---|
 | Evaluation task lifecycle is inconsistent | An unfinished Active/Paused task does not agree with current student eligibility, evaluator/appointment eligibility or the period/completion window. | Work may need pausing, resuming, retiring or a separately reviewed completion window. Submitted tasks are skipped. An eligible paused task is also flagged because it can resume. |
-| Eligible evaluation tasks are missing | An accepting evaluation period's expected student/evaluator/role combinations have no matching Active tasks. | Eligible evaluators may have no official task for that period. The repair regenerates tasks through the existing service. |
+| Check student eligibility before marking | An unfinished task belongs to an Active student with a completion record or current semester leave. | Choose **Review student eligibility**. Have Registry verify completion and leave, then recheck the finding. The task and draft stay intact. No automatic resumption or retirement is offered. |
+| Eligible evaluation tasks are missing | A scheduled or open RP period has uncovered eligible assignments. | Review the period before generating missing eligible tasks. |
+| Evaluation assignment needs review | Eligibility evidence is missing or inconsistent. | Follow the steps below and recheck. |
+| Conflicting final evaluations | Multiple results exist for the same student, period and evaluator role. | All conflicting results are excluded from completion until an authorised reviewer selects the official record. |
+| Registration change needs Marks review | A task has a registration hold or conflicts with the RP stage. | Verify registration with the Programme Coordinator. |
+
+### Resolve an assignment gap
+
+1. Verify the student, semester, evaluation period and role. For a missing semester check official enrolment, then choose **Student record → Semesters → View all semesters → Add semester** if appropriate.
+2. Ask the student to answer an outstanding RP question. After a break following RP1, ask the Programme Coordinator to verify the stage. Office can inspect RP Registration. The appropriate Coordinator can correct the current stage.
+3. For missing research evidence, check Supervisor approval and any unlinked profile finding. For a missing appointment, review the application or recommendation. For an ineligible evaluator, check the staff account and approved appointment.
+4. Use browser Back to return to the finding or select **Recheck this issue**. If the student qualifies, review the eligible tasks for the period. Generation covers the entire period.
+
+### Record an academic decision
+
+Compare submissions and appointment history with the Programme Coordinator. Office needs Marks correction permission. Select the official result, cite the decision in the reason and confirm. Superseded results stay in read-only history. A separate registration hold can remain on the official result.
+
+For a submitted registration hold, confirm the result only after the stage matches again. If the verified RP stage differs, setting aside the result excludes it from official totals and preserves the scores. For a retired draft, an additional release decision may remain. Follow the links after saving.
 
 ## What a flag does not tell you
 

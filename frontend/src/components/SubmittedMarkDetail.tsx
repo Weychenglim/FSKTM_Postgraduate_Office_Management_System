@@ -58,9 +58,10 @@ export const SubmittedMarkDetail: React.FC<SubmittedMarkDetailProps> = ({
       backLabel={backLabel}
       onBack={onBack}
       pageKey={routed ? undefined : `marks-submitted:${task.id}`}
-      actions={<StatusBadge tone="success" icon={Lock}>Submitted</StatusBadge>}
+      actions={task.superseded ? <StatusBadge tone="neutral" icon={Lock}>Superseded</StatusBadge> : <StatusBadge tone="success" icon={Lock}>Submitted</StatusBadge>}
     >
       <div className="marks-workspace space-y-7 text-left">
+        {task.superseded && <p className="card-description">This is your original submission. It is preserved in history and excluded from official totals.</p>}
         <PortalCard padding="lg" className="rounded-lg">
           <MarksTaskDetails task={task}/>
         </PortalCard>

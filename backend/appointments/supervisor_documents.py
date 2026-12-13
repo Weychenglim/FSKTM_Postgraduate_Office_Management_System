@@ -235,10 +235,30 @@ def _validate_docx(content):
         raise ValidationError("DOCX archive is malformed.") from exc
 
 
+def _active_requirements():
+    return list(SupervisorDocumentRequirement.objects.filter(is_active=True).order_by("display_order", "label", "pk"))
+
+
+def _checklist_snapshot(requirements):
+    return tuple((item.pk, requirement_snapshot(item)) for item in requirements)
+
+
+@dataclass(frozen=True)
+class ValidatedApplicationDocuments:
+    documents: tuple[ValidatedSupervisorDocument, ...]
+    checklist: tuple
+
+    def lock_and_verify(self):
+        # Checklist edits take this same lock. Hold it through the application commit.
+        setup = _lock_document_setup()
+        return (
+            setup.no_documents_required == (not self.checklist)
+            and _checklist_snapshot(_active_requirements()) == self.checklist
+        )
+
+
 def validate_application_documents(files, requirement_codes):
-    active_requirements = list(
-        SupervisorDocumentRequirement.objects.filter(is_active=True)
-    )
+    active_requirements = _active_requirements()
     if not active_requirements and not document_setup_status()["noDocumentsRequired"]:
         raise DocumentRequirementsNotConfigured(
             "Supervisor document requirements have not been configured."
@@ -297,4 +317,4 @@ def validate_application_documents(files, requirement_codes):
                 checksum=checksum,
             )
         )
-    return validated
+    return ValidatedApplicationDocuments(tuple(validated), _checklist_snapshot(active_requirements))

@@ -1,5 +1,6 @@
 import type {
   ReconciliationAcceptance,
+  ReconciliationIssue,
   ReconciliationApplyRequest,
   ReconciliationAudit,
   ReconciliationFilters,
@@ -24,7 +25,7 @@ export const previewReconciliationIssue = (
 export const applyReconciliationIssue = (
   issueId: string,
   payload: ReconciliationApplyRequest,
-): Promise<{ resolved: boolean; issueId: string; action: string }> => request(
+): Promise<{ resolved: boolean; issueId: string; action: string; followUps?: Pick<ReconciliationIssue, 'issueId' | 'title'>[] }> => request(
   `/dashboard/reconciliation/issues/${encodeURIComponent(issueId)}/apply/`,
   { method: 'POST', body: JSON.stringify(payload) },
 );

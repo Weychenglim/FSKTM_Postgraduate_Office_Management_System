@@ -15,6 +15,89 @@ const issue = (overrides: Partial<ReconciliationIssue> = {}): ReconciliationIssu
   }, suggestion: {}, dependencies: [], navigation: {}, fingerprint: 'a'.repeat(64), ...overrides,
 });
 
+test('a semester with plan history still needs a published plan', () => {
+  const finding = issue({ issueType: 'CAPACITY_PLAN_MISSING', currentState: { capacityPlanIds: [8] } });
+  assert.equal(presentation.reconciliationListSummary(finding).title, 'No published capacity plan');
+});
+
+test('conflicting marks explain the count and link to preserved evidence', () => {
+  const finding = issue({ issueType: 'MARKS_DUPLICATE_SUBMISSION', module: 'MARKS',
+    recordType: 'EVALUATION_TASK', recordId: '8', currentState: { taskIds: [8, 9] } });
+  const message = presentation.reconciliationExplanation(finding);
+  assert.match(message.effect, /excluded from completion/i);
+  assert.match(message.next, /MRK-00008.*MRK-00009/);
+  assert.match(reconciliationOwningRoute(finding) ?? '', /MRK-00008/);
+});
+
+test('missing registration evidence points to the student before generation', () => {
+  const finding = issue({ issueType: 'MARKS_ASSIGNMENT_GAP', module: 'MARKS', studentId: 'M001',
+    recordType: 'EVALUATION_PERIOD', recordId: '8', currentState: { reason: 'NO_SEMESTER_ROW' } });
+  const message = presentation.reconciliationExplanation(finding);
+  assert.match(message.next, /semester/i);
+  assert.match(reconciliationOwningRoute(finding) ?? '', /M001/);
+});
+
+test('conflicting student eligibility sends Office to Registry before any task repair', () => {
+  const finding = issue({ module: 'MARKS', issueType: 'MARKS_TASK_INCONSISTENT', recordType: 'EVALUATION_TASK',
+    studentId: 'M001', currentState: { registryReviewRequired: true } });
+  assert.equal(reconciliationOwningRoute(finding), '/registry/students/M001');
+  assert.match(presentation.reconciliationExplanation(finding).next, /completion.*leave.*recheck/i);
+  assert.match(presentation.reconciliationExplanation(finding).next, /account.*intake/i);
+  assert.equal(presentation.reconciliationMarksRecovery(finding), null);
+});
+
+test('assignment gaps direct Office to the responsible workflow for each cause', () => {
+  for (const [reason, route, instruction] of [
+    ['NO_SEMESTER_ROW', '/registry/students/M001', /add semester/i],
+    ['NOT_ANSWERED', APP_ROUTES.registryProjectStages, /student.*answer/i],
+    ['BREAK_AFTER_P1', APP_ROUTES.registryProjectStages, /Coordinator.*break/i],
+    ['MISSING_PANEL_APPOINTMENT', APP_ROUTES.panelAppointments, /recommendation/i],
+    ['MISSING_SUPERVISOR_APPOINTMENT', APP_ROUTES.supervisorAppointmentRequests, /application/i],
+    ['MISSING_RESEARCH_PROFILE', APP_ROUTES.supervisorAppointmentRequests, /profile/i],
+    ['INELIGIBLE_EVALUATOR', '/registry/staff/45', /lecturer/i],
+  ] as const) {
+    const gap = issue({issueType:'MARKS_ASSIGNMENT_GAP', studentId:'M001', currentState:{reason, evaluatorId:45, evaluatorRole:'PANEL'}});
+    assert.equal(reconciliationOwningRoute(gap), route);
+    assert.match(presentation.reconciliationExplanation(gap).next, instruction);
+    assert.match(presentation.reconciliationListSummary(gap).title, /Panel/i);
+  }
+});
+
+test('all 30 reconciliation checks have a relevant destination and a specific instruction', () => {
+  const groups = [
+    ['WORKFLOW_TRACKING', 'CAPACITY_PLAN', '/dashboard/lecturer-capacity',
+      'CAPACITY_PLAN_MISSING CAPACITY_PLAN_INCOMPLETE CAPACITY_MULTIPLE_PUBLISHED CAPACITY_AVAILABILITY_OVERLAP CAPACITY_ENTRY_ROLE_MISMATCH'],
+    ['WORKFLOW_TRACKING', 'USER', '/registry/staff',
+      'COORDINATOR_PROFILE_MISSING COORDINATOR_PROGRAMME_MISSING COORDINATOR_ROLE_MISMATCH PROGRAMME_COORDINATOR_UNAVAILABLE'],
+    ['SUPERVISOR_APPOINTMENTS','RESEARCH_PROFILE','/registry/students','RESEARCH_PROFILE_UNLINKED RESEARCH_PROFILE_IDENTITY_MISMATCH RESEARCH_PROGRAMME_MISMATCH RESEARCH_REVISION_CHAIN_BROKEN RESEARCH_PROFILE_SUPERVISOR_MISMATCH'],
+    ['SUPERVISOR_APPOINTMENTS','RESEARCH_AMENDMENT','/supervisor-appointments/research-changes/3','RESEARCH_AMENDMENT_STALE'],
+    ['SUPERVISOR_APPOINTMENTS','SUPERVISOR_APPLICATION','/supervisor-appointments/request-3','SUPERVISOR_HANDOFF_INCOMPLETE'],
+    ['PANEL_APPOINTMENTS','PANEL_RECOMMENDATION','/panel-appointments/records/recommendation-3','PANEL_HANDOFF_INCOMPLETE'],
+    ['PANEL_APPOINTMENTS','PANEL_APPOINTMENT','/panel-appointments/records/appointment-3','APPOINTMENT_LINEAGE_INCONSISTENT'],
+    ['SUPERVISOR_APPOINTMENTS','CO_SUPERVISOR_NOMINATION','/supervisor-appointments/supporting-requests/3','CO_SUPERVISOR_HANDOFF_MISSING CO_SUPERVISOR_PRIMARY_INCONSISTENT'],
+    ['SUPERVISOR_APPOINTMENTS','CO_SUPERVISOR_APPOINTMENT','/supervisor-appointments/supporting-requests/7','CO_SUPERVISOR_RECORD_INCONSISTENT'],
+    ['SUPERVISOR_APPOINTMENTS','CO_SUPERVISOR_TEAM','/supervisor-appointments/supervisees/M001','CO_SUPERVISOR_PANEL_OVERLAP CO_SUPERVISOR_PRIMARY_OVERLAP CO_SUPERVISOR_TEAM_INCONSISTENT'],
+    ['MARKS','EVALUATION_TASK','/marks/records/MRK-00003','MARKS_STAGE_REVIEW MARKS_TASK_INCONSISTENT MARKS_DUPLICATE_SUBMISSION'],
+    ['MARKS','EVALUATION_PERIOD','/marks/config?semester=2&period=3','MARKS_TASKS_MISSING'],
+    ['MARKS','EVALUATION_PERIOD','/registry/students/M001','MARKS_ASSIGNMENT_GAP'],
+    ['DASHBOARD','SEMESTER_TIMELINE','/dashboard/timeline','SEMESTER_UNASSIGNED'],
+  ];
+  const seen = new Set<string>();
+  for (const [module,recordType,destination,checks] of groups) {
+    for (const issueType of checks.split(' ')) {
+      const finding = issue({module,recordType,issueType,studentId:'M001',recordId:'3',
+        currentState:{semesterId:2,userId:8,reason:'NO_SEMESTER_ROW',studentUserId:issueType==='RESEARCH_PROFILE_UNLINKED'?null:4,
+          sourceId:issueType==='CO_SUPERVISOR_RECORD_INCONSISTENT'?7:undefined},
+        repairability: ['MARKS_TASKS_MISSING','RESEARCH_PROFILE_SUPERVISOR_MISMATCH','MARKS_TASK_INCONSISTENT'].includes(issueType)?'REPAIRABLE':'REVIEW_REQUIRED',
+        navigation:{targetModule:module,recordType,recordId:'3'}});
+      assert.ok(reconciliationOwningRoute(finding)?.startsWith(destination),issueType);
+      assert.doesNotMatch(presentation.reconciliationExplanation(finding).next,/Send the affected record reference/,issueType);
+      seen.add(issueType);
+    }
+  }
+  assert.equal(seen.size,30);
+});
+
 test('legacy differences explain authority without claiming capacity is invalid', () => {
   assert.equal(typeof presentation.reconciliationExplanation, 'function');
   const result = presentation.reconciliationExplanation(issue());

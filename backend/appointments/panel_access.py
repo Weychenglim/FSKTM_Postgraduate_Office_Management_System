@@ -4,6 +4,21 @@ from django.db.models import F, Q
 from django.db.models.functions import Trim
 from accounts.authorization import coordinator_manages_programme, coordinator_scope_q
 from accounts.models import Student, User
+from .models import SupervisorAppointment
+
+
+def has_current_nominator(recommendation):
+    profile = recommendation.profile
+    return (
+        profile.student_id is not None
+        and profile.supervisor_id == recommendation.supervisor_id
+        and SupervisorAppointment.objects.filter(
+            student_id=profile.student_id,
+            student__matric_no__iexact=profile.matric_no,
+            supervisor_id=recommendation.supervisor_id,
+            status=SupervisorAppointment.Status.ACTIVE,
+        ).exists()
+    )
 
 
 def coordinator_panel_scope_q(user, *, include_legacy=False):

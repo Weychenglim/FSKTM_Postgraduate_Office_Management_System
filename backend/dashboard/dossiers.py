@@ -433,12 +433,17 @@ def _marks_records(profile, user, visibility, now):
             now=now,
         )
         status = _task_status(entry, deadline["deadlineState"])
-        if task.lifecycle_status == EvaluationTask.Lifecycle.RETIRED:
+        if status == "SUBMITTED":
+            # The official result survives retirement of its assignment.
+            if task.pk not in monitoring_ids:
+                status = "REVIEW_REQUIRED"
+        elif task.lifecycle_status == EvaluationTask.Lifecycle.RETIRED:
             status = "RETIRED"
         elif task.lifecycle_status == EvaluationTask.Lifecycle.PAUSED:
             status = "PAUSED"
         elif task.pk not in monitoring_ids:
             status = "REVIEW_REQUIRED"
+        if status == "REVIEW_REQUIRED":
             deadline = {**deadline, 'deadlineState': 'REVIEW_REQUIRED', 'daysUntilDue': None}
         if visibility == "PUBLIC":
             row = {
@@ -488,26 +493,27 @@ def _marks_records(profile, user, visibility, now):
             }
         rows.append(row)
 
-    active_rows = [
-        row for row in rows if row["taskLifecycleStatus"] == EvaluationTask.Lifecycle.ACTIVE
-        and row['status'] != 'REVIEW_REQUIRED'
+    counted_rows = [
+        row for row in rows if row["status"] == "SUBMITTED" or (
+            row["taskLifecycleStatus"] == EvaluationTask.Lifecycle.ACTIVE and row["status"] != "REVIEW_REQUIRED"
+        )
     ]
-    submitted = sum(row["status"] == "SUBMITTED" for row in active_rows)
-    statuses = {row["status"] for row in active_rows}
+    submitted = sum(row["status"] == "SUBMITTED" for row in counted_rows)
+    statuses = {row["status"] for row in counted_rows}
     if "OVERDUE" in statuses:
         summary_status = "OVERDUE"
     elif "DRAFT" in statuses:
         summary_status = "DRAFT"
     elif "NOT_STARTED" in statuses:
         summary_status = "NOT_STARTED"
-    elif active_rows:
+    elif counted_rows:
         summary_status = "SUBMITTED"
     else:
         summary_status = None
     return {
         "summaryStatus": summary_status,
         "completionRate": (
-            round((submitted / len(active_rows)) * 100, 1) if active_rows else None
+            round((submitted / len(counted_rows)) * 100, 1) if counted_rows else None
         ),
         "tasks": rows,
     }
@@ -539,7 +545,9 @@ def _timeline_section(now, *, academic_semester, project):
         }
     entries = []
     if project.state == ON_PROJECT and project.stage:
-        rows = timeline.entries.filter(level=project.stage).select_related("operational_period", "marks_period")
+        rows = timeline.entries.filter(
+            level=project.stage, marks_period__isnull=True,
+        ).select_related("operational_period")
         for entry in rows:
             if "STUDENT" not in entry.target_roles:
                 continue

@@ -79,7 +79,7 @@ class LecturerSubmissionHistoryTests(APITestCase):
         entry = self.submitted(self.task)
         before = (EvaluationTask.objects.count(), MarkEntry.objects.count(), list(entry.scores.values()))
         self.client.force_authenticate(self.lecturer)
-        with patch("marks.views.ensure_active_period_tasks") as generate:
+        with patch("marks.services.ensure_period_tasks") as generate:
             for _ in range(2):
                 response = self.client.get(self.url)
                 self.assertEqual(response.status_code, 200)

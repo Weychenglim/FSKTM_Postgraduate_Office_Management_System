@@ -8,7 +8,8 @@ from rest_framework.exceptions import APIException, PermissionDenied, NotFound
 from academics.capacity import CapacityRole, CapacityState, resolve_lecturer_capacity
 from academics.operational_periods import assert_intake_allowed
 from academics.services import current_effective_semester
-from accounts.eligibility import student_is_workflow_eligible, user_is_assignable_lecturer
+from accounts.eligibility import user_is_assignable_lecturer
+from appointments.student_eligibility import student_is_workflow_eligible
 from accounts.models import Lecturer, Student, User
 from .models import (
     CoSupervisorAppointment, CoSupervisorNomination,

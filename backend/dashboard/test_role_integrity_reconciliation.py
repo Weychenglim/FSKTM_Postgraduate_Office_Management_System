@@ -33,7 +33,8 @@ class RoleIntegrityReconciliationTests(APITestCase):
         self.assertEqual(listing.status_code, 200, listing.data)
         issue = next(item for item in listing.data["results"]
                      if item["issueType"] == issue_type and item["recordId"] == str(row.pk))
-        self.assertEqual(issue["repairability"], "REPAIRABLE")
+        self.assertEqual(issue["repairability"], "REVIEW_REQUIRED")
+        self.assertFalse(issue["suggestion"])
         return self.client.post(
             f"/api/dashboard/reconciliation/issues/{issue['issueId']}/apply/",
             {"expectedFingerprint": issue["fingerprint"], "reason": "Verify legacy handoff.",

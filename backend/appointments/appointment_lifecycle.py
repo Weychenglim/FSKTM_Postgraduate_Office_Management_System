@@ -8,7 +8,9 @@ from .panel_access import coordinator_can_decide_panel
 
 from .models import (
     AppointmentLifecycleEvent,
+    AppointmentWorkflowEvent,
     PanelAppointment,
+    PanelRecommendation,
     SupervisorAppointment,
 )
 
@@ -81,6 +83,30 @@ def _retire_marks(appointment, *, actor, reason, replacement_evaluator=None):
     )
 
 
+def _cancel_pending_panels(appointment, *, actor, replaced):
+    pending = PanelRecommendation.objects.select_for_update(of=("self",)).filter(
+        profile__student_id=appointment.student_id,
+        supervisor_id=appointment.supervisor_id,
+        status__in=PanelRecommendation.PENDING_STATUSES,
+    )
+    cause = "was replaced" if replaced else "ended"
+    for recommendation in pending:
+        previous = recommendation.status
+        recommendation.status = PanelRecommendation.Status.CANCELLED_BY_SUPERVISOR
+        recommendation.cancellation_reason = f"Automatically cancelled because the Supervisor appointment {cause}."
+        recommendation.cancelled_at = timezone.now()
+        recommendation.save(update_fields=["status", "cancellation_reason", "cancelled_at", "updated_at"])
+        AppointmentWorkflowEvent.objects.create(
+            actor=actor,
+            actor_role=actor.role,
+            action="SYSTEM_CANCEL_SUPERVISOR_REPLACED" if replaced else "SYSTEM_CANCEL_SUPERVISOR_ENDED",
+            previous_status=previous,
+            new_status=recommendation.status,
+            reason=recommendation.cancellation_reason,
+            panel_recommendation=recommendation,
+        )
+
+
 def _end_locked(appointment, *, actor, outcome, reason, replacement_evaluator=None):
     if appointment.status != appointment.Status.ACTIVE:
         raise AppointmentLifecycleConflict("This appointment is no longer active.")
@@ -116,6 +142,9 @@ def _end_locked(appointment, *, actor, outcome, reason, replacement_evaluator=No
         from .co_supervision import cancel_primary_pending
         from .research_amendments import cancel_pending_amendments
 
+        _cancel_pending_panels(
+            appointment, actor=actor, replaced=outcome == appointment.EndOutcome.REPLACED
+        )
         cancel_pending_amendments(
             appointment.student_id, actor,
             "Automatically cancelled because the primary supervisor appointment ended.",
@@ -261,6 +290,9 @@ def activate_replacement(
             reason=replacement_source.replacement_reason,
             replacement_evaluator=replacement_evaluator,
         )
+    elif target and model is SupervisorAppointment:
+        # Older direct closures could leave nominations pending.
+        _cancel_pending_panels(target, actor=actor, replaced=True)
     try:
         appointment = model.objects.create(
             **create_values,

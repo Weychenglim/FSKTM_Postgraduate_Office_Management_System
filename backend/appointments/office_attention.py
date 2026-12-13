@@ -10,7 +10,8 @@ from rest_framework.exceptions import ValidationError
 from academics.capacity import CapacityRole, derive_capacity_resolution
 from academics.models import LecturerAvailabilityWindow, LecturerCapacityEntry, SemesterCapacityPlan
 from academics.services import current_effective_semester
-from accounts.models import Lecturer, Student, User
+from accounts.models import Lecturer
+from .student_eligibility import available_students
 from . import coordinator_workspace as browse
 from .ageing import elapsed_calendar_days
 from .attention_project_stages import filter_attention_stages, project_stage_filter, stage_coverage_page
@@ -66,7 +67,7 @@ def options(params):
 
 
 def eligible_students():
-    return Student.objects.filter(status=Student.Status.ACTIVE, user__is_active=True, user__role=User.Role.STUDENT)
+    return available_students()
 
 
 def students_without_primary():

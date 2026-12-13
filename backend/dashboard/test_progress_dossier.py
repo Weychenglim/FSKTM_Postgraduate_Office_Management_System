@@ -423,6 +423,25 @@ class StudentProgressDossierTests(APITestCase):
         office_tasks = self.client.get(self.dossier_url()).data["marks"]["tasks"]
         self.assertTrue(all(task["canOpenRecord"] for task in office_tasks))
 
+    def test_mixed_audience_marks_event_is_hidden_from_student_calendar_and_progress(self):
+        from .calendar_publication import publication_state, publish_calendar
+
+        event = self.active_timeline.entries.get(step=2)
+        event.target_roles = ["STUDENT", "LECTURER"]
+        event.marks_period = self.period
+        event.save()
+        publish_calendar(self.academic_semester, self.office,
+                         publication_state(self.active_timeline, self.office)["reviewToken"])
+        self.authenticate(self.student_user)
+        calendar = self.client.get("/api/dashboard/timeline/active/").data
+        self.assertNotIn(event.title, str(calendar))
+        dossier = self.client.get(self.dossier_url()).data
+        self.assertEqual([row["title"] for row in dossier["timeline"]["entries"]],
+                         [self.student_timeline_entry.title])
+        self.assertNotIn(event.title, str(dossier))
+        self.authenticate(self.supervisor)
+        self.assertIn(event.title, str(self.client.get("/api/dashboard/timeline/active/").data))
+
     def test_milestones_match_student_stage_for_authorised_viewers(self):
         from .calendar_publication import publication_state, publish_calendar
 

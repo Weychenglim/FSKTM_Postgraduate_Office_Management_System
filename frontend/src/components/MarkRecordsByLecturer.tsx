@@ -16,7 +16,7 @@ const periodLabel = (period: MarkRecordPeriod) => `${period.assessment ? `${shor
 const isCurrentPeriod = (period: MarkRecordPeriod) => ['OPEN', 'SCHEDULED'].includes(period.effectiveStatus);
 const roleLabels = { SUPERVISOR: 'Supervision', PANEL: 'Panel' };
 const actionClass = 'inline-flex rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-brand-navy hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600';
-const attentionOrder = ['Task missing', 'Overdue', 'Stage review', 'Paused'];
+const attentionOrder = ['Conflicting submissions', 'Task missing', 'Overdue', 'Stage review', 'Paused'];
 const missingReasons: Record<string, string> = {
   MISSING_RESEARCH_PROFILE: 'Research profile needed',
   MISSING_SUPERVISOR_APPOINTMENT: 'Eligible supervisor needed',
@@ -34,7 +34,7 @@ function LecturerPeriodDetails({ group, choices, onSelectPeriod, checked, taskPa
   tasks.sort((a, b) => rank(a.status) - rank(b.status) || a.studentName.localeCompare(b.studentName));
   const { submitted, total } = lecturerTaskCounts(tasks);
   const { period } = group;
-  const holds = tasks.filter(task => task.status === 'Stage review' && !task.countsTowardsProgress).length;
+  const holds = tasks.filter(task => ['Stage review', 'Conflicting submissions'].includes(task.status) && !task.countsTowardsProgress).length;
   const paused = tasks.filter(task => task.status === 'Paused').length;
   const totalPages = Math.max(1, Math.ceil(tasks.length / pageSize));
   const page = Math.min(taskPage, totalPages);
@@ -71,7 +71,7 @@ function LecturerPeriodDetails({ group, choices, onSelectPeriod, checked, taskPa
         <p className="mt-2 text-sm font-medium text-slate-700"><strong className="text-2xl font-semibold tabular-nums text-brand-navy">{submitted} of {total}</strong> submitted</p>
         <div className="mt-3 space-y-1.5 border-t border-slate-200 pt-3 empty:hidden">
           {(holds > 0 || paused > 0) && <p className="flex items-baseline gap-2 text-sm font-medium text-amber-900"><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-amber-600" /><span>{[
-            holds ? `${holds} ${holds === 1 ? 'task' : 'tasks'} on hold for stage review` : '',
+            holds ? `${holds} ${holds === 1 ? 'task' : 'tasks'} on hold for review` : '',
             paused ? `${paused} paused` : '',
           ].filter(Boolean).join(' · ')}</span></p>}
           {isCurrentPeriod(period) && !checked && <p className="text-xs text-slate-600">Generated tasks only</p>}
@@ -230,7 +230,7 @@ export function MarkRecordsByLecturer({ records, periods, query, semester, progr
             <td className="data-td"><div className="flex flex-wrap gap-1.5">
               {missing > 0 && <StatusBadge tone="warning">{missing} {missing === 1 ? 'task' : 'tasks'} missing</StatusBadge>}
               {overdue > 0 && <StatusBadge tone="danger">{overdue} overdue</StatusBadge>}
-              {review > 0 && <StatusBadge tone="warning">{review} {review === 1 ? 'needs' : 'need'} stage review</StatusBadge>}
+              {review > 0 && <StatusBadge tone="warning">{review} {review === 1 ? 'needs' : 'need'} review</StatusBadge>}
               {paused > 0 && <StatusBadge tone="neutral">{paused} paused</StatusBadge>}
               {closed > 0 && <StatusBadge tone="neutral">{closed} unsubmitted at closure</StatusBadge>}
               {!missing && !overdue && !review && !paused && !closed && (

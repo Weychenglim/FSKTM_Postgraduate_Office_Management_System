@@ -10,6 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.authorization import coordinator_scope_q
+from appointments.panel_access import coordinator_panel_scope_q
 from accounts.models import Student
 from appointments.models import (
     CoSupervisorNomination,
@@ -18,11 +19,10 @@ from appointments.models import (
     SupervisorApplication,
 )
 from marks.models import EvaluationTask, MarkEntry
-from marks.services import ensure_active_period_tasks
-from marks.stage_eligibility import stage_monitoring_tasks
+from marks.stage_eligibility import monitoring_scope, stage_monitoring_tasks
 from academics.models import AcademicSemester
 from academics.services import current_effective_semester
-from .actions import build_dashboard_tasks
+from .actions import actionable_appointments, build_dashboard_tasks
 from .dossiers import build_student_progress_dossier
 from .excel import build_template_workbook, parse_timeline_workbook
 from .models import (
@@ -36,6 +36,7 @@ from .reconciliation import (
     ReconciliationConflict,
     ReconciliationError,
     allowed_resolutions,
+    review_for_actor,
     accept_reconciliation_issue,
     accepted_issue_audits,
     acceptance_payload,
@@ -43,7 +44,7 @@ from .reconciliation import (
     apply_reconciliation_issue,
     detect_reconciliation_issues,
     filter_reconciliation_issues,
-    get_reconciliation_issue,
+    assignment_follow_up,
 )
 from .serializers import (
     TimelineAuditLogSerializer,
@@ -84,7 +85,7 @@ def workflow_reconciliation_view(request):
     review_status = request.query_params.get("reviewStatus", "OPEN")
     if review_status not in {"OPEN", "ACCEPTED"}:
         return Response({"error": "Review status must be OPEN or ACCEPTED."}, status=status.HTTP_400_BAD_REQUEST)
-    all_issues = detect_reconciliation_issues(include_accepted=True)
+    all_issues = [review_for_actor(issue, request.user) for issue in detect_reconciliation_issues(include_accepted=True)]
     accepted = accepted_issue_audits(all_issues)
     issues = [issue for issue in all_issues if issue.issue_id not in accepted]
     selected = [issue for issue in all_issues if issue.issue_id in accepted] if review_status == "ACCEPTED" else issues
@@ -144,10 +145,11 @@ def workflow_reconciliation_preview_view(request, issue_id):
     denied = reconciliation_admin_required(request)
     if denied:
         return denied
-    issue = get_reconciliation_issue(issue_id)
+    issues = detect_reconciliation_issues(include_accepted=True)
+    issue = review_for_actor(next((item for item in issues if item.issue_id == issue_id), None), request.user)
     if issue is None:
         return Response(
-            {"error": "Reconciliation issue not found."},
+            {"error": "Reconciliation issue not found.", "followUp": assignment_follow_up(issue_id, issues)},
             status=status.HTTP_404_NOT_FOUND,
         )
     accepted = accepted_issue_audits([issue]).get(issue.issue_id)
@@ -695,14 +697,12 @@ def timeline_audit_logs_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dashboard_tasks_view(request):
-    ensure_active_period_tasks()
     return Response({"tasks": build_dashboard_tasks(request.user)})
 
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dashboard_summary_view(request):
-    ensure_active_period_tasks()
     summary = {
         "activeSupervisees": 0,
         "activePanelAssignments": 0,
@@ -720,34 +720,33 @@ def dashboard_summary_view(request):
         "reconciliationBlocking": 0,
     }
 
+    applications, recommendations = actionable_appointments()
     if request.user.role == User.Role.OFFICE_ADMIN:
         reconciliation_issues = detect_reconciliation_issues()
         summary["reconciliationIssues"] = len(reconciliation_issues)
         summary["reconciliationBlocking"] = sum(
             issue.severity == "BLOCKING" for issue in reconciliation_issues
         )
-        summary["pendingSupervisorRequests"] = SupervisorApplication.objects.filter(
+        summary["pendingSupervisorRequests"] = applications.filter(
             status=SupervisorApplication.Status.SUBMITTED_TO_SUPERVISOR
         ).count()
-        summary["pendingSupervisorApprovals"] = SupervisorApplication.objects.filter(
+        summary["pendingSupervisorApprovals"] = applications.filter(
             status=SupervisorApplication.Status.PENDING_COORDINATOR
         ).count()
-        summary["pendingPanelReviews"] = PanelRecommendation.objects.filter(
+        summary["pendingPanelReviews"] = recommendations.filter(
             status=PanelRecommendation.Status.SUBMITTED_TO_PANEL
         ).count()
-        summary["pendingPanelApprovals"] = PanelRecommendation.objects.filter(
+        summary["pendingPanelApprovals"] = recommendations.filter(
             status=PanelRecommendation.Status.PENDING_COORDINATOR
         ).count()
-        all_tasks = EvaluationTask.objects.filter(
-            lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
-        )
+        all_tasks = EvaluationTask.objects.filter(monitoring_scope())
     elif request.user.role == User.Role.COORDINATOR:
-        summary["pendingSupervisorApprovals"] = SupervisorApplication.objects.filter(
+        summary["pendingSupervisorApprovals"] = applications.filter(
             coordinator_scope_q(request.user, "student__programme"),
             status=SupervisorApplication.Status.PENDING_COORDINATOR,
         ).count()
-        summary["pendingPanelApprovals"] = PanelRecommendation.objects.filter(
-            coordinator_scope_q(request.user, "profile__programme"),
+        summary["pendingPanelApprovals"] = recommendations.filter(
+            coordinator_panel_scope_q(request.user),
             status=PanelRecommendation.Status.PENDING_COORDINATOR,
         ).count()
         all_tasks = EvaluationTask.objects.none()
@@ -759,17 +758,16 @@ def dashboard_summary_view(request):
             panel_member=request.user,
             status=PanelAppointment.Status.ACTIVE,
         ).values("profile__student_id").distinct().count()
-        summary["pendingSupervisorRequests"] = SupervisorApplication.objects.filter(
+        summary["pendingSupervisorRequests"] = applications.filter(
             proposed_supervisor=request.user,
             status=SupervisorApplication.Status.SUBMITTED_TO_SUPERVISOR,
         ).count()
-        summary["pendingPanelReviews"] = PanelRecommendation.objects.filter(
+        summary["pendingPanelReviews"] = recommendations.filter(
             recommended_member=request.user,
             status=PanelRecommendation.Status.SUBMITTED_TO_PANEL,
         ).count()
         all_tasks = EvaluationTask.objects.filter(
-            evaluator=request.user,
-            lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
+            monitoring_scope(), evaluator=request.user,
         )
     else:
         all_tasks = EvaluationTask.objects.none()
@@ -801,7 +799,9 @@ def dashboard_summary_view(request):
     summary["assignedMarkTasks"] = all_tasks.count()
     from appointments.models import ResearchAmendment
     from appointments.research_amendments import scoped_requests
+    from appointments.student_eligibility import available_students
     summary["pendingResearchAmendments"] = scoped_requests(request.user).filter(
+        student_id__in=available_students().values('pk'),
         status__in=ResearchAmendment.PENDING_STATUSES
     ).count()
     summary["panelMarkTasks"] = all_tasks.filter(

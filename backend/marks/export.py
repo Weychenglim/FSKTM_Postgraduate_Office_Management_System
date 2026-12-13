@@ -10,7 +10,7 @@ from openpyxl.utils import get_column_letter
 from accounts.programmes import APPROVED_PROGRAMMES, normalise_programme
 from .completion_windows import task_due_at
 from .models import EvaluationTask, MarkEntry
-from .stage_eligibility import stage_monitoring_tasks
+from .stage_eligibility import monitoring_scope, assignment_key, stage_monitoring_tasks, submission_index
 
 
 PROGRAMME_TABS = dict(zip(APPROVED_PROGRAMMES, (
@@ -24,7 +24,7 @@ IDENTITY = ['Record ID', 'Student ID', 'Student name', 'Programme', 'Semester',
 
 def export_tasks():
     return EvaluationTask.objects.select_related(
-        'profile', 'evaluator', 'period__rubric', 'mark_entry',
+        'profile__student', 'evaluator', 'period__rubric', 'mark_entry',
     ).prefetch_related('mark_entry__scores__component', 'period__rubric__components', 'completion_windows')
 
 
@@ -41,12 +41,13 @@ def assessment_label(assessment):
     return ASSESSMENT_LABELS.get(assessment, assessment or 'Unclassified (legacy)')
 
 
-def identity(task):
-    return [f'MRK-{task.pk:05d}', task.profile.matric_no, task.profile.student_name,
+def identity(task, *, conflict=False):
+    return [f'MRK-{task.pk:05d}', task.profile.matric_no, task.profile.display_name,
             task.profile.programme, task.period.semester, task.period.name,
             assessment_label(task.period.assessment),
             task.profile.proposed_topic, task.evaluator.full_name,
-            task.get_evaluator_role_display(), task.lifecycle_status, task.period.lifecycle_status]
+            task.get_evaluator_role_display(), 'Review Required' if conflict else task.lifecycle_status,
+            task.period.lifecycle_status]
 
 
 def excel_date(value):
@@ -59,12 +60,14 @@ def build_marks_workbook(tasks, scope):
     pairs = {(t.profile_id, t.period_id) for t in tasks}
     relevant = defaultdict(list)
     active = EvaluationTask.objects.filter(
-        profile_id__in={p for p, _ in pairs}, period_id__in={p for _, p in pairs},
-        lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
+        monitoring_scope(), profile_id__in={p for p, _ in pairs}, period_id__in={p for _, p in pairs},
     ).select_related('mark_entry', 'evaluator', 'profile__student__student',
                      'period__academic_semester').prefetch_related('lifecycle_audits')
     active = [task for task in active if (task.profile_id, task.period_id) in pairs]
-    monitoring_ids = {task.pk for task in stage_monitoring_tasks(active)}
+    submissions = submission_index(tasks)
+    conflicts = {key for key, ids in submissions.items() if len(ids) > 1}
+    conflict_pairs = {key[:2] for key in conflicts}
+    monitoring_ids = {task.pk for task in stage_monitoring_tasks(active, submissions=submissions)}
     for task in active:
         relevant[task.profile_id, task.period_id].append(task)
 
@@ -118,14 +121,14 @@ def build_marks_workbook(tasks, scope):
             continue
         seen.add(key)
         assignments = [assignment for assignment in relevant[key] if assignment.pk in monitoring_ids]
-        review_required = len(assignments) != len(relevant[key])
+        review_required = key in conflict_pairs or len(assignments) != len(relevant[key])
         count = sum(submitted(t) for t in assignments)
         progress = []
         for assignment in relevant[key]:
             state = 'Review Required' if assignment.pk not in monitoring_ids else (
                 'Submitted' if submitted(assignment) else 'Pending')
             progress.append(f'{assignment.get_evaluator_role_display()}: {assignment.evaluator.full_name} — {state}')
-        summary.append([task.profile.matric_no, task.profile.student_name, task.profile.programme,
+        summary.append([task.profile.matric_no, task.profile.display_name, task.profile.programme,
                         task.period.semester, task.period.name, assessment_label(task.period.assessment),
                         f'{count} / {len(assignments)}',
                         'Review Required' if review_required else
@@ -134,7 +137,7 @@ def build_marks_workbook(tasks, scope):
     sheet('Summary', ['Student ID', 'Student name', 'Programme', 'Semester', 'Evaluation period', 'Assessment',
                      'Submitted / active assignments', 'Completion', 'Evaluator progress'], summary,
           'Completion checks active assignments for these students and periods, including assignments hidden by filters. '
-          'Unfinished assignments requiring stage review are shown separately from the completion count. '
+          'Conflicting submissions and unfinished assignments requiring review are excluded from completion. '
           'No combined grade is calculated. Students without any matching assignment are not listed.')
 
     grouped = {name: [] for name in PROGRAMME_TABS.values()}
@@ -160,18 +163,19 @@ def build_marks_workbook(tasks, scope):
             entry = entry_for(task)
             rubric = task.period.rubric
             scores = {s.component_id: s.marks_awarded for s in entry.scores.all()}
-            rows.append(identity(task) + [rubric.name, rubric.version, excel_date(entry.submitted_at),
+            rows.append(identity(task, conflict=assignment_key(task) in conflicts) + [
+                        rubric.name, rubric.version, excel_date(entry.submitted_at),
                         excel_date(entry.updated_at), entry.total_mark, rubric.target_mark] +
                         [scores.get(pk) if component.rubric_id == rubric.pk else None
                          for pk, component in components.items()])
         sheet(name, headers, rows, 'Submitted results only. One row per evaluator assignment. '
               'Totals are evaluator totals, not a combined student grade. Blank component cells mean no recorded score / not applicable. '
-              'Historical or paused assignments are identified in Assignment status.')
+              'Review Required flags conflicting submissions excluded from completion.')
 
     outstanding = []
     now = timezone.now()
     for task in tasks:
-        if submitted(task):
+        if submitted(task) or getattr(entry_for(task), "status", None) == "SUPERSEDED":
             continue
         entry = entry_for(task)
         due = task_due_at(task)

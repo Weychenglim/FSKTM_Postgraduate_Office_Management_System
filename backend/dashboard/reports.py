@@ -19,11 +19,12 @@ from accounts.authorization import (
 )
 from accounts.models import Lecturer, Panel, Student, Supervisor
 from appointments.ageing import panel_waiting_metadata, supervisor_waiting_metadata
-from appointments.models import PanelRecommendation, SupervisorApplication
+from appointments.models import PanelRecommendation, StudentResearchProfile, SupervisorApplication
+from appointments.panel_access import coordinator_panel_scope_q
 from marks.deadlines import mark_deadline_metadata
 from marks.models import EvaluationTask, MarkEntry
-from marks.completion_windows import task_due_at, task_access
-from marks.stage_eligibility import stage_monitoring_tasks
+from marks.completion_windows import task_due_at, latest_window_status
+from marks.stage_eligibility import monitoring_scope, stage_monitoring_tasks
 
 from .models import SemesterTimelineEntry
 from .serializers import TimelineEntrySerializer
@@ -270,7 +271,7 @@ def _scope_supervisor_records(user, programme, selector, semester):
 
 def _scope_panel_records(user, programme, selector, semester):
     records = PanelRecommendation.objects.select_related(
-        "profile",
+        "profile__student",
         "supervisor",
         "recommended_member",
         "academic_semester",
@@ -278,7 +279,7 @@ def _scope_panel_records(user, programme, selector, semester):
         "panel_appointment__supersedes",
     ).prefetch_related("workflow_events")
     if user.role == User.Role.COORDINATOR:
-        records = records.filter(coordinator_scope_q(user, "profile__programme"))
+        records = records.filter(coordinator_panel_scope_q(user, include_legacy=True))
     elif user.role == User.Role.LECTURER:
         records = records.filter(recommended_member=user)
     if programme:
@@ -483,7 +484,7 @@ def _panel_rows(
                 "recordType": "PANEL_RECOMMENDATION",
                 "recordId": str(recommendation.pk),
                 "studentId": recommendation.profile.matric_no,
-                "studentName": recommendation.profile.student_name,
+                "studentName": recommendation.profile.display_name,
                 "programme": recommendation.profile.programme,
                 "researchTitle": recommendation.profile.proposed_topic,
                 "researchArea": recommendation.profile.research_area,
@@ -557,14 +558,16 @@ def _mark_rows(
     if user.role == User.Role.COORDINATOR:
         return None
     tasks = EvaluationTask.objects.filter(
-        lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
+        monitoring_scope(),
     ).select_related(
         "profile__student__student",
         "evaluator__lecturer",
         "period",
         "period__academic_semester",
         "mark_entry",
-    ).prefetch_related("completion_windows__granted_by", "lifecycle_audits")
+    ).prefetch_related("completion_windows", "lifecycle_audits").order_by(
+        StudentResearchProfile.display_name_expression("profile__"), "pk",
+    )
     if user.role == User.Role.LECTURER:
         tasks = tasks.filter(evaluator=user)
     elif programme:
@@ -597,12 +600,14 @@ def _mark_rows(
                 "recordType": "MARK_TASK",
                 "recordId": str(task.pk),
                 "studentId": task.profile.matric_no,
-                "studentName": task.profile.student_name,
+                "studentName": task.profile.display_name,
                 "programme": task.profile.programme,
                 "assignee": task.evaluator.full_name,
                 "status": entry_status,
                 "evaluatorRole": task.evaluator_role,
-                "completionWindowStatus": (task_access(task, now=now).get("completionWindow") or {}).get("status"),
+                "completionWindowStatus": latest_window_status(
+                    task, now, submitted=entry_status == MarkEntry.Status.SUBMITTED,
+                ),
                 "reportDate": _iso(report_date),
                 **_semester_row(task.period.academic_semester),
                 **deadline,
@@ -842,7 +847,7 @@ def build_workflow_report(user, query_params=None, now=None):
                 )
                 + list(
                     EvaluationTask.objects.filter(
-                        lifecycle_status=EvaluationTask.Lifecycle.ACTIVE,
+                        monitoring_scope(),
                     ).values_list("profile__programme", flat=True)
                 )
                 if value and value.strip()

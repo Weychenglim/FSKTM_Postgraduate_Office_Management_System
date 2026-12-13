@@ -18,10 +18,8 @@ from academics.capacity import (
 from academics.services import current_effective_semester
 from .attention_project_stages import attention_stages, current_stage_fields
 from accounts.authorization import coordinator_manages_programme, coordinator_scope_q, programme_coordinators
-from accounts.eligibility import (
-    user_is_assignable_lecturer,
-    student_is_workflow_eligible,
-)
+from accounts.eligibility import user_is_assignable_lecturer
+from appointments.student_eligibility import student_is_workflow_eligible
 from accounts.models import Student, Lecturer, User
 from .ageing import elapsed_calendar_days
 from .models import (
@@ -471,6 +469,96 @@ def end_locked(row, *, actor, outcome, reason):
     return row
 
 
+def _activate_approved(row, *, actor, approver):
+    student = row.student
+    outgoing = None
+    if row.replaces_appointment_id:
+        # Both approval and recovery may have loaded the nomination before the handover.
+        outgoing = CoSupervisorAppointment.objects.select_for_update().filter(
+            pk=row.replaces_appointment_id, student_id=row.student_id,
+        ).first()
+        if outgoing is None:
+            raise CoSupervisionConflict("Review the co-supervisor appointment selected for replacement.")
+        end_locked(
+            outgoing,
+            actor=actor,
+            outcome="REPLACED",
+            reason=row.justification,
+        )
+    appointment = CoSupervisorAppointment.objects.create(
+        nomination=row,
+        student=student,
+        supervisor=row.candidate,
+        approved_by=approver,
+        appointment_date=timezone.localdate(row.coordinator_decided_at),
+        supersedes=outgoing,
+    )
+    _lifecycle(appointment, actor, "ACTIVATED")
+    publish_workflow_notification(
+        recipient=student.user,
+        actor=actor,
+        event_key=f"co-supervisor-appointment:{appointment.pk}:activated",
+        title="Supporting supervisor appointed",
+        summary=f"{row.candidate.full_name} is now your supporting supervisor.",
+        message="Your confirmed supporting appointment is available in My supervisors.",
+        module_label="Supervisor Appointments",
+        target_module="SUPERVISOR_APPOINTMENTS",
+        record_type="CO_SUPERVISOR_APPOINTMENT",
+        record_id=appointment.pk,
+    )
+    return appointment
+
+
+def verify_supporting_handoff(row, *, lock=False):
+    """Require a unique recorded approval and the normal current appointment checks."""
+    from .capacity_reassessment import capacity_semester
+
+    approvals = [event for event in row.workflow_events.all() if event.action == 'APPROVE']
+    if (row.status != 'APPROVED' or not row.coordinator_decided_at or not row.candidate_decided_at
+            or len(approvals) != 1 or approvals[0].previous_status != 'PENDING_COORDINATOR'
+            or approvals[0].new_status != 'APPROVED' or approvals[0].actor_role != User.Role.COORDINATOR
+            or not coordinator_manages_programme(approvals[0].actor, row.student.programme, lock=lock)):
+        raise CoSupervisionConflict("Verify the nomination decisions and original Programme Coordinator approval.")
+    if (row.primary_appointment.student_id != row.student_id
+            or row.primary_appointment.supervisor_id != row.nominator_id):
+        raise CoSupervisionConflict("Review the nomination's primary Supervisor and student.")
+    try:
+        _check_candidate(student=row.student, candidate=row.candidate, primary=row.primary_appointment,
+                         semester=capacity_semester(row), replaces=row.replaces_appointment)
+    except CapacityConflict as exc:
+        raise CoSupervisionConflict(str(exc)) from exc
+    return approvals[0]
+
+
+@transaction.atomic
+def recover_supporting_handoff(nomination_id, *, actor, expected):
+    from .capacity_reassessment import lock_policy_semesters
+    from .capacity_closure import close_capacity_full_requests
+
+    if actor.role != User.Role.OFFICE_ADMIN or not actor.is_active:
+        raise CoSupervisionForbidden("Only Office may recover a missing appointment.")
+    lock_policy_semesters()
+    Student.objects.select_for_update().get(pk=expected['studentId'])
+    list(Lecturer.objects.select_for_update().filter(
+        pk__in=[expected['candidateId'], expected['nominatorId']]).order_by('pk'))
+    row = nominations_queryset().select_for_update(of=('self',)).filter(pk=nomination_id).first()
+    if (not row or hasattr(row, 'appointment') or supporting_evidence(row) != expected):
+        raise CoSupervisionConflict("The nomination changed. Review it again.")
+    approval = verify_supporting_handoff(row, lock=True)
+    appointment = _activate_approved(row, actor=actor, approver=approval.actor)
+    close_capacity_full_requests(supervisor=row.candidate, actor=actor)
+    return appointment
+
+
+def supporting_evidence(row):
+    return {'status': row.status, 'candidateId': row.candidate_id, 'studentId': row.student_id,
+            'nominatorId': row.nominator_id, 'primaryId': row.primary_appointment_id,
+            'semesterId': row.academic_semester_id, 'replacesId': row.replaces_appointment_id,
+            'approvalIds': [e.pk for e in row.workflow_events.all() if e.action == 'APPROVE'],
+            'decisionDate': row.coordinator_decided_at.isoformat() if row.coordinator_decided_at else None,
+            'updatedAt': row.updated_at.isoformat()}
+
+
 @transaction.atomic
 def decide(*, nomination_id, actor, action, reason=""):
     from .capacity_reassessment import lock_policy_semesters, capacity_semester, assert_not_archived
@@ -561,35 +649,8 @@ def decide(*, nomination_id, actor, action, reason=""):
     elif action == "coordinator-reject":
         row.status, row.coordinator_decided_at = "REJECTED_BY_COORDINATOR", now
     else:
-        if row.replaces_appointment:
-            end_locked(
-                row.replaces_appointment,
-                actor=actor,
-                outcome="REPLACED",
-                reason=row.justification,
-            )
         row.status, row.coordinator_decided_at = "APPROVED", now
-        appointment = CoSupervisorAppointment.objects.create(
-            nomination=row,
-            student=student,
-            supervisor=row.candidate,
-            approved_by=actor,
-            supersedes=row.replaces_appointment,
-        )
-        _lifecycle(appointment, actor, "ACTIVATED")
-        publish_workflow_notification(
-            recipient=student.user,
-            actor=actor,
-            event_key=f"co-supervisor-appointment:{appointment.pk}:activated",
-            title="Supporting supervisor appointed",
-            summary=f"{row.candidate.full_name} is now your supporting supervisor.",
-            message="Your confirmed supporting appointment is available in My supervisors.",
-            module_label="Supervisor Appointments",
-            target_module="SUPERVISOR_APPOINTMENTS",
-            record_type="CO_SUPERVISOR_APPOINTMENT",
-            record_id=appointment.pk,
-        )
-        # Snapshot the checked policy before the new appointment changes workload.
+        _activate_approved(row, actor=actor, approver=actor)
     row.reason = reason if action in {"reject", "coordinator-reject"} else ""
     row.save(
         update_fields=[

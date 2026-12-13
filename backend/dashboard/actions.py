@@ -8,6 +8,7 @@ from accounts.models import Lecturer, Panel, Student, Supervisor
 from accounts.project_stages import ON_PROJECT, project_stages
 from academics.capacity import CapacityRole, CapacityState, resolve_lecturer_capacity
 from academics.services import current_effective_semester
+from appointments.student_eligibility import available_students, student_is_workflow_eligible
 from appointments.ageing import (
     panel_waiting_metadata,
     supervisor_waiting_metadata,
@@ -17,6 +18,7 @@ from appointments.models import (
     StudentResearchProfile,
     SupervisorApplication,
 )
+from appointments.panel_access import coordinator_panel_scope_q
 from marks.deadlines import mark_deadline_metadata
 from marks.models import EvaluationTask, MarkEntry
 from marks.stage_eligibility import stage_monitoring_tasks
@@ -78,14 +80,23 @@ def _deadline_text(metadata):
     return "No deadline configured"
 
 
+def actionable_appointments():
+    students = available_students().values('pk')
+    return (
+        SupervisorApplication.objects.filter(student_id__in=students),
+        PanelRecommendation.objects.filter(
+            Q(profile__student__isnull=True) | Q(profile__student_id__in=students)
+        ),
+    )
+
+
 def _supervisor_actions(user, now):
     pending_statuses = [
         SupervisorApplication.Status.SUBMITTED_TO_SUPERVISOR,
         SupervisorApplication.Status.PENDING_COORDINATOR,
     ]
-    applications = SupervisorApplication.objects.filter(
-        status__in=pending_statuses,
-    )
+    applications, _ = actionable_appointments()
+    applications = applications.filter(status__in=pending_statuses)
     if user.role == User.Role.COORDINATOR:
         applications = applications.filter(
             coordinator_scope_q(user, "student__programme"),
@@ -139,13 +150,12 @@ def _supervisor_actions(user, now):
 
 def _panel_actions(user, now):
     pending_statuses = list(PanelRecommendation.PENDING_STATUSES)
-    recommendations = PanelRecommendation.objects.filter(
-        status__in=pending_statuses,
-    )
+    _, recommendations = actionable_appointments()
+    recommendations = recommendations.filter(status__in=pending_statuses)
     public = user.role == User.Role.STUDENT
     if user.role == User.Role.COORDINATOR:
         recommendations = recommendations.filter(
-            coordinator_scope_q(user, "profile__programme"),
+            coordinator_panel_scope_q(user),
             status=PanelRecommendation.Status.PENDING_COORDINATOR,
         )
     elif user.role == User.Role.LECTURER:
@@ -164,7 +174,7 @@ def _panel_actions(user, now):
         recommendations = recommendations.none()
 
     recommendations = recommendations.select_related(
-        "profile",
+        "profile__student",
         "recommended_member",
         "academic_semester",
     ).prefetch_related("workflow_events")
@@ -174,7 +184,7 @@ def _panel_actions(user, now):
             name=(
                 "Panel appointment processing"
                 if public
-                else f"Panel appointment: {recommendation.profile.student_name}"
+                else f"Panel appointment: {recommendation.profile.display_name}"
             ),
             status="pending",
             statusText=_waiting_text(metadata),
@@ -252,7 +262,7 @@ def _mark_actions(user, now):
         actions.append(
             _task(
                 id=f"marks_{task.pk}",
-                name=f"Marks entry: {task.profile.student_name}",
+                name=f"Marks entry: {task.profile.display_name}",
                 status=status,
                 statusText=("Completion window · " if window else "") + _deadline_text(metadata),
                 target="Marks Entry",
@@ -287,7 +297,7 @@ def _timeline_actions(user, now):
         target_roles__contains=[role],
     ).select_related("timeline", "marks_period", "operational_period")
     if user.role == User.Role.STUDENT:
-        if not Student.objects.filter(pk=user.pk, status=Student.Status.ACTIVE).exists():
+        if not student_is_workflow_eligible(Student.objects.filter(pk=user.pk).first()):
             return []
         project = project_stages(semester, [user.pk])[user.pk]
         if project.state != ON_PROJECT or not project.stage:

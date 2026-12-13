@@ -4,7 +4,9 @@ from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -16,7 +18,7 @@ from appointments.models import (
     SupervisorApplication, SupervisorAppointment,
 )
 from .models import EvaluationPeriod, EvaluationTask, MarkEntry, Rubric, RubricComponent
-from .services import ensure_period_tasks
+from .services import ensure_active_period_tasks, ensure_period_tasks
 
 User = get_user_model()
 
@@ -115,6 +117,46 @@ class PeriodTargetingTests(APITestCase):
         response = self.client.post(f"/api/marks/periods/{period.pk}/publish/", {}, format="json")
         self.assertEqual(response.status_code, 200, response.data)
         period.refresh_from_db()
+
+    def test_lecturer_queue_and_report_queries_do_not_grow_per_task(self):
+        self.profile("queue-0")
+        period = self.period(evaluatorRoles=["PANEL"])
+        self.publish(period)
+        self.client.force_authenticate(self.panel)
+
+        def measure(size):
+            ensure_period_tasks(period)
+            with CaptureQueriesContext(connection) as queue:
+                response = self.client.get("/api/marks/my-evaluation-tasks/")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(response.data), size)
+            self.assertTrue(all(row["canSubmit"] and row["canGrantCompletionWindow"]
+                                for row in response.data))
+            with CaptureQueriesContext(connection) as report:
+                response = self.client.get("/api/dashboard/reports/")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data["marks"]["total"], size)
+            return len(queue), len(report)
+
+        small = measure(1)
+        for index in range(1, 16):
+            self.profile(f"queue-{index}")
+        large = measure(16)
+        for endpoint, before, after in zip(("queue", "report"), small, large):
+            with self.subTest(endpoint=endpoint):
+                self.assertLessEqual(after, before)
+
+    def test_queue_deadline_uses_malaysia_calendar_date(self):
+        self.profile("local-date")
+        deadline = (timezone.localtime() + timezone.timedelta(days=5)).replace(
+            hour=1, minute=0, second=0, microsecond=0)
+        period = self.period(evaluatorRoles=["PANEL"], closesAt=deadline.isoformat())
+        self.publish(period)
+        ensure_period_tasks(period)
+        self.client.force_authenticate(self.panel)
+        response = self.client.get("/api/marks/my-evaluation-tasks/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data[0]["deadline"], deadline.strftime("%d %b %Y"))
 
     def test_assignment_options_use_linked_programme_including_blank_and_legacy_fallback(self):
         linked = self.profile("assignment-linked", "Programme A")
@@ -220,14 +262,18 @@ class PeriodTargetingTests(APITestCase):
         rows = self.preview(period)["recipients"]
         self.assertEqual([(r["matricNo"], r["evaluatorRole"]) for r in rows], [("active", "SUPERVISOR")])
 
-    def test_late_eligible_appointment_obeys_scope_on_lecturer_task_load(self):
+    def test_late_eligible_appointment_obeys_scope_on_scheduled_generation(self):
         period = self.period(programmeScope="SELECTED", programmes=["Programme A"], evaluatorRoles=["PANEL"])
         self.publish(period)
         self.profile("late-in")
         self.profile("late-out", "Programme B")
         self.client.force_authenticate(self.panel)
+        self.assertEqual(self.client.get("/api/marks/my-evaluation-tasks/").data, [])
+        self.assertFalse(EvaluationTask.objects.exists())
+        self.assertEqual(ensure_active_period_tasks(), 1)
         response = self.client.get("/api/marks/my-evaluation-tasks/")
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
         self.assertEqual(set(EvaluationTask.objects.values_list("profile__matric_no", "evaluator_role")), {("late-in", "PANEL")})
 
     def test_programme_options_and_preview_are_office_only(self):

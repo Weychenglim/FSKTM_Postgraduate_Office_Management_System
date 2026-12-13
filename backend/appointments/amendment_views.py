@@ -6,8 +6,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from accounts.models import Student, User
+from accounts.models import User
 from accounts.eligibility import user_is_assignable_lecturer
+from .student_eligibility import student_is_workflow_eligible
 from . import research_amendments as service
 from .models import ResearchAmendment, ResearchProfileRevision
 
@@ -70,7 +71,7 @@ def collection(request):
     profiles = service.current_profiles(request.user)
     if student_id is not None:
         profiles = profiles.filter(student_id=student_id)
-    revisions = ResearchProfileRevision.objects.filter(profile__in=profiles).select_related('actor', 'profile').order_by('-created_at', '-pk')
+    revisions = ResearchProfileRevision.objects.filter(profile__in=profiles).select_related('actor', 'profile__student').order_by('-created_at', '-pk')
     return Response({'requests': [service.request_payload(row, request.user) for row in rows],
                      'revisions': [service.revision_payload(row) for row in revisions]})
 
@@ -86,7 +87,7 @@ def options(request):
     selected = profiles.filter(student_id=student_id).first() if student_id is not None else (profiles.first() if request.user.role == User.Role.STUDENT else None)
     if student_id is not None and selected is None:
         return Response({'error': 'Student research record was not found.'}, status=404)
-    eligible = bool(selected and selected.student.student.status == Student.Status.ACTIVE and selected.student.is_active)
+    eligible = bool(selected and student_is_workflow_eligible(selected.student.student) and selected.student.is_active)
     pending = bool(selected and ResearchAmendment.objects.filter(student_id=selected.student_id, status__in=ResearchAmendment.PENDING_STATUSES).exists())
     primary = False
     if eligible:

@@ -29,7 +29,7 @@ from .models import (
     User,
 )
 from .authorization import office_actor
-from .semester_rules import mark_current_semester_as_leave, minimum_problem
+from .semester_rules import mark_current_semester_as_leave, minimum_problem, restore_current_semester_after_leave
 from .session_tokens import blacklist_user_refresh_tokens
 
 
@@ -454,6 +454,9 @@ def transition_student(*, matric_no, actor, target_status, reason, early_approve
         )
     affected = {}
     profile = _profile_for_student(student)
+    if target == Student.Status.ACTIVE:
+        # Stage eligibility reads both the student and the semester outcome.
+        restore_current_semester_after_leave(student)
     if target == Student.Status.DEFERRED and profile:
         paused = pause_student_evaluation_tasks(profile=profile, actor=actor, reason=reason)
         affected["pausedMarksTasks"] = [task.pk for task in paused]

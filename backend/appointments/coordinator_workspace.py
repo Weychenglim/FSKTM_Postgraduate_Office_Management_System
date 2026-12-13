@@ -11,6 +11,7 @@ from academics.models import AcademicSemester
 from academics.services import current_effective_semester
 from accounts.authorization import office_actor, coordinator_scope_q
 from accounts.models import Student, User
+from .student_eligibility import available_students
 from . import capacity_reassessment, co_supervision
 from .ageing import elapsed_calendar_days
 from .attention_project_stages import filter_attention_stages, project_stage_filter, stage_coverage_page
@@ -134,7 +135,8 @@ def decision_q(kind, actor):
         return Q(pk__in=[])
     mutable = ~Q(academic_semester__lifecycle_status="ARCHIVED")
     if kind == "primary":
-        return mutable & Q(status="PENDING_COORDINATOR", student__status=Student.Status.ACTIVE, student__user__is_active=True)
+        return mutable & Q(status="PENDING_COORDINATOR", student__user__is_active=True,
+                           student_id__in=available_students().values('pk'))
     return mutable & (Q(status="PENDING_COORDINATOR") | Q(status="SUBMITTED_TO_CO_SUPERVISOR", candidate_id=actor.pk))
 
 
