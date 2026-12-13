@@ -1,3 +1,79 @@
+## A10–A11 · Marks queue and reporting (13 December 2026)
+
+The lecturer queue loads related records together and passes a request-scoped access map to the serializer. Uncontested tasks retain the existing student and ownership checks. Stage decisions are grouped by semester and assessment. A separate bulk appointment check keeps untracked assignments ineligible for completion windows. Writes still validate live state.
+
+Workflow reports derive window status from the prefetched history and submission state using the same status rules as Marks. Date-only labels use local time for the effective due timestamp, including extensions and recorded submission deadlines.
+
+## A06–A08 · Checklist validation and student visibility (13 December 2026)
+
+Supervisor document validation checks the files once and captures the ordered active requirements. Before saving, the application serializer locks the same setup row as Office edits and compares the checklist and waiver state. A mismatch returns HTTP 409 before writing files. The setup lock lasts until the submission transaction ends.
+
+Application document availability uses the file storage backend. Missing files and storage I/O errors return `UNAVAILABLE`. Rows without a file reference retain `LEGACY_METADATA`. Downloads retain their own access and file checks. The Dashboard dossier filters out Marks-linked events before building student milestones and attention items.
+
+## A04, A05 and A09 · Marks and eligibility checks (13 December 2026)
+
+Closure previews group locked submitted entries by `assignment_key`. Each group contributes either one submitted result or one disputed assignment. The preview exposes `disputedAssignments` separately from unfinished work and keeps the signed snapshot and completion-window protections. Progress uses `stage_monitoring_tasks` to classify results while preserving the assignment lifecycle.
+
+Appointment intake uses `appointments.student_eligibility` with the intake period's semester. Individual and bulk checks share active student, account, completion and leave filters. Bulk queries parse distinct intake labels with the Registry semester parser, preserving its treatment of blank or unreadable labels.
+
+## A01–A03 · Shared appointment checks (13 December 2026)
+
+The primary appointment closure transaction cancels pending recommendations and records the actor, previous status, reason and time. Both ordinary and recovered replacements use this path. Panel decisions use `panel_access.has_current_nominator` under the student lock to match the linked student, matric number and supervisor against the active appointment.
+
+Dashboard tasks, totals and report rows use `coordinator_panel_scope_q`. Reports also permit unlinked legacy monitoring. Reconciliation runs `_handoff_review_blocker` during detection and again under lock before activation. It checks the original approver’s authority, role separation, eligibility, capacity and predecessor. Panel recovery fingerprints include the linked student and nominator.
+
+## H06 · Appointment handover and letter timing (13 December 2026)
+
+Both supporting-supervisor approval and recovery pass through `co_supervision._activate_approved`. It locks the outgoing appointment by ID and student before `end_locked` checks its current status. The same locked row links the successor. The existing supervisor and panel handovers also lock their predecessors.
+
+Letters registers revocation after the closure transaction commits. This preserves rollback behaviour but leaves a window where a letter writer can act on stale information. The Letters owner must lock and recheck the appointment during issuance. The [joint check](backend/appointments/letter_race_acceptance.py) uses a second connection to withdraw after the initial read or to request issuance between commit and revocation.
+
+## H03 · Student name resolution (13 December 2026)
+
+`StudentResearchProfile.display_name` reads the linked user's full name and falls back to the stored name for unlinked profiles. `display_name_expression()` implements the same rule for database projections, search and ordering. List queries load the linked account with the profile. Marks preview can also include a student without a profile and reads that student's account directly.
+
+`ResearchAmendment.display_student_name` uses the account for pending work and the request snapshot for closed decisions. History search follows the snapshot. Technical admin search supports both current and stored names for inspection. Registry owns updates to persisted profile copies.
+
+## C04 · Five-module lifecycle checks (13 December 2026)
+
+`appointments/student_eligibility.py` reads Registry status, completion and effective-semester leave for appointment decisions, Marks and dashboard actions. Registry retains ownership of transitions. Missing semester rows still use the separate RP stage checks. Marks monitoring filters unfinished work while preserving authoritative submissions. Reconciliation directs Office to Registry for conflicting eligibility and checks lifecycle audit timing before treating a final result as pre-leave history after an exit.
+
+## Semester progression transaction (13 December 2026)
+
+Activation runs progression and RP2 release inside the semester transaction. Draft capacity includes forecast releases. After the move, the active semester check uses actual commitments. Manual progression locks and rechecks the target semester before locking students and passes moved IDs to the same appointment service. Both paths use the normal appointment closure services and roll back on conflicts. A manual move does not repair unrelated historical records.
+
+## Reconciliation and academic evidence (12 December 2026)
+
+Dashboard preview and apply use the same actor-specific repair policy. Marks academic review locks semester, period, student, tasks and entries before revalidating the preview. Score and feedback versions are part of the fingerprint. Office attests that the Programme Coordinator verified the academic decision. The portal records the Office reviewer, reason, affected tasks and retained evidence. There is no separate Coordinator sign-in step.
+
+Marks migration 0016 adds the SUPERSEDED choice to the existing status field without converting any records. Monitoring includes undisputed submitted results from ended assignments without reopening them. Superseded entries remain in history and are excluded from official totals and results exports.
+
+The review URL stores an issue ID for a fresh preview on return. A cleared gap can link to a newly eligible period review. The apply response shows whether the finding persists and identifies related issues. Supporting appointment recovery shares candidate validation, activation and notifications. Coordinator repair uses the Staff accounts advisory lock and programme holder check.
+
+Workflow Reports reads explicit filter parameters before the remembered Office selection. It ignores programme for other roles and uses the same filter object for preview and workbook requests. Editing replaces the current URL and clearing removes only report filters. The report API remains responsible for access control.
+
+## Appointment intake and Marks reads (12 December 2026)
+
+The appointment intake service uses the existing student workflow eligibility rule for the relevant semester. The same predicate governs Supervisor applications, Panel recommendations, exception candidates and reminder eligibility. Both grant and publication commands hold the semester lock while checking personal deadlines against published windows. Programme matching uses the existing normalized scope comparison. Revoked grants and closed windows do not reserve intake dates. Legacy ambiguous access still fails closed.
+
+The Marks period list keeps the array response and orders by creation time and primary key. It loads active tasks across the filtered period IDs, applies the same monitoring rules as period detail, groups results by period and serializes each distinct rubric once per request.
+
+Run `python manage.py generate_missing_marks_tasks` from `backend` as a recurring job in the target environment. Run it before deadline reminders when both are scheduled together. The command checks maintenance state, scans open classified periods in the active semester and uses the existing locked, idempotent generation service. A period closed while waiting for the lock is skipped. Errors on a still-open period propagate to the job runner. Office can also generate tasks explicitly for scheduled or open periods. No scheduler starts in an HTTP worker.
+
+## Marks assignment integrity (12 December 2026)
+
+The linked research profile, evaluation period and official evaluator role identify one evaluation. The evaluator may change. Marks checks submissions across all task lifecycle states while holding the existing semester, period, student and task locks. Reopening uses the same eligibility rule in the Office detail response and locked service. Legacy tasks with no appointment history retain ordinary access. Once appointment history exists, only the current owner can mark. Completion windows and task resumption require a current appointment.
+
+Registry restores the current semester leave outcome before Marks checks project stage within the student transition transaction. A published period in the active semester permits assignment when scheduled or open. Submission still requires an open period or a valid individual window.
+
+Operational queries look up submitted task IDs beyond the selected evaluator or export filter. Conflicting entries remain available as evidence with a submission conflict flag. Reconciliation groups them under `MARKS_DUPLICATE_SUBMISSION`. The recipient preview supplies missing prerequisites for `MARKS_ASSIGNMENT_GAP`. Ambiguous registration requires an otherwise eligible student and an active appointment in a targeted role. Both findings are review-only. `MARKS_TASKS_MISSING` retains the audited generation path and rechecks eligibility under lock.
+
+## FYP2 report diagrams (10 December 2026)
+
+The [class diagram](docs/diagrams/FYP_ClassDiagram_FYP2.drawio) and [ERD](docs/diagrams/ERDDiagram_FYP2.drawio) show the main Django records and relationships across student registry, appointments, marks, files, letters, calendar and communications. The class diagram shows selected model attributes and operations. The ERD uses the corresponding database keys, including the shared user primary keys on the Student and Lecturer profiles.
+
+Supervisor and panel workflows use their own application, recommendation and appointment records. Evaluation tasks link research profiles, evaluators and evaluation periods. Each task can have one mark entry with scores against rubric components. Submission entries link a submission and student to the submitted document. Calendar entries can reference an operational or evaluation period.
+
 ## Staging integration with main (8 December 2026)
 
 Legacy Dashboard progress links resolve through the consolidated Student Record. My Profile requests uploaded files by page and uses the API total. FAQ migration 0007 joins both 0006 migrations.

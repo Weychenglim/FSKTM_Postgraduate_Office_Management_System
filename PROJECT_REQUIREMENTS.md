@@ -1,3 +1,60 @@
+## A10–A11 · Lecturer workload and deadlines (13 December 2026)
+
+For the same evaluator role, semester and assessment, adding more tasks of the same kind must not add a database query per task to the lecturer queue or workflow report. The queue must retain individual editing and completion-window rules. Date-only deadline labels must use the Malaysian calendar date of the effective deadline.
+
+## A06–A08 · Supervisor uploads and student milestones (13 December 2026)
+
+If the active checklist or document waiver changes between validation and saving a supervisor application, the student must refresh and review the requirements. The rejected attempt must leave no application or upload. Missing uploads retain their recorded metadata and show as unavailable. Student milestones exclude Marks-linked events, including events also addressed to students.
+
+## A04, A05 and A09 · Official results and student eligibility (13 December 2026)
+
+Closure previews and student progress count one uncontested submission per student, period and evaluator role, even when the original assignment has ended. Duplicate submissions require review in Reconciliation and contribute no official result while disputed. Retirement still ends marking access.
+
+Appointment availability, extra time, missing-supervisor lists and new evaluation work require an active student account and eligible student record. A future intake, pending completion or current semester leave prevents new work. Recheck eligibility after Registry corrects a record. Preserve submitted history.
+
+## A01–A03 · Panel recommendations and appointment recovery (13 December 2026)
+
+Ending or replacing the primary supervisor cancels that supervisor’s pending panel recommendations for the student. Confirmed panel appointments remain in force. Acceptance, final approval and recovery require the nominating supervisor to remain the linked student’s current primary supervisor.
+
+Recovery must respect active and pending primary, supporting and panel role conflicts. Coordinator approval tasks, totals, reports and exports must exclude linked profiles whose programme disagrees with Registry. Office retains access for review. Unlinked legacy profiles remain available for monitoring only.
+
+## H06 · Appointment closure and letters (13 December 2026)
+
+Withdrawal and replacement must preserve the recorded outcome and prevent subsequent issuance, reissue or issuance notices for the outgoing appointment. Revoke previously issued letters and withdraw pending letters on withdrawal or replacement. Normal completion retains previously issued letters as historical records. A rolled-back closure must leave the appointment and its letter intact.
+
+## H03 · Student names after a Registry correction (13 December 2026)
+
+Current appointment and evaluation records, dashboard actions, pending requests, reports and new exports must agree on the linked account name for the same student. Initials, portal name searches and alphabetical lists must follow the displayed name. Unlinked research profiles retain their saved names. Closed amendment requests, audit snapshots and previously issued documents retain the names recorded at the time.
+
+## C04 · Eligibility after a status change (13 December 2026)
+
+Students marked Active with a completion record or current semester leave cannot receive new appointment decisions or unfinished evaluation work. Preserve existing appointments, workload commitments, drafts and final results until an authorised lifecycle action changes them. A conflicting unfinished task requires Registry review before any resumption. After withdrawal, a verified submission made before leave remains historical evidence.
+
+## Semester activation and RP2 release (13 December 2026)
+
+Activation must complete semester handover, leave transitions, student progression and eligible RP2 appointment releases together. A failed step must preserve the previous state. Check actual lecturer workload against the published limits before committing. Manual semester moves apply the same release rules only to students moved in that request. Preserve earlier assessments, ongoing RP1 to RP2 appointments and approved repeat stages.
+
+## Workflow Reconciliation decisions (12 December 2026)
+
+- Office sees the cause of each assignment gap, the responsible workflow and the affected period and role. Rechecking is read-only. Generation requires separate review of the period.
+- Only Office staff with Marks correction permission can record verified Programme Coordinator decisions on submitted evaluations. Choose one official result explicitly. Retain all scores, comments, submission dates and evaluators. A matching registration allows confirmation of a held submission. A verified RP stage mismatch allows setting the result aside. Ambiguous evidence still requires investigation.
+- Verify programme ownership before Coordinator repairs and student identity before Supervisor sync. Active semesters require published capacity. Recover a missing supporting appointment only from verified approval with current eligibility and capacity.
+- Recheck after repair. Show remaining findings. Preserve superseded results for authorised Office review and the original evaluator's read-only history.
+- A shared workflow report link must restore the semester and date range, plus programme for Office only. The on-screen preview and the downloaded workbook must use the same authorised filters.
+
+## Appointment eligibility and Marks consistency (12 December 2026)
+
+- Supervisor and Panel intake availability, personal extra time and actionable reminders must respect the student's intake semester. Turning off date restrictions does not make a future student eligible. Existing application reviews remain available.
+- An intake's personal deadline must precede the next published opening for that student, activity and semester. Both endpoints are inclusive. Office must receive a conflict when granting or renewing extra time or publishing an overlapping intake. Disjoint programmes and different activities may overlap.
+- Office must be able to find every matching Marks period, including records beyond the first 100. The semester and archive filters remain authoritative.
+- Dashboard and lecturer queue reads must show existing assignments without creating tasks. Office generation, appointment handover and reconciliation remain available. Recurring generation of missing work in open periods runs separately and pauses during maintenance.
+
+## Marks integrity and reconciliation (12 December 2026)
+
+- Each student may have one final evaluation per evaluation period and official role. Supervisor and Panel results remain independent. A change of evaluator preserves the submitted result. Office may correct it with the existing permission, version check, reason and audit trail. Reopening requires an open period and a valid, uncontested assignment.
+- Ending leave in the same semester must restore eligible tasks with their original drafts. Outstanding registration reviews remain on hold. Published scheduled work can be assigned or resumed, with marking locked until opening.
+- Reconciliation must distinguish missing eligible tasks from missing registration, profile or appointment evidence. Only verified eligible assignments may be generated. Conflicting submissions require human review. Keep every original result visible to authorised reviewers and exclude the disputed role from completion totals across Marks, Dashboard, reports and exports.
+
 ## Staging integration with main (8 December 2026)
 
 My Profile must show the full upload total and let students reach older files through pagination. Staff progress links open the consolidated Student Record.
@@ -1309,7 +1366,7 @@ The active-module inventory and intentional contextual exceptions are recorded i
 
 - Student Dashboard appointment cards use persisted Supervisor applications and the public student Panel view. They retain the active incumbent during replacement review, show the successor after final approval, release the Panel identity only when confirmed, and hide appointment cards during loading or retryable read errors.
 - Distinct Panel recommendation attempts remain visible in authorised staff history even when the student, candidate, displayed date and status match. Deduplication uses persisted recommendation identity, with record identity as the legacy fallback. Student academic records expose confirmed appointments only, as specified above.
-- Marks submission monitoring excludes paused and retired tasks from completion denominators, follow-up counts, previews and recent activity. Authorized history retains their original draft values and handover audits.
+- Marks submission monitoring excludes unfinished paused and retired tasks from completion denominators and follow-up counts. Closure previews show paused work separately. Authorized history retains original drafts and handover audits.
 
 ## Owned-workflow Django admin acceptance (2026-10-06)
 
@@ -1695,7 +1752,7 @@ The five owned completion modules are Dashboard/Timeline, Supervisor Appointment
 - Official faculty templates, academic eligibility thresholds, antivirus scanning, post-submission file replacement, Notifications/Announcements, and File Repository integration remain outside Supervisor intake until authoritative rules or teammate-owned interfaces are available.
 - Evaluation task generation must create role-specific mark-entry tasks for both active Supervisor Appointments and active Panel Appointments.
 - Marks Assignment must provide production Office Staff/Admin controls for selecting eligible evaluation periods, generating missing tasks, and filtering tasks by role/status.
-- If a mark entry period is active and tasks were not manually generated, the backend must safely generate missing tasks without duplicating or overwriting existing/submitted entries.
+- For open mark entry periods the scheduled backend command must safely generate missing tasks without duplicating or overwriting existing or submitted entries. Page reads never trigger this work.
 - Marks Entry overview and monitoring must use live mark periods, task totals, and mark records rather than hardcoded submission counts.
 - Dashboard and Marks Entry monitoring actions must open Mark Entry Records with the relevant status filter selected.
 - Office Staff/Admin mark records must show unsubmitted tasks as `Overdue` after the evaluation period close date while preserving submitted records as `Submitted`.
