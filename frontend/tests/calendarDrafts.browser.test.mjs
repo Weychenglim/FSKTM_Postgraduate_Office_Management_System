@@ -123,7 +123,7 @@ test('mounted calendar draft regressions', {
       const url = `http://127.0.0.1:${server.address().port}/?width=${width}`;
       const result = await runViewport(executable, join(directory, 'profile-' + width), url, width, promise);
       const checks = JSON.parse(result);
-      assert.equal(checks.length, 33, `Every mounted scenario must finish at ${width}px`);
+      assert.equal(checks.length, 34, `Every mounted scenario must finish at ${width}px`);
       console.log(checks.map(check => `${check.error ? 'FAIL' : 'PASS'} ${width}px ${check.name}${check.error ? `: ${check.error}` : ''}`).join('\n'));
       assert.deepEqual(checks.filter(check => check.error), [], `Mounted browser regression failures at ${width}px`);
     }
