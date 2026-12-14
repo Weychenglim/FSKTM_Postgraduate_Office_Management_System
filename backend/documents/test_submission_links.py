@@ -21,7 +21,7 @@ class SubmissionLinkTests(SubmissionBase):
 
     def test_staff_see_which_submission_a_file_was_sent_for(self):
         pk, document_id = self.sent()
-        link = {"id": pk, "title": "RP2 final report", "dueAt": self.due.isoformat(), "open": True, "student": "Bella Tan"}
+        link = {"id": pk, "title": "RP2 final report", "dueAt": self.due.isoformat(), "version": 1, "open": True, "student": "Bella Tan"}
         self.assertEqual(self.links(self.coordinator, document_id), [{**link, "canOpen": True}])
         self.assertEqual(self.links(self.office, document_id), [{**link, "canOpen": False}])
         self.assertEqual(self.links(self.supervisor, document_id), [{**link, "canOpen": False}])

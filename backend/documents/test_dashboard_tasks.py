@@ -47,7 +47,8 @@ class StudentDocumentTasks(SubmissionBase, APITestCase):
     def test_the_due_day_and_late_work(self):
         pk = self.made(afterDue="ACCEPT_LATE")
         key = f"submission_{pk}"
-        due_day = mine(self.bella.user, self.due - timedelta(hours=1))[key]
+        morning = timezone.localtime(self.due).replace(hour=0, minute=0, second=0, microsecond=0)
+        due_day = mine(self.bella.user, morning)[key]
         self.assertEqual((due_day["status"], due_day["statusText"]), ("deadline", "Due today"))
         late = mine(self.bella.user, self.due + timedelta(days=2))[key]
         self.assertEqual((late["status"], late["statusText"]), ("overdue", "2 days overdue"))

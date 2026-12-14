@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ChevronDown, FileText, FolderOpen, Loader2, Plus, Upload } from 'lucide-react';
 import type { DocumentOptions, DocumentTypeOption, PortalDocument } from '../types';
-import { addDocumentVersion, deleteDocument, downloadDocument, getDocumentOptions, getDocuments, uploadDocument } from '../services/filesApi';
+import { addDocumentVersion, deleteDocument, downloadDocument, getAllDocuments, getDocumentOptions, uploadDocument } from '../services/filesApi';
 import { fieldErrors } from '../services/apiClient';
 import type { MySubmission } from '../services/submissionsApi';
 import { getMySubmissions, sendSubmission } from '../services/submissionsApi';
@@ -69,13 +69,13 @@ export const StudentFileSubmission: React.FC = () => {
     setError(null);
     Promise.all([
       getDocumentOptions(),
-      getDocuments({ view: 'all' }, 0, 100),
-      getMySubmissions().catch(() => ({ submissions: [] as MySubmission[], now: new Date().toISOString() })),
+      getAllDocuments({ view: 'all' }),
+      getMySubmissions(),
     ])
-      .then(([found, page, dated]) => {
+      .then(([found, all, dated]) => {
         if (cancelled) return;
         setOptions(found);
-        setFiles(page.results);
+        setFiles(all);
         setSubmissions(dated.submissions);
         setServerNow(new Date(dated.now).getTime() || Date.now());
       })
@@ -87,7 +87,7 @@ export const StudentFileSubmission: React.FC = () => {
   }, [reload]);
 
   const from = `${location.pathname}${location.search}`;
-  const openFile = (id: number) => navigate(routeForDocument(id), { state: { from } });
+  const openFile = (id: number, version?: number | null) => navigate(routeForDocument(id, version), { state: { from } });
 
   const send = async (file: File, target: Target) => {
     const problem = fileProblem(file, target.type, false, options?.maxBytes ?? 10 * 1024 * 1024);
@@ -161,9 +161,9 @@ export const StudentFileSubmission: React.FC = () => {
     }
   };
 
-  const download = async (file: PortalDocument) => {
+  const download = async (file: PortalDocument, sent: MySubmission | null) => {
     try {
-      await downloadDocument(file);
+      await downloadDocument(file, sent?.version ?? undefined, sent?.fileName ?? undefined);
     } catch (err) {
       showError(errorText(err, 'Could not download this file.'));
     }
@@ -177,8 +177,8 @@ export const StudentFileSubmission: React.FC = () => {
     const here = sending === slot.key;
     const menu: MenuAction[] = document
       ? [
-          { label: 'Open', onSelect: () => openFile(document.id) },
-          { label: 'Download', onSelect: () => void download(document) },
+          { label: 'Open', onSelect: () => openFile(document.id, slot.submission?.version) },
+          { label: 'Download', onSelect: () => void download(document, slot.submission) },
           ...(document.permissions.canDelete && !slot.submission ? [{ label: 'Delete', danger: true, onSelect: () => setDeleting(document) }] : []),
         ]
       : [];
@@ -196,7 +196,7 @@ export const StudentFileSubmission: React.FC = () => {
         </span>
         <div className="min-w-0 flex-1">
           {document ? (
-            <Link to={routeForDocument(document.id)} state={{ from }} className="block truncate text-[14.5px] font-bold text-brand-navy hover:underline">{slot.name}</Link>
+            <Link to={routeForDocument(document.id, slot.submission?.version)} state={{ from }} className="block truncate text-[14.5px] font-bold text-brand-navy hover:underline">{slot.name}</Link>
           ) : (
             <p className="truncate text-[14.5px] font-bold text-brand-navy">{slot.name}</p>
           )}

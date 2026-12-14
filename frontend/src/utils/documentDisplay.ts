@@ -46,11 +46,12 @@ export const historyTime = (value: string): string => {
   return Number.isFinite(parsed.getTime()) ? formatMalaysiaDateTimeCompact(parsed.toISOString()) : '';
 };
 
-type SubmissionLink = { title: string; dueAt: string; open: boolean; student: string };
+type SubmissionLink = { title: string; dueAt: string; version: number | null; open: boolean; student: string };
 
-/** ", due 20 Nov 2026, 11:59 pm", with "(closed)" once the submission takes no more files. */
-export const submissionDueLine = (link: Pick<SubmissionLink, 'dueAt' | 'open'>): string =>
-  `, due ${historyTime(link.dueAt)}${link.open ? '' : ' (closed)'}`;
+/** ", version 1, due 20 Nov 2026, 11:59 pm", with "(closed)" once the submission takes no more files.
+ *  A file with one version needs no number. */
+export const submissionDueLine = (link: Pick<SubmissionLink, 'dueAt' | 'open' | 'version'>, versions = 1): string =>
+  `${versions > 1 ? `, ${link.version ? `version ${link.version}` : 'version not confirmed'}` : ''}, due ${historyTime(link.dueAt)}${link.open ? '' : ' (closed)'}`;
 
 /** What archiving does to each submission the file was sent for, one line each. */
 export const archiveWarnings = (links: SubmissionLink[] | undefined): string[] =>

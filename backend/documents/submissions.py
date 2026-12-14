@@ -32,6 +32,7 @@ EXTENSION_REASONS = {
 }
 RECORD = "SUBMISSION"
 WITHDRAWN = "This submission has been withdrawn."
+NO_LONGER_YOURS = "This submission is no longer for you."
 INSTRUCTIONS_LIMIT = 2000
 CLOSE, ACCEPT_LATE = Submission.AfterDue.CLOSE, Submission.AfterDue.ACCEPT_LATE
 ALL = Submission.Stage.ALL
@@ -51,8 +52,13 @@ def now():
     return timezone.now()
 
 
+def extends(submission, extension):
+    """An extension counts only while it is later than the date for everyone."""
+    return extension is not None and extension.due_at > submission.due_at
+
+
 def due_for(submission, extension):
-    return extension.due_at if extension else submission.due_at
+    return extension.due_at if extends(submission, extension) else submission.due_at
 
 
 def closes_at(submission, due):
@@ -85,22 +91,25 @@ def _programme_q(programmes, prefix=""):
     return Q(*[Q(**{f"{prefix}programme__trim__iexact": programme}) for programme in programmes], _connector=Q.OR) if programmes else Q(pk__in=[])
 
 
-def expected_students(submission):
-    """Who must send it: Active students studying in its semester, in its programmes and, if set, on its RP stage."""
+def expected_students(submission, only=None):
+    """Who must send it: Active students studying in its semester, in its programmes and, if set, on its RP stage.
+    ``only`` answers for one student."""
     semester = submission.academic_semester
     studying = StudentSemester.objects.filter(
         session=semester.academic_session, term=semester.term, outcome=STUDIED,
     ).values("student_id")
-    students = list(
-        Student.objects.filter(status=Student.Status.ACTIVE, pk__in=studying)
-        .filter(_programme_q(submission.programmes))
-        .select_related("user")
-        .order_by("user__full_name")
-    )
+    found = Student.objects.filter(status=Student.Status.ACTIVE, pk__in=studying).filter(_programme_q(submission.programmes))
+    if only is not None:
+        found = found.filter(pk=only.pk)
+    students = list(found.select_related("user").order_by("user__full_name"))
     if submission.stage != ALL:
         answers = project_stages(semester, [student.pk for student in students])
         students = [student for student in students if answers[student.pk].stage == submission.stage]
     return students
+
+
+def is_expected(submission, student):
+    return bool(expected_students(submission, only=student))
 
 
 @dataclass
@@ -112,12 +121,13 @@ class Standing:
     due: object
     late_by: timedelta | None
     expected: bool
+    extended: bool
 
 
 def _entries(submission):
     return {
         entry.student_id: entry
-        for entry in submission.entries.select_related("student__user", "document")
+        for entry in submission.entries.select_related("student__user", "document", "version")
     }
 
 
@@ -137,7 +147,7 @@ def standings(submission):
         due = due_for(submission, extension)
         late_by = entry.last_sent_at - due if entry and entry.last_sent_at > due else None
         state = NOT_SENT if entry is None else LATE if late_by else ON_TIME
-        rows.append(Standing(student, state, entry, extension, due, late_by, student.pk in expected_ids))
+        rows.append(Standing(student, state, entry, extension, due, late_by, student.pk in expected_ids, extends(submission, extension)))
     return rows
 
 
@@ -145,7 +155,7 @@ def counts(rows):
     found = {ON_TIME: 0, LATE: 0, NOT_SENT: 0}
     for row in rows:
         found[row.state] += 1
-    found["extensions"] = sum(1 for row in rows if row.extension)
+    found["extensions"] = sum(1 for row in rows if row.extended)
     return found
 
 
@@ -160,7 +170,7 @@ def for_student(student):
         mine |= Q(academic_semester=portal, programmes__contains=[programme_key(student.programme)])
     found = []
     for submission in Submission.objects.filter(mine).select_related("doc_type", "academic_semester"):
-        if submission.pk in sent or any(row.pk == student.pk for row in expected_students(submission)):
+        if submission.pk in sent or is_expected(submission, student):
             found.append(submission)
     return found
 
@@ -172,6 +182,8 @@ def student_view(submission, student, at=None):
     extension = submission.extensions.filter(student=student).first()
     due = due_for(submission, extension)
     can_send, late_now, why = window(submission, extension, at)
+    if not is_expected(submission, student):
+        can_send, why = False, NO_LONGER_YOURS
     late_by = entry.last_sent_at - due if entry and entry.last_sent_at > due else None
     return {
         "entry": entry,
@@ -199,12 +211,25 @@ def to_do_count(student):
     return owed
 
 
-def _same_file(document, checked):
-    return document.current_version is not None and document.current_version.sha256 == checked.sha256
+def _same_file(version, checked):
+    return version is not None and version.sha256 == checked.sha256
+
+
+def _version_for(document, *, actor, checked):
+    """The version holding this file. A file already sent for another submission is not stored twice."""
+    if _same_file(document.current_version, checked):
+        return document.current_version
+    return add_version(document, actor=actor, checked=checked, note="").current_version
+
+
+def hold_uploads(user):
+    """One upload at a time for this person, so a file type they may have only one of stays at one."""
+    User.objects.select_for_update(no_key=True).get(pk=user.pk)
 
 
 def send(submission, student, *, actor, checked):
-    """A student sends their file. A second file before the window closes becomes a new version, and the latest counts."""
+    """A student sends their file. A second file before the window closes becomes a new version, and the latest counts.
+    What they sent stays on record once the submission is no longer for them, but they cannot change it."""
     at = now()
     with transaction.atomic():
         submission = Submission.objects.select_for_update().select_related("doc_type", "academic_semester").filter(pk=submission.pk).first()
@@ -213,28 +238,24 @@ def send(submission, student, *, actor, checked):
         entry = SubmissionEntry.objects.select_for_update().filter(submission=submission, student=student).select_related("document").first()
         if entry is not None and entry.document.archived_at is not None:
             entry = None
-        if entry is None and not any(row.pk == student.pk for row in expected_students(submission)):
-            raise SubmissionRefused("This submission is not for you.")
+        if not is_expected(submission, student):
+            raise SubmissionRefused("This submission is not for you." if entry is None else NO_LONGER_YOURS)
         extension = submission.extensions.filter(student=student).first()
         can_send, _late, why = window(submission, extension, at)
         if not can_send:
             raise SubmissionRefused(why)
         doc_type = submission.doc_type
         if entry is not None:
-            if _same_file(entry.document, checked):
+            if _same_file(entry.version or entry.document.current_version, checked):
                 raise SubmissionRefused("This is the same file you already sent.")
-            add_version(entry.document, actor=actor, checked=checked, note="")
-            entry.last_sent_at = at
-            entry.save(update_fields=["last_sent_at"])
+            stamp([entry], at, _version_for(entry.document, actor=actor, checked=checked))
             return entry
         existing = None
         if doc_type.one_per_student:
-            existing = Document.objects.filter(doc_type=doc_type, uploaded_by=actor, archived_at__isnull=True).first()
+            hold_uploads(actor)
+            existing = Document.objects.select_for_update().filter(doc_type=doc_type, uploaded_by=actor, archived_at__isnull=True).first()
         if existing is not None:
-            if _same_file(existing, checked):
-                raise SubmissionRefused("This is the same file you already sent.")
-            add_version(existing, actor=actor, checked=checked, note="")
-            document = existing
+            document, version = existing, _version_for(existing, actor=actor, checked=checked)
         else:
             document = create_document(
                 actor=actor,
@@ -249,16 +270,23 @@ def send(submission, student, *, actor, checked):
                 audience="",
                 programmes=[],
             )
+            version = document.current_version
         SubmissionEntry.objects.filter(submission=submission, student=student).delete()
-        return SubmissionEntry.objects.create(submission=submission, student=student, document=document, first_sent_at=at, last_sent_at=at)
+        return SubmissionEntry.objects.create(
+            submission=submission, student=student, document=document, version=version, first_sent_at=at, last_sent_at=at,
+        )
 
 
 def entries_for_new_version(document, student):
     """A student adding a version to a file they sent for a submission keeps to the same deadline.
-    Returns the entries to stamp, or raises when any of them is closed."""
+    Returns the entries to stamp, or raises when any of them is closed. Call it inside a transaction."""
     at = now()
-    entries = list(SubmissionEntry.objects.filter(document=document, student=student).select_related("submission"))
+    sent = SubmissionEntry.objects.filter(document=document, student=student)
+    list(Submission.objects.select_for_update().filter(pk__in=sent.values("submission_id")).order_by("pk"))
+    entries = list(sent.select_for_update(of=("self",)).select_related("submission__academic_semester"))
     for entry in entries:
+        if not is_expected(entry.submission, student):
+            raise SubmissionRefused(f"{NO_LONGER_YOURS} This file was sent for {entry.submission.title}.")
         extension = entry.submission.extensions.filter(student=student).first()
         can_send, _late, why = window(entry.submission, extension, at)
         if not can_send:
@@ -266,10 +294,11 @@ def entries_for_new_version(document, student):
     return entries, at
 
 
-def stamp(entries, at):
+def stamp(entries, at, version):
     for entry in entries:
+        entry.version = version
         entry.last_sent_at = at
-        entry.save(update_fields=["last_sent_at"])
+        entry.save(update_fields=["version", "last_sent_at"])
 
 
 def is_sent_for_a_submission(document):
@@ -280,7 +309,7 @@ def links_for(document, scope, at=None):
     """The submissions a file was sent for, for the file page and the archive warning.
     Archiving the file keeps the student's sent time; ``open`` says whether they can still send a new file."""
     at = at or now()
-    entries = SubmissionEntry.objects.filter(document=document).select_related("submission", "student__user")
+    entries = SubmissionEntry.objects.filter(document=document).select_related("submission", "student__user", "version")
     links = []
     for entry in sorted(entries, key=lambda row: (row.submission.due_at, row.pk)):
         submission = entry.submission
@@ -291,7 +320,8 @@ def links_for(document, scope, at=None):
                 "id": submission.pk,
                 "title": submission.title,
                 "dueAt": due_for(submission, extension).isoformat(),
-                "open": can_send,
+                "version": entry.version.number if entry.version else None,
+                "open": can_send and is_expected(submission, entry.student),
                 "student": entry.student.user.full_name,
                 "canOpen": any(programme_key(programme) in scope.coordinated for programme in submission.programmes),
             }
@@ -300,7 +330,7 @@ def links_for(document, scope, at=None):
 
 
 def _record(submission, action, actor, details=None):
-    SubmissionChange.objects.create(
+    return SubmissionChange.objects.create(
         submission=submission, action=action, actor=actor, actor_name=actor.full_name if actor else "", details=details or {},
     )
 
@@ -460,13 +490,43 @@ def would_become_late(submission, values):
     for student_id, entry in _entries(submission).items():
         extension = extensions.get(student_id)
         before = due_for(submission, extension)
-        after = extension.due_at if extension else values["due_at"]
+        after = max(values["due_at"], extension.due_at) if extension else values["due_at"]
         if entry.last_sent_at <= before and entry.last_sent_at > after:
             count += 1
     return count
 
 
+def _still_to_send(submission, at):
+    """Expected students who haven't sent it, with their own dates and whether they can send it now or later."""
+    return {
+        row.student.user: ((submission.opens_at, row.due), submission.is_open and (
+            not_open_yet(submission, at) or window(submission, row.extension, at)[0]
+        ))
+        for row in standings(submission)
+        if row.expected and row.state == NOT_SENT and row.student.user.is_active
+    }
+
+
+def _tell_changes(submission, told, record, at):
+    """After a change, tell students who still have to send it what is different for them."""
+    current = _still_to_send(submission, at)
+    added = [user for user, (_dates, can_send) in current.items() if user not in told and can_send]
+    moved = [
+        user for user, (dates, can_send) in current.items()
+        if user in told and told[user][0] != dates and (can_send or told[user][1])
+    ]
+    dropped = [(user, False) for user, (_dates, could_send) in told.items() if user not in current and could_send]
+
+    def tell():
+        tell_students(submission, added, reminder=False, key=f"new:{record.pk}")
+        tell_dates(submission, moved, record, "Due date changed", "{title} is now due {due}.")
+        tell_withdrawn(submission.pk, submission.title, dropped, key=f"withdrawn:{record.pk}")
+
+    transaction.on_commit(tell)
+
+
 def change(submission, values, *, actor, confirmed):
+    at = now()
     with transaction.atomic():
         submission = Submission.objects.select_for_update().select_related("doc_type").get(pk=submission.pk)
         wanted = values["doc_type"]
@@ -478,6 +538,7 @@ def change(submission, values, *, actor, confirmed):
         values = {**values, "doc_type": _type_for(values, actor)}
         old_type = submission.doc_type
         before = _values(submission)
+        told = _still_to_send(submission, at)
         _apply(submission, values)
         submission.save()
         _fit_type(submission.doc_type, submission.stage, submission)
@@ -485,39 +546,65 @@ def change(submission, values, *, actor, confirmed):
             _drop_if_unused(old_type)
         after = _values(submission)
         if before != after:
-            _record(submission, SubmissionChange.Action.CHANGED, actor, {"before": before, "after": after})
+            record = _record(submission, SubmissionChange.Action.CHANGED, actor, {"before": before, "after": after})
+            _tell_changes(submission, told, record, at)
     return submission
 
 
 def set_open(submission, is_open, *, actor):
+    at = now()
     with transaction.atomic():
-        submission = Submission.objects.select_for_update().get(pk=submission.pk)
+        submission = Submission.objects.select_for_update().select_related("doc_type", "academic_semester").get(pk=submission.pk)
         if submission.is_open == is_open:
             return submission
+        told = _still_to_send(submission, at)
         submission.is_open = is_open
         submission.save(update_fields=["is_open", "updated_at"])
-        _record(submission, SubmissionChange.Action.OPENED if is_open else SubmissionChange.Action.CLOSED, actor)
+        record = _record(submission, SubmissionChange.Action.OPENED if is_open else SubmissionChange.Action.CLOSED, actor)
+        who = _still_to_send(submission, at) if is_open else told
+        users = [user for user, (_dates, can_send) in who.items() if can_send]
+        if is_open:
+            heading, message = "Submission open again", "{title} is open again. It is due {due}."
+        else:
+            heading, message = "Submission closed", "{title} is closed. You can no longer send this file."
+        transaction.on_commit(lambda: tell_dates(submission, users, record, heading, message))
     return submission
 
 
+def _held(submission):
+    found = Submission.objects.select_for_update().select_related("doc_type", "academic_semester").filter(pk=submission.pk).first()
+    if found is None:
+        raise SubmissionRefused(WITHDRAWN)
+    return found
+
+
 def give_extension(submission, student, *, due_at, reason, actor):
-    if due_at <= submission.due_at:
-        raise SubmissionRefused("An extension must be later than the due date.")
     with transaction.atomic():
+        submission = _held(submission)
+        if due_at <= submission.due_at:
+            raise SubmissionRefused("An extension must be later than the due date.")
+        before = due_for(submission, submission.extensions.filter(student=student).first())
         extension, _ = SubmissionExtension.objects.update_or_create(
             submission=submission, student=student,
             defaults={"due_at": due_at, "reason": EXTENSION_REASONS[reason], "granted_by": actor},
         )
-        _record(submission, SubmissionChange.Action.EXTENDED, actor, {"matric": student.matric_no, "dueAt": due_at.isoformat(), "reason": extension.reason})
+        record = _record(submission, SubmissionChange.Action.EXTENDED, actor, {"matric": student.matric_no, "dueAt": due_at.isoformat(), "reason": extension.reason})
+        if before != due_at and student.user.is_active:
+            transaction.on_commit(lambda: tell_dates(submission, [student.user], record, "Extension given", "You have more time for {title}. It is now due {due}."))
     return extension
 
 
 def remove_extension(submission, student, *, actor):
     with transaction.atomic():
-        removed, _ = SubmissionExtension.objects.filter(submission=submission, student=student).delete()
-        if not removed:
+        submission = _held(submission)
+        extension = submission.extensions.filter(student=student).first()
+        if extension is None:
             raise SubmissionRefused("This student has no extension.")
-        _record(submission, SubmissionChange.Action.EXTENSION_REMOVED, actor, {"matric": student.matric_no})
+        moved = extends(submission, extension)
+        extension.delete()
+        record = _record(submission, SubmissionChange.Action.EXTENSION_REMOVED, actor, {"matric": student.matric_no})
+        if moved and student.user.is_active:
+            transaction.on_commit(lambda: tell_dates(submission, [student.user], record, "Extension removed", "Your extension for {title} was removed. It is due {due}."))
 
 
 def reminded_today(submission, actor):
@@ -570,21 +657,48 @@ def due_text(when):
     return f"{when:%d %b %Y, %I:%M} {'am' if when.hour < 12 else 'pm'}"
 
 
-def tell_students(submission, recipients, *, reminder):
-    due = due_text(submission.due_at)
-    title = f"{'Reminder: send' if reminder else 'New submission:'} {submission.title}"
-    message = f"Send your {submission.doc_type.label} for {submission.title} by {due}."
-    if not reminder and not_open_yet(submission, now()):
-        message = f"{submission.title} opens on {due_text(submission.opens_at)}. Send your {submission.doc_type.label} by {due}."
-    instructions = f"Instructions:\n{submission.instructions}\n\n" if submission.instructions else ""
+def _by_due_date(submission, recipients):
+    """Students with the same due date are told together, so an extended student reads their own date."""
+    extensions = {row.student.user_id: row for row in submission.extensions.select_related("student")}
+    groups = {}
+    for user in recipients:
+        groups.setdefault(due_for(submission, extensions.get(user.pk)), []).append(user)
+    return [(due_text(due_at), users) for due_at, users in groups.items()]
+
+
+def tell_students(submission, recipients, *, reminder, key="new"):
+    for due, users in _by_due_date(submission, recipients):
+        _tell(submission, users, due, reminder=reminder, key=key)
+
+
+def tell_dates(submission, recipients, record, heading, message):
+    """Something about when a student can send changed."""
+    title = f"{heading}: {submission.title}"
+    for due, users in _by_due_date(submission, recipients):
+        text = message.format(title=submission.title, due=due)
+        if submission.is_open and not_open_yet(submission, now()):
+            text = f"{text} It opens on {due_text(submission.opens_at)}."
+        _notify(submission, users, key=f"dates:{record.pk}", title=title, summary=f"Due {due}" if submission.is_open else text, message=text)
+        email_users(
+            users,
+            DEADLINE,
+            title,
+            f"{text}\n\nOpen it in the portal: {portal_link('/files?tab=todo')}\n\n"
+            "You get this email because deadline reminders are on in your Settings.\n\n"
+            f"{SIGN_OFF}",
+            wait=False,
+        )
+
+
+def _notify(submission, recipients, *, key, title, summary, message):
     Notification.objects.bulk_create(
         [
             Notification(
                 recipient=user,
-                event_key=f"documents:submission:{submission.pk}:{'reminder:' + timezone.localdate().isoformat() if reminder else 'new'}",
+                event_key=f"documents:submission:{submission.pk}:{key}",
                 title=title[:255],
                 service="Postgraduate Office",
-                summary=f"Due {due}"[:255],
+                summary=summary[:255],
                 message=message,
                 is_announcement=False,
                 module_label="File Management",
@@ -595,6 +709,18 @@ def tell_students(submission, recipients, *, reminder):
             for user in recipients
         ],
         ignore_conflicts=True,
+    )
+
+
+def _tell(submission, recipients, due, *, reminder, key):
+    title = f"{'Reminder: send' if reminder else 'New submission:'} {submission.title}"
+    message = f"Send your {submission.doc_type.label} for {submission.title} by {due}."
+    if not reminder and not_open_yet(submission, now()):
+        message = f"{submission.title} opens on {due_text(submission.opens_at)}. Send your {submission.doc_type.label} by {due}."
+    instructions = f"Instructions:\n{submission.instructions}\n\n" if submission.instructions else ""
+    _notify(
+        submission, recipients, key=f"reminder:{timezone.localdate().isoformat()}" if reminder else key,
+        title=title, summary=f"Due {due}", message=message,
     )
     email_users(
         [user for user in recipients if user.role == User.Role.STUDENT],
@@ -612,13 +738,13 @@ def withdrawn_text(title, sent):
     return f"{text} The file you sent is kept." if sent else text
 
 
-def tell_withdrawn(pk, title, recipients):
+def tell_withdrawn(pk, title, recipients, key="withdrawn"):
     subject = f"Submission withdrawn: {title}"
     Notification.objects.bulk_create(
         [
             Notification(
                 recipient=user,
-                event_key=f"documents:submission:{pk}:withdrawn",
+                event_key=f"documents:submission:{pk}:{key}",
                 title=subject[:255],
                 service="Postgraduate Office",
                 summary="You do not need to send this file.",

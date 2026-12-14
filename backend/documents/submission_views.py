@@ -97,9 +97,11 @@ def _row_dict(row, visible_ids):
         "firstSentAt": _when(entry.first_sent_at) if entry else None,
         "lateBySeconds": _seconds(row.late_by),
         "documentId": entry.document_id if entry and entry.document_id in visible_ids else None,
+        "version": entry.version.number if entry and entry.version else None,
         "fileArchived": bool(entry and entry.document.archived_at),
         "extension": {
             "dueAt": _when(row.extension.due_at),
+            "inUse": row.extended,
             "reason": row.extension.reason,
             "by": row.extension.granted_by.full_name if row.extension.granted_by else "",
         } if row.extension else None,
@@ -359,7 +361,7 @@ def _card(submission, student, at):
         "opensAt": _when(submission.opens_at),
         "dueAt": _when(view["due"]),
         "originalDueAt": _when(submission.due_at),
-        "extended": extension is not None,
+        "extended": rules.extends(submission, extension),
         "closesAt": _when(view["closesAt"]),
         "afterDue": submission.after_due,
         "isOpen": submission.is_open,
@@ -370,6 +372,8 @@ def _card(submission, student, at):
         "sentAt": _when(entry.last_sent_at) if entry else None,
         "lateBySeconds": _seconds(view["lateBy"]),
         "documentId": entry.document_id if entry and not entry.document.archived_at else None,
+        "version": entry.version.number if entry and entry.version else None,
+        "fileName": entry.version.original_name if entry and entry.version else None,
         "fileArchived": bool(entry and entry.document.archived_at),
     }
 

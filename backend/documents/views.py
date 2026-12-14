@@ -3,6 +3,7 @@ import tempfile
 import zipfile
 from datetime import date
 
+from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, HttpResponse
 from django.utils import timezone
@@ -35,6 +36,7 @@ from .models import Document, DocumentEvent, DocumentStudent, DocumentType
 from .previews import PreviewMissing, docx_text, image_png, pdf_page_png
 from .serializers import SENDERS, detail_dict, document_dict, with_details
 from .services import (
+    AlreadyReplaced,
     add_version,
     archive_document,
     change_sharing,
@@ -433,46 +435,48 @@ def _upload(request, scope):
     if errors:
         return Response(errors, status=status.HTTP_400_BAD_REQUEST)
 
-    if student_upload and doc_type.one_per_student:
-        existing = Document.objects.filter(doc_type=doc_type, uploaded_by=user, archived_at__isnull=True).first()
-        if existing:
-            return Response(
-                {
-                    "detail": f"You already have a {doc_type.label}. Upload this as a new version of it instead.",
-                    "code": "already_have_one",
-                    "existingDocumentId": existing.pk,
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
-    if not _flag(data.get("acknowledgeWarnings")):
-        wanted = sorted(student.pk for student in students)
-        for twin in Document.objects.filter(
-            uploaded_by=user, archived_at__isnull=True, current_version__sha256=checked.sha256
-        ).prefetch_related("student_links"):
-            if sorted(link.student_id for link in twin.student_links.all()) == wanted:
+    with transaction.atomic():
+        submissions.hold_uploads(user)
+        if student_upload and doc_type.one_per_student:
+            existing = Document.objects.filter(doc_type=doc_type, uploaded_by=user, archived_at__isnull=True).first()
+            if existing:
                 return Response(
                     {
-                        "detail": "You already uploaded this exact file.",
-                        "warnings": [f"The same file is already in {twin.reference}: {twin.title}."],
-                        "requiresAcknowledgement": True,
-                        "existingDocumentId": twin.pk,
+                        "detail": f"You already have a {doc_type.label}. Upload this as a new version of it instead.",
+                        "code": "already_have_one",
+                        "existingDocumentId": existing.pk,
                     },
                     status=status.HTTP_409_CONFLICT,
                 )
+        if not _flag(data.get("acknowledgeWarnings")):
+            wanted = sorted(student.pk for student in students)
+            for twin in Document.objects.filter(
+                uploaded_by=user, archived_at__isnull=True, current_version__sha256=checked.sha256
+            ).prefetch_related("student_links"):
+                if sorted(link.student_id for link in twin.student_links.all()) == wanted:
+                    return Response(
+                        {
+                            "detail": "You already uploaded this exact file.",
+                            "warnings": [f"The same file is already in {twin.reference}: {twin.title}."],
+                            "requiresAcknowledgement": True,
+                            "existingDocumentId": twin.pk,
+                        },
+                        status=status.HTTP_409_CONFLICT,
+                    )
 
-    document = create_document(
-        actor=user,
-        uploader_role=user.role,
-        doc_type=doc_type,
-        checked=checked,
-        title=title,
-        description=description,
-        semester=semester,
-        students=students,
-        is_staff_file=staff_file,
-        audience=audience,
-        programmes=programmes,
-    )
+        document = create_document(
+            actor=user,
+            uploader_role=user.role,
+            doc_type=doc_type,
+            checked=checked,
+            title=title,
+            description=description,
+            semester=semester,
+            students=students,
+            is_staff_file=staff_file,
+            audience=audience,
+            programmes=programmes,
+        )
     document = with_details(Document.objects.filter(pk=document.pk)).get()
     return Response(detail_dict(document, user, scope), status=status.HTTP_201_CREATED)
 
@@ -546,12 +550,15 @@ def document_view(request, pk):
                 {"detail": "Only the person who uploaded a file can delete it.", "code": "documents_not_uploader"},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        if request.user.role == User.Role.STUDENT and submissions.is_sent_for_a_submission(document):
-            return Response(
-                {"detail": "You sent this file for a submission, so it can't be deleted. Upload a new version instead.", "code": "submission_file"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        delete_document(document, request.user)
+        with transaction.atomic():
+            if not Document.objects.select_for_update().filter(pk=document.pk):
+                return Response({"detail": NOT_AVAILABLE}, status=status.HTTP_404_NOT_FOUND)
+            if request.user.role == User.Role.STUDENT and submissions.is_sent_for_a_submission(document):
+                return Response(
+                    {"detail": "You sent this file for a submission, so it can't be deleted. Upload a new version instead.", "code": "submission_file"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            delete_document(document, request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
     return Response(detail_dict(document, request.user, scope))
 
@@ -816,13 +823,16 @@ def versions_view(request, pk):
     if document.current_version and document.current_version.sha256 == checked.sha256:
         return Response({"file": ["This is the same file as the current version."]}, status=status.HTTP_400_BAD_REQUEST)
     entries, sent_at = [], None
-    if user.role == User.Role.STUDENT:
-        try:
-            entries, sent_at = submissions.entries_for_new_version(document, user._related_or_none("student"))
-        except submissions.SubmissionRefused as problem:
-            return Response({"detail": str(problem), "code": "submission_refused"}, status=status.HTTP_409_CONFLICT)
-    add_version(document, actor=user, checked=checked, note=note)
-    submissions.stamp(entries, sent_at)
+    with transaction.atomic():
+        if user.role == User.Role.STUDENT:
+            try:
+                entries, sent_at = submissions.entries_for_new_version(document, user._related_or_none("student"))
+            except submissions.SubmissionRefused as problem:
+                return Response({"detail": str(problem), "code": "submission_refused"}, status=status.HTTP_409_CONFLICT)
+        if not Document.objects.select_for_update().filter(pk=document.pk, archived_at__isnull=True):
+            return Response({"detail": NOT_AVAILABLE}, status=status.HTTP_404_NOT_FOUND)
+        version = add_version(document, actor=user, checked=checked, note=note).current_version
+        submissions.stamp(entries, sent_at, version)
     document = _visible_or_none(request, scope, document.pk)
     return Response(detail_dict(document, user, scope), status=status.HTTP_201_CREATED)
 
@@ -922,7 +932,10 @@ def restore_view(request, pk):
         return Response({"detail": NOT_ARCHIVER, "code": "documents_not_coordinator"}, status=status.HTTP_403_FORBIDDEN)
     if not document.archived_at:
         return Response({"detail": "This file is not archived.", "code": "not_archived"}, status=status.HTTP_409_CONFLICT)
-    restore_document(document, actor=request.user)
+    try:
+        restore_document(document, actor=request.user)
+    except AlreadyReplaced as problem:
+        return Response({"detail": str(problem), "code": "already_replaced"}, status=status.HTTP_409_CONFLICT)
     document = _visible_or_none(request, scope, document.pk)
     return Response(detail_dict(document, request.user, scope))
 

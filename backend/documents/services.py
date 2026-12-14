@@ -271,6 +271,8 @@ def archive_document(document, *, actor, reason):
     """The student's programme coordinator takes a file out of use without deleting it (UC27)."""
     with transaction.atomic():
         document = Document.objects.select_for_update(of=("self",)).get(pk=document.pk)
+        if document.archived_at:
+            return document
         document.archived_at = timezone.now()
         document.archived_by = actor
         document.archive_reason = reason
@@ -279,9 +281,20 @@ def archive_document(document, *, actor, reason):
     return document
 
 
+class AlreadyReplaced(Exception):
+    pass
+
+
 def restore_document(document, *, actor):
     with transaction.atomic():
-        document = Document.objects.select_for_update(of=("self",)).get(pk=document.pk)
+        User.objects.select_for_update(no_key=True).get(pk=document.uploaded_by_id)
+        document = Document.objects.select_for_update(of=("self",)).select_related("doc_type").get(pk=document.pk)
+        if not document.archived_at:
+            return document
+        if document.uploader_role == User.Role.STUDENT and document.doc_type.one_per_student and Document.objects.filter(
+            doc_type=document.doc_type, uploaded_by=document.uploaded_by_id, archived_at__isnull=True,
+        ).exists():
+            raise AlreadyReplaced(f"This student has since uploaded another {document.doc_type.label}. Archive that one first.")
         reason = document.archive_reason
         document.archived_at = None
         document.archived_by = None
