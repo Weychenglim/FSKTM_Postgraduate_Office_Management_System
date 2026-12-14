@@ -1,6 +1,6 @@
 import React from 'react';
 import {createRoot,type Root} from 'react-dom/client';
-import {createBrowserRouter,RouterProvider} from 'react-router';
+import {createBrowserRouter,MemoryRouter,RouterProvider} from 'react-router';
 import {RecommendPanelMemberDrawer,type StudentData} from '../src/components/RecommendPanelMemberDrawer';
 import {SupervisorCandidateOption,SupervisorSelectionSummary} from '../src/components/SupervisorAppointmentApplicationPage';
 import {PanelBrowse} from '../src/components/PanelBrowse';
@@ -128,7 +128,7 @@ await scenario('Routed failed submission keeps the editable draft and navigation
 });
 await scenario('Shared request lists filter instantly, retain views and open the exact named record',async()=>{
   const row:PanelPresentation={id:71,studentId:'PG071',studentName:'Aina Rahman',programme:'Data Science',semester:'S1',recommendedMember:'Dr Amir',recommendedMemberId:'L071',proposedTopic:'Explainable models',status:'PENDING_COORDINATOR',submittedDate:'20 Oct 2026',waitingDays:3};let opened='';
-  await mount(<PanelBrowse scope="nomination-polish" title="Appointment requests" records={[row,{...row,id:72,studentName:'Historical Student',status:'REJECTED_BY_COORDINATOR'}]} onOpen={r=>{opened=String(r.id);}}/>);
+  await mount(<MemoryRouter><PanelBrowse scope="nomination-polish" title="Appointment requests" records={[row,{...row,id:72,studentName:'Historical Student',status:'REJECTED_BY_COORDINATOR'}]} onOpen={r=>{opened=String(r.id);}}/></MemoryRouter>);
   check(container.querySelector('[data-workspace-filter-card]')&&!button('Apply filters'),'Shared automatic filters changed');await value(container.querySelector<HTMLInputElement>('input[type="search"]')!,'No student');check(!container.querySelector('tbody tr'),'Search not immediate');button('Clear filters')!.click();await pause();const action=container.querySelector<HTMLButtonElement>('button[aria-label="View request for Aina Rahman"]');check(action,'Record action is not named');action!.click();check(opened==='71','Wrong record opened');button('History')!.click();await pause();check(container.textContent?.includes('Historical Student')&&!container.textContent?.includes('Aina Rahman'),'History partition changed');button('Clear filters')!.click();await pause();check(container.querySelector('button[aria-pressed="true"]')?.textContent?.trim()==='History','Clear reset view');geometry();
 });
 await scenario('Long student and research content remain available with responsive form sections',async()=>{

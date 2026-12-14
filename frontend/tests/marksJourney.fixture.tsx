@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { LecturerMarksEntry } from '../src/components/LecturerMarksEntry';
 import { MarkEntryRecords } from '../src/components/MarkEntryRecords';
 import { MarkEntryRecordDetail } from '../src/components/MarkEntryRecordDetail';
@@ -24,6 +24,7 @@ const enter = async (node: HTMLInputElement | HTMLTextAreaElement, value: string
   node.dispatchEvent(new Event('input', { bubbles: true })); await pause();
 };
 let root: Root | null = null;
+const LecturerMarks = () => { const { pathname, search } = useLocation(); return <LecturerMarksEntry key={pathname + search} />; };
 const mount = (content: React.ReactNode) => {
   root?.unmount(); root = createRoot(document.getElementById('root')!);
   root.render(<MemoryRouter initialEntries={['/marks']}><ListState.Provider value={new Map()}><RecordPageProvider>{content}</RecordPageProvider></ListState.Provider></MemoryRouter>);
@@ -31,11 +32,11 @@ const mount = (content: React.ReactNode) => {
 try {
   const config = await (await fetch('/journey-config')).json();
   setAuthToken(config.officeToken);
-  const rubric = await createRubricVersion({ familyCode: 'journey-rubric', name: 'Journey assessment', description: 'Disposable browser acceptance data', targetMark: '100' });
+  const rubric = await createRubricVersion({ familyCode: 'journey-rubric', name: 'Journey assessment', description: 'Disposable browser acceptance data', targetMark: '100', allowedEvaluatorRoles: ['SUPERVISOR', 'PANEL'] });
   const problem = await createRubricComponent(rubric.id, { code: 'problem_definition', name: 'Problem definition', description: 'Research clarity', maxMarks: '40', required: true, isActive: true, displayOrder: 1 });
   const method = await createRubricComponent(rubric.id, { code: 'methodology', name: 'Methodology', description: 'Research methods', maxMarks: '60', required: true, isActive: true, displayOrder: 2 });
   check((await getRubricVersion(rubric.id)).isReady, 'Office creates a ready rubric through real APIs');
-  const period = await createEvaluationPeriod({ name: 'Journey evaluation', semesterId: config.semesterId, rubricId: rubric.id, programmeScope: 'ALL', programmes: [], evaluatorRoles: ['SUPERVISOR', 'PANEL'], opensAt: new Date(Date.now() - 3600000).toISOString(), closesAt: new Date(Date.now() + 86400000).toISOString() });
+  const period = await createEvaluationPeriod({ name: 'Journey evaluation', semesterId: config.semesterId, rubricId: rubric.id, assessment: 'P1', programmeScope: 'ALL', programmes: [], evaluatorRoles: ['SUPERVISOR', 'PANEL'], opensAt: new Date(Date.now() - 3600000).toISOString(), closesAt: new Date(Date.now() + 86400000).toISOString() });
   check((await publishEvaluationPeriod(period.id)).effectiveStatus === 'OPEN', 'Office publishes an open evaluation period');
   check((await generateEvaluationTasks(period.id)).totalCount === 4, 'Official appointments generate four distinct role assignments');
   await generateEvaluationTasks(period.id);
@@ -45,7 +46,7 @@ try {
   const tasks = await getEvaluationTasks();
   check(tasks.length === 2 && tasks.some(task => task.evaluatorRole === 'SUPERVISOR') && tasks.some(task => task.evaluatorRole === 'PANEL'), 'One lecturer receives only their Supervisor and Panel tasks');
   check((await getSubmittedEvaluations()).length === 0, 'Unsubmitted tasks do not appear in history');
-  mount(<LecturerMarksEntry />);
+  mount(<LecturerMarks />);
   await until(() => !!document.querySelector('#mark-entry-tasks-list-block p[role="status"]'));
   const rows = () => document.querySelector('#mark-entry-tasks-list-block tbody')?.textContent || '';
   check(rows().includes('JOURNEY-SUPERVISEE') && !rows().includes('JOURNEY-PANEL'), 'Supervisee workspace excludes panel students');
@@ -59,9 +60,9 @@ try {
   const otherTab = (await getEvaluationTasks()).find(task => task.evaluatorRole === 'SUPERVISOR')!;
   await saveMarkDraft({ ...otherTab, comments: 'Saved in another tab' });
   await enter(mark('Problem definition'), '35');
-  await click('Save draft'); await until(() => !!document.querySelector('#mark-draft-save-feedback'));
+  await click('Save draft'); await until(() => !!document.querySelector('[id^="mark-save-error-"]'));
   check(mark('Problem definition').value === '35' && button('Save draft')?.matches(':disabled'), 'A stale tab preserves its input and cannot overwrite newer saved marks');
-  await click('Load latest draft'); await until(() => !document.querySelector('#mark-draft-save-feedback'));
+  await click('Load latest draft'); await until(() => !document.querySelector('[id^="mark-save-error-"]'));
   check(Number(mark('Problem definition').value) === 30, 'Explicit conflict recovery loads the latest saved draft');
   await enter(mark('Problem definition'), '35'); await enter(mark('Methodology'), '50');
   await enter(document.querySelector('textarea')!, 'Revised supervisor feedback');

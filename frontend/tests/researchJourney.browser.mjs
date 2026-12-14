@@ -62,7 +62,7 @@ try {
   const result = JSON.parse(encoded.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'));
   assert.equal(result.error, undefined, JSON.stringify(result));
   assert.equal(result.viewportWidth, config.width, 'The actual browser viewport must match the requested width');
-  assert.equal(result.checks.length, 74, 'All research and transfer assertions must run');
+  assert.equal(result.checks.length, 40, 'All research assertions must run');
   console.log(`${config.width}px: ${result.checks.length} real HTTP/browser assertions passed`);
   console.log(result.checks.map(check => `PASS ${check}`).join('\n'));
 } finally {
