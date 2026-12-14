@@ -139,6 +139,17 @@ class PasswordLinkTests(APITestCase):
         self.assertLinkRefused(self.confirm(token, OTHER_PASSWORD))
         self.assertLinkRefused(self.check(token))
 
+    def test_a_reset_that_stops_halfway_can_be_tried_again(self):
+        self.user.set_password(EXISTING_PASSWORD)
+        self.user.save(update_fields=["password"])
+        token = default_token_generator.make_token(self.user)
+        self.client.raise_request_exception = False
+        with mock.patch("accounts.views.blacklist_user_refresh_tokens", side_effect=RuntimeError("stopped")):
+            self.assertEqual(self.confirm(token).status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(EXISTING_PASSWORD))
+        self.assertEqual(self.confirm(token).status_code, status.HTTP_200_OK)
+
     def test_reset_link_stops_working_once_the_account_is_activated(self):
         reset = default_token_generator.make_token(self.user)
         activation = activation_token_generator.make_token(self.user)

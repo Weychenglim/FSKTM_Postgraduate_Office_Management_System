@@ -6,6 +6,8 @@ rules that keep one account out of another's settings. Notification preferences
 are behind ``/api/auth/settings/``.
 """
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
@@ -66,6 +68,18 @@ class SettingsModuleTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(NEXT))
+
+    def test_the_password_stays_when_old_sign_ins_cannot_be_ended(self):
+        self.client.force_authenticate(self.user)
+        self.client.raise_request_exception = False
+        with patch("accounts.views.blacklist_user_refresh_tokens", side_effect=RuntimeError("stopped")):
+            response = self.client.post(
+                "/api/auth/me/change-password/",
+                {"current_password": CURRENT, "new_password": NEXT},
+            )
+        self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(CURRENT))
 
     def test_change_password_rejects_wrong_current(self):
         self.client.force_authenticate(self.user)

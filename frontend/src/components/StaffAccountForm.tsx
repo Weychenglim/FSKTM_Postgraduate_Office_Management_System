@@ -12,6 +12,7 @@ import { APP_ROUTES, routeForStaffAccount } from '../constants/routes';
 import { DUTY_LABEL, existingAccountPath, existingAccountText, programmeName } from '../utils/staffAccounts';
 import { PortalButton } from './PortalPrimitives';
 import { RecordPage } from './RecordPage';
+import { ErrorState } from './StateViews';
 import { SelectMenu } from './SelectMenu';
 
 const ROLES: { value: StaffRole; label: string }[] = [
@@ -72,13 +73,16 @@ export const StaffAccountForm: React.FC = () => {
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [existing, setExisting] = useState<Record<string, ExistingAccount>>({});
   const [options, setOptions] = useState<StaffOptions | null>(null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const lecturerLike = role === 'Lecturer' || role === 'Programme Coordinator';
   const dirty = role !== '' || Object.values(details).some(value => value.trim() !== '') || duties.length > 0 || programme !== '' || lecturerId !== '';
 
-  useEffect(() => {
-    getStaffOptions().then(setOptions).catch(() => setOptions({ departments: [], programmes: [], lecturers: [] }));
-  }, []);
+  const loadOptions = () => {
+    setOptionsFailed(false);
+    getStaffOptions().then(setOptions).catch(() => setOptionsFailed(true));
+  };
+  useEffect(loadOptions, []);
 
   const set = (field: keyof Details) => (event: React.ChangeEvent<HTMLInputElement>) => {
     setDetails(current => ({ ...current, [field]: event.target.value }));
@@ -196,6 +200,10 @@ export const StaffAccountForm: React.FC = () => {
             {problems.role && <p role="alert" className="text-[12px] font-semibold text-rose-700">{problems.role}</p>}
           </fieldset>
 
+          {lecturerLike && optionsFailed && (
+            <ErrorState compact message="Could not load the lecturers and programmes." onRetry={loadOptions} />
+          )}
+
           {role && (
             <>
               {role !== 'Programme Coordinator' && (
@@ -290,7 +298,7 @@ export const StaffAccountForm: React.FC = () => {
                     <SelectMenu
                       id={id('lecturerId')}
                       value={lecturerId}
-                      placeholder={options ? 'Choose a lecturer' : 'Loading...'}
+                      placeholder={options || optionsFailed ? 'Choose a lecturer' : 'Loading...'}
                       disabled={!options}
                       options={(options?.lecturers ?? []).map(row => ({
                         value: row.id,

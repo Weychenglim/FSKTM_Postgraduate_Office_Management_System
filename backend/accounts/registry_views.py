@@ -33,8 +33,9 @@ from appointments.models import (
 
 from .account_emails import activation_email, email_changed_email
 from .authorization import coordinator_scope_q
+from .db_errors import NOT_SAVED, is_duplicate
 from .models import Lecturer, OfficeStaff, RegistryImportBatch, Student, StudentRegistry
-from .participant_lifecycle import ParticipantLifecycleConflict, transition_student
+from .participant_lifecycle import GRADUATION_PAGE_ONLY, ParticipantLifecycleConflict, transition_student
 from .programme_correction import ProgrammeCorrectionConflict, correct_programme
 from .programmes import APPROVED_PROGRAMMES
 from .registry_import import (
@@ -293,6 +294,7 @@ class StudentRecordUpdateSerializer(serializers.Serializer):
     academicStatus = serializers.ChoiceField(
         choices=Student.Status.choices, required=False
     )
+    exitReason = serializers.ChoiceField(choices=Student.ExitReason.choices, required=False)
     programmeReason = serializers.CharField(required=False, allow_blank=True, max_length=1000)
     statusReason = serializers.CharField(
         max_length=1000, allow_blank=True, required=False
@@ -335,6 +337,11 @@ class StudentRecordUpdateSerializer(serializers.Serializer):
                     {key: ["This field cannot be changed from the registry."] for key in unknown}
                 )
         return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        if "exitReason" in attrs and attrs.get("academicStatus") != Student.Status.TERMINATED:
+            raise serializers.ValidationError({"exitReason": ["Only a terminated student has this."]})
+        return attrs
 
 
 @api_view(["GET", "POST"])
@@ -425,7 +432,8 @@ def _register_student(data):
     handles or transmits a temporary credential.
 
     Returns the new ``Student``; raises ``IntegrityError`` if the matric number
-    or email was taken after validation. The caller sends the invitation.
+    or email was taken after validation (see ``is_duplicate``). The caller sends
+    the invitation.
     """
     with transaction.atomic():
         user = User(
@@ -457,7 +465,10 @@ def _create_student(request):
 
     try:
         student = _register_student(serializer.validated_data)
-    except IntegrityError:
+    except IntegrityError as exc:
+        if not is_duplicate(exc):
+            logger.exception("A student account could not be saved.")
+            return Response({"error": NOT_SAVED}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         # The serializer's uniqueness checks leave a small window before the
         # insert; the database is the authority, so report the conflict rather
         # than letting it surface as a 500.
@@ -500,13 +511,13 @@ def _import_row(row):
         return {**row, "result": "failed", "issue": _first_error(serializer.errors)}, None
     try:
         student = _register_student(serializer.validated_data)
-    except IntegrityError:
-        return {
-            **row,
-            "result": "failed",
-            "issue": "this matric number or email was registered during the import",
-        }, None
-    except DatabaseError:
+    except DatabaseError as exc:
+        if is_duplicate(exc):
+            return {
+                **row,
+                "result": "failed",
+                "issue": "this matric number or email was registered during the import",
+            }, None
         logger.exception("Import row %s could not be saved.", row.get("line"))
         return {**row, "result": "failed", "issue": "the record could not be saved"}, None
     return {**row, "result": "created", "invitationSent": False}, student
@@ -573,8 +584,9 @@ def student_import_view(request):
     ``dryRun`` checks every row and writes nothing. Otherwise each Ready row is
     created on its own, duplicates and rows of a skipped programme are skipped,
     other problem rows are left out, and the run is recorded as a
-    ``RegistryImportBatch``. The office's programme choices and column matches
-    are remembered for the next import.
+    ``RegistryImportBatch``. The accounts and the batch are saved together, so an
+    interrupted import leaves nothing behind and can be run again. The office's
+    programme choices and column matches are remembered for the next import.
     """
     _require_office_admin(request)
 
@@ -610,41 +622,40 @@ def student_import_view(request):
 
     results = []
     new_students = []
-    for row in rows:
-        if row["status"] == "Ready":
-            result, student = _import_row(row)
-            results.append(result)
-            if student is not None:
-                new_students.append((result, student))
-        elif row["status"] in {"Duplicate In File", "Already Registered", "Programme Skipped"}:
-            results.append({**row, "result": "skipped"})
-        else:
-            results.append({**row, "result": "failed"})
+    with transaction.atomic():
+        for row in rows:
+            if row["status"] == "Ready":
+                result, student = _import_row(row)
+                results.append(result)
+                if student is not None:
+                    new_students.append((result, student))
+            elif row["status"] in {"Duplicate In File", "Already Registered", "Programme Skipped"}:
+                results.append({**row, "result": "skipped"})
+            else:
+                results.append({**row, "result": "failed"})
 
-    # Record the batch before any mail goes out, so a slow or interrupted send
-    # never leaves created accounts without an import record.
-    problems = [_batch_entry(r) for r in results if r["result"] != "created"]
-    batch = RegistryImportBatch.objects.create(
-        file_name=uploaded.name[:255],
-        uploaded_by=request.user,
-        uploaded_by_name=request.user.full_name,
-        total_rows=len(results),
-        created_count=len(new_students),
-        skipped_count=sum(1 for r in results if r["result"] == "skipped"),
-        failed_count=sum(1 for r in results if r["result"] == "failed"),
-        problems=problems,
-        created_students=[_created_entry(result, student) for result, student in new_students],
-        invitations_held=not send_invites and bool(new_students),
-        settings_used={
-            "defaults": (options or {}).get("defaults") or {},
-            "programmeMap": programme_map,
-            "fillEmail": bool((options or {}).get("fillEmail")),
-            "idRule": (options or {}).get("idRule"),
-            "sendInvites": send_invites,
-        },
-    )
-    remember_choices(file_rows, programme_map, request.user)
-    remember_layout((options or {}).get("rememberLayout"), request.user)
+        problems = [_batch_entry(r) for r in results if r["result"] != "created"]
+        batch = RegistryImportBatch.objects.create(
+            file_name=uploaded.name[:255],
+            uploaded_by=request.user,
+            uploaded_by_name=request.user.full_name,
+            total_rows=len(results),
+            created_count=len(new_students),
+            skipped_count=sum(1 for r in results if r["result"] == "skipped"),
+            failed_count=sum(1 for r in results if r["result"] == "failed"),
+            problems=problems,
+            created_students=[_created_entry(result, student) for result, student in new_students],
+            invitations_held=not send_invites and bool(new_students),
+            settings_used={
+                "defaults": (options or {}).get("defaults") or {},
+                "programmeMap": programme_map,
+                "fillEmail": bool((options or {}).get("fillEmail")),
+                "idRule": (options or {}).get("idRule"),
+                "sendInvites": send_invites,
+            },
+        )
+        remember_choices(file_rows, programme_map, request.user)
+        remember_layout((options or {}).get("rememberLayout"), request.user)
 
     if not send_invites:
         # The office sends them later from Recent Imports.
@@ -882,7 +893,7 @@ def student_record_detail_view(request, matric_no):
     status_change = "academicStatus" in data and data["academicStatus"] != student.status
     if status_change and data["academicStatus"] == Student.Status.GRADUATED:
         return Response(
-            {"error": "Graduations are recorded from the Graduation page."},
+            {"error": GRADUATION_PAGE_ONLY},
             status=status.HTTP_409_CONFLICT,
         )
     reason = data.get("statusReason", "").strip()
@@ -893,13 +904,16 @@ def student_record_detail_view(request, matric_no):
         )
     old_email = student.user.email
     email_change = "email" in data and data["email"] != old_email.lower()
+    email_taken = Response(
+        {"email": ["An account with this email already exists."]},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
     if email_change and User.objects.filter(email__iexact=data["email"]).exclude(pk=student.user_id).exists():
-        return Response(
-            {"email": ["An account with this email already exists."]},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return email_taken
 
     with transaction.atomic():
+        Student.objects.select_for_update().get(pk=student.pk)
+        student.refresh_from_db()
         if status_change:
             try:
                 transition_student(
@@ -907,6 +921,7 @@ def student_record_detail_view(request, matric_no):
                     actor=request.user,
                     target_status=data["academicStatus"].upper(),
                     reason=reason,
+                    exit_reason=data.get("exitReason", ""),
                 )
             except PermissionError as exc:
                 return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
@@ -947,6 +962,10 @@ def student_record_detail_view(request, matric_no):
         if "name" in data and data["name"] != student.user.full_name:
             student.user.full_name = data["name"]
             user_fields.append("full_name")
+            # An older research profile is tied to the student only by matric number.
+            StudentResearchProfile.objects.filter(
+                Q(student_id=student.user_id) | Q(student__isnull=True, matric_no__iexact=student.matric_no)
+            ).update(student_name=data["name"])
         if email_change:
             # The email is also the sign-in name, and changing it ends any
             # activation or reset link sent to the old address.
@@ -965,7 +984,14 @@ def student_record_detail_view(request, matric_no):
             student.user.is_active = data["accountStatus"] == "Verified"
             user_fields.append("is_active")
         if user_fields:
-            student.user.save(update_fields=user_fields)
+            try:
+                with transaction.atomic():
+                    student.user.save(update_fields=user_fields)
+            except IntegrityError as exc:
+                if not is_duplicate(exc):
+                    raise
+                transaction.set_rollback(True)
+                return email_taken
         if data.get("accountStatus") == "Suspended":
             # Without this, reinstating the account within seven days revived
             # every refresh session issued before the suspension.

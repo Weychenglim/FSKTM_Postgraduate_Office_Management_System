@@ -87,6 +87,11 @@ def due_for_removal(*, today=None, years=None):
     return due, soon
 
 
+def _is_due(student):
+    ended = ended_on(student)
+    return student.status in ENDED and ended is not None and _years_after(ended, retention_years()) <= timezone.localdate()
+
+
 def missing_end_dates():
     return sum(1 for student in _ended_students() if ended_on(student) is None)
 
@@ -256,9 +261,9 @@ def _clear_section_a(student):
 
 def remove_student_data(student, actor):
     """Remove one student's personal data. Returns their new record number, or
-    ``None`` when someone else removed it first."""
+    ``None`` when someone else removed it first or they are no longer due."""
     student = Student.objects.select_for_update().select_related("user").get(pk=student.pk)
-    if student.data_removed_on:
+    if student.data_removed_on or not _is_due(student):
         return None
     user = student.user
     registry = StudentRegistry.objects.filter(student=student).first()

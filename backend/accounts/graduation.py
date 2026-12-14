@@ -15,6 +15,7 @@ from .participant_lifecycle import ParticipantLifecycleConflict, _set_student_st
 from .project_stages import P2, project_stages, semesters_before
 from .registry_views import _avatar_bg, _initials
 from .semester_rules import (
+    NOT_REGISTERED,
     STUDIED,
     active_semester,
     intake_label,
@@ -193,10 +194,13 @@ def _graduate_one(student_id, last, actor, early_approved):
         raise _Skip(f"Their status is {student.get_status_display()}.")
     rows = rows_of(student)
     semesters = [(row, from_parts(row.session, row.term)) for row in rows]
-    if not any(semester == last for _, semester in semesters):
+    final = next((row for row, semester in semesters if semester == last), None)
+    if final is None:
         raise _Skip(f"Not on {last.label}.")
+    if final.outcome != STUDIED:
+        raise _Skip(f"{final.get_outcome_display()} in {last.label}.")
     later = [row for row, semester in semesters if semester and semester.key > last.key]
-    if any(row.outcome != STUDIED for row in later):
+    if any(row.outcome not in (STUDIED, NOT_REGISTERED) for row in later):
         raise _Skip("Has a later semester on record.")
     removed = [row.pk for row in later]
     removed_history = [

@@ -9,11 +9,10 @@ from .models import Student
 from .participant_lifecycle import (
     ParticipantLifecycleConflict,
     _set_student_status,
-    blacklist_user_refresh_tokens,
     transition_student,
 )
 from .registry_views import _find_student, _require_office_admin, to_record
-from .semester_rules import LEAVE_OUTCOMES, active_semester, record_semester, starts_later, sync_current
+from .semester_rules import LEAVE_OUTCOMES, active_semester, leave_problem, record_semester
 
 LEAVE, END_LEAVE, WITHDRAW, TERMINATE, DECEASED, REINSTATE = "LEAVE", "END_LEAVE", "WITHDRAW", "TERMINATE", "DECEASED", "REINSTATE"
 
@@ -32,45 +31,25 @@ class StatusActionSerializer(serializers.Serializer):
         return attrs
 
 
-def _change(student, actor, target, reason):
-    transition_student(matric_no=student.matric_no, actor=actor, target_status=target, reason=reason)
+def _change(student, actor, target, reason, exit_reason=""):
+    transition_student(
+        matric_no=student.matric_no, actor=actor, target_status=target, reason=reason, exit_reason=exit_reason,
+    )
     student.refresh_from_db()
 
 
-def _active_row(student, semester):
-    return student.semesters.filter(session=semester.session, term=semester.term).first()
-
-
 def _record_leave(student, outcome, actor, reason):
-    semester = active_semester()
-    if semester is None:
-        raise ValueError("There is no active semester.")
-    if starts_later(student, semester):
-        raise ParticipantLifecycleConflict("This student has not started yet.", {})
-    if _active_row(student, semester) is None and semester.is_special:
-        raise ParticipantLifecycleConflict("This student is not taking the Special Semester.", {})
+    problem = leave_problem(student)
+    if problem:
+        raise ParticipantLifecycleConflict(problem, {})
     if student.status == Student.Status.ACTIVE:
         _change(student, actor, "DEFERRED", reason)
     elif student.status != Student.Status.DEFERRED:
         raise ParticipantLifecycleConflict("This student can't take semester leave.", {})
-    row = _active_row(student, semester)
-    if row is None:
-        record_semester(student, semester, actor=actor, outcome=outcome, note=reason[:255])
-    else:
-        row.outcome = outcome
-        row.note = reason[:255]
-        row.save(update_fields=["outcome", "note", "updated_at"])
-        sync_current(student)
-
-
-def _leave_studies(student, actor, target, reason, exit_reason=""):
-    _change(student, actor, target, reason)
-    student.exit_reason = exit_reason
-    student.save(update_fields=["exit_reason"])
-    if target == "DECEASED":
-        student.user.is_active = False
-        student.user.save(update_fields=["is_active"])
-        blacklist_user_refresh_tokens(student.user)
+    row, _ = record_semester(student, active_semester(), actor=actor, outcome=outcome)
+    row.outcome = outcome
+    row.note = reason[:255]
+    row.save(update_fields=["outcome", "note", "updated_at"])
 
 
 def _reinstate(student, actor, reason):
@@ -103,11 +82,11 @@ def student_status_action_view(request, matric_no):
             elif action == END_LEAVE:
                 _change(student, request.user, "ACTIVE", reason)
             elif action == WITHDRAW:
-                _leave_studies(student, request.user, "WITHDRAWN", reason)
+                _change(student, request.user, "WITHDRAWN", reason)
             elif action == TERMINATE:
-                _leave_studies(student, request.user, "TERMINATED", reason, data["exitReason"])
+                _change(student, request.user, "TERMINATED", reason, data["exitReason"])
             elif action == DECEASED:
-                _leave_studies(student, request.user, "DECEASED", reason)
+                _change(student, request.user, "DECEASED", reason)
             else:
                 _reinstate(student, request.user, reason)
     except PermissionError as exc:

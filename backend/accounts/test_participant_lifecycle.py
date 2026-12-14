@@ -106,6 +106,11 @@ class ParticipantLifecycleTests(APITestCase):
             lifecycle_status=AcademicSemester.Lifecycle.ACTIVE,
             created_by=self.office,
         )
+        StudentSemester.objects.create(
+            student=self.student,
+            session=self.semester.academic_session,
+            term=self.semester.term,
+        )
         self.application = SupervisorApplication.objects.create(
             student=self.student,
             academic_semester=self.semester,
@@ -251,11 +256,20 @@ class ParticipantLifecycleTests(APITestCase):
         SupervisorApplication.objects.filter(pk=self.application.pk).update(
             status=SupervisorApplication.Status.APPROVED
         )
-        semesters_for(self.student, "Semester I, 2026/2027", "Semester II, 2026/2027", "Semester I, 2027/2028")
+        semesters_for(self.student, "Semester I, 2025/2026", "Semester II, 2025/2026", "Semester I, 2026/2027")
 
-        graduated = self._transition_student("GRADUATED", "Award confirmed")
+        graduated = self.client.post(
+            "/api/registry/graduation/graduate/",
+            {
+                "matrics": [self.student.matric_no],
+                "lastSession": self.semester.academic_session,
+                "lastTerm": self.semester.term,
+            },
+            format="json",
+        )
 
         self.assertEqual(graduated.status_code, status.HTTP_200_OK)
+        self.assertEqual(graduated.data["skipped"], [])
         self.student.refresh_from_db()
         self.supervisor_appointment.refresh_from_db()
         self.assertEqual(self.student.status, Student.Status.GRADUATED)

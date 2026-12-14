@@ -377,16 +377,25 @@ def move_everyone_on(portal, actor=None):
     )
 
 
-def mark_current_semester_as_leave(student):
-    """A student who defers has withdrawn from the semester they are on."""
-    from academics.services import current_effective_semester
+def leave_problem(student):
+    """Why a student cannot take leave from the active semester, or None."""
+    semester = active_semester()
+    if semester is None:
+        return "There is no active semester."
+    if starts_later(student, semester):
+        return "This student has not started yet."
+    if semester.is_special and not student.semesters.filter(session=semester.session, term=semester.term).exists():
+        return "This student is not taking the Special Semester."
+    return None
 
-    portal = current_effective_semester()
-    if portal is None:
-        return
-    student.semesters.filter(
-        session=portal.academic_session, term=portal.term, outcome=STUDIED,
-    ).update(outcome=LEAVE, note="Deferred during this semester")
+
+def mark_current_semester_as_leave(student, *, actor=None):
+    """A student who defers has withdrawn from the semester they are on."""
+    note = "Deferred during this semester"
+    row, _ = record_semester(student, active_semester(), actor=actor, outcome=LEAVE, note=note)
+    if row.outcome not in LEAVE_OUTCOMES:
+        row.outcome, row.note = LEAVE, note
+        row.save(update_fields=["outcome", "note", "updated_at"])
 
 
 def restore_current_semester_after_leave(student):

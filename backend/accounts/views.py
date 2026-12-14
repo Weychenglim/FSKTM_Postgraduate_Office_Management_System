@@ -221,10 +221,11 @@ def change_password_view(request):
     )
     serializer.is_valid(raise_exception=True)
 
-    request.user.set_password(serializer.validated_data["new_password"])
-    request.user.must_change_password = False
-    request.user.save(update_fields=["password", "must_change_password"])
-    blacklist_user_refresh_tokens(request.user)
+    with transaction.atomic():
+        request.user.set_password(serializer.validated_data["new_password"])
+        request.user.must_change_password = False
+        request.user.save(update_fields=["password", "must_change_password"])
+        blacklist_user_refresh_tokens(request.user)
 
     # The new session keeps the "Remember me" choice of the one in use.
     end_session(request, signed_in_tab(request))
@@ -436,7 +437,7 @@ def password_reset_confirm_view(request):
         user.set_password(new_password)
         user.must_change_password = False
         user.save(update_fields=["password", "must_change_password"])
-    blacklist_user_refresh_tokens(user)
+        blacklist_user_refresh_tokens(user)
     if kind == ACTIVATION:
         return Response(
             {"kind": kind, "message": "Your account is now active. You can sign in."}

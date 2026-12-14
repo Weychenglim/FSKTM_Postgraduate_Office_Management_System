@@ -1,7 +1,12 @@
 """Technical profile maintenance must never overwrite another account's row."""
+from datetime import timedelta
+
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
+
+from academics.models import AcademicSemester
 
 from .models import Lecturer, OfficeStaff, ParticipantLifecycleAudit, Student, User
 from .participant_lifecycle import transition_lecturer, transition_student
@@ -14,6 +19,12 @@ class AdminProfileOwnershipTests(TestCase):
         self.office = User.objects.create_user('owner.office@example.test', role=User.Role.OFFICE_ADMIN)
         self.technical = User.objects.create_superuser('owner.technical@example.test')
         self.client.force_login(self.technical)
+        today = timezone.localdate()
+        AcademicSemester.objects.create(
+            code='2026-2027-S1', academic_session='2026/2027', term=AcademicSemester.Term.SEMESTER_I,
+            starts_on=today - timedelta(days=30), ends_on=today + timedelta(days=60),
+            lifecycle_status=AcademicSemester.Lifecycle.ACTIVE, created_by=self.office,
+        )
 
     def profile(self, model, key):
         role = {Student: User.Role.STUDENT, Lecturer: User.Role.LECTURER,

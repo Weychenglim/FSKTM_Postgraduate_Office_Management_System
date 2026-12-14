@@ -7,14 +7,14 @@ from unittest import mock
 from django.conf import settings
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import DatabaseError, connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from openpyxl import Workbook
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from . import registry_import
+from . import registry_import, registry_views
 from .models import RegistryImportBatch, Student, User
 from .programmes import APPROVED_PROGRAMMES
 
@@ -227,6 +227,41 @@ class RegistryImportTests(APITestCase):
         batch = response.data["batch"]
         self.assertEqual((batch["created"], batch["invitationsFailed"]), (1, 1))
         self.assertEqual(batch["problems"][0]["issue"], "activation email could not be sent")
+
+    def _two_rows(self):
+        return csv_file([HEADER, f"WGA260071,Puteri,{DS},puteri@example.test,", f"WGA260072,Qistina,{DS},qistina@example.test,"])
+
+    def _assert_nothing_kept(self):
+        self.assertFalse(Student.objects.filter(matric_no__startswith="WGA26007").exists())
+        self.assertFalse(User.objects.filter(email__in=["puteri@example.test", "qistina@example.test"]).exists())
+        self.assertFalse(RegistryImportBatch.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def _assert_retry_works(self):
+        response = self._post(self._two_rows())
+        self.assertEqual(response.data["batch"]["created"], 2, response.data)
+        self.assertEqual([entry["id"] for entry in RegistryImportBatch.objects.get().created_students], ["WGA260071", "WGA260072"])
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_an_import_that_stops_after_the_first_account_leaves_nothing(self):
+        real = registry_views._import_row
+
+        def stops(row):
+            if row["id"] == "WGA260072":
+                raise RuntimeError("The server stopped.")
+            return real(row)
+
+        with mock.patch.object(registry_views, "_import_row", stops), self.assertRaises(RuntimeError):
+            self._post(self._two_rows())
+        self._assert_nothing_kept()
+        self._assert_retry_works()
+
+    def test_an_import_that_stops_before_its_record_is_saved_leaves_nothing(self):
+        with mock.patch.object(RegistryImportBatch.objects, "create", side_effect=DatabaseError("Connection lost")):
+            with self.assertRaises(DatabaseError):
+                self._post(self._two_rows())
+        self._assert_nothing_kept()
+        self._assert_retry_works()
 
     # History and access
 

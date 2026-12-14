@@ -255,3 +255,14 @@ class RetentionRemovalTests(APITestCase):
         self.assertEqual((broken.matric_no, broken.user.full_name, broken.data_removed_on), ("RR7007", "Broken Case Person", None))
         self.assertTrue(Notification.objects.filter(recipient=broken.user).exists())
         self.assertEqual(self.client.get("/api/registry/retention/").data["due"][0]["matric"], "RR7007")
+
+    def test_a_student_no_longer_due_is_left_alone(self):
+        back = self.student("RET900", "Aina Kembali", status=Student.Status.ACTIVE)
+        recent = self.student("RET901", "Chong Baru", years_ago=2)
+        with mock.patch.object(retention, "due_for_removal", return_value=([(back, None, None), (recent, None, None)], 0)):
+            response = self.client.post(
+                "/api/registry/retention/remove/", {"reference": "ANM/1", "students": ["RET900", "RET901"]}, format="json",
+            )
+        self.assertEqual(response.data, {"removed": 0, "failed": []})
+        self.assertFalse(Student.objects.filter(data_removed_on__isnull=False).exists())
+        self.assertFalse(RetentionRemoval.objects.exists())

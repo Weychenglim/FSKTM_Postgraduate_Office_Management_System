@@ -165,7 +165,10 @@ class CompoundLifecycleAcceptanceTests(CompoundLifecycleFixture, APITestCase):
             {'recordType': 'CO_SUPERVISOR_NOMINATION', 'recordId': pending.pk,
              'reason': 'No further supporting appointment needed'})
         marks = self.marks_snapshot()
-        self.transition('GRADUATED')
+        graduated = self.post(self.office, '/api/registry/graduation/graduate/',
+            {'matrics': [self.student.matric_no], 'lastSession': self.semester.academic_session,
+             'lastTerm': self.semester.term})
+        self.assertEqual(graduated.data['skipped'], [])
         self.assert_closed('COMPLETED')
         self.assertEqual(self.marks_snapshot(), marks)
         self.transition('ACTIVE', expected=409)

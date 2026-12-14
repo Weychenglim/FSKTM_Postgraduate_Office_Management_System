@@ -3,6 +3,8 @@
 Office Staff/Admin only. The rules live in ``staff_accounts``; the read shape
 matches the frontend ``StaffAccount`` type.
 """
+import logging
+
 from django.db import IntegrityError
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
@@ -11,6 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .coordinator_alias import alias_email, coordinator_account_of
+from .db_errors import NOT_SAVED, is_duplicate
 from .programmes import APPROVED_PROGRAMMES
 from .staff_accounts import (
     CHOOSE_LECTURER,
@@ -49,6 +52,8 @@ from .throttles import StaffAccessLinkRateThrottle
 from .tokens import ACTIVATION
 from .validators import validate_phone
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_PAGE_SIZE = 25
 MAX_PAGE_SIZE = 100
 CHANGED_ELSEWHERE = "That email or Staff ID was just taken by another account. Please reload."
@@ -57,6 +62,13 @@ CHANGED_ELSEWHERE = "That email or Staff ID was just taken by another account. P
 def _require_office(request):
     if getattr(request.user, "role", None) != OFFICE:
         raise PermissionDenied("Only the PG office can manage staff accounts.")
+
+
+def _not_saved(exc):
+    if is_duplicate(exc):
+        return Response({"error": CHANGED_ELSEWHERE}, status=status.HTTP_409_CONFLICT)
+    logger.exception("A staff account could not be saved.")
+    return Response({"error": NOT_SAVED}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 def _refused(exc):
@@ -253,8 +265,8 @@ def _create_coordinator(request):
         )
     except StaffAccountError as exc:
         return _refused(exc)
-    except IntegrityError:
-        return Response({"error": CHANGED_ELSEWHERE}, status=status.HTTP_409_CONFLICT)
+    except IntegrityError as exc:
+        return _not_saved(exc)
 
     activation = "reopened" if reopened and user.has_usable_password() else "held"
     if activation == "held" and data["sendActivation"]:
@@ -275,8 +287,8 @@ def _create(request):
         user = create_account(actor=request.user, data=serializer.validated_data)
     except StaffAccountError as exc:
         return _refused(exc)
-    except IntegrityError:
-        return Response({"error": CHANGED_ELSEWHERE}, status=status.HTTP_409_CONFLICT)
+    except IntegrityError as exc:
+        return _not_saved(exc)
 
     activation = "held"
     if serializer.validated_data["sendActivation"]:
@@ -318,8 +330,8 @@ def staff_account_detail_view(request, account_id):
         )
     except StaffAccountError as exc:
         return _refused(exc)
-    except IntegrityError:
-        return Response({"error": CHANGED_ELSEWHERE}, status=status.HTTP_409_CONFLICT)
+    except IntegrityError as exc:
+        return _not_saved(exc)
 
     # Someone who never activated never used the old address, which may have
     # been a typing mistake, so only an activated account's old address is told.
