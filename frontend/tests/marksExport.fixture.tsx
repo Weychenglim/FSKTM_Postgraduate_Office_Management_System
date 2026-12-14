@@ -254,7 +254,7 @@ await scenario('lecturer status distinguishes completion, open work and exceptio
   const headings = [...table()!.querySelectorAll('th[scope="col"]')];
   check(headings.at(-2)?.textContent === 'Task status', 'Task status heading is missing');
   check(headings.at(-1)?.classList.contains('text-left'), 'Action header should be left-aligned');
-  for (const [lecturer, label] of [['Dr Complete', 'All submitted'], ['Dr On Time', 'In progress'], ['Dr Review', '1 needs stage review'], ['Dr Closed', '1 unsubmitted at closure']]) {
+  for (const [lecturer, label] of [['Dr Complete', 'All submitted'], ['Dr On Time', 'In progress'], ['Dr Review', '1 needs review'], ['Dr Closed', '1 unsubmitted at closure']]) {
     const row = [...table()!.querySelectorAll('tbody tr')].find(row => row.querySelector('th')?.textContent === lecturer)!;
     check(row.querySelector('td:nth-last-child(2)')?.textContent === label, `Wrong task status for ${lecturer}`);
     check(row.lastElementChild?.classList.contains('text-left'), `Action should be left-aligned for ${lecturer}`);
@@ -292,7 +292,7 @@ await scenario('twenty task rows paginate with review work first', async () => {
   await mount('twenty', '/marks/records?view=lecturers&lecturer=11&period=3');
   check(document.querySelectorAll('tbody tr').length === 10, 'Expected ten student tasks on the first page');
   check(document.querySelector('tbody tr')?.textContent?.includes('Student 19'), 'Review hold should appear first');
-  check(document.body.textContent?.includes('16 of 19 submitted') && document.body.textContent?.includes('1 task on hold for stage review'), 'Progress should explain the excluded task');
+  check(document.body.textContent?.includes('16 of 19 submitted') && document.body.textContent?.includes('1 task on hold for review'), 'Progress should explain the excluded task');
   const period = document.querySelector<HTMLButtonElement>('button[aria-label="Mark entry period"]');
   check(period?.textContent?.trim() === 'Closed project evaluation', 'Keep the period selector when there is only one choice');
   period!.click();

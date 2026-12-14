@@ -1,7 +1,7 @@
 import type { EvaluationRecipientPreview, MarkRecord, MarkRecordPeriod } from '../types';
 import assert from 'node:assert/strict';
 import { buildLecturerMarkProgress, lecturerTaskCounts } from './markLecturerProgress';
-import { filterMarkRecordsByStatusTab, getMarkRecordSummary, getOperationalMarkRecords, getMarkMonitoringSemesterLabel } from './markRecords';
+import { filterMarkRecordsByStatusTab, getMarkRecordSummary, getOperationalMarkRecords, getMarkMonitoringSemesterLabel, submittedTotal } from './markRecords';
 
 const records: MarkRecord[] = [
   {
@@ -13,7 +13,7 @@ const records: MarkRecord[] = [
     panelMember: 'Dr. Marker',
     semester: 'Sem 1 2025/2026',
     programme: 'MASTER OF COMPUTER SCIENCE (COURSEWORK)',
-    totalMark: 88,
+    totalMark: '88.00',
     status: 'Submitted',
     submittedDate: '10 Jun 2026',
   },
@@ -147,6 +147,8 @@ const handoverPreview: EvaluationRecipientPreview = {
 const handoverProgress = buildLecturerMarkProgress([openPeriod], retainedRecords, [handoverPreview]);
 assert.deepEqual(handoverProgress.map(lecturer => lecturer.id), ['20'],
   'An already marked role remains with the original evaluator and creates no stage review for the replacement.');
+assert.deepEqual(records.slice(0, 3).map(submittedTotal), ['88.00', null, null]);
+
 const retainedTasks = [...handoverProgress[0].periods.get(openPeriod.id)!.tasks.values()];
 assert.deepEqual(retainedTasks.map(task => [task.role, task.status]), [
   ['SUPERVISOR', 'Submitted'], ['PANEL', 'Submitted'],

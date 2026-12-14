@@ -1,6 +1,6 @@
 import { DateField } from './DateFields';
 import { PortalSelect } from './PortalSelect';
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PortalButton } from './PortalPrimitives';
 import { requestStatusLabel } from '../utils/lecturerRequests';
@@ -68,8 +68,10 @@ export function useTablePage<T>(rows: readonly T[], scope?: string | number) {
     setCursor({ ...cursor, scope, page });
   }
 
+  const shown = useMemo(() => rows.slice((page - 1) * cursor.pageSize, page * cursor.pageSize), [rows, page, cursor.pageSize]);
+
   return {
-    rows: rows.slice((page - 1) * cursor.pageSize, page * cursor.pageSize),
+    rows: shown,
     total: rows.length,
     page,
     pageCount,

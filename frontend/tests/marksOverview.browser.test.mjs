@@ -35,7 +35,7 @@ test('mounted marks overview regressions', {timeout:120000}, async()=>{
           selector: '#test-results',
           width: Math.max(550, width + 40),
         });
-        assert.equal(checks.length, 6, 'Every mounted scenario must finish');
+        assert.equal(checks.length, 7, 'Every mounted scenario must finish');
         console.log(checks.map(check => `${check.error ? 'FAIL' : 'PASS'} ${check.name}${check.error ? `: ${check.error}` : ''}`).join('\n'));
         assert.deepEqual(checks.filter(check => check.error), [], 'Mounted browser regression failures');
       }

@@ -45,6 +45,9 @@ export const getMarkRecordSummary = (records: MarkRecord[]): MarkRecordSummary =
   };
 };
 
+export const submittedTotal = (record: Pick<MarkRecord, 'totalMark'>): string | null =>
+  record.totalMark === 'Draft' ? null : record.totalMark;
+
 export const filterMarkRecordsByStatusTab = (
   records: MarkRecord[],
   statusTab: MarkRecordStatusTab,

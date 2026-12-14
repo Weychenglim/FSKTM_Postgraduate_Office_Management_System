@@ -31,6 +31,13 @@ window.fetch = async url => {
   const data = path.endsWith('/semesters/') ? semesters : path.endsWith('/periods/') ? searchParams.get('semester') === 'Semester II' ? olderPeriods : periods : path.endsWith('/rubrics/') ? [] : path.endsWith('/marks/') ? [record(1,1), record(2,2)] : {};
   return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type':'application/json'}});
 };
+let previewsAsked = 0;
+const answer = window.fetch;
+window.fetch = async (url, init) => {
+  if (!/recipient/.test(String(url))) return answer(url, init);
+  previewsAsked += 1;
+  return Response.json({totals: {new: 3}, recipients: []});
+};
 let root: Root | null = null;
 let router: ReturnType<typeof createMemoryRouter>;
 function Overview() {
@@ -56,6 +63,15 @@ await scenario('semester totals include simultaneous roles and exclude draft arc
   await until(() => document.querySelectorAll('#monitoring-card tbody tr').length === 2);
   check(document.querySelector('[aria-label="Evaluation tasks: 20"]'), 'Missing semester total');
   check(!document.body.innerText.includes('Summary for one period') && !document.body.innerText.includes('Recent mark records'), 'Repeated content remains');
+});
+await scenario('each open period is checked for missing tasks once', async () => {
+  periods = [{...period(1), taskTotals: {...period(1).taskTotals!, overdue: 0}}];
+  await mount(<MarkSubmissionMonitoring periods={periods}/>);
+  previewsAsked = 0;
+  await mount(<MarkSubmissionMonitoring periods={periods}/>);
+  await until(() => document.querySelector('#monitoring-card tbody')?.textContent?.includes('Tasks needed'));
+  for (let i = 0; i < 15; i++) await wait();
+  check(previewsAsked === 1, `The server was asked ${previewsAsked} times`);
 });
 await scenario('period monitoring paginates and closed periods are accessible', async () => {
   periods = [...Array.from({length:25}, (_,i) => period(i+1,i%2?'PANEL':'SUPERVISOR')), period(30,'PANEL','CLOSED')];
