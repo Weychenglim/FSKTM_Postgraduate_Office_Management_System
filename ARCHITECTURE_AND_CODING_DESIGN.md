@@ -1,3 +1,19 @@
+## Staging handoff fixes (14 December 2026)
+
+**Submission evidence** `SubmissionEntry.version` points to the `DocumentVersion` that was sent. `submissions.send` and direct version uploads lock the submission, check `is_expected` for that student and stamp the version. Documents migration 0013 fills older rows only when one version fits: the file has a single version, or exactly one was stored within ten seconds of the recorded time. The rest stay empty, show as "Version sent not confirmed", and can be filtered in Django admin. `due_for` and `extends` hold the one rule for which date counts.
+
+**Status changes** `transition_student` now holds the leave, exit reason and sign-in rules, so Edit Student Record, the status actions and the participant endpoint cannot differ. The participant endpoint refuses `GRADUATED`. `leave_problem` in `accounts.semester_rules` gives the one answer on whether leave can start.
+
+**Appointment letters** `hold_appointment` locks the student and then the appointment before the letter, which is the order used when an appointment ends. Creation, approval and reissue recheck that the appointment is active under that lock. This closes the timing gap described under H06 below.
+
+**Database errors** `accounts.db_errors.is_duplicate` is true only for a unique violation. `lost_race` covers the errors a concurrent change can cause. Use one of them in any `except IntegrityError` that returns a conflict message, and let other errors through.
+
+**Notices in the same transaction** `appointment_lifecycle`, `research_amendments` and the Coordinator approval create their in-app notices inside the transaction that changes the record. Submission notices and emails go out after commit.
+
+**Current supervisor** `StudentResearchProfile.supervisor` keeps the last supervisor after an appointment ends. Use `student_panel.current_supervisor_names` to show who supervises a student now.
+
+**Frontend** `useTablePage` returns the same row array until its input changes, so effects can depend on it. `getAllDocuments` and `getPublishedFaqQuestions` read every page. Mark totals arrive as decimal text such as `"88.00"`. Use `submittedTotal` to read one. Screens show `ErrorState` when a load fails.
+
 ## A10–A11 · Marks queue and reporting (13 December 2026)
 
 The lecturer queue loads related records together and passes a request-scoped access map to the serializer. Uncontested tasks retain the existing student and ownership checks. Stage decisions are grouped by semester and assessment. A separate bulk appointment check keeps untracked assignments ineligible for completion windows. Writes still validate live state.

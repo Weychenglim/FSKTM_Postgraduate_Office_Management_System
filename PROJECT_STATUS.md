@@ -1,3 +1,18 @@
+## Staging handoff fixes and whole-system follow-up (14 December 2026)
+
+- All code items in the [teammate handoff](docs/TEAMMATE_STAGING_HANDOFF_2026-12-13.md) are fixed: C02, C03, C04, C05, H03, H04, H05, H06, H09, M02, M06 and the Project Stages browser test. The handoff records the result and tests for each. C04, H03 and H06 still need the joint check. M08 and the data reviews D01 to D07 remain open.
+- Every module was then searched for the same kinds of fault. The fixes below came from that search.
+- **Marks** Mark Entry Records never showed the total mark to Office, and the phone view said "No mark yet" for submitted marks. Marks Overview no longer requests its data in a loop.
+- **Appointments** The lecturer and student are told when an appointment ends. Both sides are told when Office cancels a request, a panel recommendation is cancelled, or a research change is submitted, approved, rejected or cancelled. Former supervisors no longer appear as current. Workload shows the current research title. Two panel recommendations sent together can no longer both be accepted.
+- **Dashboard and reports** The action list says how many items exist when it shows only the first 20. Coordinator marks reports match programmes without regard to letter case.
+- **Files** Students are told when a due date, an extension or the open state changes. A replaced one-per-student file cannot be restored beside the new one.
+- **Reminders and announcements** Calendar reminders go only to students on that project stage. Scheduled notices from lecturers and coordinators use the students they have when the notice is sent. Deadline emails no longer stop after 200 in a run.
+- **Saving** Database errors are reported as duplicates or concurrent changes only when they are. Password changes and resets end older sign-ins in the same transaction. Data removal rechecks that the student is still due.
+- **Screens** Twelve screens now show a load failure instead of an empty list. Long lists of files, FAQ questions, histories and RP Registration semesters are no longer cut short.
+- **Five-module files for review** `academics` (`capacity_services`, `lecturer_availability`, `operational_period_views`, `views`), `appointments` (`amendment_views`, `appointment_lifecycle`, `capacity_reassessment_views`, `co_supervision`, `co_supervision_views`, `research_amendments`, `serializers`, `student_panel`, `views`), `dashboard` (`dossiers`, `reconciliation`, `reports`, `views`), `marks/views`, `accounts/participant_lifecycle`, `announcements` (`connected_reminders`, `deadline_delivery`), and in the frontend `ActiveSemesterContext`, `MarkEntryRecords`, `MarksOverview`, `MonitoringTasksCard`, `RequestWorkspacePrimitives`, `timelineApi`, `types/marks` and `markRecords`.
+- **Migrations** Accounts 0031 and Documents 0012 and 0013 are new. They and Marks 0016 were rehearsed on a restored copy, then applied to the development database after a backup. Other databases still need them.
+- **Verification** All 2,730 backend tests passed on fresh PostgreSQL with two optional FAQ model tests skipped. All 263 frontend test files, all 67 browser test files, TypeScript and the production build passed. The opt-in browser journeys and the 12 letter race cases passed. Every page was opened as Office, coordinator, lecturer and student on a database copy. Outdated tests and journeys were updated to the current screens and rules, including the cross-programme lecturer test that failed on main.
+
 ## Main integration · Portal consistency and toast (13 December 2026)
 
 - Merged main through commit 6ebd5dc3. Semester activation and manual moves retain ordered student locks and use the one-step graduation model; leave restoration remains in the shared lifecycle transition.
