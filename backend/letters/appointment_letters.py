@@ -50,6 +50,8 @@ ROLE_WORDS = {SUPERVISOR: "supervisor", PANEL: "panel member", SUPPORTING: "supp
 LABELS = {kind: f"{word} appointment letter" for kind, word in LETTER_WORDS.items()}
 STUDENT, SUPERVISOR_ROLE, PANEL_ROLE, SUPPORTING_ROLE = "Student", "Supervisor", "Panel member", "Supporting supervisor"
 NOT_LINKED = "The research profile is not linked to a student account."
+NOT_ACTIVE = "This appointment is no longer active."
+NOT_MADE = "Something went wrong while making it."
 
 
 class LetterRefused(Exception):
@@ -225,6 +227,16 @@ def recipient_rows(letter):
     return sorted(rows, key=lambda row: ROLE_ORDER[row["relation"]])
 
 
+def hold_appointment(appointment):
+    """The appointment as it is saved now, locked so it cannot end while its
+    letter is made. Call it inside a transaction, before locking the letter.
+    The student is locked first, as when an appointment ends."""
+    student = appointment_student(appointment)
+    if student is not None:
+        Student.objects.select_for_update().get(pk=student.pk)
+    return type(appointment).objects.select_for_update().get(pk=appointment.pk)
+
+
 def live_letter(appointment):
     field = KINDS[kind_of(appointment)][2]
     return GeneratedLetter.objects.filter(**{field: appointment}, status__in=LIVE).first()
@@ -377,7 +389,7 @@ def notify_office_missing(appointment, problem):
     if student is not None:
         name = student.user.full_name
     elif kind == PANEL:
-        name = appointment.profile.student_name or "A student"
+        name = appointment.profile.display_name or "A student"
     else:
         name = "A student"
     for user in _office_users():
@@ -423,22 +435,25 @@ def create_appointment_letter(appointment, *, actor=None):
     """
     kind = kind_of(appointment)
     _, purpose, field = KINDS[kind]
-    student = appointment_student(appointment)
-    problem = student_problem(student)
-    if problem:
-        return None, problem
-    existing = live_letter(appointment)
-    if existing:
-        return existing, None
-    template = active_template(purpose)
-    problem = template_problem(template, kind)
-    if problem:
-        return None, problem
-    values = appointment_values(appointment)
-    needed = [item for item in letter_fields(template.content, values, template.custom_fields) if item["needed"]]
-    people = recipients_for(appointment, student)
     try:
         with transaction.atomic():
+            appointment = hold_appointment(appointment)
+            if appointment.status != appointment.Status.ACTIVE:
+                return None, NOT_ACTIVE
+            student = appointment_student(appointment)
+            problem = student_problem(student)
+            if problem:
+                return None, problem
+            existing = live_letter(appointment)
+            if existing:
+                return existing, None
+            template = active_template(purpose)
+            problem = template_problem(template, kind)
+            if problem:
+                return None, problem
+            values = appointment_values(appointment)
+            needed = [item for item in letter_fields(template.content, values, template.custom_fields) if item["needed"]]
+            people = recipients_for(appointment, student)
             letter = GeneratedLetter(
                 student=student,
                 template=template,
@@ -459,7 +474,9 @@ def create_appointment_letter(appointment, *, actor=None):
                 notify_recipients(letter)
     except IntegrityError:
         # Another worker made this appointment's letter first.
-        return live_letter(appointment), None
+        letter = live_letter(appointment)
+        if letter is None:
+            raise
     return letter, None
 
 
@@ -471,13 +488,13 @@ def make_letter_after_approval(model, appointment_id):
         if appointment.status != model.Status.ACTIVE:
             return
         _, problem = create_appointment_letter(appointment)
-        if problem:
+        if problem and problem != NOT_ACTIVE:
             notify_office_missing(appointment, problem)
     except Exception:
         logger.exception("The appointment letter for %s %s was not made.", model.__name__, appointment_id)
         if appointment is not None:
             try:
-                notify_office_missing(appointment, "Something went wrong while making it.")
+                notify_office_missing(appointment, NOT_MADE)
             except Exception:
                 logger.exception("The office was not told about the missing appointment letter.")
 
@@ -538,7 +555,7 @@ def missing_appointment_letters():
             if student is not None:
                 name, matric = student.user.full_name, student.matric_no
             else:
-                name, matric = appointment.profile.student_name, appointment.profile.matric_no
+                name, matric = appointment.profile.display_name, appointment.profile.matric_no
             lecturer = appointment.panel_member if kind == PANEL else appointment.supervisor
             rows.append(
                 {
@@ -563,9 +580,13 @@ def create_letters(selection, actor):
         model = KINDS[kind][0]
         appointment = model.objects.filter(pk=appointment_id, status=model.Status.ACTIVE).first()
         if appointment is None:
-            letter, problem = None, "This appointment is no longer active."
+            letter, problem = None, NOT_ACTIVE
         else:
-            letter, problem = create_appointment_letter(appointment, actor=actor)
+            try:
+                letter, problem = create_appointment_letter(appointment, actor=actor)
+            except Exception:
+                logger.exception("The appointment letter for %s %s was not made.", model.__name__, appointment_id)
+                letter, problem = None, NOT_MADE
         results.append(
             {
                 "kind": kind,
@@ -592,14 +613,18 @@ def reissue_letter(letter_id, actor, typed_in=None):
     """Issue an appointment letter again with the current details. The old one
     is revoked as replaced, and everyone on the letter is told."""
     with transaction.atomic():
+        appointment = GeneratedLetter.objects.get(pk=letter_id).appointment
+        if appointment is not None:
+            appointment = hold_appointment(appointment)
         old = GeneratedLetter.objects.select_for_update().get(pk=letter_id)
         if not old.is_automatic:
             raise LetterRefused("Only appointment letters can be reissued.")
         if old.status != GeneratedLetter.Status.ISSUED:
             raise LetterRefused("Only an issued letter can be reissued.")
-        appointment = old.appointment
         if appointment is None:
             raise LetterRefused("The appointment for this letter no longer exists.")
+        if appointment.status != appointment.Status.ACTIVE:
+            raise LetterRefused("This appointment has ended, so its letter cannot be reissued.")
         kind = kind_of(appointment)
         template = active_template(old.purpose)
         problem = template_problem(template, kind)

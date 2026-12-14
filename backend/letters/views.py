@@ -20,6 +20,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.db_errors import is_duplicate
 from accounts.models import Student
 
 from .choice_lists import recipients_list
@@ -159,7 +160,9 @@ def _save(template):
     try:
         with transaction.atomic():
             template.save()
-    except IntegrityError:
+    except IntegrityError as exc:
+        if not is_duplicate(exc):
+            raise
         return _active_clash(template) or {
             "detail": "Another letter type was made active at the same time. Reload the page and try again.",
             "code": ACTIVE_CLASH_CODE,
@@ -248,9 +251,8 @@ def templates_detail(request, pk):
         if refusal:
             return Response(refusal, status=status.HTTP_403_FORBIDDEN)
 
-    template = get_object_or_404(LetterTemplate, pk=pk)
-
     if request.method == "GET":
+        template = get_object_or_404(LetterTemplate, pk=pk)
         staff = _is_staff(request.user)
         if not staff and (template.status != LetterTemplate.Status.ACTIVE or template.is_automatic):
             raise NotFound("Letter template not found.")
@@ -260,6 +262,12 @@ def templates_detail(request, pk):
         return Response(template.to_public_dict(include_wording=staff))
 
     _require_staff(request)
+    with transaction.atomic():
+        return _change_template(request, pk)
+
+
+def _change_template(request, pk):
+    template = get_object_or_404(LetterTemplate.objects.select_for_update(), pk=pk)
 
     if request.method == "DELETE":
         # Approval fills the template's wording, so it must outlive its requests.

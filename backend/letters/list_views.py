@@ -11,6 +11,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.db_errors import lost_race
 from accounts.models import User
 
 from . import choice_lists as lists
@@ -46,7 +47,9 @@ def _run(change):
             return change(), None
     except lists.ListProblem as problem:
         return None, _refused(problem)
-    except IntegrityError:
+    except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         return None, _clash()
 
 
