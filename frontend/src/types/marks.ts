@@ -46,7 +46,7 @@ export interface MarkRecord extends DeadlineMetadata {
   evaluatorRoleLabel?: string;
   semester: string;
   programme: string;
-  totalMark: number | null | 'Draft'; // numeric, 'Draft' if draft, or null if not started
+  totalMark: string | null; // "88.00" once submitted, "Draft" if draft, or null if not started
   status: MarkStatus;
   countsTowardsCompletion?: boolean;
   submittedDate: string; // "12 Dec 2025" or "-"

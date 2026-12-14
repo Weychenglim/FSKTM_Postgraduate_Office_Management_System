@@ -1,3 +1,19 @@
+## Submissions, student status and notices (14 December 2026)
+
+**Submissions** Each submission keeps the exact version the student sent, with its time, after later versions are added. An extension applies while it is later than the class due date. Display, acceptance, late marks and reminders use that date. A student who is no longer in the group can read what they sent but cannot replace it (H09). The same file may be sent to more than one submission. Students who still have to send a file are told when its due date, their extension or its open state changes.
+
+**Student status** Every route that changes a status follows the same rules. Only the Graduation rules can graduate a student, and the student must have studied the last semester chosen. A later semester marked Not registered does not prevent graduation. Leave needs an active semester that the student has started and is taking. Termination needs a reason from the list. The student receives the reason Office types, so the form says so.
+
+**Student import** An import saves its valid rows together with the import record, or nothing. An interrupted import can be run again.
+
+**Appointment letters** A letter can be created, approved or reissued only while its appointment is active.
+
+**Names** A corrected student name also updates the research profile. Issued documents and closed requests keep the name they were issued with.
+
+**Notices** The people affected are told when an appointment ends, a request or recommendation is cancelled, or a research change is submitted or decided. Calendar reminders reach only students on that project stage. A scheduled notice from a lecturer or coordinator goes to the students they have when it is sent. With none left, it returns to draft and the author is told.
+
+**Errors and lists** A message may say that a record already exists or has changed only when that is the cause. A failed load must not look like an empty list. A shortened list must say how many items there are.
+
 ## A10–A11 · Lecturer workload and deadlines (13 December 2026)
 
 For the same evaluator role, semester and assessment, adding more tasks of the same kind must not add a database query per task to the lecturer queue or workflow report. The queue must retain individual editing and completion-window rules. Date-only deadline labels must use the Malaysian calendar date of the effective deadline.

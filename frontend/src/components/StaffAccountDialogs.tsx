@@ -17,6 +17,7 @@ import {
 import { programmeName, programmeReleaseLine, waitingLine, workLabel } from '../utils/staffAccounts';
 import { PROGRAMME_OPTIONS } from '../constants/programmes';
 import { PortalButton } from './PortalPrimitives';
+import { ErrorState } from './StateViews';
 import { DialogShell } from './DocumentDialogs';
 import { SelectMenu } from './SelectMenu';
 import { Field, inputClass } from './StaffAccountForm';
@@ -134,18 +135,24 @@ export const ProgrammeDialog: React.FC<DialogProps> = ({ account, isOpen, onClos
   const selectId = useId();
   const [choice, setChoice] = useState('');
   const [options, setOptions] = useState<StaffOptions | null>(null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
   const [preview, setPreview] = useState<ProgrammeMoveCheck | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const coordinator = account.role === 'Programme Coordinator';
+
+  const loadOptions = () => {
+    setOptions(null);
+    setOptionsFailed(false);
+    getStaffOptions().then(setOptions).catch(() => setOptionsFailed(true));
+  };
 
   useEffect(() => {
     if (!isOpen) return;
     setChoice('');
     setPreview(null);
     setProblem(null);
-    setOptions(null);
-    getStaffOptions().then(setOptions).catch(() => setOptions({ departments: [], programmes: [], lecturers: [] }));
+    loadOptions();
   }, [isOpen]);
 
   const holderOf = (programme: string) => options?.programmes.find(row => row.programme === programme)?.coordinator;
@@ -218,8 +225,9 @@ export const ProgrammeDialog: React.FC<DialogProps> = ({ account, isOpen, onClos
       </p>
       <div className="space-y-1.5">
         <label htmlFor={selectId} className="block form-label mb-0">Move to</label>
-        <SelectMenu id={selectId} value={choice} placeholder={options ? 'Choose a programme' : 'Loading...'} disabled={!options} options={choices} onChange={value => void pick(value)} />
+        <SelectMenu id={selectId} value={choice} placeholder={options || optionsFailed ? 'Choose a programme' : 'Loading...'} disabled={!options} options={choices} onChange={value => void pick(value)} />
       </div>
+      {optionsFailed && <ErrorState compact message="Could not load the programmes." onRetry={loadOptions} />}
       {preview && (
         <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-[13px] text-slate-700">
           {preview.from.programme && (

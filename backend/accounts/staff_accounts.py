@@ -104,7 +104,6 @@ STAFF_ID_IS_MATRIC = (
 ALIAS_EMAIL_TYPED = "Email addresses containing +coordinator are reserved for coordinator accounts."
 FROM_LECTURER = "These details come from the lecturer account. Change them there."
 CHOOSE_LECTURER = "Choose the lecturer."
-HISTORY_LIMIT = 200
 
 _LOCK_KEY = int.from_bytes(
     hashlib.sha256(b"accounts:staff-accounts").digest()[:8], "big", signed=True
@@ -625,7 +624,7 @@ def account_history(user):
             "at": row.created_at.isoformat(),
             "details": row.details,
         }
-        for row in user.account_changes.all()[:HISTORY_LIMIT]
+        for row in user.account_changes.all()
     ]
 
 

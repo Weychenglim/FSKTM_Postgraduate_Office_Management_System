@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from academics.models import AcademicSemester
-from accounts.models import Lecturer, Student
+from accounts.models import Lecturer, ProjectRegistration, Student, StudentSemester
 from appointments.models import StudentResearchProfile
 from dashboard.models import SemesterTimeline, SemesterTimelineEntry
 from marks.models import EvaluationPeriod, EvaluationTask, MarkEntry, Rubric
@@ -122,6 +122,8 @@ class DeadlineReminderTests(TestCase):
             created_by=self.office,
             activated_at=self.now,
         )
+        for user, matric in ((self.student, "REM-P1"), (self.quiet_student, "REM-P1Q")):
+            self.on_project(user, matric, ProjectRegistration.Stage.P1)
         self.draft_timeline = SemesterTimeline.objects.create(
             semester="Semester 1", session="2026/2027", academic_semester=self.semester,
             is_active=True, uploaded_by=self.office, is_published=False,
@@ -131,8 +133,16 @@ class DeadlineReminderTests(TestCase):
             is_active=False, is_published=True, published_at=self.now, uploaded_by=self.office,
         )
 
-    def entry(self, step, title, days_left, roles):
-        values = dict(level=SemesterTimelineEntry.Level.P1, step=step, title=title,
+    def on_project(self, user, matric, stage):
+        student = Student.objects.create(user=user, matric_no=matric, programme="Master of Data Science")
+        StudentSemester.objects.create(student=student, session=self.semester.academic_session, term=self.semester.term)
+        ProjectRegistration.objects.create(
+            student=student, academic_semester=self.semester, stage=stage, source=ProjectRegistration.Source.OFFICE,
+            status=ProjectRegistration.Status.CONFIRMED,
+        )
+
+    def entry(self, step, title, days_left, roles, level=SemesterTimelineEntry.Level.P1):
+        values = dict(level=level, step=step, title=title,
             detail=f"{title} details.", action_owner="Owner", deadline_start=self.today - timedelta(days=5),
             deadline_end=self.today + timedelta(days=days_left), target_roles=roles)
         source = SemesterTimelineEntry.objects.create(timeline=self.draft_timeline, **values)
@@ -140,6 +150,20 @@ class DeadlineReminderTests(TestCase):
 
     def reminders(self, user):
         return list(Notification.objects.filter(recipient=user, module_label="Deadline Reminder").values_list("title", flat=True))
+
+    def test_each_student_is_reminded_about_their_own_project_only(self):
+        second = make_user("student.rp2.rem@example.test", email_notifications=False)
+        self.on_project(second, "REM-P2", ProjectRegistration.Stage.P2)
+        waiting = make_user("student.new.rem@example.test", email_notifications=False)
+        Student.objects.create(user=waiting, matric_no="REM-NEW", programme="Master of Data Science")
+        self.entry(1, "RP1 proposal", 2, ["STUDENT"])
+        self.entry(1, "RP2 report", 2, ["STUDENT", "LECTURER"], level=SemesterTimelineEntry.Level.P2)
+
+        send_deadline_reminders(days=3, now=self.now)
+        self.assertEqual(self.reminders(self.student), ["Deadline in 2 days: RP1 proposal"])
+        self.assertEqual(self.reminders(second), ["Deadline in 2 days: RP2 report"])
+        self.assertEqual(self.reminders(waiting), [])
+        self.assertEqual(self.reminders(self.lecturer), ["Deadline in 2 days: RP2 report"])
 
     def test_timeline_reminders_reach_the_target_roles_once(self):
         self.entry(1, "Proposal submission", 2, ["STUDENT"])
@@ -159,19 +183,18 @@ class DeadlineReminderTests(TestCase):
         self.assertEqual(send_deadline_reminders(days=3, now=self.now), (0, 0))
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_students_who_have_left_get_no_reminders(self):
+    def test_students_who_have_left_or_are_on_leave_get_no_reminders(self):
         self.entry(1, "Proposal submission", 2, ["STUDENT"])
         left = {}
         for index, status in enumerate(("Graduated", "Withdrawn", "Terminated", "Deceased", "Deferred")):
             user = make_user(f"left{index}.rem@example.test")
-            Student.objects.create(user=user, matric_no=f"REM-G{index}", status=status)
+            self.on_project(user, f"REM-G{index}", ProjectRegistration.Stage.P1)
+            Student.objects.filter(user=user).update(status=status)
             left[status] = user
-        Student.objects.create(user=self.student, matric_no="REM-A1")
         send_deadline_reminders(days=3, now=self.now)
         self.assertEqual(self.reminders(self.student), ["Deadline in 2 days: Proposal submission"])
-        for status in ("Graduated", "Withdrawn", "Terminated", "Deceased"):
-            self.assertEqual(self.reminders(left[status]), [], status)
-        self.assertEqual(len(self.reminders(left["Deferred"])), 1)
+        for status, user in left.items():
+            self.assertEqual(self.reminders(user), [], status)
 
     def test_a_moved_deadline_is_reminded_again(self):
         entry = self.entry(1, "Proposal submission", 2, ["STUDENT"])

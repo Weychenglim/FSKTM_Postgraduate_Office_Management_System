@@ -2,7 +2,7 @@ from django import forms
 from django.contrib import admin
 from django.utils.text import slugify
 
-from .models import Document, DocumentEvent, DocumentType, DocumentVersion
+from .models import Document, DocumentEvent, DocumentType, DocumentVersion, SubmissionEntry
 
 
 class DocumentTypeForm(forms.ModelForm):
@@ -79,6 +79,15 @@ class DocumentAdmin(InspectOnly):
 @admin.register(DocumentVersion)
 class DocumentVersionAdmin(InspectOnly):
     list_display = ("document", "number", "original_name", "kind", "size", "uploaded_at")
+
+
+@admin.register(SubmissionEntry)
+class SubmissionEntryAdmin(InspectOnly):
+    """Filter by an empty version to find older rows whose sent version could not be told."""
+
+    list_display = ("submission__title", "document__reference", "version__number", "last_sent_at")
+    list_filter = (("version", admin.EmptyFieldListFilter),)
+    list_select_related = ("submission", "document", "version")
 
 
 @admin.register(DocumentEvent)

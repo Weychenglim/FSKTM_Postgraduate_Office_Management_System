@@ -234,7 +234,7 @@ The office's `GET requests/` also takes `madeBy=request|automatic`.
 - **Coordinators.** The coordinator of the student's current programme, acting coordinators included, can list, open and download the student's Issued and Revoked appointment letters (`GET requests/<id>/` and `pdf/`). They are not recipients: they get no notice, and the letter's Sent to is unchanged. Word, revoke and reissue stay with the office.
 - **Waiting letters.** If a value is blank, or the template has office-filled fields, the letter waits as `Pending` in the office's requests. The office issues it there, and students do not see it until then.
 - **No usable template.** The office gets one notice per appointment (`APPOINTMENT_LETTERS_MISSING`). `appointment-letters/missing/` lists active appointments with no letter, and `create/` makes them.
-- **Limits.** One live letter per appointment is guarded by the database.
+- **Limits.** One live letter per appointment is guarded by the database. A letter is made, approved or reissued only while the appointment is active: the appointment is locked and checked first (`hold_appointment`).
 - **Reissue.** It issues a new letter with the current details and revokes the old one as "Replaced by <ref>.".
 - **Ended or replaced appointments.** When an appointment stops being active, its Issued letter is revoked with the reason ("Replaced on <date>: <name> is now the supervisor." or "The panel member appointment ended on <date>.") and everyone on it gets a notice; a Pending one is withdrawn. Revoked letters stay in history. The office's own revoke of an appointment letter tells the same people.
 - **Malay page.** Appointment, approval and acceptance dates print in Malay, the letterhead is in Malay, and the footer reads as issued by the postgraduate office.
@@ -256,7 +256,7 @@ Office Staff/Admin only (UC03). Everyone else gets 403. Students and Technical A
 | POST | `<id>/sign-in/` | `{on, reason}` (a reason is needed to turn it off) | the account page |
 | POST | `<id>/send-link/` | | `{kind: activation or reset, sent}` |
 | POST | `<id>/activation-link/` | | `{link}`, only before activation |
-| GET | `<id>/history/` | | newest first, at most 200 |
+| GET | `<id>/history/` | | newest first |
 
 **Creating.**
 - No password is made. The account gets the activation link with no time limit, as imported students do.
@@ -326,9 +326,9 @@ How long a programme takes, how far along each student is, and acting on many st
 | GET | `semester-move/` | Who is on the active semester and who still needs it (the Current semester page). `?summary=1` gives only the counts, for the Students tab. Anyone whose intake is later is left out and counted as `notStarted`. |
 | POST | `semester-move/` | Put students on it (`semesterId`, `matrics`). Activating a semester already does this for everyone, so this is for anyone who arrives afterwards. At a Special Semester, students back from leave are not put on it, so the office adds any who registered here. Only the active semester, and running it twice changes nothing. Later intakes are skipped. |
 | GET | `graduation/` | The Graduation page: Active students near or past the minimum as `ready`, `check` and `stop`, plus `lastSemesters`. Students 2 or more below the minimum, or who have not started, are only counted (`tooEarly`). |
-| POST | `graduation/graduate/` | Mark as graduated (`matrics`, `earlyApproved`, `lastSession`, `lastTerm`). Each student is checked separately, and one problem does not stop the others. Unfinished Marks and waiting requests stop a student. A later Registered semester is removed. Appointments close and the student is told. Returns `graduated` and `skipped`. |
+| POST | `graduation/graduate/` | Mark as graduated (`matrics`, `earlyApproved`, `lastSession`, `lastTerm`). Each student is checked separately, and one problem does not stop the others. Unfinished Marks and waiting requests stop a student, and so does a last semester they did not study. A later Registered or Not registered semester is removed. Appointments close and the student is told. Returns `graduated` and `skipped`. |
 | POST | `graduation/correct/` | Undo a wrong graduation (`matric`, `reason`). The student goes back to Active. Closed appointments stay closed. |
-| POST | `students/<matric>/status-action/` | Record what happened (`action`: `LEAVE`, `END_LEAVE`, `WITHDRAW`, `TERMINATE`, `DECEASED`, `REINSTATE`; `reason`; `outcome` for leave; `exitReason` for termination). |
+| POST | `students/<matric>/status-action/` | Record what happened (`action`: `LEAVE`, `END_LEAVE`, `WITHDRAW`, `TERMINATE`, `DECEASED`, `REINSTATE`; `reason`; `outcome` for leave; `exitReason` for termination). The student is told the reason, except for `DECEASED`. |
 | GET | `project-stages/` | Office and coordinators: each student's RP1/RP2 stage for a semester (`?semester=`), with who has no supervisor yet and who has not answered. Coordinators only see the programmes they manage. `?student=<matric>` narrows it to one student (the Student Record card). |
 | GET | `project-stages/waiting/` | `{corrections}`: open correction requests in the current semester for the coordinator's programmes (0 for everyone else). Drives the red number on Registry Management and Project stages. |
 | GET | `project-stages/impact/` | Coordinators: what one change would touch in Marks, without saving it (`semester`, `matric`, `stage`). |
@@ -341,6 +341,7 @@ How long a programme takes, how far along each student is, and acting on many st
 | GET | `students/<matric>/graduation-check/` | The same check for one student. |
 
 - **Counting:** `accounts.semester_rules` counts semesters studied from `StudentSemester` rows. The maximum semester is the intake plus the programme's maximum, in normal semesters, moved later only by medical or mobility leave and extensions.
+- **One set of status rules.** Student Record, `status-action/` and `/api/accounts/participants/students/<matric>/transition/` all go through `transition_student`. Only the Graduation rules can graduate a student; the other routes answer 409. Leave needs an active semester that the student has started and is taking (`leave_problem`). Termination needs an `exitReason`.
 - **The minimum is enforced in `transition_student`,** so Student Record and Manage Participants cannot get around it. One semester below needs `early_approved` (Regulation 20(3)), which only Student Registry sends. Further below, or with no semester rows, is refused.
 - **Stops graduating:** unfinished marks; waiting supervisor, supporting supervisor or panel requests; too few semesters; no semester record. **Only warns:** letter requests, a waiting transfer or research change, past the maximum, no rule for the programme.
 - CGPA and credits are in Maya. The portal does not check them; the office marks who has graduated.
@@ -475,12 +476,12 @@ python manage.py export_faq_review     # the review list for the office, as Exce
 | POST | `<id>/archive/` (`{reason}`), `<id>/restore/` | The programme coordinator of a student the file is about |
 | GET | `history/?show=&q=` | Office Staff/Admin |
 | GET, POST | `submissions/` | List: programme coordinators (their programmes) and the office. Set one up: coordinators, for the current semester (`title`, `type`, `programmes`, `stage` ALL/P1/P2, `dueAt`, `afterDue` CLOSE/ACCEPT_LATE, `lateUntil`). `newType` instead of `type` adds the coordinator's own file type on save (same name in any case reuses a type; stage follows `stage`); also on PATCH |
-| GET, PATCH | `submissions/<id>/` | Detail with each student's status, time sent and how late. Change: coordinators of all its programmes; moving the due date earlier needs `confirm` when files sent on time would become late |
+| GET, PATCH | `submissions/<id>/` | Detail with each student's status, time sent and how late. Change: coordinators of all its programmes; moving the due date earlier needs `confirm` when files sent on time would become late. Students who still have to send it are told about a new date |
 | POST | `submissions/<id>/open/` | Coordinators: switch it on or off (`open`) |
 | POST, DELETE | `submissions/<id>/extensions/`, `submissions/<id>/extensions/<matric>/` | Coordinators: one student's later due date (`matric`, `dueAt`, `reason`), or remove it |
 | POST | `submissions/<id>/remind/` | Coordinators: tell students who can still send it, once a day |
-| GET | `submissions/mine/` | Student: their submissions, due dates and status |
-| POST | `submissions/<id>/send/` | Student: multipart `{file}`. The time is taken on the server. Refused when it is switched off or past its close; late files are recorded with how late |
+| GET | `submissions/mine/` | Student: their submissions, due dates, status and the `version` and `fileName` they sent |
+| POST | `submissions/<id>/send/` | Student: multipart `{file}`. The time is taken on the server. Refused when it is switched off, past its close, or no longer for this student; late files are recorded with how late |
 
 **Who sees what.**
 - The office sees every file, but only uploads, and changes only what it uploaded. Uploaders see their own. Students see only what they uploaded, and never who else can see it (`sharedWith` is empty for them).
@@ -503,6 +504,14 @@ python manage.py export_faq_review     # the review list for the office, as Exce
 **Document types (11 November 2026).** The list follows the faculty's research project timeline: P1 Research Report (RP1); Final Research Report, Turnitin Report and AI Use Declaration (RP2); Supporting Document (any time, kept from the panel); Staff Document. Supervisor appointment forms, evaluations and letters live in their own modules. There is no settings page: the Technical Admin adds, changes or switches off a type in Django admin (Documents > Document types), and who sees a type's files changes for the files already there too. A student's upload page shows their own RP stage first (`options.me.stage`). Migrations `documents.0008` and `0009` built the list, removed the types other modules handle with their files, and dropped required documents and the settings history. Students hand in dated work through Submissions.
 
 **Links to submissions (13 November 2026).** For staff, a file's detail lists the `submissions` it was sent for (`id`, `title`, `dueAt`, `open`, `student`, `canOpen`); a student gets an empty list. Archiving such a file shows its student as not sent, so the archive pop-up warns first: when `open` is true the student can send again, otherwise they cannot. Restoring the file brings the entry back.
+
+**Version sent (14 December 2026).** Each submission keeps the `version` the student sent, so a newer version sent for another submission does not change it. `documents.0013` filled older rows where only one version could be the one sent. The rest stay empty: the screen says the version is not confirmed, and Django admin (Documents > Submission entries) can filter them.
+
+**Which date counts (14 December 2026).** An extension counts while it is later than the date for everyone (`extends`, `due_for`). The same date decides what is shown, accepted, late and reminded.
+
+**Leaving the group (14 December 2026).** A student the submission is no longer for can still read what they sent, but cannot replace it, on the submission or on the file's own page.
+
+**Restoring.** A student's file of a type they may have only one of is not restored while a newer one is in use (409, `already_replaced`).
 
 **History.** The office reads the history, which keeps deleted files as text.
 
@@ -559,8 +568,8 @@ repeatedly, so schedule them every few minutes:
 
 | Command | What it does |
 | ------- | ------------ |
-| `release_announcements` | Publishes scheduled announcements that are due and expires finished ones. The announcement and notification list endpoints also do this on every read, so the command only matters when nobody is signed in. |
-| `send_deadline_reminders --days 3` | Creates opening, approaching/one-day/due-day and extension notices for informational timelines, enabled appointment periods and eligible unfinished Marks tasks using effective personal deadlines. Linked calendar entries do not duplicate operational reminders. Optional emails use a durable retry queue and current audience/deadline checks. |
+| `release_announcements` | Publishes scheduled announcements that are due and expires finished ones. A lecturer's or coordinator's notice goes to the students they have now; with none left it goes back to draft and they are told. The announcement and notification list endpoints also do this on every read, so the command only matters when nobody is signed in. |
+| `send_deadline_reminders --days 3` | Creates opening, approaching/one-day/due-day and extension notices for informational timelines, enabled appointment periods and eligible unfinished Marks tasks using effective personal deadlines. Linked calendar entries do not duplicate operational reminders, and students get only the dates of their own project stage. Optional emails use a durable retry queue and current audience/deadline checks. |
 | `send_deadline_reminders --dry-run` | Reports pending recipient/event counts without creating notifications, run records or email deliveries. |
 | `check_document_storage [--remove-orphans]` | Reports stored File Management files that are missing, and left-over files nothing refers to. With `--remove-orphans` it deletes left-overs more than an hour old. Run it weekly, or after restoring a backup. |
 

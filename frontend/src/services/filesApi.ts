@@ -49,6 +49,16 @@ export function getDocuments(filters: Partial<DocumentFilters>, offset = 0, limi
   return request<DocumentPage>(`${BASE}/?${query.toString()}`);
 }
 
+/** Every file that matches, however many pages they fill. */
+export async function getAllDocuments(filters: Partial<DocumentFilters>): Promise<PortalDocument[]> {
+  const files: PortalDocument[] = [];
+  for (;;) {
+    const page = await getDocuments(filters, files.length, 100);
+    files.push(...page.results);
+    if (!page.results.length || files.length >= page.count) return files;
+  }
+}
+
 export function getDocument(id: number | string): Promise<DocumentDetail> {
   return request<DocumentDetail>(`${BASE}/${encodeURIComponent(String(id))}/`);
 }
@@ -81,13 +91,13 @@ export function uploadDocument(input: DocumentUploadInput): Promise<DocumentDeta
   return requestMultipart<DocumentDetail>(`${BASE}/`, form).then(filesChanged);
 }
 
-export async function downloadDocument(document: Pick<PortalDocument, 'id' | 'file' | 'title'>, version?: number): Promise<void> {
+export async function downloadDocument(document: Pick<PortalDocument, 'id' | 'file' | 'title'>, version?: number, fileName?: string): Promise<void> {
   const query = version ? `?version=${version}` : '';
   const blob = await requestBlob(`${BASE}/${document.id}/download/${query}`);
   const url = URL.createObjectURL(blob);
   const link = window.document.createElement('a');
   link.href = url;
-  link.download = document.file?.name ?? document.title;
+  link.download = fileName ?? document.file?.name ?? document.title;
   window.document.body.appendChild(link);
   link.click();
   link.remove();

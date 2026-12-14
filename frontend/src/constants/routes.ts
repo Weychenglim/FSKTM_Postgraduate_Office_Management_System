@@ -153,8 +153,9 @@ export const routeForSupervisorSupervisee = (studentId: string): string =>
 export const routeForSupervisorResearchRequest = (requestId: string): string =>
   `${APP_ROUTES.supervisorResearchChanges}/${encodeURIComponent(requestId)}`;
 
-export const routeForDocument = (documentId: number | string): string =>
-  `${APP_ROUTES.filesDocuments}/${encodeURIComponent(String(documentId))}`;
+/** A file's page, on its current version unless another one is asked for. */
+export const routeForDocument = (documentId: number | string, version?: number | null): string =>
+  `${APP_ROUTES.filesDocuments}/${encodeURIComponent(String(documentId))}${version ? `?version=${version}` : ''}`;
 
 /** An appointment letter, opened in Files so its lecturers can reach it too. */
 export const routeForFileLetter = (letterId: number | string): string =>

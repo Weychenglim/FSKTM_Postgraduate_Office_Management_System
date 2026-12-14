@@ -4,6 +4,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.authorization import coordinator_manages_programme
+from accounts.db_errors import lost_race
+from .notifications import publish_workflow_notification
 from .panel_access import coordinator_can_decide_panel
 
 from .models import (
@@ -59,6 +61,50 @@ def _event(appointment, *, actor, action, previous_status, outcome="", reason=""
     return AppointmentLifecycleEvent.objects.create(**values)
 
 
+def _tell_ended(appointment, *, actor):
+    """Tell the lecturer, and the student too unless the next appointment has its own notice."""
+    if isinstance(appointment, SupervisorAppointment):
+        role, module, record = "Supervisor", "SUPERVISOR_APPOINTMENTS", "SUPERVISOR_APPOINTMENT"
+        lecturer, student = appointment.supervisor, appointment.student.user
+        name = student.full_name
+    else:
+        role, module, record = "Panel", "PANEL_APPOINTMENTS", "PANEL_APPOINTMENT"
+        lecturer, student = appointment.panel_member, appointment.profile.student
+        name = appointment.profile.display_name
+    notices = [(lecturer, f"{name}: {appointment.get_end_outcome_display()}.")]
+    if student is not None and appointment.end_outcome != appointment.EndOutcome.REPLACED:
+        notices.append((student, f"{lecturer.full_name}'s {role.lower()} appointment has ended."))
+    for recipient, summary in notices:
+        publish_workflow_notification(
+            recipient=recipient,
+            actor=actor,
+            event_key=f"{role.lower()}-appointment:{appointment.pk}:ended",
+            title=f"{role} appointment ended",
+            summary=summary,
+            message=f"The record is in {role} Appointments.",
+            module_label=f"{role} Appointment",
+            target_module=module,
+            record_type=record,
+            record_id=appointment.pk,
+        )
+
+
+def tell_panel_cancelled(recommendation, *, actor, message):
+    for recipient in (recommendation.recommended_member, recommendation.supervisor):
+        publish_workflow_notification(
+            recipient=recipient,
+            actor=actor,
+            event_key=f"panel:{recommendation.pk}:cancelled",
+            title="Panel recommendation cancelled",
+            summary=f"The recommendation for {recommendation.profile.display_name} was cancelled.",
+            message=message,
+            module_label="Panel Appointment",
+            target_module="PANEL_APPOINTMENTS",
+            record_type="PANEL_RECOMMENDATION",
+            record_id=recommendation.pk,
+        )
+
+
 def _retire_marks(appointment, *, actor, reason, replacement_evaluator=None):
     from marks.services import retire_official_evaluation_tasks
 
@@ -105,6 +151,7 @@ def _cancel_pending_panels(appointment, *, actor, replaced):
             reason=recommendation.cancellation_reason,
             panel_recommendation=recommendation,
         )
+        tell_panel_cancelled(recommendation, actor=actor, message=recommendation.cancellation_reason)
 
 
 def _end_locked(appointment, *, actor, outcome, reason, replacement_evaluator=None):
@@ -138,6 +185,7 @@ def _end_locked(appointment, *, actor, outcome, reason, replacement_evaluator=No
         outcome=outcome,
         reason=reason,
     )
+    _tell_ended(appointment, actor=actor)
     if isinstance(appointment, SupervisorAppointment):
         from .co_supervision import cancel_primary_pending
         from .research_amendments import cancel_pending_amendments
@@ -299,6 +347,8 @@ def activate_replacement(
             supersedes=target,
         )
     except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         raise AppointmentLifecycleConflict(
             "A conflicting active appointment was created concurrently."
         ) from exc

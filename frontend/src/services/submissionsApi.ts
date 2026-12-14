@@ -52,8 +52,11 @@ export interface SubmissionStudent {
   firstSentAt: string | null;
   lateBySeconds: number | null;
   documentId: number | null;
+  /** The version that was sent. Null when an older record could not be matched to one. */
+  version: number | null;
   fileArchived: boolean;
-  extension: { dueAt: string; reason: string; by: string } | null;
+  /** `inUse` is false once the date for everyone is the same or later. */
+  extension: { dueAt: string; inUse: boolean; reason: string; by: string } | null;
 }
 
 export interface SubmissionOptions {
@@ -104,6 +107,8 @@ export interface MySubmission {
   sentAt: string | null;
   lateBySeconds: number | null;
   documentId: number | null;
+  version: number | null;
+  fileName: string | null;
   fileArchived: boolean;
 }
 

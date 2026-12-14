@@ -211,7 +211,7 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
         )}
         {needsReason && (
           <label className={field}>
-            Reason
+            {kind === 'DECEASED' ? 'Reason' : 'Reason (shown to the student)'}
             <input className="form-control form-control-md" maxLength={1000} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} />
           </label>
         )}

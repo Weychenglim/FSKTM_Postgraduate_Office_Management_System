@@ -33,12 +33,13 @@ interface MonitoringTasksCardContainerProps extends MonitoringTasksCardProps {
 
 interface MonitoringTasksCardViewProps extends MonitoringTasksCardProps {
   tasks: DashboardTask[];
+  total?: number;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
 }
 
-const loadDashboardTasks = async (): Promise<{ tasks: DashboardTask[] }> => {
+const loadDashboardTasks = async (): Promise<{ tasks: DashboardTask[]; total?: number }> => {
   const { getDashboardTasks } = await import('../services/timelineApi');
   return getDashboardTasks();
 };
@@ -70,6 +71,7 @@ const taskMetadataText = (task: DashboardTask): string => {
 export const MonitoringTasksCardView: React.FC<MonitoringTasksCardViewProps> = ({
   title = 'Action Centre',
   tasks,
+  total = tasks.length,
   loading,
   error,
   onRetry,
@@ -90,7 +92,7 @@ export const MonitoringTasksCardView: React.FC<MonitoringTasksCardViewProps> = (
       </h2>
       {!loading && !error && (
         <StatusBadge tone="neutral" className="shrink-0">
-          {tasks.length} {tasks.length === 1 ? 'item' : 'items'}
+          {total > tasks.length ? `${tasks.length} of ${total}` : tasks.length} {total === 1 ? 'item' : 'items'}
         </StatusBadge>
       )}
     </div>
@@ -143,6 +145,7 @@ export const MonitoringTasksCardView: React.FC<MonitoringTasksCardViewProps> = (
 
 export const MonitoringTasksCard: React.FC<MonitoringTasksCardContainerProps> = ({ projectStage, ...props }) => {
   const [tasks, setTasks] = useState<DashboardTask[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,7 +156,9 @@ export const MonitoringTasksCard: React.FC<MonitoringTasksCardContainerProps> = 
 
     loadDashboardTasks()
       .then((result) => {
-        if (active) setTasks(result.tasks);
+        if (!active) return;
+        setTasks(result.tasks);
+        setTotal(result.total ?? result.tasks.length);
       })
       .catch((reason) => {
         if (!active) return;
@@ -179,6 +184,7 @@ export const MonitoringTasksCard: React.FC<MonitoringTasksCardContainerProps> = 
     <MonitoringTasksCardView
       {...props}
       tasks={tasks}
+      total={total}
       loading={loading}
       error={error}
       onRetry={loadTasks}

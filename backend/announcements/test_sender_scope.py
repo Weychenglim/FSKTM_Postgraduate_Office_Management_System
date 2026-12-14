@@ -13,6 +13,7 @@ from accounts.programmes import APPROVED_PROGRAMMES
 from appointments.models import SupervisorApplication, SupervisorAppointment
 
 from .models import Announcement, Notification
+from .views import release_due_announcements
 
 DS, CS, AI = APPROVED_PROGRAMMES
 PASSWORD = "Scope-pass-4411!"
@@ -147,6 +148,33 @@ class SenderScopeTests(APITestCase):
         Announcement.objects.filter(pk=draft["id"]).update(target="All", target_students=[])
         response = self.client.patch(f"/api/announcements/{draft['id']}/", {"status": "Active"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def schedule(self, actor, **fields):
+        publish_at = timezone.now() + timedelta(hours=1)
+        response = self.post(actor, audiences=["All Students"], publishAt=publish_at.isoformat(), **fields)
+        self.assertEqual(response.data["status"], "Scheduled", response.data)
+        return Announcement.objects.get(pk=response.data["id"]), publish_at + timedelta(minutes=1)
+
+    def test_a_scheduled_notice_goes_to_the_students_supervised_when_it_is_sent(self):
+        notice, due = self.schedule(self.supervisor)
+        SupervisorAppointment.objects.filter(student=self.mine).update(status=SupervisorAppointment.Status.ENDED)
+        self.appoint(self.other_cs, self.supervisor)
+        self.assertEqual(release_due_announcements(due), (1, 0))
+        reached = Notification.objects.filter(announcement=notice).values_list("recipient_id", flat=True)
+        self.assertEqual(set(reached), {self.mine_cs.user_id, self.other_cs.user_id})
+
+    def test_a_scheduled_notice_with_no_students_left_is_kept_as_a_draft(self):
+        supervised, due = self.schedule(self.supervisor)
+        programme, _ = self.schedule(self.coordinator)
+        SupervisorAppointment.objects.update(status=SupervisorAppointment.Status.ENDED)
+        Coordinator.objects.update(programme_managed=DS)
+        self.assertEqual(release_due_announcements(due), (0, 0))
+        self.assertFalse(Notification.objects.filter(announcement__isnull=False).exists())
+        for notice, author in ((supervised, self.supervisor), (programme, self.coordinator)):
+            with self.subTest(author=author.email):
+                notice.refresh_from_db()
+                self.assertEqual(notice.status, Announcement.Status.DRAFT)
+                self.assertEqual(Notification.objects.get(recipient=author).title, "Announcement not sent: Notice")
 
     def test_audience_options_follow_the_sender(self):
         self.client.force_authenticate(self.office)

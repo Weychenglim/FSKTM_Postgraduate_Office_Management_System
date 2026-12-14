@@ -30,7 +30,7 @@ export function MarksOverview({ onViewRecords }: { onViewRecords: (status?: Mark
   useEffect(() => {
     let cancelled = false;
     setLoading(true); setError(null);
-    Promise.all([getEvaluationPeriods(), getRubricVersions(), getAcademicSemesters(true).catch(() => [])])
+    Promise.all([getEvaluationPeriods(), getRubricVersions(), getAcademicSemesters(true)])
       .then(([periods, rubrics, semesters]) => {
         if (cancelled) return;
         setAcademicSemesters(semesters);

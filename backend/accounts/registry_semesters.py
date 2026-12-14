@@ -53,6 +53,11 @@ MAX_EXTENSION = 3
 ON_THE_LIST = [StudentSemester.Outcome.STUDIED, StudentSemester.Outcome.NOT_REGISTERED]
 
 
+def _held(student):
+    """The student as saved now, locked so nobody else changes their semesters or status meanwhile."""
+    return Student.objects.select_for_update(of=("self",)).select_related("user").get(pk=student.pk)
+
+
 def _rule_from(rule):
     start = from_parts(rule.from_session, rule.from_term)
     return start.label if start else ""
@@ -249,13 +254,14 @@ def student_semesters_view(request, matric_no):
             {"session": ["Use a session with consecutive years, like 2026/2027."]},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    if starts_later(student, semester):
-        return Response(
-            {"error": f"{semester.label} is before this student's intake."},
-            status=status.HTTP_409_CONFLICT,
-        )
     try:
         with transaction.atomic():
+            student = _held(student)
+            if starts_later(student, semester):
+                return Response(
+                    {"error": f"{semester.label} is before this student's intake."},
+                    status=status.HTTP_409_CONFLICT,
+                )
             _, created = record_semester(
                 student, semester, actor=request.user, outcome=data["outcome"], note=data["note"].strip()
             )
@@ -280,11 +286,12 @@ def student_semester_detail_view(request, matric_no, row_id):
     student, error = _find_student(matric_no)
     if error:
         return error
-    row = student.semesters.filter(pk=row_id).first()
-    if row is None:
-        return Response({"error": "That semester is no longer on this record."}, status=status.HTTP_404_NOT_FOUND)
     try:
         with transaction.atomic():
+            student = _held(student)
+            row = student.semesters.filter(pk=row_id).first()
+            if row is None:
+                return Response({"error": "That semester is no longer on this record."}, status=status.HTTP_404_NOT_FOUND)
             if request.method == "DELETE":
                 row.delete()
             else:
@@ -322,10 +329,12 @@ def student_extension_view(request, matric_no):
         return error
     serializer = ExtensionSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    registry, _ = StudentRegistry.objects.get_or_create(student=student)
-    registry.extension_semesters = serializer.validated_data["semesters"]
-    registry.extension_reason = serializer.validated_data["reason"] if registry.extension_semesters else ""
-    registry.save(update_fields=["extension_semesters", "extension_reason", "updated_at"])
+    with transaction.atomic():
+        student = _held(student)
+        registry, _ = StudentRegistry.objects.get_or_create(student=student)
+        registry.extension_semesters = serializer.validated_data["semesters"]
+        registry.extension_reason = serializer.validated_data["reason"] if registry.extension_semesters else ""
+        registry.save(update_fields=["extension_semesters", "extension_reason", "updated_at"])
     return Response(serialize_progress(student))
 
 

@@ -143,6 +143,74 @@ class StatusActionTests(Base):
         self.assertEqual(response.status_code, 409)
 
 
+class StatusRuleTests(Base):
+    """Status actions, Edit record and the participant API follow the same rules."""
+
+    ACTIONS = {"Deferred": "LEAVE", "Terminated": "TERMINATE", "Deceased": "DECEASED", "Withdrawn": "WITHDRAW"}
+
+    def by_action(self, matric, target, **extra):
+        outcome = {"outcome": "LEAVE"} if target == "Deferred" else {}
+        return self.act(matric, action=self.ACTIONS[target], **outcome, **extra)
+
+    def by_edit(self, matric, target, **extra):
+        return self.client.patch(
+            f"/api/registry/students/{matric}/", {"academicStatus": target, "statusReason": "Dean approved", **extra}, format="json",
+        )
+
+    def by_participant(self, matric, target, **extra):
+        return self.client.post(
+            f"/api/accounts/participants/students/{matric}/transition/",
+            {"targetStatus": target.upper(), "reason": "Dean approved", **extra}, format="json",
+        )
+
+    def every_way(self, *semesters, intake=None):
+        for number, change in enumerate((self.by_action, self.by_edit, self.by_participant)):
+            with self.subTest(change=change.__name__):
+                student = make_student(f"SR{number}", **({"intake": intake} if intake else {}))
+                if semesters:
+                    semesters_for(student, *semesters)
+                yield student, change
+
+    def test_no_leave_from_a_special_semester_the_student_is_not_taking(self):
+        for student, change in self.every_way(*THREE[:2]):
+            self.assertEqual(change(student.matric_no, "Deferred").status_code, 409)
+            self.assertEqual(Student.objects.get(pk=student.pk).status, Student.Status.ACTIVE)
+
+    def test_no_leave_before_the_student_starts(self):
+        for student, change in self.every_way(intake="2030/2031 Semester I"):
+            self.assertEqual(change(student.matric_no, "Deferred").status_code, 409)
+            self.assertEqual(Student.objects.get(pk=student.pk).status, Student.Status.ACTIVE)
+
+    def test_leave_is_always_recorded_on_the_semester(self):
+        AcademicSemester.objects.filter(pk=self.portal.pk).update(academic_session="2027/2028", term="SEMESTER_I")
+        for student, change in self.every_way(*THREE):
+            response = change(student.matric_no, "Deferred")
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(student.semesters.get(session="2027/2028", term="SEMESTER_I").outcome, Outcome.LEAVE)
+
+    def test_termination_needs_to_say_why(self):
+        for student, change in self.every_way(*THREE):
+            self.assertEqual(change(student.matric_no, "Terminated").status_code, 400)
+            self.assertEqual(Student.objects.get(pk=student.pk).status, Student.Status.ACTIVE)
+            self.assertEqual(change(student.matric_no, "Terminated", exitReason="LAPSED").status_code, 200)
+            self.assertEqual(Student.objects.get(pk=student.pk).exit_reason, "LAPSED")
+
+    def test_a_student_who_passes_away_loses_sign_in(self):
+        for student, change in self.every_way(*THREE):
+            self.assertEqual(change(student.matric_no, "Deceased").status_code, 200)
+            self.assertFalse(User.objects.get(pk=student.pk).is_active)
+
+    def test_only_the_graduation_page_graduates(self):
+        student = make_student("SR9")
+        semesters_for(student, *THREE)
+        for change in (self.by_edit, self.by_participant):
+            response = change("SR9", "Graduated")
+            self.assertEqual((response.status_code, response.data["error"]), (409, "Graduations are recorded from the Graduation page."))
+        self.assertEqual(Student.objects.get(pk=student.pk).status, Student.Status.ACTIVE)
+        self.assertFalse(StudentCompletion.objects.exists())
+        self.assertFalse(ParticipantLifecycleAudit.objects.filter(student=student).exists())
+
+
 class GraduationTests(Base):
     def setUp(self):
         super().setUp()
@@ -208,6 +276,32 @@ class GraduationTests(Base):
         audit = ParticipantLifecycleAudit.objects.get(student=self.student, new_status="GRADUATED")
         self.assertEqual([(s["session"], s["term"], s["outcome"]) for s in audit.affected_records["removedSemesterHistory"]],
                          [(ACTIVE_SESSION, ACTIVE_TERM, "STUDIED")])
+
+    def test_the_last_semester_must_be_one_they_studied(self):
+        semesters_for(self.student, "Semester I, 2025/2026")
+        row = self.row(self.student)
+        for outcome, why in ((Outcome.NOT_REGISTERED, "Not registered"), (Outcome.LEAVE, "Personal leave"), (Outcome.LEAVE_MEDICAL, "Medical leave")):
+            with self.subTest(outcome=outcome):
+                row.outcome = outcome
+                row.save()
+                result = self.graduate("TG1", early=["TG1"])
+                self.assertEqual(result.data["graduated"], [])
+                self.assertEqual(result.data["skipped"][0]["why"], f"{why} in Special Semester, 2026/2027 Session.")
+        self.assertEqual(Student.objects.get(pk=self.student.pk).status, Student.Status.ACTIVE)
+        self.assertFalse(StudentCompletion.objects.exists())
+
+    def test_a_later_semester_they_did_not_register_for_is_no_obstacle(self):
+        AcademicSemester.objects.create(code="earlier", academic_session=ACTIVE_SESSION, term="SEMESTER_II", created_by=self.office, starts_on=timezone.localdate() - timedelta(days=120), ends_on=timezone.localdate() - timedelta(days=30), lifecycle_status="CLOSED")
+        semesters_for(self.student, "Semester I, 2025/2026")
+        row = self.row(self.student)
+        url, body = "/api/registry/graduation/graduate/", {"matrics": ["TG1"], "lastSession": ACTIVE_SESSION, "lastTerm": "SEMESTER_II"}
+        row.outcome = Outcome.LEAVE
+        row.save()
+        self.assertEqual(self.client.post(url, body, format="json").data["skipped"][0]["why"], "Has a later semester on record.")
+        row.outcome = Outcome.NOT_REGISTERED
+        row.save()
+        self.assertEqual(len(self.client.post(url, body, format="json").data["graduated"]), 1)
+        self.assertFalse(self.student.semesters.filter(term="SPECIAL").exists())
 
     def test_unfinished_work_stops_graduation(self):
         from unittest.mock import patch

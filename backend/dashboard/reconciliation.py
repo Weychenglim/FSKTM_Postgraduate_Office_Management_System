@@ -9,6 +9,7 @@ from django.utils import timezone
 from accounts.eligibility import user_is_assignable_lecturer
 from appointments.student_eligibility import available_students, student_is_workflow_eligible, profile_student_is_workflow_eligible
 from accounts.authorization import coordinator_manages_programme, programme_coordinators
+from accounts.db_errors import lost_race
 from accounts.models import Coordinator, Lecturer, Panel, Student, Supervisor, User
 from academics.capacity_services import (
     CapacityLifecycleConflict,
@@ -1380,6 +1381,8 @@ def accept_reconciliation_issue(*, issue_id, expected_fingerprint, reason, actor
                 affected_records={"issue": issue.to_dict()},
             )
     except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         raise ReconciliationConflict("This warning has already been accepted. Refresh the list.") from exc
     return {"accepted": True, "issueId": issue.issue_id, "acceptance": acceptance_payload(audit)}
 
@@ -1999,9 +2002,12 @@ def apply_reconciliation_issue(
         from appointments.co_supervision import CoSupervisionConflict, recover_supporting_handoff
         try:
             appointment = recover_supporting_handoff(issue.record_id, actor=actor, expected=issue.current_state)
-        except (CoSupervisionConflict, IntegrityError) as exc:
-            raise ReconciliationConflict(str(exc) if isinstance(exc, CoSupervisionConflict)
-                                         else "The appointment changed. Review it again.") from exc
+        except CoSupervisionConflict as exc:
+            raise ReconciliationConflict(str(exc)) from exc
+        except IntegrityError as exc:
+            if not lost_race(exc):
+                raise
+            raise ReconciliationConflict("The appointment changed. Review it again.") from exc
         before, after = {"appointmentId": None}, {"appointmentId": appointment.pk}
         affected = {"nominationId": appointment.nomination_id, "approvedById": appointment.approved_by_id}
     elif action == "COMPLETE_SUPERVISOR_HANDOFF":

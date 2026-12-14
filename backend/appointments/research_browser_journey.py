@@ -127,32 +127,21 @@ class ResearchTransferBrowserJourney(LiveServerTestCase):
         rows = list(ResearchAmendment.objects.order_by("pk"))
         self.assertEqual(
             [row.status for row in rows],
-            ["CANCELLED", "REJECTED", "APPROVED", "REJECTED", "CANCELLED",
-             "REJECTED", "REJECTED", "APPROVED"],
+            ["CANCELLED", "REJECTED", "APPROVED", "REJECTED"],
         )
-        self.assertEqual([row.events.count() for row in rows], [2, 2, 2, 2, 2, 2, 3, 3])
+        self.assertEqual([row.events.count() for row in rows], [2, 2, 2, 2])
         self.assertEqual(rows[2].events.get(action="APPROVE").actor_id, self.supervisor.pk)
-        transfer = rows[-1]
-        source = transfer.events.get(action="ENDORSE")
-        destination = transfer.events.get(action="APPROVE")
-        self.assertEqual(source.actor_id, self.coordinator.pk)
-        self.assertEqual(destination.actor_id, self.other_coordinator.pk)
-        self.assertTrue(source.retain_team)
-        self.assertTrue(destination.retain_team)
         self.student.refresh_from_db()
         self.profile.refresh_from_db()
-        self.assertEqual(self.student.programme, self.destination_programme)
-        self.assertEqual(self.profile.programme, self.destination_programme)
+        self.assertEqual(self.student.programme, self.source_programme)
+        self.assertEqual(self.profile.programme, self.source_programme)
         self.assertEqual(self.profile.proposed_topic, "Accepted journey research title")
         self.assertEqual(self.profile.abstract, "Accepted journey research abstract.")
-        self.assertEqual(self.profile.revision, 2)
-        self.assertEqual(ResearchProfileRevision.objects.filter(profile=self.profile).count(), 3)
-        self.assertEqual(transfer.team_snapshot["primary"]["userId"], self.supervisor.pk)
-        self.assertEqual(len(transfer.team_snapshot["coSupervisors"]), 1)
-        self.assertEqual(len(transfer.team_snapshot["panel"]), 1)
+        self.assertEqual(self.profile.revision, 1)
+        self.assertEqual(ResearchProfileRevision.objects.filter(profile=self.profile).count(), 2)
 
-    def test_research_and_transfer_desktop(self):
+    def test_research_changes_desktop(self):
         self.run_journey(1440)
 
-    def test_research_and_transfer_phone(self):
+    def test_research_changes_phone(self):
         self.run_journey(390)

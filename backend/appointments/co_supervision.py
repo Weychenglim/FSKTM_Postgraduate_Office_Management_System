@@ -19,6 +19,7 @@ from academics.services import current_effective_semester
 from .attention_project_stages import attention_stages, current_stage_fields
 from accounts.authorization import coordinator_manages_programme, coordinator_scope_q, programme_coordinators
 from accounts.eligibility import user_is_assignable_lecturer
+from accounts.project_stages import ON_PROJECT, project_stages
 from appointments.student_eligibility import student_is_workflow_eligible
 from accounts.models import Student, Lecturer, User
 from .ageing import elapsed_calendar_days
@@ -859,10 +860,11 @@ def serialize_team(student, actor, *, include_details=False):
     from dashboard.serializers import TimelineEntrySerializer
 
     semester = current_effective_semester()
-    if semester:
+    project = project_stages(semester, [student.pk])[student.pk] if semester else None
+    if project and project.state == ON_PROJECT and project.stage:
         for entry in SemesterTimelineEntry.objects.filter(
             timeline__academic_semester=semester, timeline__is_published=True,
-            marks_period__isnull=True,
+            level=project.stage, marks_period__isnull=True,
         ).select_related('operational_period'):
             if "STUDENT" in entry.target_roles:
                 timeline.append(

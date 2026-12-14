@@ -113,7 +113,7 @@ const scenario = async (name: string, run: () => Promise<void>) => {
 await scenario('Bulk skipped rows stay actionable', async () => {
   await openChange(person.name, second.name);
   await click('Save');
-  await until(() => document.body.innerText.includes('Change this student on their own.'));
+  await until(() => document.body.innerText.includes('Change this student separately.'));
   check(studentTick(person.name), 'Individual review unavailable');
 });
 await scenario('Failed preview blocks save and can retry', async () => {
@@ -122,7 +122,7 @@ await scenario('Failed preview blocks save and can retry', async () => {
   await until(() => document.body.innerText.includes('Synthetic impact failure'));
   check(button('Save').disabled, 'Failed preview allowed save');
   failImpact = false;
-  await click('Retry preview');
+  await click('Try again');
   await until(acknowledgement);
   check(button('Save').disabled, 'Unchecked impact allowed save');
   acknowledgement().click(); await pause();
@@ -131,10 +131,10 @@ await scenario('Failed preview blocks save and can retry', async () => {
 await scenario('Stale save forces a fresh impact acknowledgement', async () => {
   const reviewed = token();
   staleSave = true; await click('Save');
-  await until(() => document.body.innerText.includes('Marks has changed since you checked'));
+  await until(() => document.body.innerText.includes('The marks records changed after they were checked'));
   check(button('Save').disabled, 'Stale acknowledgement remained usable');
   check(writes[1].token === reviewed && writes[1].checked === true, 'Reviewed token or acknowledgement missing');
-  await click('Retry preview');
+  await click('Try again');
   await until(acknowledgement);
   check(!acknowledgement().checked, 'Fresh impact reused the acknowledgement');
 });

@@ -25,6 +25,7 @@ import {
   getFaqQuestions,
   getFaqSearchStatus,
   getFaqSettings,
+  getPublishedFaqQuestions,
   reviewFaqQuestions,
   saveFaqSettings,
   tryFaqQuestion,
@@ -83,7 +84,9 @@ const AnswersTab: React.FC<{ view: FaqStatus; onView: (view: FaqStatus) => void;
   const latest = useRef(0);
 
   useEffect(() => {
-    getFaqCategories().then(setCategories).catch(() => setCategories([]));
+    getFaqCategories()
+      .then(setCategories)
+      .catch(err => setToast({ message: errorText(err, 'Could not load the topics.'), tone: 'danger' }));
   }, []);
 
   useEffect(() => {
@@ -262,15 +265,22 @@ const AddToAnswer: React.FC<{ group: FaqQuestionGroup; onDone: (message: string)
         setCandidates(reply.candidates);
         setChosen(group.lastEntry?.id ?? reply.candidates[0]?.id ?? '');
       })
-      .catch(() => setCandidates([]));
+      .catch(err => {
+        setCandidates([]);
+        setProblem(errorText(err, 'Could not find the closest answers. Search for one instead.'));
+      });
   }, [group]);
 
   useEffect(() => {
     if (!search.trim()) return setFound([]);
     const timer = setTimeout(() => {
+      setProblem(null);
       getFaqEntries({ search, category: '', status: '', page: 1 })
         .then(result => setFound(result.results.slice(0, 6).map(entry => ({ id: entry.id, question: entry.question }))))
-        .catch(() => setFound([]));
+        .catch(err => {
+          setFound([]);
+          setProblem(errorText(err, 'Could not search the answers.'));
+        });
     }, 250);
     return () => clearTimeout(timer);
   }, [search]);
@@ -442,10 +452,12 @@ const SettingsTab: React.FC = () => {
 
   const load = useCallback(() => {
     setError(null);
-    getFaqSettings().then(fill).catch(err => setError(errorText(err, 'Could not load the settings.')));
-    getFaqEntries({ search: '', category: '', status: 'PUBLISHED', page: 1, pageSize: 100 })
-      .then(result => setLive(result.results.map(entry => entry.question).filter(Boolean)))
-      .catch(() => setLive([]));
+    Promise.all([getFaqSettings(), getPublishedFaqQuestions()])
+      .then(([found, questions]) => {
+        setLive(questions);
+        fill(found);
+      })
+      .catch(err => setError(errorText(err, 'Could not load the settings.')));
   }, []);
 
   useEffect(load, [load]);

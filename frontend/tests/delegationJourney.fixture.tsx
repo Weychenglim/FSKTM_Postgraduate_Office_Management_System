@@ -63,6 +63,14 @@ try {
     const find = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node => partial ? node.textContent?.includes(text) : node.textContent?.trim() === text);
     await until(find); find()!.click(); await pause();
   };
+  const dateButton = (name: string) => [...document.querySelectorAll('label')].find(node => node.textContent?.trim().startsWith(name))?.querySelector('button');
+  const pickDate = async (name: string, day: string) => {
+    dateButton(name)!.click();
+    await until(() => !!document.querySelector('[data-day]'));
+    if (!document.querySelector(`[data-day="${day}"]`)) { document.querySelector<HTMLButtonElement>('[aria-label="Next month"]')!.click(); await pause(); }
+    document.querySelector<HTMLButtonElement>(`[data-day="${day}"]`)!.click();
+    await until(() => !document.querySelector('[data-day]'));
+  };
   const queueText = () => document.querySelector('table[aria-label="Appointment request records"] tbody')?.textContent ?? '';
   const mountQueue = async () => {
     await mount('acting', <CoordinatorRequestsBrowse refreshVersion={0} onOpen={() => {}} />);
@@ -93,13 +101,14 @@ try {
     await click('Grant acting access');
     await choose('Additional programme', config.targetProgramme);
     await choose('Active coordinator', config.actingName, true);
-    await enter(field('Start date'), config.today);
-    await enter(field('End date'), config.endsOn);
+    await pickDate('Start date', config.today);
+    await pickDate('End date', config.endsOn);
+    const chosenEnd = dateButton('End date')!.textContent;
     await enter(field('Justification'), ' ');
     const before = (await getCoordinatorDelegations()).length;
     await click('Create grant');
     await until(() => !!document.body.textContent?.includes('A justification is required.'));
-    check((await getCoordinatorDelegations()).length === before && field('End date').value === config.endsOn, 'Blank justification creates no grant and keeps the entered dates');
+    check((await getCoordinatorDelegations()).length === before && dateButton('End date')!.textContent === chosenEnd, 'Blank justification creates no grant and keeps the entered dates');
     await enter(field('Justification'), 'Delegation acceptance cover');
     await click('Create grant');
     await until(() => !button('Create grant') && !document.getElementById('root')?.textContent?.includes('Loading'));

@@ -118,6 +118,7 @@ export interface DocumentSubmissionLink {
   id: number;
   title: string;
   dueAt: string;
+  version: number | null;
   open: boolean;
   student: string;
   canOpen: boolean;

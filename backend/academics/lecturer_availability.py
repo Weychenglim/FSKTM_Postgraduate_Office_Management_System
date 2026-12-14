@@ -191,8 +191,8 @@ def my_availability_view(request):
             )
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(
@@ -216,8 +216,8 @@ def cancel_my_availability_view(request, pk):
         )
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(

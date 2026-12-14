@@ -35,7 +35,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from accounts.authorization import coordinator_manages_programme, coordinator_scope_q
-from accounts.models import User
+from accounts.db_errors import is_duplicate
+from accounts.models import Student, User
 from accounts.semester_rules import enrolment_problem
 from announcements.emails import LETTER, SIGN_OFF, email_users, portal_link
 from announcements.models import Notification
@@ -46,6 +47,7 @@ from .appointment_letters import (
     LetterValuesMissing,
     appointed,
     create_letters,
+    hold_appointment,
     letter_values,
     missing_appointment_letters,
     notify_recipients,
@@ -288,6 +290,7 @@ def request_counts(request):
     return Response({value: counts.get(value, 0) for value in Status.values})
 
 
+@transaction.atomic
 def _create_request(request):
     student = _own_student(request)
     if student is None:
@@ -306,7 +309,7 @@ def _create_request(request):
             {"note": f"Keep the note under {MAX_NOTE_LENGTH} characters."},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    template = LetterTemplate.objects.filter(
+    template = LetterTemplate.objects.select_for_update(no_key=True).filter(
         pk=template_id, status=LetterTemplate.Status.ACTIVE, purpose=LetterPurpose.REQUEST
     ).first()
     if template is None:
@@ -362,8 +365,10 @@ def _create_request(request):
             )
             letter.choice_items.set(chosen)
             _notify_office(letter)
-    except IntegrityError:
+    except IntegrityError as exc:
         # A second request raced this one past the check above.
+        if not is_duplicate(exc):
+            raise
         return pending
     return Response(letter.to_public_dict(include_content=False), status=status.HTTP_201_CREATED)
 
@@ -425,6 +430,8 @@ def _review(letter):
         problem = "This letter type has details in square brackets that cannot be filled in. Fix the letter type first."
     elif letter.is_automatic and letter.appointment is None:
         problem = "The appointment for this letter no longer exists."
+    elif letter.is_automatic and letter.appointment.status != letter.appointment.Status.ACTIVE:
+        problem = "This appointment has ended, so its letter cannot be issued."
     elif letter.student is None:
         problem = "The student's account no longer exists."
     elif letter.is_automatic:
@@ -553,6 +560,11 @@ def approve_request(request, pk):
         return Response({"values": "Send the values as name: value pairs."}, status=status.HTTP_400_BAD_REQUEST)
 
     with transaction.atomic():
+        found = get_object_or_404(GeneratedLetter, pk=pk)
+        if found.appointment is not None:
+            hold_appointment(found.appointment)
+        elif found.student_id:
+            Student.objects.select_for_update(no_key=True).get(pk=found.student_id)
         letter = get_object_or_404(GeneratedLetter.objects.select_for_update(), pk=pk)
         if letter.status != Status.PENDING:
             return _not_pending(letter)

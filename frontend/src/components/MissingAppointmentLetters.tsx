@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { FeedbackTone } from './DecisionFeedback';
 import { AlertTriangle } from 'lucide-react';
 import { PortalButton } from './PortalPrimitives';
+import { ErrorState } from './StateViews';
 import { MissingAppointmentLetter } from '../types';
 import { getMissingAppointmentLetters, makeMissingAppointmentLetters } from '../services';
 import { APPOINTMENT_ROLE, missingLettersSummary } from '../utils/appointmentLetters';
@@ -24,15 +25,19 @@ interface MissingAppointmentLettersProps {
 
 export const MissingAppointmentLetters: React.FC<MissingAppointmentLettersProps> = ({ onMessage, onMade, onOpenTemplates }) => {
   const [rows, setRows] = useState<MissingAppointmentLetter[]>([]);
+  const [failed, setFailed] = useState(false);
   const [making, setMaking] = useState(false);
 
   const load = useCallback(() => {
-    getMissingAppointmentLetters().then(setRows).catch(() => setRows([]));
+    setFailed(false);
+    getMissingAppointmentLetters().then(setRows).catch(() => setFailed(true));
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  if (failed) return <ErrorState compact title="Appointments without a letter" message="Could not check for missing letters." onRetry={load} />;
 
   const summary = missingLettersSummary(rows);
   if (!summary) return null;

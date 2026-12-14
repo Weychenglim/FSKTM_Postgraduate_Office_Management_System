@@ -25,7 +25,7 @@ const submission = (overrides: Partial<MySubmission>): MySubmission => ({
   id: 7, title: 'RP2 final report', type: { code: 'final-research-report', label: 'Final Research Report', allowedKinds: ['PDF'] },
   semester: 'Semester I 2026/2027', instructions: '', opensAt: null, dueAt: '2026-11-23T15:59:00Z', originalDueAt: '2026-11-23T15:59:00Z', extended: false, closesAt: null,
   afterDue: 'CLOSE', isOpen: true, canSend: true, lateIfSentNow: false, why: '', state: 'NOT_SENT', sentAt: null, lateBySeconds: null,
-  documentId: null, fileArchived: false, ...overrides,
+  documentId: null, version: null, fileName: null, fileArchived: false, ...overrides,
 });
 const view = (groups: ReturnType<typeof documentSlots>) =>
   groups.map(group => `${group.label}${group.now ? ' (now)' : ''}: ${group.rows.map(row => `${row.name} | ${row.line} | ${row.tone} | ${row.action ?? '-'}`).join(' ; ')}`);

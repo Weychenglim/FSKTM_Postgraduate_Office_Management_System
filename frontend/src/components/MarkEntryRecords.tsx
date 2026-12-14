@@ -25,6 +25,7 @@ import { MarkRecordsByLecturer } from './MarkRecordsByLecturer';
 import {
   filterMarkRecordsByStatusTab,
   MarkRecordStatusTab,
+  submittedTotal,
 } from '../utils/markRecords';
 import { formatDeadlineText } from '../utils/workflowAgeing';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
@@ -531,7 +532,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
                     <td className="data-td"><MarkRecordDeadline record={rec} /></td>
 
                     <td className="data-td">
-                      {typeof rec.totalMark === 'number' && <span className="table-primary mb-2 tabular-nums">{rec.totalMark}</span>}
+                      {submittedTotal(rec) && <span className="table-primary mb-2 tabular-nums">{submittedTotal(rec)}</span>}
                       <MarkRecordStatus record={rec} />
                       {rec.submittedDate && rec.submittedDate !== '-' && <span className="card-caption mt-1 block">Submitted {rec.submittedDate}</span>}
                     </td>
@@ -572,7 +573,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
                 </div>
                 <div>
                   <dt>Total mark</dt>
-                  <dd>{typeof rec.totalMark === 'number' ? rec.totalMark : 'No mark yet'}</dd>
+                  <dd>{submittedTotal(rec) ?? 'No mark yet'}</dd>
                 </div>
               </dl>
               <PortalButton variant="primary" size="sm" aria-label={`Open mark record ${rec.id} for ${rec.studentName}`} onClick={() => onViewRecordDetail(rec.id)}>View marks</PortalButton>

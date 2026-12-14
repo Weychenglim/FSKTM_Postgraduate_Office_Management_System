@@ -13,6 +13,7 @@ from .models import (CoSupervisorAppointment, CoSupervisorNomination, PanelAppoi
                      PanelRecommendation, ResearchAmendment, ResearchAmendmentEvent,
                      ResearchProfileRevision, StudentResearchProfile, SupervisorApplication,
                      SupervisorAppointment)
+from .notifications import publish_workflow_notification
 from .research_intent import INTENT_TEXT_LIMIT, is_plain_text
 
 
@@ -162,9 +163,40 @@ def _baseline(profile):
 
 
 def _event(row, actor, action, previous='', reason='', retain_team=False):
-    return ResearchAmendmentEvent.objects.create(request=row, actor=actor,
+    event = ResearchAmendmentEvent.objects.create(request=row, actor=actor,
         actor_role=actor.role, actor_name=actor.full_name, action=action,
         previous_status=previous, new_status=row.status, reason=reason, retain_team=retain_team)
+    if row.kind == 'RESEARCH':
+        _tell(row, actor, action, reason)
+    return event
+
+
+SYSTEM_CANCELLED = 'It was cancelled automatically because the student\'s status or supervisor changed.'
+
+
+def _shown_reason(event, actor):
+    """An automatic cancellation can carry the reason for a status change, which the student reads in their status notice instead."""
+    return SYSTEM_CANCELLED if event.action == 'SYSTEM_CANCEL' and actor.role == User.Role.STUDENT else event.reason
+
+
+def _tell(row, actor, action, reason):
+    name = row.student.user.full_name
+    supervisor_id = (row.team_snapshot.get('primary') or {}).get('userId')
+    recipients, title, summary, message = {
+        'SUBMIT': ([supervisor_id], 'Research change requires your review',
+                   f'{name} asked to change their research details.',
+                   'Open Supervisor Appointments to approve or reject this request.'),
+        'APPROVE': ([row.student_id], 'Research change approved', 'Your research details were updated.',
+                    'Your supervisor approved your research change.'),
+        'REJECT': ([row.student_id], 'Research change rejected', 'Your research details were not changed.', reason),
+    }.get(action, ([row.student_id, supervisor_id], 'Research change cancelled',
+                   f'The research change request for {name} was cancelled.',
+                   SYSTEM_CANCELLED if action == 'SYSTEM_CANCEL' else reason))
+    for recipient_id in recipients:
+        publish_workflow_notification(recipient_id=recipient_id, actor=actor,
+            event_key=f'research-change:{row.pk}:{action.lower()}', title=title, summary=summary, message=message,
+            module_label='Supervisor Appointment', target_module='SUPERVISOR_APPOINTMENTS',
+            record_type='RESEARCH_AMENDMENT', record_id=row.pk)
 
 
 def _transition(row, actor, status, action, reason='', retain_team=False):
@@ -446,5 +478,5 @@ def request_payload(row, actor):
             'canCancel': can_cancel(row, actor), 'requiresTeamAcknowledgement': row.kind == 'TRANSFER',
             'teamSnapshot': row.team_snapshot, 'unfinishedTaskCount': unfinished,
             'events': [{'id': e.pk, 'action': e.action, 'actorName': e.actor_name, 'actorRole': e.actor_role,
-                        'previousStatus': e.previous_status, 'newStatus': e.new_status, 'reason': e.reason,
+                        'previousStatus': e.previous_status, 'newStatus': e.new_status, 'reason': _shown_reason(e, actor),
                         'retainTeam': e.retain_team, 'createdAt': e.created_at.isoformat()} for e in row.events.all()]}

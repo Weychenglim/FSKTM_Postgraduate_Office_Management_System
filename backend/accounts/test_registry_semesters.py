@@ -745,12 +745,12 @@ class GraduationApiTests(APITestCase):
         refused = self.client.patch(record, body, format="json")
         self.assertEqual(refused.status_code, 409)
         self.assertIn("Graduation page", refused.data["error"])
-        also = self.client.post("/api/accounts/participants/students/GR3/transition/", {"targetStatus": "GRADUATED", "reason": self.REASON}, format="json")
-        self.assertEqual(also.status_code, 409)
-        self.assertIn("cannot graduate yet", also.data["error"])
-        early = self.client.post("/api/accounts/participants/students/GR2/transition/", {"targetStatus": "GRADUATED", "reason": self.REASON}, format="json")
-        self.assertEqual(early.status_code, 409)
-        self.assertIn("needs approval", early.data["error"])
+        for matric in ("GR1", "GR2", "GR3"):
+            also = self.client.post(
+                f"/api/accounts/participants/students/{matric}/transition/", {"targetStatus": "GRADUATED", "reason": self.REASON}, format="json",
+            )
+            self.assertEqual(also.status_code, 409)
+            self.assertIn("Graduation page", also.data["error"])
 
     def test_the_student_record_check(self):
         self.client.force_authenticate(self.office)

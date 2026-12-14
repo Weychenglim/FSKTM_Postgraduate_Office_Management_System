@@ -193,7 +193,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
           ? { ...current, expectedCompletion: row.expectedCompletion ?? '', expectedCompletionEstimate: row.expectedCompletionEstimate ?? '' }
           : current));
       })
-      .catch(() => undefined);
+      .catch(() => live && notify('Expected completion could not be loaded. Open the record again.', 'danger'));
     return () => {
       live = false;
     };
@@ -206,7 +206,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
       .then((updated) => {
         if (updated) setStudent((current) => (current?.id === matric ? updated : current));
       })
-      .catch(() => undefined);
+      .catch(() => notify('Saved, but the record could not be refreshed. Open it again to see the changes.', 'danger'));
     onListChanged();
   };
 

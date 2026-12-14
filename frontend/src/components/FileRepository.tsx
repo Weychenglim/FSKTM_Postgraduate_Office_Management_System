@@ -64,6 +64,9 @@ export const FileRepository: React.FC = () => {
     typeof location.state?.message === 'string' ? { message: location.state.message, tone: 'success' } : null,
   );
   const [student, setStudent] = useState<StudentFileHeader | null>(null);
+  const [studentProblem, setStudentProblem] = useState<string | null>(null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
+  const [lettersFailed, setLettersFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
@@ -75,8 +78,10 @@ export const FileRepository: React.FC = () => {
   }, [filters, setParams]);
 
   useEffect(() => {
-    getDocumentOptions().then(setOptions).catch(() => setOptions(null));
-  }, []);
+    if (options) return;
+    setOptionsFailed(false);
+    getDocumentOptions().then(setOptions).catch(() => setOptionsFailed(true));
+  }, [reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (options && !options.canSeeSubmissions && filters.view === 'submissions') update({ view: 'all' });
@@ -129,13 +134,15 @@ export const FileRepository: React.FC = () => {
       return;
     }
     let cancelled = false;
+    setStudent(null);
+    setStudentProblem(null);
     getStudentFileHeader(filters.student)
       .then(header => !cancelled && setStudent(header))
-      .catch(() => !cancelled && setStudent(null));
+      .catch(err => !cancelled && setStudentProblem(errorText(err, 'Could not load the student.')));
     return () => {
       cancelled = true;
     };
-  }, [filters.student]);
+  }, [filters.student, reload]);
 
   // Appointment letters about this student, from Letter Generation: a lecturer's
   // own, and every one for the coordinator of the student's programme.
@@ -148,13 +155,14 @@ export const FileRepository: React.FC = () => {
       return;
     }
     let cancelled = false;
+    setLettersFailed(false);
     getReceivedLetters(filters.student)
       .then(found => !cancelled && setAppointmentLetters(found))
-      .catch(() => !cancelled && setAppointmentLetters([]));
+      .catch(() => !cancelled && setLettersFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [filters.student, lecturerView]);
+  }, [filters.student, lecturerView, reload]);
 
   const stopSelecting = () => {
     setSelecting(false);
@@ -235,6 +243,14 @@ export const FileRepository: React.FC = () => {
         }
       />
 
+      {(optionsFailed || (filters.student && (studentProblem || lettersFailed))) && (
+        <ErrorState
+          compact
+          message={optionsFailed ? 'Could not load the file types and filters.' : studentProblem ?? 'Could not load the appointment letters.'}
+          onRetry={() => setReload(value => value + 1)}
+        />
+      )}
+
       {filters.student ? (
         <div className="space-y-3">
           <button type="button" className="back-link" onClick={() => update({ student: '' })}>
@@ -247,7 +263,7 @@ export const FileRepository: React.FC = () => {
               </span>
               <div className="min-w-0">
                 <h2 className="truncate text-[19px] font-extrabold text-brand-navy">{student?.name ?? filters.student}</h2>
-                <p className="truncate text-[13px] text-slate-500">{student ? `${student.matric} · ${student.programme ? titleCase(student.programme) : 'No programme'}` : 'Loading the student...'}</p>
+                <p className="truncate text-[13px] text-slate-500">{student ? `${student.matric} · ${student.programme ? titleCase(student.programme) : 'No programme'}` : studentProblem ?? 'Loading the student...'}</p>
               </div>
             </div>
             {student && (

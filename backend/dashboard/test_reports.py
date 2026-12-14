@@ -273,6 +273,8 @@ class WorkflowReportTests(APITestCase):
             marks_only_programme,
             programmes_response.data["filters"]["availableProgrammes"],
         )
+        loose = self.client.get("/api/dashboard/reports/", {"programme": marks_only_programme.lower()})
+        self.assertEqual(loose.data["marks"]["total"], 1)
 
         filtered = self.client.get("/api/dashboard/reports/", {"programme": PROGRAMME})
         self.assertEqual(filtered.status_code, status.HTTP_200_OK)

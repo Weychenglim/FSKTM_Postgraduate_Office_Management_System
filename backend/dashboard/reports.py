@@ -571,7 +571,7 @@ def _mark_rows(
     if user.role == User.Role.LECTURER:
         tasks = tasks.filter(evaluator=user)
     elif programme:
-        tasks = tasks.filter(profile__programme=programme)
+        tasks = tasks.filter(profile__programme__trim__iexact=programme)
     tasks = _filter_semester(
         tasks,
         "period__academic_semester",

@@ -2,7 +2,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from appointments.appointment_lifecycle import end_appointment
+from appointments.appointment_lifecycle import end_appointment, tell_panel_cancelled
 from appointments.models import (
     AppointmentWorkflowEvent,
     CoSupervisorNomination,
@@ -13,6 +13,7 @@ from appointments.models import (
     SupervisorApplication,
     SupervisorAppointment,
 )
+from appointments.notifications import publish_workflow_notification
 from marks.models import EvaluationTask, MarkEntry
 from marks.services import (
     pause_student_evaluation_tasks,
@@ -29,11 +30,18 @@ from .models import (
     User,
 )
 from .authorization import office_actor
-from .semester_rules import mark_current_semester_as_leave, minimum_problem, restore_current_semester_after_leave
+from .semester_rules import (
+    leave_problem,
+    mark_current_semester_as_leave,
+    minimum_problem,
+    restore_current_semester_after_leave,
+)
 from .session_tokens import blacklist_user_refresh_tokens
 
 
 LECTURER_LEFT = (Lecturer.Lifecycle.RETIRED, Lecturer.Lifecycle.RESIGNED)
+GRADUATION_PAGE_ONLY = "Graduations are recorded from the Graduation page."
+CANCELLED_BY_OFFICE = "The Postgraduate Office cancelled this request."
 
 
 class ParticipantLifecycleConflict(Exception):
@@ -307,6 +315,23 @@ def _cancel_supervisor_application(application, *, actor, reason):
         update_fields=["status", "cancellation_reason", "cancelled_at", "updated_at"]
     )
     _workflow_event(actor=actor, record=application, previous_status=previous, reason=reason)
+    student, supervisor = application.student.user, application.proposed_supervisor
+    for recipient, summary in (
+        (student, f"Your request to {supervisor.full_name} was cancelled."),
+        (supervisor, f"The request from {student.full_name} was cancelled."),
+    ):
+        publish_workflow_notification(
+            recipient=recipient,
+            actor=actor,
+            event_key=f"supervisor:{application.pk}:office-cancel",
+            title="Supervisor request cancelled",
+            summary=summary,
+            message=CANCELLED_BY_OFFICE,
+            module_label="Supervisor Appointment",
+            target_module="SUPERVISOR_APPOINTMENTS",
+            record_type="SUPERVISOR_APPLICATION",
+            record_id=application.pk,
+        )
 
 
 def _cancel_panel_recommendation(recommendation, *, actor, reason):
@@ -318,6 +343,7 @@ def _cancel_panel_recommendation(recommendation, *, actor, reason):
         update_fields=["status", "cancellation_reason", "cancelled_at", "updated_at"]
     )
     _workflow_event(actor=actor, record=recommendation, previous_status=previous, reason=reason)
+    tell_panel_cancelled(recommendation, actor=actor, message=CANCELLED_BY_OFFICE)
 
 
 def _cancel_student_pending_work(student, *, actor, reason):
@@ -427,7 +453,8 @@ def _set_student_status(student, *, target, actor, reason, affected):
 
 
 @transaction.atomic
-def transition_student(*, matric_no, actor, target_status, reason, early_approved=False, details=None):
+def transition_student(*, matric_no, actor, target_status, reason, early_approved=False, details=None, exit_reason=""):
+    """Change a student's status. Every way of changing it comes through here, so they follow the same rules."""
     assert_office_actor(actor)
     reason = str(reason or "").strip()
     if not reason:
@@ -452,6 +479,12 @@ def transition_student(*, matric_no, actor, target_status, reason, early_approve
             "This status change is no longer available. Reload the page.",
             student_blockers(student),
         )
+    if target == Student.Status.TERMINATED and exit_reason not in Student.ExitReason.values:
+        raise ValueError("Choose why candidature ended.")
+    if target == Student.Status.DEFERRED:
+        problem = leave_problem(student)
+        if problem:
+            raise ParticipantLifecycleConflict(problem, student_blockers(student))
     affected = {}
     profile = _profile_for_student(student)
     if target == Student.Status.ACTIVE:
@@ -514,7 +547,7 @@ def transition_student(*, matric_no, actor, target_status, reason, early_approve
             )
             affected["retiredMarksTasks"] = [task.pk for task in retired]
     if target == Student.Status.DEFERRED:
-        mark_current_semester_as_leave(student)
+        mark_current_semester_as_leave(student, actor=actor)
     if target == Student.Status.GRADUATED or target in STUDIES_ENDED:
         from appointments.research_amendments import cancel_pending_amendments
         affected["cancelledAmendments"] = cancel_pending_amendments(
@@ -522,6 +555,13 @@ def transition_student(*, matric_no, actor, target_status, reason, early_approve
         )
     affected = {**(details or {}), **affected}
     _set_student_status(student, target=target, actor=actor, reason=reason, affected=affected)
+    if target in STUDIES_ENDED:
+        student.exit_reason = exit_reason if target == Student.Status.TERMINATED else ""
+        student.save(update_fields=["exit_reason"])
+    if target == Student.Status.DECEASED:
+        student.user.is_active = False
+        student.user.save(update_fields=["is_active"])
+        blacklist_user_refresh_tokens(student.user)
     student.refresh_from_db()
     return student
 

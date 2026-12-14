@@ -96,4 +96,9 @@ const undatedTask: DashboardTask = {
   assert.match(html, /3 items/);
 }
 
+{
+  const html = renderView({ tasks: [waitingTask, deadlineTask], total: 34 });
+  assert.match(html, /2 of 34 items/);
+}
+
 console.log('MonitoringTasksCard tests passed');

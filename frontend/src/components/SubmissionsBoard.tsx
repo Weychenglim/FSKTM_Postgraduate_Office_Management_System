@@ -322,11 +322,12 @@ const SubmissionStudents: React.FC<{ id: number; refreshKey: number; onChanged: 
                 <p className="text-[14px] font-bold text-slate-900 [overflow-wrap:anywhere]">{row.name}</p>
                 <p className="text-[12.5px] text-slate-500">{row.matric} · {shortProgramme(row.programme)}{row.expected ? '' : ' · No longer required to submit'}</p>
                 <p className={`text-[12.5px] font-semibold ${row.state === 'LATE' ? 'text-amber-800' : 'text-slate-600'}`}>{sentText(row.sentAt, row.lateBySeconds)}{row.fileArchived ? ' · File archived' : ''}</p>
-                {row.extension && <p className="text-[12.5px] font-semibold text-blue-800">Extension to {historyTime(row.extension.dueAt)} · {row.extension.reason}</p>}
+                {row.documentId && !row.version && <p className="text-[12.5px] font-semibold text-amber-800">Version sent not confirmed. Check the file's versions.</p>}
+                {row.extension?.inUse && <p className="text-[12.5px] font-semibold text-blue-800">Extension to {historyTime(row.extension.dueAt)} · {row.extension.reason}</p>}
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-3">
                 <StatusBadge tone={STATE_TONE[row.state]} dot>{STATE_LABEL[row.state]}</StatusBadge>
-                {row.documentId && <Link to={routeForDocument(row.documentId)} state={{ from }} className="text-[13px] font-bold text-blue-700 hover:text-blue-900">Open file</Link>}
+                {row.documentId && <Link to={routeForDocument(row.documentId, row.version)} state={{ from }} className="text-[13px] font-bold text-blue-700 hover:text-blue-900">Open file</Link>}
                 {detail.canManage && <button type="button" className="text-blue-700 hover:text-blue-900 cursor-pointer text-[11px] font-extrabold uppercase tracking-wider" onClick={() => openExtension(row)}>Extension</button>}
               </div>
             </li>

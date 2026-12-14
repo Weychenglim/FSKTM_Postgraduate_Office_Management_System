@@ -49,7 +49,7 @@ const timelineApiSource = readFileSync(
 );
 assert.match(
   timelineApiSource,
-  /request<\{ tasks: DashboardTask\[\] \}>\('\/dashboard\/tasks\/'\)/,
+  /request<\{ tasks: DashboardTask\[\]; total\?: number \}>\('\/dashboard\/tasks\/'\)/,
 );
 
 const appSource = readFileSync(resolve('src/App.tsx'), 'utf8');

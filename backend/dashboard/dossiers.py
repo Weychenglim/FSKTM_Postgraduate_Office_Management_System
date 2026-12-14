@@ -20,6 +20,7 @@ from appointments.models import (
     SupervisorAppointment,
 )
 from appointments.serializers import AppointmentWorkflowEventSerializer
+from appointments.student_panel import current_supervisor_names
 from marks.deadlines import mark_deadline_metadata
 from marks.models import EvaluationTask, MarkEntry
 from marks.stage_eligibility import stage_monitoring_tasks
@@ -773,7 +774,7 @@ def build_student_progress_dossier(user, student_id, now=None):
                     "semester": profile.semester,
                     "title": profile.proposed_topic,
                     "researchArea": profile.research_area,
-                    "supervisor": profile.supervisor.full_name,
+                    "supervisor": current_supervisor_names([profile])[profile.pk],
                 }
                 if profile
                 else None

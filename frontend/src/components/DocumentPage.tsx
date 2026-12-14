@@ -4,11 +4,11 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Archive, CheckCircle2, Download } from 'lucide-react';
 import type { DocumentAutoTag, DocumentDetail } from '../types';
 import { deleteDocument, downloadDocument, getDocument, restoreDocument } from '../services/filesApi';
-import { APP_ROUTES } from '../constants/routes';
+import { APP_ROUTES, routeForDocument } from '../constants/routes';
 import { historyTime, shortDocumentDate, studentsLine, submissionDueLine } from '../utils/documentDisplay';
 import { filtersToParams } from '../utils/documentFilters';
 import { PortalButton, PortalConfirmModal, PortalToast } from './PortalPrimitives';
@@ -37,6 +37,7 @@ const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
 export const DocumentPage: React.FC<DocumentPageProps> = ({ documentId, isStudent, onBack }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const [document, setDocument] = useState<DocumentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,8 +72,12 @@ export const DocumentPage: React.FC<DocumentPageProps> = ({ documentId, isStuden
   }, [document, askedForVersion, location.state]);
 
   const back = () => (from ? navigate(from) : onBack());
+  const asked = Number(params.get('version'));
+  const older = document?.versions.find(version => version.number === asked && version.number !== document.file?.number) ?? null;
+  const showVersion = (number: number) => document && navigate(routeForDocument(document.id, number === document.file?.number ? null : number), { replace: true, state: location.state });
 
   const finished = (updated: DocumentDetail, message: string) => {
+    if (updated.file?.number !== document?.file?.number) setParams({}, { replace: true, state: location.state });
     setDocument(updated);
     setDialog(null);
     setToast({ message, tone: 'success' });
@@ -95,7 +100,7 @@ export const DocumentPage: React.FC<DocumentPageProps> = ({ documentId, isStuden
     if (!document) return;
     setBusy(`download:${version ?? 'current'}`);
     try {
-      await downloadDocument(document, version);
+      await downloadDocument(document, version, document.versions.find(item => item.number === version)?.name);
     } catch (err) {
       setToast({ message: errorText(err, 'Could not download this file.'), tone: 'danger' });
     } finally {
@@ -140,7 +145,7 @@ export const DocumentPage: React.FC<DocumentPageProps> = ({ documentId, isStuden
       metadata={document && document.autoTags.length ? <AutoTagChips tags={document.autoTags} onPick={openTag} /> : undefined}
       actions={document ? (
         <div className="flex items-center gap-2">
-          <PortalButton icon={Download} isLoading={busy === 'download:current'} onClick={() => void download()}>Download</PortalButton>
+          <PortalButton icon={Download} isLoading={busy === `download:${older?.number ?? 'current'}`} onClick={() => void download(older?.number)}>Download</PortalButton>
           <OverflowMenu label="More actions" actions={menu} />
         </div>
       ) : undefined}
@@ -173,8 +178,15 @@ export const DocumentPage: React.FC<DocumentPageProps> = ({ documentId, isStuden
             </div>
           )}
 
+          {older && document.file && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
+              <p className="text-[14px] font-semibold text-amber-900">You are viewing version {older.number}, uploaded {historyTime(older.uploadedAt)}. The current version is version {document.file.number}.</p>
+              <PortalButton size="sm" onClick={() => document.file && showVersion(document.file.number)}>View current version</PortalButton>
+            </div>
+          )}
+
           <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <DocumentPreview document={document} />
+            <DocumentPreview document={older ? { ...document, file: older } : document} />
 
             <div className="space-y-5">
               <section aria-label="Details" className="app-card space-y-4 p-5">
@@ -204,7 +216,7 @@ export const DocumentPage: React.FC<DocumentPageProps> = ({ documentId, isStuden
                             {link.canOpen ? (
                               <Link to={`${APP_ROUTES.files}?view=submissions`} className="underline decoration-slate-300 underline-offset-4 hover:decoration-brand-navy">{link.title}</Link>
                             ) : link.title}
-                            <span className="font-normal text-slate-500">{submissionDueLine(link)}</span>
+                            <span className="font-normal text-slate-500">{submissionDueLine(link, document.versions.length)}</span>
                           </span>
                         ))}
                       </dd>
@@ -239,10 +251,11 @@ export const DocumentPage: React.FC<DocumentPageProps> = ({ documentId, isStuden
                       <li key={version.number} className="flex items-start justify-between gap-3 text-[14px]">
                         <span className="min-w-0">
                           <span className="block font-semibold text-slate-800">Version {version.number}{index === 0 ? ' (current)' : ''}</span>
+                          <span className="block text-[13px] text-slate-500">{historyTime(version.uploadedAt)}</span>
                           {version.note && <span className="block text-[13px] text-slate-600 [overflow-wrap:anywhere]">{version.note}</span>}
                         </span>
-                        <span className="flex shrink-0 items-center gap-3 text-slate-500">
-                          {historyTime(version.uploadedAt)}
+                        <span className="flex shrink-0 items-center gap-3 pt-0.5">
+                          {version.number !== (older ?? document.file)?.number && <button type="button" className="text-blue-700 hover:text-blue-900 text-[11px] font-extrabold uppercase tracking-wider" aria-label={`View version ${version.number}`} onClick={() => showVersion(version.number)}>View</button>}
                           <button type="button" className="text-blue-700 hover:text-blue-900 text-[11px] font-extrabold uppercase tracking-wider" onClick={() => void download(version.number)}>Download</button>
                         </span>
                       </li>

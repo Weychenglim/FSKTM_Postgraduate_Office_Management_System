@@ -71,7 +71,7 @@ export function submissionCsv(detail: Pick<SubmissionDetail, 'students'>): strin
     row.sentAt ? historyTime(row.sentAt) : '',
     row.lateBySeconds ? durationText(row.lateBySeconds) : '',
     historyTime(row.dueAt),
-    row.extension?.reason ?? '',
+    row.extension?.inUse ? row.extension.reason : '',
   ]);
   return [header, ...rows].map(line => line.map(cell).join(',')).join('\n');
 }

@@ -302,11 +302,15 @@ class SubmissionExtension(models.Model):
 
 
 class SubmissionEntry(models.Model):
-    """The file a student sent for a submission. Each upload keeps its own time on the document's versions."""
+    """The version of a file a student sent for a submission. It stays the same when a newer version is added
+    for another submission. ``version`` is empty only for older rows where it could not be told."""
 
     submission = models.ForeignKey(Submission, on_delete=models.CASCADE, related_name="entries")
     student = models.ForeignKey("accounts.Student", on_delete=models.CASCADE, related_name="submission_entries")
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="submission_entries")
+    version = models.ForeignKey(
+        DocumentVersion, on_delete=models.CASCADE, related_name="submission_entries", null=True, blank=True
+    )
     first_sent_at = models.DateTimeField()
     last_sent_at = models.DateTimeField()
 

@@ -12,7 +12,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from academics.models import AcademicSemester
-from appointments.models import SupervisorApplication, SupervisorAppointment
+from appointments.models import StudentResearchProfile, SupervisorApplication, SupervisorAppointment
 
 from .models import Lecturer, ParticipantLifecycleAudit, Student, StudentRegistry, Supervisor
 
@@ -48,6 +48,14 @@ class StudentRegistryApiTests(APITestCase):
             programme="MASTER OF DATA SCIENCE (COURSEWORK)",
             status=Student.Status.ACTIVE,
             intake_semester="Semester 1, 2025/2026",
+        )
+
+    def active_semester(self):
+        today = timezone.localdate()
+        return AcademicSemester.objects.create(
+            code="2026-2027-S1", academic_session="2026/2027", term=AcademicSemester.Term.SEMESTER_I,
+            starts_on=today - timedelta(days=30), ends_on=today + timedelta(days=60),
+            lifecycle_status=AcademicSemester.Lifecycle.ACTIVE, created_by=self.admin,
         )
 
     # Role gating
@@ -124,6 +132,7 @@ class StudentRegistryApiTests(APITestCase):
     # Updates
 
     def test_admin_updates_programme_and_status(self):
+        self.active_semester()
         self.client.force_authenticate(self.admin)
         response = self.client.patch(
             f"/api/registry/students/{self.student.matric_no}/",
@@ -137,6 +146,26 @@ class StudentRegistryApiTests(APITestCase):
         self.student.refresh_from_db()
         self.assertEqual(self.student.programme, "MASTER OF CYBER SECURITY (COURSEWORK)")
         self.assertEqual(self.student.status, Student.Status.DEFERRED)
+
+    def test_a_corrected_name_reaches_the_research_profile(self):
+        self.client.force_authenticate(self.admin)
+        url = f"/api/registry/students/{self.student.matric_no}/"
+        other = User.objects.create_user(email="other@example.test", password="pw", full_name="Other Student", role=User.Role.STUDENT)
+        theirs = StudentResearchProfile.objects.create(student=other, matric_no="OTHER-1", student_name="Other Student", supervisor=self.lecturer)
+        StudentResearchProfile.objects.filter(student=self.student.user).delete()
+        self.assertEqual(self.client.patch(url, {"name": "Name One"}).status_code, status.HTTP_200_OK)
+        for linked, name in ((self.student.user, "Name Two"), (None, "Name Three")):
+            with self.subTest(linked=bool(linked)):
+                StudentResearchProfile.objects.exclude(pk=theirs.pk).delete()
+                profile = StudentResearchProfile.objects.create(
+                    student=linked, matric_no=self.student.matric_no.lower(), student_name="Old Name",
+                    supervisor=self.lecturer,
+                )
+                self.assertEqual(self.client.patch(url, {"name": name}).status_code, status.HTTP_200_OK)
+                profile.refresh_from_db()
+                self.assertEqual((profile.student_name, profile.display_name), (name, name))
+        theirs.refresh_from_db()
+        self.assertEqual(theirs.student_name, "Other Student")
 
     def test_status_change_requires_a_reason(self):
         self.client.force_authenticate(self.admin)
@@ -155,6 +184,7 @@ class StudentRegistryApiTests(APITestCase):
         self.assertEqual(self.student.programme, "MASTER OF DATA SCIENCE (COURSEWORK)")
 
     def test_status_change_is_recorded_by_the_participant_lifecycle(self):
+        self.active_semester()
         self.client.force_authenticate(self.admin)
         response = self.client.patch(
             f"/api/registry/students/{self.student.matric_no}/",
@@ -201,6 +231,7 @@ class StudentRegistryApiTests(APITestCase):
         self.assertEqual(self.student.programme, "MASTER OF DATA SCIENCE (COURSEWORK)")
 
     def test_non_admin_office_retains_lifecycle_rights_through_registry(self):
+        self.active_semester()
         office_without_staff_flag = User.objects.create_user(
             email="registry-office-plain@example.test",
             password="pw-office-7790",

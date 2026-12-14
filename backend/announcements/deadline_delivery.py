@@ -35,14 +35,14 @@ def enqueue_deadline_notice(notice):
     return int(created)
 
 
-def deliver_deadline_emails(*, now=None, limit=200, valid_keys=None, current_notices=None, notice_loader=None):
+def deliver_deadline_emails(*, now=None, limit=None, valid_keys=None, current_notices=None, notice_loader=None):
     now = now or timezone.now()
     delivered = failed = 0
     # Claim each queue item under a lock, so simultaneous schedulers cannot send it twice.
     ids = DeadlineEmailDelivery.objects.filter(delivered_at__isnull=True).filter(
         Q(attempts=0) | Q(next_attempt_at__lte=now)).order_by('pk').values_list('pk', flat=True).iterator(chunk_size=200)
     for pk in ids:
-        if delivered + failed >= limit:
+        if limit is not None and delivered + failed >= limit:
             break
         with transaction.atomic():
             item = DeadlineEmailDelivery.objects.select_for_update().select_related(

@@ -8,11 +8,13 @@ from appointments.models import PanelRecommendation, SupervisorApplication
 
 from .models import Lecturer, Student
 from .participant_lifecycle import (
+    GRADUATION_PAGE_ONLY,
     ParticipantLifecycleConflict,
     assert_office_actor,
     cancel_pending_work,
     serialize_lecturer,
     serialize_student,
+    student_blockers,
     transition_lecturer,
     transition_student,
 )
@@ -115,12 +117,17 @@ def student_transition_view(request, matric_no):
     denied = _office_or_403(request)
     if denied:
         return denied
+    target = str(request.data.get("targetStatus", "")).upper()
     try:
+        if target == Student.Status.GRADUATED.upper():
+            student = Student.objects.select_related("user").get(matric_no__iexact=matric_no)
+            raise ParticipantLifecycleConflict(GRADUATION_PAGE_ONLY, student_blockers(student))
         student = transition_student(
             matric_no=matric_no,
             actor=request.user,
-            target_status=str(request.data.get("targetStatus", "")).upper(),
+            target_status=target,
             reason=request.data.get("reason", ""),
+            exit_reason=str(request.data.get("exitReason", "")),
         )
     except Student.DoesNotExist:
         return Response({"error": "This person was not found."}, status=status.HTTP_404_NOT_FOUND)

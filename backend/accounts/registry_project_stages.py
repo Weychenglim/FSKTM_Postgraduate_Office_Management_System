@@ -34,8 +34,6 @@ from .project_stages import (
 from .registry_views import _avatar_bg, _initials
 from .semester_rules import intake_label
 
-SEMESTERS_SHOWN = 6
-
 
 def _semester(semester_id):
     if semester_id in (None, ""):
@@ -77,7 +75,7 @@ REASON_OPTIONS = [{"value": value, "label": label} for value, label in REASONS.i
 def project_stages_view(request):
     role = _staff(request)
     semester = _semester(request.query_params.get("semester"))
-    choices = [{"id": row.pk, "label": row.label} for row in AcademicSemester.objects.order_by("-starts_on")[:SEMESTERS_SHOWN]]
+    choices = [{"id": row.pk, "label": row.label} for row in AcademicSemester.objects.order_by("-starts_on")]
     if semester is None:
         return Response({"semester": None, "semesters": choices, "rows": [], "notStudying": 0, "canChange": False, "reasons": REASON_OPTIONS})
     portal = current_semester()

@@ -83,6 +83,7 @@ from .serializers import (
     staff_no_for_user,
     student_panel_appointment_payload,
 )
+from .student_panel import current_supervisor_names
 from .supervisor_documents import (
     DocumentRequirementsNotConfigured,
     create_requirement,
@@ -218,7 +219,7 @@ def panel_record_from_recommendation(recommendation):
     }
 
 
-def panel_record_from_profile(profile):
+def panel_record_from_profile(profile, supervisor_name):
     return {
         "recordId": f"profile-{profile.pk}",
         "recommendationId": None,
@@ -231,7 +232,7 @@ def panel_record_from_profile(profile):
         "researchTitle": profile.proposed_topic,
         "researchArea": profile.research_area,
         "abstract": profile.abstract,
-        "supervisor": profile.supervisor.full_name,
+        "supervisor": supervisor_name,
         "panelMember": "Not Assigned",
         "panelMemberId": "",
         "panelMemberDepartment": "",
@@ -310,6 +311,11 @@ def capacity_workload_payload(*, lecturer, academic_semester, role, fallback_loa
     }
 
 
+def _current_topic(student, application):
+    profile = getattr(student.user, "research_profile", None)
+    return profile.proposed_topic if profile is not None else application.research_title
+
+
 def supervisor_workload_row(lecturer, academic_semester=None):
     active_appointments = list(
         SupervisorAppointment.objects.filter(
@@ -317,7 +323,7 @@ def supervisor_workload_row(lecturer, academic_semester=None):
             status=SupervisorAppointment.Status.ACTIVE,
         ).select_related(
             "student",
-            "student__user",
+            "student__user__research_profile",
             "application",
         )
     )
@@ -327,7 +333,7 @@ def supervisor_workload_row(lecturer, academic_semester=None):
         CoSupervisorAppointment.objects.filter(
             supervisor=lecturer, status="ACTIVE"
         ).select_related(
-            "student__user", "nomination__primary_appointment__application"
+            "student__user__research_profile", "nomination__primary_appointment__application"
         )
     )
     capacity = capacity_workload_payload(
@@ -356,7 +362,7 @@ def supervisor_workload_row(lecturer, academic_semester=None):
                 "name": appointment.student.user.full_name,
                 "programme": appointment.student.programme,
                 "status": "Approved",
-                "topic": appointment.application.research_title,
+                "topic": _current_topic(appointment.student, appointment.application),
                 "appointmentDate": format_display_date(appointment.appointment_date),
                 "supervisionRole": "PRIMARY",
             }
@@ -368,7 +374,7 @@ def supervisor_workload_row(lecturer, academic_semester=None):
                 "name": appointment.student.user.full_name,
                 "programme": appointment.student.programme,
                 "status": "Approved",
-                "topic": appointment.nomination.primary_appointment.application.research_title,
+                "topic": _current_topic(appointment.student, appointment.nomination.primary_appointment.application),
                 "appointmentDate": format_display_date(appointment.appointment_date),
                 "supervisionRole": "CO_SUPERVISOR",
             }
@@ -628,13 +634,14 @@ def panel_records_view(request):
     profiles_with_workflow = {
         appointment.profile_id for appointment in appointments
     } | {recommendation.profile_id for recommendation in recommendations}
-    no_panel_profiles = (
+    no_panel_profiles = list(
         StudentResearchProfile.objects.select_related("supervisor", "student")
         .exclude(pk__in=profiles_with_workflow)
         .order_by(StudentResearchProfile.display_name_expression(), "matric_no")
     )
     records = [record for _, record in workflow_records]
-    records.extend(panel_record_from_profile(profile) for profile in no_panel_profiles)
+    supervisors = current_supervisor_names(no_panel_profiles)
+    records.extend(panel_record_from_profile(profile, supervisors[profile.pk]) for profile in no_panel_profiles)
 
     return Response(records)
 
@@ -2144,10 +2151,25 @@ def supervisor_coordinator_records_view(request):
 @permission_classes([IsAuthenticated])
 def supervisor_coordinator_approve_view(request, pk):
     try:
-        application, transitioned = approve_supervisor_application(
-            application_id=pk,
-            actor=request.user,
-        )
+        with transaction.atomic():
+            application, transitioned = approve_supervisor_application(
+                application_id=pk,
+                actor=request.user,
+            )
+            if transitioned:
+                application = get_supervisor_application(application.pk)
+                notify_workflow(
+                    recipients=[application.student.user, application.proposed_supervisor],
+                    actor=request.user,
+                    event_key=f"supervisor:{application.pk}:coordinator-approve",
+                    title="Supervisor appointment approved",
+                    summary=f"The supervisor appointment for {application.student.user.full_name} was approved.",
+                    message="The Programme Coordinator confirmed the supervisor appointment.",
+                    module_label="Supervisor Appointment",
+                    target_module="SUPERVISOR_APPOINTMENTS",
+                    record_type="SUPERVISOR_APPLICATION",
+                    record_id=application.pk,
+                )
     except SupervisorApplication.DoesNotExist:
         return error_response(
             "Supervisor application was not found.",
@@ -2158,21 +2180,6 @@ def supervisor_coordinator_approve_view(request, pk):
     except SupervisorApprovalConflict as exc:
         return error_response(str(exc), status.HTTP_409_CONFLICT)
 
-    if transitioned:
-        with transaction.atomic():
-            application = get_supervisor_application(application.pk)
-            notify_workflow(
-                recipients=[application.student.user, application.proposed_supervisor],
-                actor=request.user,
-                event_key=f"supervisor:{application.pk}:coordinator-approve",
-                title="Supervisor appointment approved",
-                summary=f"The supervisor appointment for {application.student.user.full_name} was approved.",
-                message="The Programme Coordinator confirmed the supervisor appointment.",
-                module_label="Supervisor Appointment",
-                target_module="SUPERVISOR_APPOINTMENTS",
-                record_type="SUPERVISOR_APPLICATION",
-                record_id=application.pk,
-            )
     application = get_supervisor_application(application.pk)
     return Response(SupervisorApplicationSerializer(application, context={"request": request}).data)
 
@@ -2514,7 +2521,7 @@ def panel_record_detail_view(request, record_id):
         if row:
             current = row.panel_appointments.filter(status=PanelAppointment.Status.ACTIVE).first()
             pending = row.panel_recommendations.filter(status__in=PanelRecommendation.PENDING_STATUSES).order_by("-submitted_at", "-pk").first()
-            payload = panel_record_from_appointment(current) if current else panel_record_from_recommendation(pending) if pending else panel_record_from_profile(row)
+            payload = panel_record_from_appointment(current) if current else panel_record_from_recommendation(pending) if pending else panel_record_from_profile(row, current_supervisor_names([row])[row.pk])
             payload.update(current_stage_fields(row.student_id))
         else:
             payload = None

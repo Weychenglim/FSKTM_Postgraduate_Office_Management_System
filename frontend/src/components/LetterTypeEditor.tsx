@@ -15,6 +15,7 @@ import { PortalButton, PortalConfirmModal, StatusBadge } from './PortalPrimitive
 import { RecordPage } from './RecordPage';
 import { SelectMenu } from './SelectMenu';
 import { AlertMessage } from './AlertMessage';
+import { ErrorState } from './StateViews';
 import { AppointmentSection } from './AppointmentPrimitives';
 import { LetterQuestionsEditor } from './LetterQuestionsEditor';
 import { LetterWordingEditor, wordingProblems } from './LetterWordingEditor';
@@ -155,6 +156,7 @@ export const LetterTypeEditor: React.FC<LetterTypeEditorProps> = ({ template, pl
   const [purposes, setPurposes] = useState<LetterRecipientPurpose[] | null>(null);
   const [lists, setLists] = useState<ChoiceListSummary[] | null>(null);
   const [listItems, setListItems] = useState<Record<string, { id: string; name: string }[]>>({});
+  const [listsFailed, setListsFailed] = useState(false);
   const finished = useRef(false);
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -186,11 +188,18 @@ export const LetterTypeEditor: React.FC<LetterTypeEditorProps> = ({ template, pl
   }, [shownStep]);
 
   // The recipients list and the office's other lists, for the Questions for students step.
+  const loadLists = useCallback(() => {
+    setListsFailed(false);
+    Promise.all([getRecipientOptions(), getChoiceLists()])
+      .then(([options, found]) => {
+        setPurposes(options.purposes);
+        setLists(found);
+      })
+      .catch(() => setListsFailed(true));
+  }, []);
   useEffect(() => {
-    if (shownStep !== 'form' || purposes) return;
-    getRecipientOptions().then((options) => setPurposes(options.purposes)).catch(() => setPurposes([]));
-    getChoiceLists().then(setLists).catch(() => setLists([]));
-  }, [shownStep, purposes]);
+    if (shownStep === 'form' && !purposes) loadLists();
+  }, [shownStep, purposes, loadLists]);
 
   const needList = useCallback(
     (listId: string) => {
@@ -198,7 +207,7 @@ export const LetterTypeEditor: React.FC<LetterTypeEditorProps> = ({ template, pl
       setListItems((value) => ({ ...value, [listId]: [] }));
       getChoiceList(listId)
         .then((list) => setListItems((value) => ({ ...value, [listId]: list.items.filter((item) => !item.hidden).map((item) => ({ id: item.id, name: item.name })) })))
-        .catch(() => undefined);
+        .catch(() => setListsFailed(true));
     },
     [listItems],
   );
@@ -497,6 +506,9 @@ export const LetterTypeEditor: React.FC<LetterTypeEditorProps> = ({ template, pl
         </div>
       )}
 
+      {shownStep === 'form' && listsFailed && (
+        <ErrorState compact message="Could not load the lists for the questions." onRetry={() => { setListItems({}); loadLists(); }} />
+      )}
       {shownStep === 'form' && (
         <LetterQuestionsEditor
           questions={draft.questions}

@@ -171,7 +171,9 @@ export const AnnouncementManagement: React.FC = () => {
   const [targetProgrammes, setTargetProgrammes] = useState<string[]>([]);
   const [targetIntakes, setTargetIntakes] = useState<string[]>([]);
   const [audienceOptions, setAudienceOptions] = useState<AnnouncementAudienceOptions | null>(null);
+  const [audienceFailed, setAudienceFailed] = useState(false);
   const [recipientCount, setRecipientCount] = useState<number | null>(null);
+  const [recipientProblem, setRecipientProblem] = useState('');
   const [existingAttachmentName, setExistingAttachmentName] = useState<string | null>(null);
   const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<AnnouncementItem | null>(null);
@@ -187,13 +189,16 @@ export const AnnouncementManagement: React.FC = () => {
     [ownStudents, targetAudiences],
   );
 
-  useEffect(() => {
-    getAnnouncementAudienceOptions().then(setAudienceOptions).catch(() => setAudienceOptions(null));
-  }, []);
+  const loadAudience = () => {
+    setAudienceFailed(false);
+    getAnnouncementAudienceOptions().then(setAudienceOptions).catch(() => setAudienceFailed(true));
+  };
+  useEffect(loadAudience, []);
 
   // Live "who will get this" preview, refreshed as the audience changes.
   useEffect(() => {
     let cancelled = false;
+    setRecipientProblem('');
     if (!sendTo.length) {
       setRecipientCount(null);
       return undefined;
@@ -206,7 +211,11 @@ export const AnnouncementManagement: React.FC = () => {
         targetIntakes,
       })
         .then((count) => { if (!cancelled) setRecipientCount(count); })
-        .catch(() => { if (!cancelled) setRecipientCount(null); });
+        .catch((err) => {
+          if (cancelled) return;
+          setRecipientCount(null);
+          setRecipientProblem(Object.values(fieldErrors(err))[0] ?? '');
+        });
     }, 300);
     return () => {
       cancelled = true;
@@ -412,6 +421,12 @@ export const AnnouncementManagement: React.FC = () => {
     return true;
   };
 
+  const audienceMissing = () => {
+    if (audienceOptions) return false;
+    showProblem('The audience list is not loaded yet.');
+    return true;
+  };
+
   // Submit flow: Publish Now
   const handlePublishNow = (e: React.FormEvent) => {
     e.preventDefault();
@@ -422,6 +437,7 @@ export const AnnouncementManagement: React.FC = () => {
       document.getElementById(empty.title ? 'announcement-headline' : 'announcement-content')?.focus();
       return;
     }
+    if (audienceMissing()) return;
     if (!sendTo.length) {
       showProblem('Choose who it is for.');
       return;
@@ -447,6 +463,7 @@ export const AnnouncementManagement: React.FC = () => {
       document.getElementById('announcement-headline')?.focus();
       return;
     }
+    if (audienceMissing()) return;
     if (!sendTo.length) {
       showProblem('Choose who it is for.');
       return;
@@ -600,7 +617,11 @@ export const AnnouncementManagement: React.FC = () => {
             </div>
 
             {/* Field B: Target Audience Chips Row */}
-            {ownStudents ? (
+            {!audienceOptions ? (
+              audienceFailed
+                ? <ErrorState compact title="Audience" message="Could not load who you can send to." onRetry={loadAudience} />
+                : <LoadingState message="Loading the audience..." className="py-6" />
+            ) : ownStudents ? (
             <div className="space-y-1.5">
               <span className="form-label block">Send to</span>
               <p className="text-[13px] font-bold text-brand-navy">
@@ -647,7 +668,7 @@ export const AnnouncementManagement: React.FC = () => {
             )}
 
             {/* Field B2: Registry targeting, for the students in the audience only */}
-            {sendTo.includes('All Students') && scope !== 'supervisees' && (
+            {audienceOptions && sendTo.includes('All Students') && scope !== 'supervisees' && (
               <div className="space-y-3 bg-slate-50/70 border border-slate-100 rounded-xl p-4">
                 <p className="text-[12px] font-extrabold text-brand-navy">Which students?</p>
                 {(scope === 'office' || (audienceOptions?.programmes.length ?? 0) > 1) && (
@@ -842,7 +863,7 @@ export const AnnouncementManagement: React.FC = () => {
                 {!sendTo.length
                   ? 'Choose who it is for.'
                   : recipientCount === null
-                  ? 'Recipient count unavailable.'
+                  ? recipientProblem || 'Recipient count unavailable.'
                   : `${willSchedule ? 'Would reach' : 'Reaches'} ${recipientCount} ${recipientCount === 1 ? 'person' : 'people'} right now.`}
               </p>
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">

@@ -8,14 +8,14 @@ The 12 December review identified **12 remaining items in this scope**. Four are
 
 ## 1. Accounts and academic records
 
-### [ ] C05 · Critical · Existing databases reject new accounts
+### [x] C05 · Critical · Existing databases reject new accounts
 
 On a restored legacy database, a new student returned a duplicate error even with unique details. The retired fields `announcement_alerts` and `weekly_summary` were still mandatory without defaults. UAT listed [migration 0027](../backend/accounts/migrations/0027_remove_two_notification_switches.py) as applied.
 
 - Compare physical columns, constraints and migration history on disposable copies of development and UAT. Rehearse a forward repair and recovery from backup. Avoid blindly marking migrations applied or editing deployed migration history.
 - Prove that fresh and upgraded PostgreSQL databases accept a new student, staff member and import. Genuine duplicates must still be rejected. An unrelated database failure must not be reported as a duplicate. Check [student creation](../backend/accounts/registry_views.py) and [staff creation](../backend/accounts/staff_accounts.py).
 
-### [ ] C03 · Critical · Graduation can bypass Senate approval
+### [x] C03 · Critical · Graduation can bypass Senate approval
 
 The [participant endpoint](../backend/accounts/participant_views.py) accepted direct graduation with no completion or Senate record. Separately, early completion accepted a final semester marked `NOT_REGISTERED`.
 
@@ -31,7 +31,7 @@ Compare [Edit Student Record](../backend/accounts/registry_views.py), [Status Ac
 
 ## 2. Submission history, deadlines and reminders
 
-### [ ] C02 · Critical · Closed submissions can show a later file
+### [x] C02 · Critical · Closed submissions can show a later file
 
 Submit version 1 to A, close A, then submit version 2 to B using the same one-per-student document type. A previously showed version 2 with its original timestamp. Inspect [SubmissionEntry](../backend/documents/models.py) and [send and version uploads](../backend/documents/submissions.py).
 
@@ -42,9 +42,9 @@ Use the same [submission service](../backend/documents/submissions.py) for the n
 
 | Item | Reproduce and verify |
 | --- | --- |
-| [ ] **H04 · High** | Set class due date to 19 December, extend one student to 21 December, then move the class date to 24 December. That student must be able to submit on the 22nd. Use the later applicable deadline for display, acceptance, late flags and deadline-change previews. Test the reverse order and extension removal. |
-| [ ] **H05 · High** | In one reminder run, use students due on the 19th and 21st. Verify each in-app message and email gives the recipient's actual deadline. Repeat after the class deadline moves. Check eligibility, opt-outs and duplicate prevention. |
-| [ ] **H09 · High, decision needed** | Submit once, then change the project stage so the student is excluded. The audit found that revisions still succeeded. Ask the programme owner whether prior submitters may revise after exclusion. Recommended default is read-only history. Preserve prior evidence either way. Apply the agreed rule to the UI, submission API and direct version uploads. Test exclusion and re-entry. |
+| [x] **H04 · High** | Set class due date to 19 December, extend one student to 21 December, then move the class date to 24 December. That student must be able to submit on the 22nd. Use the later applicable deadline for display, acceptance, late flags and deadline-change previews. Test the reverse order and extension removal. |
+| [x] **H05 · High** | In one reminder run, use students due on the 19th and 21st. Verify each in-app message and email gives the recipient's actual deadline. Repeat after the class deadline moves. Check eligibility, opt-outs and duplicate prevention. |
+| [x] **H09 · High, decision needed** | Submit once, then change the project stage so the student is excluded. The audit found that revisions still succeeded. Ask the programme owner whether prior submitters may revise after exclusion. Recommended default is read-only history. Preserve prior evidence either way. Apply the agreed rule to the UI, submission API and direct version uploads. Test exclusion and re-entry. |
 
 ## 3. Shared identity and appointment letters
 
@@ -73,8 +73,8 @@ Use a consistent lock order across [creation and reissue](../backend/letters/app
 
 | Item | Acceptance check |
 | --- | --- |
-| [ ] **M06 · Medium** | Interrupt [student import](../backend/accounts/registry_views.py) after the first account is created and again before the batch is saved. Every committed account must be traceable to a batch, or the interrupted work must roll back. Retry without duplicate accounts or invitations. Retain valid mixed-row results and held invitations. |
-| [ ] **M02 · Medium** | Create at least 101 published questions. In [Popular Questions](../frontend/src/components/AcademicFAQEditor.tsx), find, select, save and reload a question beyond page one. It must remain selectable and published. Verify a genuinely unpublished answer still shows the warning. |
+| [x] **M06 · Medium** | Interrupt [student import](../backend/accounts/registry_views.py) after the first account is created and again before the batch is saved. Every committed account must be traceable to a batch, or the interrupted work must roll back. Retry without duplicate accounts or invitations. Retain valid mixed-row results and held invitations. |
+| [x] **M02 · Medium** | Create at least 101 published questions. In [Popular Questions](../frontend/src/components/AcademicFAQEditor.tsx), find, select, save and reload a question beyond page one. It must remain selectable and published. Verify a genuinely unpublished answer still shows the warning. |
 | [ ] **M08 · Medium** | Prepare repeatable synthetic FAQ, announcement and document cases in isolated UAT. Include published and hidden answers, targeted announcements, different student cohorts, revisions, closed submissions and extensions. Verify visible and restricted cases using Office, Coordinator and Student accounts. Use test mail and isolated storage. |
 
 ## 5. Data review before sign-off
@@ -110,5 +110,30 @@ Recount on a restored copy. Record each discrepancy, its owner and the evidence 
 
 4. **Both owners test the same integrated revision.** Run the full backend, frontend and browser suites, migration rehearsal on fresh and upgraded databases, role-based end-to-end UAT, concurrency checks and representative load tests. Reconcile stored records with screens, reports, downloads and exports. Review dependency findings and document skipped or failed tests.
 5. **Return evidence for each ID** with the revision, test name, observed result, data corrections or remaining exceptions, and reviewer. Do not close shared issues until both owners verify the same scenario.
+
+## 7. Results returned (14 December 2026)
+
+Checked on main `a421825` with the fixes from this branch, on fresh PostgreSQL databases and restored copies of the development database. C04, H03 and H06 are fixed and stay unticked until both owners run the joint check.
+
+| ID | Result | Tests |
+| --- | --- | --- |
+| C05 | "Already registered" appears only for a real duplicate. Migration `accounts.0031` drops the two retired columns where they still exist. | `accounts.test_duplicate_errors` |
+| C03 | Only the Graduation rules can graduate a student, and the last semester must be studied. The Senate step no longer exists on main. | `accounts.test_student_lifecycle` |
+| C04 | All three routes use `transition_student` and follow the same rules. | `accounts.test_student_lifecycle`, `accounts.test_participant_lifecycle` |
+| C02 | Each submission keeps its exact version. Older rows with more than one possible version are left empty for review. Development had one row, and it was matched. | `documents.test_submission_evidence` |
+| H04 | The later of the class date and the extension counts, in either order. | `documents.test_submission_evidence` |
+| H05 | Each student is reminded with their own due date. | `documents.test_submission_evidence` |
+| H09 | The recommended default is in place: read-only after leaving the group, open again on return. The programme owner can still change this. | `documents.test_submission_evidence` |
+| H03 | A correction in Registry also updates the research profile. Development had no mismatched names. | `accounts.test_registry` |
+| H06 | Creation, approval and reissue recheck the locked appointment. All 12 race cases pass. | `appointments.letter_race_acceptance` |
+| M06 | An interrupted import saves nothing and can be run again. | `accounts.test_registry_import` |
+| M02 | Popular Questions reads every published answer. Checked in the browser with 174. | `faqPublishedQuestions.test.ts` |
+| Project Stages | The fixture uses the current wording and the suite passes. | `projectStages.browser.test.mjs` |
+
+**Still open** M08 and the data reviews D01 to D07.
+
+`letter_race_acceptance.py` now passes, so it can be renamed to `test_letter_race.py` to join the normal run.
+
+The same kinds of fault were also fixed in the other modules. [PROJECT_STATUS.md](../PROJECT_STATUS.md) lists them with the five-module files that need review.
 
 **Staging decision** — Hold sign-off until critical integrity defects are resolved, joint checks pass and remaining risks have explicit owners and acceptance. Deployment configuration is a separate requirement. Verify the staging environment, backups and restore, migration plan including Marks 0016, scheduled Marks generation, mail and media isolation, monitoring and rollback before deploying. Run smoke tests after deployment.

@@ -753,6 +753,15 @@ class PanelRecommendationCreateSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     "This student's lifecycle status does not permit a new panel recommendation."
                 )
+        # Another request may have passed validation before this Student lock.
+        if profile.panel_recommendations.filter(status__in=PanelRecommendation.PENDING_STATUSES).exists():
+            raise serializers.ValidationError("An active panel recommendation already exists for this student.")
+        replaces = validated_data.get("replaces_appointment")
+        active = PanelAppointment.objects.filter(profile=profile, status=PanelAppointment.Status.ACTIVE).first()
+        if active and (replaces is None or replaces.pk != active.pk):
+            raise serializers.ValidationError("Select the active panel appointment being replaced.")
+        if replaces and PanelAppointment.objects.filter(supersedes=replaces).exists():
+            raise serializers.ValidationError("The referenced panel appointment was already replaced.")
         enforce_no_supporting_role(
             profile.student_id, validated_data["recommended_member"].pk
         )
@@ -1580,9 +1589,10 @@ class StudentPanelAppointmentSerializer(serializers.Serializer):
 
 
 def student_panel_appointment_payload(profile):
-    from .student_panel import current_student_panel_records
+    from .student_panel import NOT_ASSIGNED, current_student_panel_records, current_supervisor_names
 
     appointment, recommendation = current_student_panel_records(profile)
+    supervisor_name = current_supervisor_names([profile])[profile.pk]
     base = {
         "status": "PENDING",
         "readinessState": "READY_FOR_PANEL_RECOMMENDATION",
@@ -1599,7 +1609,7 @@ def student_panel_appointment_payload(profile):
             "area": profile.research_area,
             "abstract": profile.abstract,
         },
-        "supervisorName": profile.supervisor.full_name,
+        "supervisorName": supervisor_name,
         "panelMemberName": None,
         "panelMemberId": None,
         "panelMemberDepartment": None,
@@ -1627,6 +1637,12 @@ def student_panel_appointment_payload(profile):
                 ),
                 **panel_waiting_metadata(recommendation, public=True),
             }
+        if supervisor_name == NOT_ASSIGNED:
+            next_supervisor = pending_student_panel_payload_from_user(profile.student)
+            state = next_supervisor["readinessState"]
+            if state != "SUPERVISOR_APPROVAL_PENDING":
+                return {**base, "readinessState": "SUPERVISOR_REQUIRED"}
+            return {**base, "readinessState": state, "supervisorName": next_supervisor["supervisorName"]}
         return base
 
     panel_member = appointment.panel_member

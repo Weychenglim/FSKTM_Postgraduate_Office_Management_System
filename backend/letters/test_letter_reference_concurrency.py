@@ -1,10 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
+from time import sleep
+from unittest import mock
 
 from django.db import close_old_connections, connection, connections, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient, APITransactionTestCase
 
+from . import request_views
 from .models import GeneratedLetter, LetterReferenceCounter, LetterTemplate
 from .references import next_reference_number
 from .test_letter_requests import REQUESTS, User, make_student, make_user
@@ -88,3 +91,31 @@ class ReferenceNumberConcurrencyTests(APITransactionTestCase):
 
         self.assertEqual(sorted(codes), [201, 409, 409])
         self.assertEqual(GeneratedLetter.objects.filter(status=GeneratedLetter.Status.PENDING).count(), 1)
+
+    def test_a_letter_type_is_not_deleted_while_a_student_asks_for_it(self):
+        template = LetterTemplate.objects.create(
+            name="Visa Letter", status=LetterTemplate.Status.ACTIVE, content="For {{STUDENT_NAME}}"
+        )
+        student = make_student("RACE200")
+        office = make_user("office.race@example.test", User.Role.OFFICE_ADMIN)
+        asking = Event()
+        allowed = request_views.template_refusal
+
+        def slowly(*args):
+            asking.set()
+            sleep(0.5)
+            return allowed(*args)
+
+        def ask():
+            client = APIClient()
+            client.force_authenticate(student)
+            return client.post(REQUESTS, {"templateId": template.pk}, format="json").status_code
+
+        def delete():
+            client = APIClient()
+            client.force_authenticate(office)
+            asking.wait(timeout=10)
+            return client.delete(f"/api/letter-templates/{template.pk}/").status_code
+
+        with mock.patch.object(request_views, "template_refusal", slowly):
+            self.assertEqual(self.parallel([ask, delete]), [201, 409])

@@ -76,7 +76,7 @@ def marks_notices(now, days, *, recipient_id=None, period_id=None):
         for window_task, window in rows:
             if window:
                 result.append(notice(evaluator, f"extra:marks:{window.pk}", f"Extra time granted: {period.name}",
-                    f"Extra time is available for your unfinished evaluation of {window_task.profile.student_name}. "
+                    f"Extra time is available for your unfinished evaluation of {window_task.profile.display_name}. "
                     f"Your deadline is {timezone.localtime(due):%d %B %Y, %I:%M %p} (Malaysia).",
                     'MARKS', 'EVALUATION_PERIOD', period_id))
         for audit in MarksConfigurationAudit.objects.filter(entity_type='PERIOD', entity_id=period_id, action='EXTEND'):
