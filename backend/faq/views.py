@@ -16,6 +16,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.db_errors import is_duplicate
+
 from . import ai
 from .entries import (
     TRANSITIONS,
@@ -205,7 +207,9 @@ def categories_view(request):
         try:
             with transaction.atomic():
                 category = FaqCategory.objects.create(name=name, position=serializer.validated_data.get("position", last + 1))
-        except IntegrityError:
+        except IntegrityError as exc:
+            if not is_duplicate(exc):
+                raise
             return Response({"name": ["There is already a category with this name."]}, status=status.HTTP_400_BAD_REQUEST)
         return Response(category_dict(category, {}), status=status.HTTP_201_CREATED)
     totals = {}
@@ -218,17 +222,24 @@ def categories_view(request):
 @permission_classes([IsAuthenticated])
 def category_detail_view(request, category_id):
     require_office(request)
-    category = FaqCategory.objects.filter(pk=category_id).first()
-    if category is None:
-        return Response({"error": "No such category."}, status=status.HTTP_404_NOT_FOUND)
     serializer = CategorySerializer(data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
-    name = serializer.validated_data.get("name", category.name).strip()
-    if FaqCategory.objects.filter(name__iexact=name).exclude(pk=category.pk).exists():
-        return Response({"name": ["There is already a category with this name."]}, status=status.HTTP_400_BAD_REQUEST)
-    category.name = name
-    category.position = serializer.validated_data.get("position", category.position)
-    category.save()
+    used = Response({"name": ["There is already a category with this name."]}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        with transaction.atomic():
+            category = FaqCategory.objects.select_for_update().filter(pk=category_id).first()
+            if category is None:
+                return Response({"error": "No such category."}, status=status.HTTP_404_NOT_FOUND)
+            name = serializer.validated_data.get("name", category.name).strip()
+            if FaqCategory.objects.filter(name__iexact=name).exclude(pk=category.pk).exists():
+                return used
+            category.name = name
+            category.position = serializer.validated_data.get("position", category.position)
+            category.save()
+    except IntegrityError as exc:
+        if not is_duplicate(exc):
+            raise
+        return used
     return Response(category_dict(category))
 
 
@@ -244,7 +255,7 @@ def review_list_view(request):
 
 
 class ReviewSerializer(serializers.Serializer):
-    ids = serializers.ListField(child=serializers.CharField(max_length=20), min_length=1, max_length=500)
+    ids = serializers.ListField(child=serializers.CharField(max_length=20), min_length=1, max_length=5000)
     action = serializers.ChoiceField(choices=["add", "create", "dismiss"])
     entryId = serializers.CharField(max_length=20, required=False)
     text = serializers.CharField(max_length=300, required=False, allow_blank=True)
@@ -308,16 +319,18 @@ def chatbot_settings_view(request):
         serializer = SettingsSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        if "contactText" in data:
-            chatbot.contact_text = data["contactText"].strip()
-        if "commonQuestions" in data:
-            chatbot.common_questions = [" ".join(text.split()) for text in data["commonQuestions"] if text.strip()]
-        if "aiEnabled" in data:
-            if data["aiEnabled"] and not ai.configured():
-                raise serializers.ValidationError({"aiEnabled": "AI replies need an API key on the server first."})
-            chatbot.ai_enabled = data["aiEnabled"]
-        chatbot.updated_by = request.user
-        chatbot.save()
+        if data.get("aiEnabled") and not ai.configured():
+            raise serializers.ValidationError({"aiEnabled": "AI replies need an API key on the server first."})
+        with transaction.atomic():
+            chatbot = FaqSettings.objects.select_for_update().get(pk=chatbot.pk)
+            if "contactText" in data:
+                chatbot.contact_text = data["contactText"].strip()
+            if "commonQuestions" in data:
+                chatbot.common_questions = [" ".join(text.split()) for text in data["commonQuestions"] if text.strip()]
+            if "aiEnabled" in data:
+                chatbot.ai_enabled = data["aiEnabled"]
+            chatbot.updated_by = request.user
+            chatbot.save()
     return Response(settings_dict(chatbot))
 
 

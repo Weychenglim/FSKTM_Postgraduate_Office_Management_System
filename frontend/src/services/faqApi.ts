@@ -13,6 +13,7 @@ import type {
   FaqEntryFilters,
   FaqEntryInput,
   FaqEntryList,
+  FaqEntrySummary,
   FaqFeedbackReply,
   FaqQuestionGroup,
   FaqQuestionStats,
@@ -61,6 +62,17 @@ export function faqEntryQuery(filters: FaqEntryFilters): string {
 
 export function getFaqEntries(filters: FaqEntryFilters): Promise<FaqEntryList> {
   return request<FaqEntryList>(`${BASE}/entries/${faqEntryQuery(filters)}`);
+}
+
+/** Every published question, however many pages they fill. */
+export async function getPublishedFaqQuestions(): Promise<string[]> {
+  const entries: FaqEntrySummary[] = [];
+  for (let page = 1; ; page += 1) {
+    const found = await getFaqEntries({ search: '', category: '', status: 'PUBLISHED', page, pageSize: 100 });
+    entries.push(...found.results);
+    if (!found.results.length || page * found.pageSize >= found.count) break;
+  }
+  return [...new Set(entries.map(entry => entry.question).filter(Boolean))];
 }
 
 export function getFaqEntry(id: string): Promise<FaqEntryDetail> {

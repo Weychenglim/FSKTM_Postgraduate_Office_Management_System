@@ -17,7 +17,6 @@ from .text import words
 Outcome = FaqQuestion.Outcome
 Review = FaqQuestion.Review
 MALAYSIA = ZoneInfo("Asia/Kuala_Lumpur")
-MAX_GROUPS = 100
 # How close in meaning two questions must be to count as the same question.
 SAME_QUESTION = 0.75
 logger = logging.getLogger(__name__)
@@ -50,18 +49,21 @@ def waiting_groups():
     )
     texts = list(dict.fromkeys(question.text for question in waiting))
     vectors = _meanings(texts)
-    vector_of = dict(zip(texts, vectors)) if vectors is not None else {}
+    row_of = {text: row for row, text in enumerate(texts)}
+    leaders = vectors.copy() if vectors is not None else None
     groups = []
     by_key = {}
     for question in waiting:
         key = group_key(question.text)
         group = by_key.get(key)
-        if group is None and vector_of:
-            mine = vector_of[question.text]
-            group = next((g for g in groups if float(g["vector"] @ mine) >= SAME_QUESTION), None)
+        if group is None and leaders is not None:
+            mine = vectors[row_of[question.text]]
+            close = (leaders[:len(groups)] @ mine >= SAME_QUESTION).nonzero()[0]
+            if len(close):
+                group = groups[close[0]]
+            else:
+                leaders[len(groups)] = mine
         if group is None:
-            if len(groups) >= MAX_GROUPS:
-                continue
             group = {
                 "key": key,
                 "text": question.text,
@@ -73,7 +75,6 @@ def waiting_groups():
                 "lastEntry": {"id": str(question.entry_id), "question": question.entry.question} if question.entry else None,
                 "lastAiAnswer": question.ai_answer if question.helpful is False else "",
                 "ids": [],
-                "vector": vector_of.get(question.text),
             }
             groups.append(group)
         by_key.setdefault(key, group)
@@ -83,8 +84,6 @@ def waiting_groups():
             group["noMatch"] += 1
         if question.helpful is False:
             group["notHelpful"] += 1
-    for group in groups:
-        del group["vector"]
     # Most asked first; groups asked equally often stay newest first.
     return sorted(groups, key=lambda group: -group["count"])
 

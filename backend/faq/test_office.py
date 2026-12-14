@@ -73,7 +73,17 @@ class StudentQuestionTests(OfficeBase):
         self.asked("Where to park?")
         groups = self.client.get("/api/faq/questions/").data["groups"]
         self.assertEqual([(group["text"], group["count"]) for group in groups], [("Can I defer my offer letter?", 2), ("Where to park?", 1)])
-        self.assertNotIn("vector", groups[0])
+
+    def test_an_older_question_asked_often_is_not_left_out(self):
+        self.asked("Where to park?", days_ago=3)
+        self.asked("park where", days_ago=3)
+        FaqQuestion.objects.bulk_create(FaqQuestion(text=f"zqx{number}", outcome=Outcome.NO_MATCH) for number in range(120))
+        for search in ("hybrid", "keywords"):
+            with self.subTest(search), override_settings(FAQ_SEARCH=search):
+                reset_encoder()
+                data = self.client.get("/api/faq/questions/").data
+                self.assertEqual((data["groups"][0]["text"], data["groups"][0]["count"]), ("park where", 2))
+                self.assertEqual(sum(group["count"] for group in data["groups"]), data["stats"]["waiting"])
 
     @override_settings(FAQ_SEARCH="keywords")
     def test_without_the_model_only_the_same_words_group(self):

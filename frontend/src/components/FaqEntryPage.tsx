@@ -219,6 +219,7 @@ export const FaqEntryPage: React.FC<{ entryId: string | null }> = ({ entryId }) 
   const [entry, setEntry] = useState<FaqEntryDetail | null>(null);
   const [form, setForm] = useState<Form>(() => ({ ...EMPTY, question: typeof location.state?.question === 'string' ? location.state.question : '' }));
   const [categories, setCategories] = useState<FaqCategorySummary[]>([]);
+  const [topicsFailed, setTopicsFailed] = useState(false);
   const [loading, setLoading] = useState(Boolean(entryId));
   const [loadProblem, setLoadProblem] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -231,9 +232,11 @@ export const FaqEntryPage: React.FC<{ entryId: string | null }> = ({ entryId }) 
   );
   const [reload, setReload] = useState(0);
 
-  useEffect(() => {
-    getFaqCategories().then(setCategories).catch(() => setCategories([]));
-  }, []);
+  const loadTopics = () => {
+    setTopicsFailed(false);
+    getFaqCategories().then(setCategories).catch(() => setTopicsFailed(true));
+  };
+  useEffect(loadTopics, []);
 
   useEffect(() => {
     if (location.state?.message) navigate(location.pathname, { replace: true, state: null });
@@ -290,9 +293,14 @@ export const FaqEntryPage: React.FC<{ entryId: string | null }> = ({ entryId }) 
     try {
       if (!entry) {
         const created = await createFaqEntry({ ...changes(), category: form.category, publish });
-        if (fromQuestions.length) await reviewFaqQuestions({ ids: fromQuestions, action: 'create', entryId: created.id }).catch(() => undefined);
+        const marked = !fromQuestions.length
+          || await reviewFaqQuestions({ ids: fromQuestions, action: 'create', entryId: created.id }).then(() => true, () => false);
         done.current = true;
-        navigate(routeForFaqEntry(created.id), { replace: true, state: { message: publish ? 'Published. Students get this answer now.' : 'Saved as a draft.' } });
+        const message = publish ? 'Published. Students get this answer now.' : 'Saved as a draft.';
+        navigate(routeForFaqEntry(created.id), {
+          replace: true,
+          state: { message: marked ? message : `${message} The student questions could not be marked as reviewed and are still on the Questions tab.` },
+        });
         return;
       }
       let updated = Object.keys(changes()).length ? await updateFaqEntry(entry.id, changes()) : entry;
@@ -466,6 +474,7 @@ export const FaqEntryPage: React.FC<{ entryId: string | null }> = ({ entryId }) 
               <div className="space-y-1.5">
                 <label htmlFor={`${ids}-category`} className="form-label block">Topic</label>
                 <SelectMenu id={`${ids}-category`} value={form.category} placeholder="Choose a topic" options={categoryOptions} onChange={value => set('category', value)} />
+                {topicsFailed && <ErrorState compact message="Could not load the topics." onRetry={loadTopics} />}
                 {problems.category && <p role="alert" className="text-[12px] font-semibold text-rose-700">{problems.category}</p>}
               </div>
               <div className="space-y-1.5">

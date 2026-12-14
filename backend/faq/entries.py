@@ -12,7 +12,6 @@ Action = FaqChange.Action
 
 MAX_ANSWER = 5000
 MAX_ALT_QUESTIONS = 20
-HISTORY_LIMIT = 50
 
 # [text](address) links in an answer. Only web, email and portal addresses
 # are allowed, so an answer can never carry a script link.
@@ -140,7 +139,7 @@ def entry_dict(entry, detail=False):
                 ),
                 "checkedBy": entry.checked_by.full_name if entry.checked_by else "",
                 "checkedAt": entry.checked_at.isoformat() if entry.checked_at else None,
-                "history": [history_dict(change) for change in entry.changes.all()[:HISTORY_LIMIT]],
+                "history": [history_dict(change) for change in entry.changes.all()],
             }
         )
     return data
