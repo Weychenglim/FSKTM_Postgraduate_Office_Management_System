@@ -6,6 +6,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.db_errors import lost_race
 from accounts.models import User
 from accounts.eligibility import user_is_assignable_lecturer
 from .student_eligibility import student_is_workflow_eligible
@@ -41,7 +42,9 @@ def _perform(action):
         return Response({'error': str(exc)}, status=403)
     except service.AmendmentConflict as exc:
         return Response({'error': str(exc)}, status=409)
-    except IntegrityError:
+    except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         return Response({'error': 'The record changed concurrently; refresh before retrying.'}, status=409)
     except ObjectDoesNotExist:
         return Response({'error': 'A linked student research record was not found.'}, status=404)

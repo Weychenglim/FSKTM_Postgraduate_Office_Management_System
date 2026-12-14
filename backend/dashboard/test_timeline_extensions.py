@@ -4,6 +4,7 @@ from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from accounts.models import ProjectRegistration, StudentSemester
 from appointments import test_dashboard_timeline as fixtures
 from .models import SemesterTimeline, SemesterTimelineEntry, TimelineAuditLog
 
@@ -57,6 +58,9 @@ class TimelineExtensionTests(APITestCase):
     def test_informational_extension_is_announced_once_to_target_roles(self):
         from announcements.models import Notification
         from announcements.reminders import send_deadline_reminders
+        student = self.student.student
+        StudentSemester.objects.create(student=student,session=self.academic_semester.academic_session,term=self.academic_semester.term)
+        ProjectRegistration.objects.create(student=student,academic_semester=self.academic_semester,stage='P1')
         self.assertEqual(self.extend().status_code,200)
         # Calendar extensions stay private until the updated draft is published.
         send_deadline_reminders(now=timezone.now())

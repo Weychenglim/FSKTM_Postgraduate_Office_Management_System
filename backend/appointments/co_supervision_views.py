@@ -9,6 +9,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.db_errors import lost_race
 from accounts.models import Student
 from . import co_supervision as service
 
@@ -25,7 +26,9 @@ def guarded(methods):
                 return Response({"detail": str(exc)}, status=403)
             except service.CoSupervisionConflict as exc:
                 return Response({"detail": str(exc)}, status=409)
-            except IntegrityError:
+            except IntegrityError as exc:
+                if not lost_race(exc):
+                    raise
                 return Response(
                     {
                         "detail": "A conflicting team decision occurred. Refresh and try again."

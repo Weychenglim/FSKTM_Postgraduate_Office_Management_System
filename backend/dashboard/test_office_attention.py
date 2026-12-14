@@ -115,6 +115,9 @@ class OfficeAttentionAccessTests(APITestCase):
              patch('dashboard.actions._reconciliation_actions', return_value=[]):
             self.assertEqual(len(build_dashboard_tasks(office)), 20)
             self.assertEqual(len(build_dashboard_tasks(office, limit=None)), 32)
+            self.client.force_authenticate(office)
+            data = self.client.get('/api/dashboard/tasks/').data
+            self.assertEqual((len(data['tasks']), data['total']), (20, 32))
 
 
 from dashboard import test_progress_dossier as dossier_fixture

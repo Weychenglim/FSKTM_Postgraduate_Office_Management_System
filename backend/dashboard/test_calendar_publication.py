@@ -1,4 +1,5 @@
 from django.core.files.uploadedfile import SimpleUploadedFile
+from accounts.models import ProjectRegistration, Student, StudentSemester
 from appointments import test_dashboard_timeline as fixture
 from rest_framework.test import APITestCase
 from django.test import override_settings
@@ -221,6 +222,9 @@ class CalendarPublicationTests(APITestCase):
         preview, content = self.import_rows()
         self.confirm(preview, content)
         entry = SemesterTimelineEntry.objects.filter(timeline__is_active=True, target_roles__contains=['STUDENT']).first()
+        student, _ = Student.objects.get_or_create(user=self.student, defaults={'matric_no': 'CAL-S1'})
+        StudentSemester.objects.get_or_create(student=student, session=self.academic_semester.academic_session, term=self.academic_semester.term)
+        ProjectRegistration.objects.create(student=student, academic_semester=self.academic_semester, stage=entry.level)
         entry.deadline_start = entry.deadline_end = timezone.localdate()
         entry.save()
         self.assertEqual(self.publish().status_code, 200)

@@ -490,13 +490,17 @@ class AppointmentIntakeGuardTests(TestCase):
 
     def test_enabled_intake_preserves_cross_programme_lecturer_eligibility(self):
         from academics.models import OperationalPeriod
+        from appointments.models import SupervisorDocumentRequirement, SupervisorDocumentSetup
+        from appointments.supervisor_documents import validate_application_documents
         period=self.configure()
         OperationalPeriod.objects.filter(pk=period.pk).update(programme_scope='SELECTED',programmes=[self.student_user.student.programme])
         self.assertNotEqual(self.supervisor_user.lecturer.department,self.other_supervisor.lecturer.department)
         serializer=self.supervisor_serializer()
         serializer.initial_data['proposedSupervisorId']=self.other_supervisor.lecturer.staff_no
         self.assertTrue(serializer.is_valid(),serializer.errors)
-        application=serializer.save()
+        SupervisorDocumentRequirement.objects.update(is_active=False)
+        SupervisorDocumentSetup.objects.update_or_create(pk=1,defaults={'no_documents_required':True})
+        application=serializer.save(validated_documents=validate_application_documents([],[]))
         self.assertEqual(application.proposed_supervisor_id,self.other_supervisor.pk)
 
     def test_locked_guard_refreshes_participant_lifecycle(self):

@@ -21,6 +21,7 @@ from .completion_windows import can_reopen_submission, lecturer_queue, task_acce
 from .deadlines import mark_deadline_metadata
 from .stage_corrections import stage_review_pending, stage_review_resolution
 from appointments.student_eligibility import available_students
+from appointments.student_panel import current_supervisor_names
 from .stage_eligibility import monitoring_scope, assignment_key, stage_monitoring_tasks, submission_index
 from .targeting import profile_programme, programme_options, recipient_preview
 from .models import (
@@ -860,6 +861,8 @@ def assignment_options_view(request):
                     )
                 )
             total = students.count()
+            students = list(students.order_by("current_name", "matric_no")[:limit])
+            supervisors = current_supervisor_names(students)
             results = [
                 {
                     "studentId": student.matric_no,
@@ -867,9 +870,9 @@ def assignment_options_view(request):
                     "programme": profile_programme(student),
                     "semester": student.semester,
                     "researchTitle": student.proposed_topic,
-                    "supervisorName": student.supervisor.full_name,
+                    "supervisorName": supervisors[student.pk],
                 }
-                for student in students.order_by("current_name", "matric_no")[:limit]
+                for student in students
             ]
         else:
             lecturers = User.objects.filter(
@@ -901,11 +904,12 @@ def assignment_options_view(request):
             ]
         return Response({"results": results, "total": total, "limit": limit})
 
-    students = StudentResearchProfile.objects.select_related("supervisor", "student__student").order_by(
+    students = list(StudentResearchProfile.objects.select_related("supervisor", "student__student").order_by(
         StudentResearchProfile.display_name_expression(), "matric_no",
     ).filter(
         Q(student__isnull=True) | Q(student_id__in=available_students().values('pk'))
-    )
+    ))
+    supervisors = current_supervisor_names(students)
     lecturers = User.objects.filter(
         role=User.Role.LECTURER,
         is_active=True,
@@ -928,7 +932,7 @@ def assignment_options_view(request):
                     "programme": profile_programme(student),
                     "semester": student.semester,
                     "researchTitle": student.proposed_topic,
-                    "supervisorName": student.supervisor.full_name,
+                    "supervisorName": supervisors[student.pk],
                 }
                 for student in students
             ],

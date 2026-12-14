@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from accounts.db_errors import lost_race
 from accounts.models import Lecturer, Panel, Supervisor
 
 from .capacity import capacity_plan_workloads
@@ -457,6 +458,8 @@ def create_capacity_plan(*, semester, actor, copy_from=None):
                 require_latest_prior=copy_from is not None,
             )
     except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         raise CapacityPlanConflict(
             "Capacity plan changed concurrently; reload and retry."
         ) from exc
@@ -479,6 +482,8 @@ def clone_capacity_plan(plan, *, actor):
                 },
             )
     except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         raise CapacityPlanConflict(
             "Capacity plan changed concurrently; reload and retry."
         ) from exc
@@ -576,6 +581,8 @@ def update_capacity_entry(
             )
             return entry
     except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         raise CapacityPlanConflict(
             "Capacity entry changed concurrently; reload and retry."
         ) from exc
@@ -635,6 +642,8 @@ def update_capacity_entries_bulk(plan, *, actor, entries, mode, expected_fingerp
                        before={"entry": before}, after={"entry": _entry_snapshot(entry)})
             return current_plan
     except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         raise CapacityPlanConflict("Capacity plan changed concurrently; reload and retry.") from exc
 
 
@@ -851,6 +860,8 @@ def publish_capacity_plan(plan, *, actor, reason, expected_fingerprint):
             expected_fingerprint=expected_fingerprint,
         )
     except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         raise CapacityPlanConflict(
             "Capacity plan was published concurrently; reload and retry."
         ) from exc
@@ -882,6 +893,8 @@ def discard_capacity_plan(plan, *, actor, reason, expected_fingerprint):
             )
             return current
     except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         raise CapacityPlanConflict("Capacity plan changed concurrently; reload and retry.") from exc
 
 

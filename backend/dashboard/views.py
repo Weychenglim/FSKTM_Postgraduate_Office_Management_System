@@ -22,7 +22,7 @@ from marks.models import EvaluationTask, MarkEntry
 from marks.stage_eligibility import monitoring_scope, stage_monitoring_tasks
 from academics.models import AcademicSemester
 from academics.services import current_effective_semester
-from .actions import actionable_appointments, build_dashboard_tasks
+from .actions import MAX_DASHBOARD_ACTIONS, actionable_appointments, build_dashboard_tasks
 from .dossiers import build_student_progress_dossier
 from .excel import build_template_workbook, parse_timeline_workbook
 from .models import (
@@ -697,7 +697,8 @@ def timeline_audit_logs_view(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dashboard_tasks_view(request):
-    return Response({"tasks": build_dashboard_tasks(request.user)})
+    tasks = build_dashboard_tasks(request.user, limit=None)
+    return Response({"tasks": tasks[:MAX_DASHBOARD_ACTIONS], "total": len(tasks)})
 
 
 @api_view(["GET"])

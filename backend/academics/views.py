@@ -7,6 +7,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.db_errors import is_duplicate, lost_race
 from accounts.models import Lecturer
 
 from .capacity_browse import capacity_browse_filters
@@ -105,7 +106,9 @@ def _capacity_conflict_response(exc):
     return Response({"error": str(exc)}, status=status.HTTP_409_CONFLICT)
 
 
-def _concurrent_capacity_response():
+def _concurrent_capacity_response(exc):
+    if not lost_race(exc):
+        raise exc
     return Response(
         {"error": "Capacity state changed concurrently. Reload and try again."},
         status=status.HTTP_409_CONFLICT,
@@ -199,7 +202,9 @@ def semester_list_view(request):
             actor=request.user,
             **serializer.service_values(),
         )
-    except IntegrityError:
+    except IntegrityError as exc:
+        if not is_duplicate(exc):
+            raise
         return Response({"term": ["This session and term already have a semester. Refresh and review the existing record."]}, status=status.HTTP_409_CONFLICT)
     except DjangoValidationError as exc:
         return _validation_response(exc)
@@ -225,7 +230,9 @@ def semester_detail_view(request, pk):
         )
     except SemesterConflict as exc:
         return Response({"error": str(exc)}, status=status.HTTP_409_CONFLICT)
-    except IntegrityError:
+    except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         return Response(
             {"error": "Semester state changed concurrently. Reload and try again."},
             status=status.HTTP_409_CONFLICT,
@@ -256,7 +263,9 @@ def _reasoned_transition(request, pk, transition):
         )
     except SemesterConflict as exc:
         return Response({"error": str(exc)}, status=status.HTTP_409_CONFLICT)
-    except IntegrityError:
+    except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         return Response(
             {"error": "Semester state changed concurrently. Reload and try again."},
             status=status.HTTP_409_CONFLICT,
@@ -302,7 +311,9 @@ def extend_semester_view(request, pk):
         )
     except SemesterConflict as exc:
         return Response({"error": str(exc)}, status=status.HTTP_409_CONFLICT)
-    except IntegrityError:
+    except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
         return Response(
             {"error": "Semester state changed concurrently. Reload and try again."},
             status=status.HTTP_409_CONFLICT,
@@ -379,8 +390,8 @@ def semester_capacity_plans_view(request, pk):
         )
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(
@@ -403,8 +414,8 @@ def _update_capacity_plan_entry(*, request, plan, lecturer, serializer):
         )
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(capacity_plan_payload(_current_capacity_plan(plan.pk)))
@@ -426,8 +437,8 @@ def capacity_plan_bulk_entries_view(request, pk):
                                      mode=data["mode"], expected_fingerprint=data["expectedFingerprint"])
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(capacity_plan_payload(_current_capacity_plan(plan.pk)))
@@ -470,8 +481,8 @@ def clone_capacity_plan_view(request, pk):
         cloned = clone_capacity_plan(plan, actor=request.user)
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(
@@ -500,8 +511,8 @@ def publish_capacity_plan_view(request, pk):
         )
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(capacity_plan_payload(_current_capacity_plan(published.pk)))
@@ -525,8 +536,8 @@ def discard_capacity_plan_view(request, pk):
         )
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(capacity_plan_payload(_current_capacity_plan(discarded.pk)))
@@ -599,8 +610,8 @@ def semester_availability_view(request, pk):
         )
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(
@@ -628,8 +639,8 @@ def cancel_availability_view(request, pk):
         )
     except (CapacityLifecycleConflict, CapacityConflict) as exc:
         return _capacity_conflict_response(exc)
-    except IntegrityError:
-        return _concurrent_capacity_response()
+    except IntegrityError as exc:
+        return _concurrent_capacity_response(exc)
     except DjangoValidationError as exc:
         return _capacity_validation_response(exc)
     return Response(

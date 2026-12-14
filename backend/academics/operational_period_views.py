@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
+from accounts.db_errors import lost_race
 from accounts.models import Student, User
 from .models import AcademicSemester, OperationalPeriod, OperationalException
 from .services import current_effective_semester
@@ -95,7 +96,9 @@ def office_endpoint(methods):
                 return function(request,*args,**kwargs)
             except DjangoValidationError as exc:
                 return Response({'error':getattr(exc,'message_dict',None) or exc.messages},status=400)
-            except IntegrityError:
+            except IntegrityError as exc:
+                if not lost_race(exc):
+                    raise
                 raise service.OperationalConflict('The records changed concurrently. Reload and retry.')
         return api_view(methods)(permission_classes([IsAuthenticated])(wrapped))
     return decorate

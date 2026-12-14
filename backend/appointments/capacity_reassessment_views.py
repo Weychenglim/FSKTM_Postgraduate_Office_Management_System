@@ -4,6 +4,7 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
+from accounts.db_errors import lost_race
 from . import capacity_reassessment as service
 
 class StaffReader(BasePermission):
@@ -24,8 +25,12 @@ def perform(action):
         return Response(action())
     except service.ReassessmentForbidden as exc:
         return Response({'error': str(exc)}, status=403)
-    except (service.ReassessmentConflict, IntegrityError) as exc:
-        return Response({'error': str(exc) if isinstance(exc, service.ReassessmentConflict) else 'The record changed; refresh before retrying.'}, status=409)
+    except service.ReassessmentConflict as exc:
+        return Response({'error': str(exc)}, status=409)
+    except IntegrityError as exc:
+        if not lost_race(exc):
+            raise
+        return Response({'error': 'The record changed; refresh before retrying.'}, status=409)
     except ObjectDoesNotExist:
         return Response({'error': 'Appointment request was not found.'}, status=404)
     except ValueError as exc:

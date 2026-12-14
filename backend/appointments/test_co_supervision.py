@@ -56,6 +56,33 @@ class CoSupervisionTests(APITestCase):
         self.assertEqual(staff["nominations"][0]["justification"], "Additional subject expertise.")
         self.assertEqual(staff["appointments"][0]["endReason"], "Internal staff explanation")
 
+    def test_a_team_shows_only_the_dates_of_the_students_project_stage(self):
+        from accounts.models import ProjectRegistration, StudentSemester
+        from dashboard.models import SemesterTimeline, SemesterTimelineEntry
+
+        calendar = SemesterTimeline.objects.create(
+            academic_semester=self.semester, semester=self.semester.label, session=self.semester.academic_session,
+            is_active=False, is_published=True, uploaded_by=self.office,
+        )
+        for level in ("P1", "P2"):
+            SemesterTimelineEntry.objects.create(
+                timeline=calendar, level=level, step=1, title=f"{level} report", detail="Due", action_owner="Student",
+                deadline_start=self.semester.starts_on, deadline_end=self.semester.ends_on, target_roles=["STUDENT"],
+            )
+        self.client.force_authenticate(user=self.student_user)
+
+        def dates():
+            team = self.client.get(f"/api/appointments/co-supervisor/students/{self.student.pk}/").data
+            return [event["title"] for event in team["timeline"] if event["id"].startswith("timeline-")]
+
+        StudentSemester.objects.filter(student=self.student).delete()
+        self.assertEqual(dates(), [])
+        StudentSemester.objects.create(student=self.student, session=self.semester.academic_session, term=self.semester.term)
+        ProjectRegistration.objects.update_or_create(
+            student=self.student, academic_semester=self.semester, defaults={"stage": "P1"},
+        )
+        self.assertEqual(dates(), ["P1 report"])
+
     def test_legacy_student_notifications_do_not_expose_staff_workflow(self):
         from announcements.models import Notification
 

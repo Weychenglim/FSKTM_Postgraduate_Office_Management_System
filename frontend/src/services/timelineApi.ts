@@ -175,8 +175,8 @@ export async function downloadTimelineTemplate(semesterId?: number): Promise<Blo
   return requestBlob(`/dashboard/timeline/template/${semesterId ? `?semesterId=${semesterId}` : ''}`);
 }
 
-export async function getDashboardTasks(): Promise<{ tasks: DashboardTask[] }> {
-  return request<{ tasks: DashboardTask[] }>('/dashboard/tasks/');
+export async function getDashboardTasks(): Promise<{ tasks: DashboardTask[]; total?: number }> {
+  return request<{ tasks: DashboardTask[]; total?: number }>('/dashboard/tasks/');
 }
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
