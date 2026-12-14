@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from academics.services import current_effective_semester
 from accounts.models import Student
+from accounts.project_stages import ON_PROJECT, project_stages
 from dashboard.models import SemesterTimelineEntry, TimelineAuditLog
 
 from .models import DeadlineReminderRun
@@ -41,6 +42,15 @@ def _due_in(days):
     return f"in {days} days"
 
 
+def _students_on_project(semester, recipient_id=None):
+    """Each student's project this semester, so an RP1 date only goes to RP1 students."""
+    students = Student.objects.filter(user__is_active=True, user__deadline_reminders=True).exclude(status__in=LEFT_STUDIES)
+    if recipient_id is not None:
+        students = students.filter(pk=recipient_id)
+    answers = project_stages(semester, list(students.values_list("pk", flat=True)))
+    return {pk: answer.stage for pk, answer in answers.items() if answer.state == ON_PROJECT}
+
+
 def timeline_notices(now, days, *, recipient_id=None, entry_id=None):
     """Calendar-only entries; linked records use their owning operational source."""
     semester = current_effective_semester()
@@ -57,6 +67,8 @@ def timeline_notices(now, days, *, recipient_id=None, entry_id=None):
     last_run = DeadlineReminderRun.objects.filter(completed_at__isnull=False,error='').order_by('-completed_at').first()
     opening_since = min(today, timezone.localdate(last_run.completed_at)) if last_run else today
     result = []
+    entries = list(entries.select_related("timeline"))
+    projects = _students_on_project(semester, recipient_id) if any("STUDENT" in entry.target_roles for entry in entries) else {}
     for entry in entries:
         stable_id = entry.source_entry_id or entry.pk
         left = (entry.deadline_end - today).days
@@ -67,6 +79,8 @@ def timeline_notices(now, days, *, recipient_id=None, entry_id=None):
         if recipient_id is not None:
             users = users.filter(pk=recipient_id)
         for user in users:
+            if user.role == User.Role.STUDENT and projects.get(user.pk) != entry.level:
+                continue
             base = dict(recipient=user, targetModule='DASHBOARD', recordType='TIMELINE_ENTRY',
                         recordId=stable_id, link='/dashboard')
             if left <= days:

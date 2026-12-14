@@ -429,6 +429,34 @@ def _prepare(announcement, now):
     return _publishable(announcement)
 
 
+def _still_reaches_own_students(announcement):
+    """Bring a coordinator's or lecturer's scheduled notice up to date with the
+    students they have now. False when there are none left to send it to."""
+    author = announcement.created_by
+    if author is None:
+        return True
+    if announcement.target_students:
+        announcement.target_students = _supervisee_ids(author)
+        return bool(announcement.target_students)
+    mine = (_sender_scope(author) or {}).get("programmes")
+    return mine is None or all(programme in mine for programme in announcement.target_programmes)
+
+
+def _tell_author_not_sent(announcement):
+    Notification.objects.get_or_create(
+        recipient=announcement.created_by,
+        event_key=f"ANN-{announcement.pk}-not-sent-{announcement.publish_at:%Y%m%d%H%M}",
+        defaults={
+            "title": f"Announcement not sent: {announcement.title}"[:255],
+            "summary": "You no longer have students it can be sent to.",
+            "message": "This scheduled announcement was not sent because you no longer have students it can be sent to. "
+            "It is saved as a draft.",
+            "is_announcement": False,
+            "reference": f"ANN-{announcement.pk}",
+        },
+    )
+
+
 def release_due_announcements(now=None):
     """Publish scheduled announcements that are due, and expire finished ones.
 
@@ -450,14 +478,20 @@ def release_due_announcements(now=None):
             .filter(status=Announcement.Status.SCHEDULED, publish_at__lte=now)
             .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
         )
+        released = 0
         for announcement in due:
+            if not _still_reaches_own_students(announcement):
+                Announcement.objects.filter(pk=announcement.pk).update(status=Announcement.Status.DRAFT, updated_at=now)
+                _tell_author_not_sent(announcement)
+                continue
             announcement.status = Announcement.Status.ACTIVE
-            announcement.save(update_fields=["status", "updated_at"])
+            announcement.save(update_fields=["status", "target_students", "updated_at"])
             _fan_out(announcement)
+            released += 1
         expired = Announcement.objects.filter(
             status__in=LIVE_STATUSES, expires_at__lte=now
         ).update(status=Announcement.Status.EXPIRED, updated_at=now)
-    return len(due), expired
+    return released, expired
 
 
 # Announcements
