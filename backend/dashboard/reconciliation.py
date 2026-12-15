@@ -1020,7 +1020,7 @@ def _detect_marks_issues():
                 module='MARKS', issue_type='MARKS_TASK_INCONSISTENT', severity='BLOCKING',
                 repairability='REVIEW_REQUIRED', title='Check student eligibility before marking',
                 summary='This student is marked Active but is ineligible for marking. '
-                        'Check account status, intake semester, completion and current leave with Registry.',
+                        'Check account status, intake semester, completion, current registration and leave with Registry.',
                 record_type='EVALUATION_TASK', record_id=str(task.pk), programme=task.profile.programme,
                 student_id=task.profile.matric_no,
                 current_state={'lifecycleStatus': task.lifecycle_status, 'registryReviewRequired': True},

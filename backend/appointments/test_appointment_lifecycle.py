@@ -377,6 +377,37 @@ class AppointmentLifecycleTests(APITestCase):
             PanelRecommendation.Status.CANCELLED_BY_SUPERVISOR,
         )
 
+    def test_unregistered_student_cannot_start_or_advance_panel_work(self):
+        from .student_eligibility import available_students
+
+        row = self.student.semesters.get(session=self.semester.academic_session, term=self.semester.term)
+        url = "/api/appointments/panel/recommendations/"
+        payload = {
+            "studentId": self.student.matric_no,
+            "recommendedMemberId": self.panel.lecturer.staff_no,
+            "justification": "Research expertise.",
+        }
+        self.client.force_authenticate(self.supervisor)
+        row.outcome = StudentSemester.Outcome.NOT_REGISTERED
+        row.save()
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 400)
+        self.assertFalse(PanelRecommendation.objects.filter(profile=self.profile).exists())
+        self.assertFalse(available_students().filter(pk=self.student.pk).exists())
+        row.outcome = StudentSemester.Outcome.STUDIED
+        row.save()
+        created = self.client.post(url, payload, format="json")
+        self.assertEqual(created.status_code, 201, created.data)
+        for actor, action in [(self.panel, "panel-accept"), (self.coordinator, "coordinator-approve")]:
+            self.client.force_authenticate(actor)
+            endpoint = f"{url}{created.data['id']}/{action}/"
+            row.outcome = StudentSemester.Outcome.NOT_REGISTERED
+            row.save()
+            self.assertEqual(self.client.post(endpoint).status_code, 409)
+            self.assertFalse(PanelAppointment.objects.filter(profile=self.profile).exists())
+            row.outcome = StudentSemester.Outcome.STUDIED
+            row.save()
+            self.assertEqual(self.client.post(endpoint).status_code, 200)
+
     def test_panel_replacement_uses_existing_approval_chain(self):
         old = self._panel_appointment()
         self.client.force_authenticate(user=self.supervisor)

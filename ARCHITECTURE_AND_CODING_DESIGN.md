@@ -1,3 +1,9 @@
+## B01 and B02 · Appointment eligibility and Marks recovery (15 December 2026)
+
+`appointments.student_eligibility` excludes explicit non-registration alongside leave for both list queries and individual decisions. Workflow Reconciliation directs Office to verify registration before resuming work.
+
+`MarksConfig` registers the account restoration receivers. On a disabled-to-enabled student account save, Marks locks the student in Registry's transaction, checks the latest leave and return audits and restricts recovery to task IDs paused by that leave. The existing resume service checks stage, appointment, evaluator, period, scope and submissions. The automatic audit references the return decision and its authorising officer. Bulk updates bypass Django save signals. Previously missed returns remain available through reconciliation.
+
 ## Staging handoff fixes (14 December 2026)
 
 **Submission evidence** `SubmissionEntry.version` points to the `DocumentVersion` that was sent. `submissions.send` and direct version uploads lock the submission, check `is_expected` for that student and stamp the version. Documents migration 0013 fills older rows only when one version fits: the file has a single version, or exactly one was stored within ten seconds of the recorded time. The rest stay empty, show as "Version sent not confirmed", and can be filtered in Django admin. `due_for` and `extends` hold the one rule for which date counts.

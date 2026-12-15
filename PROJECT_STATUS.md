@@ -1,3 +1,9 @@
+## B01 and B02 · Appointment eligibility and Marks recovery (15 December 2026)
+
+- Current-semester non-registration blocks new appointment work, including Panel nomination, acceptance and approval. Reconciliation guidance now includes registration.
+- Restoring account access after a return from leave rechecks eligible drafts, including when Office saves both changes together. Tests cover repeated saves, pending reviews, ended appointments, preserved marks and rollback on audit failure.
+- Passed 416 focused backend tests on a fresh migrated PostgreSQL database and 217 frontend tests. TypeScript, Django system checks and migration drift checks passed. No data backfill or schema change. Earlier missed returns still need reconciliation.
+
 ## Staging handoff fixes and whole-system follow-up (14 December 2026)
 
 - All code items in the [teammate handoff](docs/TEAMMATE_STAGING_HANDOFF_2026-12-13.md) are fixed: C02, C03, C04, C05, H03, H04, H05, H06, H09, M02, M06 and the Project Stages browser test. The handoff records the result and tests for each. C04, H03 and H06 still need the joint check. M08 and the data reviews D01 to D07 remain open.
