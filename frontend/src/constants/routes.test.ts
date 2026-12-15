@@ -37,6 +37,10 @@ assert.equal(sidebarItemForPath('/supervisor-appointments/workload'), SIDEBAR_IT
 assert.equal(sidebarItemForPath('/supervisor-appointments/new'), SIDEBAR_ITEMS.SUPERVISOR_APPOINTMENTS);
 assert.equal(sidebarItemForPath('/supervisor-appointments/history'), SIDEBAR_ITEMS.SUPERVISOR_APPOINTMENTS);
 assert.equal(sidebarItemForPath('/supervisor-appointments/supervisees/MEA2209841'), SIDEBAR_ITEMS.SUPERVISOR_APPOINTMENTS);
+assert.ok(isKnownAppPath('/supervisor-appointments/ended/42'));
+assert.ok(isKnownAppPath('/panel-appointments/ended/7'));
+assert.equal(sidebarItemForPath('/supervisor-appointments/ended/42'), SIDEBAR_ITEMS.SUPERVISOR_APPOINTMENTS);
+assert.equal(sidebarItemForPath('/panel-appointments/ended/7'), SIDEBAR_ITEMS.PANEL_APPOINTMENTS);
 assert.equal(sidebarItemForPath('/panel-appointments/recommendations/7'), SIDEBAR_ITEMS.PANEL_APPOINTMENTS);
 assert.equal(sidebarItemForPath('/panel-appointments/records/appointment-42'), SIDEBAR_ITEMS.PANEL_APPOINTMENTS);
 assert.equal(sidebarItemForPath('/panel-appointments/workload'), SIDEBAR_ITEMS.PANEL_APPOINTMENTS);

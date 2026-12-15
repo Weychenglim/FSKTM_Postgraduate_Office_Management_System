@@ -1,3 +1,15 @@
+## B03 and B04 · Panel supervision and appointment notices (15 December 2026)
+
+Active Panel records in Office, including linked exports, show the current primary supervisor or “Not assigned”. A confirmed Panel remains assigned when supervision ends. Preserve the original nominator on the request and the recorded supervisor on past appointments.
+
+Students and their appointed lecturers can open the exact ended appointment from a notification. Show the participants and dates. Keep internal reasons, reviewer notes and nomination history private.
+
+## B01 and B02 · Appointment eligibility and return from leave (15 December 2026)
+
+An explicit Not registered outcome in the effective semester blocks new appointment work and decisions, including pending Panel recommendations. Keep existing appointments, workload and submitted marks intact. A missing semester row remains a separate registration check.
+
+When Office restores a student's sign-in after a return from leave, eligible marking drafts must resume once, including when both changes are saved together. Keep stage reviews on hold and never restore an ended evaluator's access.
+
 ## Submissions, student status and notices (14 December 2026)
 
 **Submissions** Each submission keeps the exact version the student sent, with its time, after later versions are added. An extension applies while it is later than the class due date. Display, acceptance, late marks and reminders use that date. A student who is no longer in the group can read what they sent but cannot replace it (H09). The same file may be sent to more than one submission. Students who still have to send a file are told when its due date, their extension or its open state changes.

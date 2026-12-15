@@ -1097,7 +1097,7 @@ def pause_student_evaluation_tasks(*, profile, actor, reason):
 
 
 @transaction.atomic
-def resume_student_evaluation_tasks(*, profile, actor, reason):
+def resume_student_evaluation_tasks(*, profile, actor, reason, leave_task_ids=None):
     locked_student_id = profile.student_id
     if locked_student_id:
         Student.objects.select_for_update().get(pk=locked_student_id)
@@ -1108,11 +1108,13 @@ def resume_student_evaluation_tasks(*, profile, actor, reason):
         profile=profile,
         lifecycle_status=EvaluationTask.Lifecycle.PAUSED,
     ).select_related("period", "mark_entry", "evaluator__lecturer")
+    if leave_task_ids is not None:
+        tasks = tasks.filter(pk__in=leave_task_ids)
     resumed = []
     retired = []
     for task in tasks:
         from .stage_corrections import stage_review_pending
-        if stage_review_pending(task):
+        if stage_review_pending(task) or (hasattr(task, "mark_entry") and task.mark_entry.is_locked):
             continue
         if (not profile_student_is_workflow_eligible(profile)
                 or not profile_stage_eligibility(task.period, profile).eligible):

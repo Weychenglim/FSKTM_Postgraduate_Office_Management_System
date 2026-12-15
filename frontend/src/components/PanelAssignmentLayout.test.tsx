@@ -4,6 +4,7 @@ import React from 'react';
 import {renderToStaticMarkup as render} from 'react-dom/server';
 import {PanelAssignmentDetail} from './PanelAssignmentDetail';
 import {PanelAppointmentDetail} from './PanelAppointmentDetail';
+import {toOfficePanelPresentation} from '../utils/panelPresentation';
 import {PanelAppointmentRecordCard} from './PanelRecordDetails';
 import {PanelSuperviseeDetails} from './PanelSuperviseeRoster';
 import {PanelRecommendationReviewDrawer} from './LecturerPanelAppointments';
@@ -42,6 +43,15 @@ test('Coordinator assignment presentation cannot become a request review',()=>{
   const html=render(<PanelRecommendationReviewDrawer isOpen presentation="appointment" recommendation={{...recommendation,status:'PENDING_COORDINATOR',canReview:true}} reviewerRole="PROGRAMME_COORDINATOR" onClose={()=>{}}/>);
   assert.match(html,/data-panel-assignment-columns/);
   assert.doesNotMatch(html,/>Approve request<|>Reject request</);
+});
+
+test('Office appointment detail and export use the current contact while the request retains its nominator',()=>{
+  const record:PanelRecord={recordId:'appointment-9',id:'PG071',studentName:recommendation.studentName,programme:'Data Science',semester:'Semester I',supervisor:'Not assigned',panelMember:'Dr Amir',status:'Approved',updatedDate:'20 Oct 2026',recommendation:{...recommendation,supervisorEmail:'former@example.test'},appointmentLifecycle:lifecycle};
+  assert.equal(toOfficePanelPresentation(record).supervisorName,'Not assigned');
+  const html=render(<PanelAppointmentDetail appointmentView record={record} onBack={()=>{}}/>);
+  assert.match(html,/Not assigned/);
+  assert.doesNotMatch(html,/Dr Nadia|former@example.test/);
+  assert.match(render(<PanelAppointmentDetail record={record} onBack={()=>{}}/>),/Dr Nadia/);
 });
 
 test('Office explicit appointment view differs from its unchanged recommendation route',()=>{

@@ -1,3 +1,15 @@
+## B03 and B04 · Panel records and ended appointment links (15 December 2026)
+
+`appointments.student_panel.current_supervisor_contacts` resolves current names and emails in one lookup for the active Panel list. Only unlinked profiles use their stored supervisor. Office appointment views and exports use the top-level contact fields. The nested recommendation retains the original nominator for request details.
+
+The shared notification router maps existing appointment references to `/{kind}-appointments/ended/{id}`. The read-only `GET /api/appointments/{kind}/appointments/{id}/ended/` endpoint accepts supervisor and panel routes. It selects only a terminal appointment belonging to the signed-in student or appointed lecturer. Missing, unrelated and active records return 404. Application and recommendation identifiers remain separate.
+
+## B01 and B02 · Appointment eligibility and Marks recovery (15 December 2026)
+
+`appointments.student_eligibility` excludes explicit non-registration alongside leave for both list queries and individual decisions. Workflow Reconciliation directs Office to verify registration before resuming work.
+
+`MarksConfig` registers the account restoration receivers. On a disabled-to-enabled student account save, Marks locks the student in Registry's transaction, checks the latest leave and return audits and restricts recovery to task IDs paused by that leave. The existing resume service checks stage, appointment, evaluator, period, scope and submissions. The automatic audit references the return decision and its authorising officer. Bulk updates bypass Django save signals. Previously missed returns remain available through reconciliation.
+
 ## Staging handoff fixes (14 December 2026)
 
 **Submission evidence** `SubmissionEntry.version` points to the `DocumentVersion` that was sent. `submissions.send` and direct version uploads lock the submission, check `is_expected` for that student and stamp the version. Documents migration 0013 fills older rows only when one version fits: the file has a single version, or exactly one was stored within ten seconds of the recorded time. The rest stay empty, show as "Version sent not confirmed", and can be filtered in Django admin. `due_for` and `extends` hold the one rule for which date counts.

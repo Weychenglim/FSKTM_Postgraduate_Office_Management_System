@@ -25,7 +25,16 @@ export function panelRecordedDate(value?: string | null): string | undefined {
 }
 
 export function toOfficePanelPresentation(row:PanelRecord):PanelPresentation {
-  if(row.recommendation)return {...row.recommendation, projectStage:row.projectStage, projectSemester:row.projectSemester};
+  if(row.recommendation){
+    const lifecycle = row.appointmentLifecycle ?? row.recommendation.appointmentLifecycle;
+    return {
+      ...row.recommendation, projectStage:row.projectStage, projectSemester:row.projectSemester,
+      ...(lifecycle && {appointmentLifecycle:lifecycle}),
+      ...(lifecycle?.status === 'ACTIVE' && {
+        supervisorName:row.supervisor, supervisorEmail:row.supervisorEmail ?? undefined,
+      }),
+    };
+  }
   const status:PanelPresentation['status']=row.status==='Expired'?'EXPIRED':row.status==='No Panel'?'NOT_SUBMITTED':row.status==='Recommendation'?'SUBMITTED_TO_PANEL':row.status==='Pending'?'PENDING_COORDINATOR':row.status==='Approved'||row.status==='Ended'?'APPROVED':row.status==='Rejected'&&row.rejectionStage==='Selected Panel'?'REJECTED_BY_PANEL':row.status==='Rejected'&&row.rejectionStage==='Programme Coordinator'?'REJECTED_BY_COORDINATOR':'UNKNOWN';
   return {projectStage:row.projectStage,projectSemester:row.projectSemester,id:row.recommendationId??undefined,studentId:row.id,studentName:row.studentName,programme:row.programme,semester:row.semester,supervisorName:row.supervisor,proposedTopic:row.researchTitle??'',researchArea:row.researchArea,abstract:row.abstract,recommendedMember:row.panelMember,recommendedMemberId:row.panelMemberId??'',panelMemberEmail:row.panelMemberEmail,panelMemberDepartment:row.panelMemberDepartment,status,submittedDate:'',submittedAt:row.recommendationSubmittedAt,panelDecisionAt:row.panelDecisionAt,coordinatorDecisionAt:row.coordinatorDecisionAt,cancelledAt:row.cancelledAt,rejectionReason:row.rejectionReason,cancellationReason:row.cancellationReason,workflow:row.workflow,appointmentLifecycle:row.appointmentLifecycle,appointmentDate:panelRecordedDate(row.appointmentDate),waitingDays:row.waitingDays,waitingOn:row.waitingOn};
 }

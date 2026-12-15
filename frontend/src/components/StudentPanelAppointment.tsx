@@ -37,6 +37,9 @@ function panelGuidance(appointment: StudentPanelAppointmentView) {
     case 'FACULTY_PROCESSING':
       return { title: 'Questions about your nomination', content: <p>Contact your primary supervisor. Your Panel member’s details appear here after confirmation.</p> };
     case 'CONFIRMED':
+      if (!appointment.supervisorName || appointment.supervisorName === 'Not assigned') {
+        return { title: 'Requesting a Panel change', content: <><p>Your Panel remains assigned. A new primary supervisor can submit a change once appointed.</p><Link className="inline-block rounded text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600" to={APP_ROUTES.supervisorAppointments}>Open Supervisor Appointments</Link></> };
+      }
       return { title: 'Requesting a Panel change', content: <p>Discuss the reason with your primary supervisor{appointment.supervisorName ? `, ${appointment.supervisorName}` : ''}. They submit the replacement nomination; your current Panel remains assigned until it is approved.</p> };
   }
 }

@@ -306,7 +306,7 @@ export function reconciliationExplanation(issue: ReconciliationIssue) {
     case 'MARKS_TASK_INCONSISTENT': {
       if (state.registryReviewRequired === true) {
         effect = 'Marking is on hold. The existing task and any draft remain on file.';
-        next = 'Ask Registry to check account status, intake semester, completion and current semester leave. After any correction, recheck this finding before resuming work.';
+        next = 'Ask Registry to check account status, intake semester, completion, current semester registration and leave. After any correction, recheck this finding before resuming work.';
         actionLabel = 'Review student eligibility';
         break;
       }

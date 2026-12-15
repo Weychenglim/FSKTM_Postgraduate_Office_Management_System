@@ -245,6 +245,7 @@ export const isKnownAppPath = (pathname: string): boolean => {
       || pathname === APP_ROUTES.supervisorResearchChanges
       || /^research-changes\/[^/]+$/.test(supervisorSubpath)
       || /^supporting-requests\/[^/]+$/.test(supervisorSubpath)
+      || /^ended\/[1-9]\d*$/.test(supervisorSubpath)
       || /^supervisees\/[^/]+$/.test(supervisorSubpath)
       || /^[^/]+$/.test(supervisorSubpath)
     );
@@ -277,6 +278,9 @@ export const routeForNotificationTarget = (target: WorkflowNotificationTarget): 
   }
 
   if (target.targetModule === 'SUPERVISOR_APPOINTMENTS') {
+    if (target.recordType === 'SUPERVISOR_APPOINTMENT' && target.recordId && /^[1-9]\d*$/.test(target.recordId)) {
+      return `${APP_ROUTES.supervisorAppointments}/ended/${target.recordId}`;
+    }
     if (target.recordType === 'RESEARCH_AMENDMENT' && target.recordId) {
       return routeForSupervisorResearchRequest(target.recordId);
     }
@@ -284,6 +288,9 @@ export const routeForNotificationTarget = (target: WorkflowNotificationTarget): 
   }
 
   if (target.targetModule === 'PANEL_APPOINTMENTS') {
+    if (target.recordType === 'PANEL_APPOINTMENT' && target.recordId && /^[1-9]\d*$/.test(target.recordId)) {
+      return `${APP_ROUTES.panelAppointments}/ended/${target.recordId}`;
+    }
     return APP_ROUTES.panelAppointments;
   }
 

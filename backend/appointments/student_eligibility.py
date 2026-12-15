@@ -3,20 +3,20 @@ from django.core.exceptions import ObjectDoesNotExist
 
 from accounts.eligibility import student_is_workflow_eligible as registry_eligible
 from accounts.models import Student, StudentSemester, User
-from accounts.semester_rules import LEAVE_OUTCOMES, active_semester
+from accounts.semester_rules import LEAVE_OUTCOMES, NOT_REGISTERED, active_semester
 from accounts.semesters import read
 
 
 def _active_students(semester):
-    # Completion leaves the stored status Active until Senate decides. Missing
-    # registration is a separate stage check, not evidence of semester leave.
+    # A missing row is handled by stage checks. An explicit non-registration
+    # blocks new work even when Registry still shows an Active student.
     rows = Student.objects.filter(status=Student.Status.ACTIVE, completion__isnull=True,
                                   user__is_active=True, user__role=User.Role.STUDENT)
     if semester:
-        leave = StudentSemester.objects.filter(
-            session=semester.session, term=semester.term, outcome__in=LEAVE_OUTCOMES,
+        unavailable = StudentSemester.objects.filter(
+            session=semester.session, term=semester.term, outcome__in=(*LEAVE_OUTCOMES, NOT_REGISTERED),
         )
-        rows = rows.exclude(pk__in=leave.values('student_id'))
+        rows = rows.exclude(pk__in=unavailable.values('student_id'))
     return rows
 
 

@@ -127,6 +127,21 @@ export async function getActiveSupervisees(): Promise<ActiveSuperviseeRow[]> {
 }
 
 // Lecturer-facing: students assigned to this lecturer as panel member.
+export interface EndedAppointmentRecord {
+  appointmentId: number;
+  appointmentDate: string;
+  endedAt: string | null;
+  studentName: string;
+  lecturerName: string;
+}
+
+export async function getEndedAppointment(kind: 'supervisor' | 'panel', id: string): Promise<EndedAppointmentRecord> {
+  if (!/^[1-9]\d*$/.test(id)) throw new Error('Invalid appointment reference.');
+  const record = await request<EndedAppointmentRecord>(`/appointments/${kind}/appointments/${id}/ended/`);
+  if (String(record.appointmentId) !== id) throw new Error('The appointment reference does not match.');
+  return record;
+}
+
 export async function getPanelAssignment(appointmentId: number): Promise<PanelAssignment> {
   return request<PanelAssignment>(`/appointments/panel/appointments/${appointmentId}/`);
 }

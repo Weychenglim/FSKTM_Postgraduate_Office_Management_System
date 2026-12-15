@@ -4,6 +4,8 @@ from django.urls import include, path
 from . import views, co_supervision_views, section_a_views, supervisor_replacement_views, research_intent_views
 
 urlpatterns = [
+    path("supervisor/appointments/<int:pk>/ended/", views.ended_appointment_view, {"kind": "supervisor"}),
+    path("panel/appointments/<int:pk>/ended/", views.ended_appointment_view, {"kind": "panel"}),
     path("coordinator-workspace/", include("appointments.coordinator_workspace_views")),
     path("office-workspace/", include((coordinator_workspace_views.office_urlpatterns, "office_workspace"))),
     path("capacity-reassessments/", include("appointments.capacity_reassessment_urls")),

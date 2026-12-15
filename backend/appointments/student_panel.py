@@ -1,21 +1,27 @@
-"""Shared current-record selection for student-facing Panel responses."""
+"""Shared current-record selection for Panel responses."""
 
 from .models import PanelAppointment, PanelRecommendation, SupervisorAppointment
 
 NOT_ASSIGNED = "Not assigned"
 
 
-def current_supervisor_names(profiles):
+def current_supervisor_contacts(profiles):
     """Who supervises each student now. A profile keeps its last supervisor after their appointment ends,
     and only a profile with no linked account has nothing else to go by."""
     profiles = list(profiles)
-    active = dict(SupervisorAppointment.objects.filter(
+    appointments = SupervisorAppointment.objects.filter(
         status=SupervisorAppointment.Status.ACTIVE, student_id__in=[profile.student_id for profile in profiles if profile.student_id],
-    ).values_list("student_id", "supervisor__full_name"))
+    ).values_list("student_id", "supervisor__full_name", "supervisor__email")
+    active = {student_id: (name, email) for student_id, name, email in appointments}
     return {
-        profile.pk: active.get(profile.student_id, NOT_ASSIGNED) if profile.student_id else profile.supervisor.full_name
+        profile.pk: active.get(profile.student_id, (NOT_ASSIGNED, None))
+        if profile.student_id else (profile.supervisor.full_name, profile.supervisor.email)
         for profile in profiles
     }
+
+
+def current_supervisor_names(profiles):
+    return {pk: name for pk, (name, _) in current_supervisor_contacts(profiles).items()}
 
 
 def current_student_panel_records(profile):

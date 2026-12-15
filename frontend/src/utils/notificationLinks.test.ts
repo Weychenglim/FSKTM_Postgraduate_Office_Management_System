@@ -26,6 +26,8 @@ assert.deepEqual(latestNotifications([]), []);
 
 // both the bell and the Notifications page open the same record
 const cases: Array<[Partial<NotificationItem>, string | null]> = [
+  [{ targetModule: 'SUPERVISOR_APPOINTMENTS', recordType: 'SUPERVISOR_APPOINTMENT', recordId: '42' }, '/supervisor-appointments/ended/42'],
+  [{ targetModule: 'PANEL_APPOINTMENTS', recordType: 'PANEL_APPOINTMENT', recordId: '7' }, '/panel-appointments/ended/7'],
   [{ isAnnouncement: true, targetModule: 'LETTERS', recordId: '9' }, null],
   [{ targetModule: 'LETTERS' }, null],
   [{ targetModule: 'SUPERVISOR_APPOINTMENTS', recordType: 'SUPERVISOR_APPLICATION', recordId: '42' }, '/supervisor-appointments/42'],

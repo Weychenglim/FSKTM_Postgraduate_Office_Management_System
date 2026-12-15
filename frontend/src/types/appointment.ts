@@ -144,6 +144,7 @@ export interface PanelRecord extends WorkflowAgeingMetadata {
   programme: string;
   semester: string;
   supervisor: string;
+  supervisorEmail?: string | null;
   panelMember: string; // lecturer name, or "Pending" / "Not Assigned"
   status: PanelAppointmentStatus;
   updatedDate: string; // "23 Nov 2025" or "-"

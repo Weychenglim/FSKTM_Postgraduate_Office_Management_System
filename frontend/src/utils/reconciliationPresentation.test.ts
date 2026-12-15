@@ -41,7 +41,7 @@ test('conflicting student eligibility sends Office to Registry before any task r
   const finding = issue({ module: 'MARKS', issueType: 'MARKS_TASK_INCONSISTENT', recordType: 'EVALUATION_TASK',
     studentId: 'M001', currentState: { registryReviewRequired: true } });
   assert.equal(reconciliationOwningRoute(finding), '/registry/students/M001');
-  assert.match(presentation.reconciliationExplanation(finding).next, /completion.*leave.*recheck/i);
+  assert.match(presentation.reconciliationExplanation(finding).next, /completion.*registration.*leave.*recheck/i);
   assert.match(presentation.reconciliationExplanation(finding).next, /account.*intake/i);
   assert.equal(presentation.reconciliationMarksRecovery(finding), null);
 });

@@ -83,7 +83,7 @@ from .serializers import (
     staff_no_for_user,
     student_panel_appointment_payload,
 )
-from .student_panel import current_supervisor_names
+from .student_panel import current_supervisor_contacts, current_supervisor_names
 from .supervisor_documents import (
     DocumentRequirementsNotConfigured,
     create_requirement,
@@ -115,9 +115,15 @@ def workflow_semester_payload(record):
     }
 
 
-def panel_record_from_appointment(appointment):
+def panel_record_from_appointment(appointment, contacts=None):
     panel_member = appointment.panel_member
     recommendation = appointment.recommendation
+    if appointment.status == PanelAppointment.Status.ACTIVE:
+        if contacts is None:
+            contacts = current_supervisor_contacts([appointment.profile])
+        supervisor, email = contacts[appointment.profile_id]
+    else:
+        supervisor, email = appointment.supervisor.full_name, appointment.supervisor.email
     return {
         "recordId": f"appointment-{appointment.pk}",
         "recommendation": PanelRecommendationSerializer(recommendation).data,
@@ -129,7 +135,8 @@ def panel_record_from_appointment(appointment):
         "researchTitle": appointment.profile.proposed_topic,
         "researchArea": appointment.profile.research_area,
         "abstract": appointment.profile.abstract,
-        "supervisor": appointment.supervisor.full_name,
+        "supervisor": supervisor,
+        "supervisorEmail": email,
         "panelMember": panel_member.full_name,
         "panelMemberId": staff_no_for_user(panel_member),
         "panelMemberDepartment": department_for_user(panel_member),
@@ -602,7 +609,7 @@ def panel_records_view(request):
 
     appointments = list(
         PanelAppointment.objects.select_related(
-            "profile__student", "supervisor", "panel_member", "recommendation"
+            "profile__student", "profile__supervisor", "supervisor", "panel_member", "recommendation__supervisor"
         ).prefetch_related("recommendation__workflow_events__actor")
     )
     appointment_recommendation_ids = {
@@ -618,9 +625,12 @@ def panel_records_view(request):
 
     semester = current_effective_semester()
     stages = panel_appointment_stages(appointments, semester)
+    contacts = current_supervisor_contacts(
+        row.profile for row in appointments if row.status == PanelAppointment.Status.ACTIVE
+    )
     workflow_records = [
         (appointment.updated_at, {
-            **panel_record_from_appointment(appointment),
+            **panel_record_from_appointment(appointment, contacts),
             "projectStage": stages.get(appointment.pk),
             "projectSemester": semester.label if semester and appointment.status == "ACTIVE" else None,
         })
@@ -2478,6 +2488,31 @@ def supervisor_records_view(request):
             for application in applications
         ]
     )
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def ended_appointment_view(request, pk, kind):
+    """Both participants can read the dates and names, without internal reasons or request history."""
+    if kind == "supervisor":
+        row = SupervisorAppointment.objects.filter(
+            Q(student__user=request.user) | Q(supervisor=request.user),
+            pk=pk, status=SupervisorAppointment.Status.ENDED,
+        ).select_related("student__user", "supervisor").first()
+    else:
+        row = PanelAppointment.objects.filter(
+            Q(profile__student=request.user) | Q(panel_member=request.user),
+            pk=pk, status__in=[PanelAppointment.Status.ENDED, PanelAppointment.Status.COMPLETED],
+        ).select_related("profile__student", "panel_member").first()
+    if row is None:
+        return error_response("Ended appointment was not found.", status.HTTP_404_NOT_FOUND)
+    return Response({
+        "appointmentId": row.pk,
+        "appointmentDate": row.appointment_date,
+        "endedAt": row.ended_at,
+        "studentName": row.student.user.full_name if kind == "supervisor" else row.profile.display_name,
+        "lecturerName": row.supervisor.full_name if kind == "supervisor" else row.panel_member.full_name,
+    })
 
 
 @api_view(["GET"])
