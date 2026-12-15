@@ -1,3 +1,7 @@
+## Third integrated audit · Teammate follow-up (15 December 2026)
+
+[B05–B10 handoff](docs/TEAMMATE_STAGING_HANDOFF_2026-12-15.md) prepared. Registry B05, B06 and B08 and Letters B07 are the recommended staging blockers. Announcements B09 and Documents B10 remain open. Joint verification is pending.
+
 ## B03 and B04 · Panel records and appointment notifications (15 December 2026)
 
 - Office Panel records and exports reflect the current primary supervisor after an appointment ends or a replacement starts. The original nomination stays intact. Student guidance explains what to do when no primary supervisor is assigned.
