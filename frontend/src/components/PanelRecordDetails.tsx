@@ -43,7 +43,7 @@ export function PanelRecommendationDetail({record,actions,administration,context
         {contextAction}
       </div>
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr]">
-        {fact('Programme',record.programme)}{fact('Semester',record.semester)}{fact('Primary supervisor',record.supervisorName)}
+        {fact('Programme',record.programme)}{fact('Semester',record.semester)}{fact(started?'Nominating supervisor':'Primary supervisor',record.supervisorName)}
       </dl>
       {contacts.length?<details className="mt-5 border-t border-slate-100 pt-5"><summary className={`${label} cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy`}>Contact details</summary><dl className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">{contacts.map(([title,value])=>fact(title!,value))}</dl></details>:null}
       {!started?<p className={`${body} mt-5`}>No Panel recommendation has been submitted for this record.</p>:null}

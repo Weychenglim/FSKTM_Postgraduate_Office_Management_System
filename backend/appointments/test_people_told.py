@@ -47,6 +47,27 @@ class PeopleToldTests(APITestCase):
         })
         self.assertEqual(set(self.told("Panel recommendation cancelled")), {self.panel, self.supervisor})
 
+    def test_ended_notice_opens_only_the_participants_exact_public_record(self):
+        for kind, row, lecturer in [
+            ("panel", self._panel_appointment(), self.panel),
+            ("supervisor", self.supervisor_appointment, self.supervisor),
+        ]:
+            path = f"appointments/{kind}/appointments/{row.pk}/ended/"
+            self.client.force_authenticate(self.student_user)
+            self.assertEqual(self.client.get(f"/api/{path}").status_code, 404)
+            self.assertEqual(self._post_end(kind, row, self.office).status_code, 200)
+            for user in (self.student_user, lecturer):
+                note = Notification.objects.get(recipient=user, event_key=f"{kind}-appointment:{row.pk}:ended")
+                self.assertEqual((note.record_type, note.record_id), (f"{kind.upper()}_APPOINTMENT", str(row.pk)))
+                data = self.get(user, path)
+                self.assertEqual(set(data), {"appointmentId", "appointmentDate", "endedAt", "studentName", "lecturerName"})
+                self.assertEqual(data["appointmentId"], row.pk)
+                self.assertEqual(data["lecturerName"], lecturer.full_name)
+                self.assertEqual(data["studentName"], self.student_user.full_name)
+                self.assertTrue(data["endedAt"])
+            self.client.force_authenticate(self.new_panel)
+            self.assertEqual(self.client.get(f"/api/{path}").status_code, 404)
+
     def test_a_request_the_office_cancels_is_told_to_both_sides(self):
         self.assertEqual(self._post_end("supervisor", self.supervisor_appointment, self.office).status_code, 200)
         application = SupervisorApplication.objects.create(
@@ -143,6 +164,33 @@ class PeopleToldTests(APITestCase):
         )
         panel_page = self.get(self.student_user, "appointments/panel/student/")
         self.assertEqual((panel_page["readinessState"], panel_page["supervisorName"]), ("SUPERVISOR_APPROVAL_PENDING", "NEW-001"))
+
+    def test_active_panel_tracks_current_primary_and_keeps_original_nomination(self):
+        panel = self._panel_appointment()
+        self.assertEqual(self._post_end("supervisor", self.supervisor_appointment, self.office).status_code, 200)
+
+        def check_primary(name, email):
+            rows = self.get(self.office, "appointments/panel/")
+            for key in (f"profile-{self.profile.pk}", f"appointment-{panel.pk}", f"recommendation-{panel.recommendation_id}"):
+                rows.append(self.get(self.office, f"appointments/panel/records/{key}/"))
+            for row in rows:
+                self.assertEqual(row["supervisor"], name)
+                self.assertEqual(row["supervisorEmail"], email)
+                self.assertEqual(row["recommendation"]["supervisorName"], self.supervisor.full_name)
+                self.assertEqual(row["appointmentLifecycle"]["status"], "ACTIVE")
+            self.assertEqual(self.get(self.student_user, "appointments/panel/student/")["supervisorName"], name)
+
+        check_primary("Not assigned", None)
+        application = SupervisorApplication.objects.create(
+            student=self.student, academic_semester=self.semester, proposed_supervisor=self.new_supervisor,
+            research_title="Next", research_area="Area", research_abstract="Text", status=SupervisorApplication.Status.APPROVED,
+        )
+        SupervisorAppointment.objects.create(
+            application=application, student=self.student, supervisor=self.new_supervisor, approved_by=self.coordinator,
+        )
+        check_primary(self.new_supervisor.full_name, self.new_supervisor.email)
+        self.assertEqual(self._post_end("panel", panel, self.office).status_code, 200)
+        self.assertEqual(self.get(self.office, "appointments/panel/")[0]["supervisor"], self.supervisor.full_name)
 
     def test_the_workload_shows_the_changed_topic(self):
         self.profile.proposed_topic = "Corrected topic"

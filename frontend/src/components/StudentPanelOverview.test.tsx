@@ -13,6 +13,13 @@ const appointment:StudentPanelAppointmentView={
 };
 const render=(value:StudentPanelAppointmentView)=>renderToStaticMarkup(<MemoryRouter><StudentPanelAppointmentOverview appointment={value}/></MemoryRouter>);
 
+test('A confirmed Panel without a primary keeps the member and directs the student to supervision',()=>{
+  const html=render({...appointment,supervisorName:'Not assigned'});
+  assert.match(html,/Dr Confirmed/);
+  assert.match(html,/Open Supervisor Appointments/);
+  assert.doesNotMatch(html,/supervisor, Not assigned/);
+});
+
 test('Current project stage sits beside Programme in both Panel states',()=>{
   const confirmed=render({...appointment,projectStage:'P2',projectSemester:'Semester II 2026/2027'});
   assert.match(confirmed, /Programme<\/dt>.*Your project stage<\/dt><dd[^>]*>RP2<span[^>]*>Semester II 2026\/2027<\/span>/);

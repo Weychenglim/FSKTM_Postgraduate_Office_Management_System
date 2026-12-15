@@ -1,3 +1,9 @@
+## B03 and B04 · Panel records and ended appointment links (15 December 2026)
+
+`appointments.student_panel.current_supervisor_contacts` resolves current names and emails in one lookup for the active Panel list. Only unlinked profiles use their stored supervisor. Office appointment views and exports use the top-level contact fields. The nested recommendation retains the original nominator for request details.
+
+The shared notification router maps existing appointment references to `/{kind}-appointments/ended/{id}`. The read-only `GET /api/appointments/{kind}/appointments/{id}/ended/` endpoint accepts supervisor and panel routes. It selects only a terminal appointment belonging to the signed-in student or appointed lecturer. Missing, unrelated and active records return 404. Application and recommendation identifiers remain separate.
+
 ## B01 and B02 · Appointment eligibility and Marks recovery (15 December 2026)
 
 `appointments.student_eligibility` excludes explicit non-registration alongside leave for both list queries and individual decisions. Workflow Reconciliation directs Office to verify registration before resuming work.

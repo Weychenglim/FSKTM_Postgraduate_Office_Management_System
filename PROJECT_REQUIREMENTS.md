@@ -1,3 +1,9 @@
+## B03 and B04 · Panel supervision and appointment notices (15 December 2026)
+
+Active Panel records in Office, including linked exports, show the current primary supervisor or “Not assigned”. A confirmed Panel remains assigned when supervision ends. Preserve the original nominator on the request and the recorded supervisor on past appointments.
+
+Students and their appointed lecturers can open the exact ended appointment from a notification. Show the participants and dates. Keep internal reasons, reviewer notes and nomination history private.
+
 ## B01 and B02 · Appointment eligibility and return from leave (15 December 2026)
 
 An explicit Not registered outcome in the effective semester blocks new appointment work and decisions, including pending Panel recommendations. Keep existing appointments, workload and submitted marks intact. A missing semester row remains a separate registration check.

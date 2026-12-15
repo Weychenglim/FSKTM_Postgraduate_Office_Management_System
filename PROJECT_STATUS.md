@@ -1,3 +1,9 @@
+## B03 and B04 · Panel records and appointment notifications (15 December 2026)
+
+- Office Panel records and exports reflect the current primary supervisor after an appointment ends or a replacement starts. The original nomination stays intact. Student guidance explains what to do when no primary supervisor is assigned.
+- Supervisor and Panel end notices open a read-only appointment summary for the two participants. Existing notices work without data changes.
+- Passed 856 backend tests on isolated migrated PostgreSQL, 227 frontend tests, TypeScript, Django system checks and migration drift checks. Browser fixtures verified both roles, rejected mismatched IDs and confirmed the Office detail and generated Excel supervisor cell. No schema change.
+
 ## B01 and B02 · Appointment eligibility and Marks recovery (15 December 2026)
 
 - Current-semester non-registration blocks new appointment work, including Panel nomination, acceptance and approval. Reconciliation guidance now includes registration.

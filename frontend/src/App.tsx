@@ -127,6 +127,7 @@ const StaffResearchWorkspace = lazyNamed('StaffResearchWorkspace', () => import(
 const CoordinatorSupervisorWorkspace = lazyNamed('CoordinatorSupervisorWorkspace', () => import('./components/CoordinatorSupervisorWorkspace'));
 const StudentSupervisorAppointment = lazyNamed('StudentSupervisorAppointment', () => import('./components/StudentSupervisorAppointment'));
 const StudentPanelAppointment = lazyNamed('StudentPanelAppointment', () => import('./components/StudentPanelAppointment'));
+const EndedAppointment = lazyNamed('EndedAppointment', () => import('./components/EndedAppointment'));
 const SettingsView = lazyNamed('SettingsView', () => import('./components/SettingsView'));
 
 const ModuleLoadingFallback = () => (
@@ -277,6 +278,9 @@ export default function App() {
   const panelRecommendationMatch = matchPath(`${APP_ROUTES.panelAppointments}/recommendations/:recommendationId`, pathname);
   const panelRecordMatch = matchPath(`${APP_ROUTES.panelAppointmentRecords}/:recordId`, pathname);
   const panelAssignmentMatch = matchPath(`${APP_ROUTES.panelAppointmentAssignments}/:studentId`, pathname);
+  const endedSupervisor = matchPath(`${APP_ROUTES.supervisorAppointments}/ended/:id`, pathname);
+  const endedPanel = matchPath(`${APP_ROUTES.panelAppointments}/ended/:id`, pathname);
+  const endedId = endedSupervisor?.params.id ?? endedPanel?.params.id;
   const markRecordId = markRecordMatch?.params.recordId;
   const supervisorApplicationId = supervisorApplicationMatch?.params.applicationId;
   const panelRecommendationId = panelRecommendationMatch?.params.recommendationId;
@@ -621,6 +625,9 @@ export default function App() {
               ) : (
                 <MarksOverview onViewRecords={openMarkRecords} />
               )
+            ) : endedId ? (
+              <EndedAppointment key={pathname} kind={endedSupervisor ? 'supervisor' : 'panel'} appointmentId={endedId}
+                onBack={() => navigate(endedSupervisor ? APP_ROUTES.supervisorAppointments : APP_ROUTES.panelAppointments)} />
             ) : activeSidebarItem === SIDEBAR_ITEMS.PANEL_APPOINTMENTS ? (
               isStudentWorkspace && isPanelNestedRoute ? (
                 <Navigate to={APP_ROUTES.panelAppointments} replace />

@@ -11,7 +11,9 @@ import {PanelAssignmentDetails,PanelAppointmentOverview} from './PanelAssignment
 interface PanelAppointmentDetailProps {backLabel?:string;onBack:()=>void;record?:PanelRecord|null;onLifecycleChanged?:()=>Promise<void>|void;onOpenStudent?:(id:string)=>void;overview?:boolean;appointmentView?:boolean;onViewRequest?:(id:string)=>void;onViewAppointment?:(id:number)=>void;}
 export function PanelAppointmentDetail({backLabel='Back to Panel appointments',onBack,record,onLifecycleChanged,onOpenStudent,overview=false,appointmentView=false,onViewRequest,onViewAppointment}:PanelAppointmentDetailProps){
   if(!record)return <RecordPage title="Panel appointment" backLabel={backLabel} onBack={onBack}><p className="card-description">Panel record unavailable.</p></RecordPage>;
-  const presentation=toOfficePanelPresentation(record);
+  const presentation=!appointmentView && !overview && record.recommendation
+    ? {...record.recommendation,projectStage:record.projectStage,projectSemester:record.projectSemester}
+    : toOfficePanelPresentation(record);
   const reload=onLifecycleChanged?async()=>{await onLifecycleChanged();}:undefined;
   const lifecycle=presentation.appointmentLifecycle;
   if(overview){
