@@ -27,8 +27,12 @@ def pdf_pages(content):
         pdf = pdfium.PdfDocument(content)
         try:
             for number in range(len(pdf)):
-                page = pdf[number]
-                textpage = page.get_textpage()
+                try:
+                    page = pdf[number]
+                    textpage = page.get_textpage()
+                except pdfium.PdfiumError:
+                    pages.append((number + 1, ""))
+                    continue
                 try:
                     pages.append((number + 1, textpage.get_text_range()))
                 finally:
@@ -62,7 +66,7 @@ def passages(pages):
     running across a page."""
     found = []
     for page, text in pages:
-        words = text.split()
+        words = text.replace("\x00", "").split()
         start = 0
         while start < len(words):
             end = min(start + WORDS_PER_PASSAGE, len(words))

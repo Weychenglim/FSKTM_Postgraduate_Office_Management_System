@@ -22,6 +22,7 @@ import { DateField } from './DateFields';
 import { ListFiltersButton, ListSearch, ListToolbar, ListToolbarRow } from './ListToolbar';
 import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
 import { MissingAppointmentLetters } from './MissingAppointmentLetters';
+import { UnfinishedLetters } from './UnfinishedLetters';
 import { GeneratedLetter, GeneratedLetterStatus, LetterRequestFilters } from '../types';
 import {
   downloadLetterPdf,
@@ -462,6 +463,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [revokeSaving, setRevokeSaving] = useState(false);
   const [resending, setResending] = useState(false);
+  const [revocations, setRevocations] = useState(0);
   const latestLoad = useRef(0);
   const { viewLetter, downloadWord, isBusy, viewing, closeView } = useLetterOutput(onMessage);
 
@@ -528,7 +530,9 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
     setRevokeSaving(true);
     try {
       const revoked = await revokeLetter(revoking.id, reason);
-      onMessage(`Revoked ${revoked.referenceNumber}. ${revoked.studentName || 'The student'} has been notified of the reason.`);
+      if (revoked.revokeNoticeDue) onMessage(`Revoked ${revoked.referenceNumber}. The notice could not be sent.`, 'danger');
+      else onMessage(`Revoked ${revoked.referenceNumber}. ${revoked.studentName || 'The student'} has been notified of the reason.`);
+      setRevocations((count) => count + 1);
       setRevoking(null);
       closeView();
       load();
@@ -557,6 +561,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
 
   return (
     <div id="issued-letters-register" className="space-y-6">
+      <UnfinishedLetters onMessage={onMessage} onFinished={load} refreshKey={revocations} />
       <MissingAppointmentLetters onMessage={onMessage} onMade={load} onOpenTemplates={onOpenTemplates} />
 
       <section aria-label="Issued letters" className="app-card readable-list space-y-4 p-4 sm:p-5">

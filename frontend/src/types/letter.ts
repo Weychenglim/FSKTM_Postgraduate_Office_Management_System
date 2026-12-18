@@ -245,6 +245,16 @@ export interface MissingAppointmentLetter {
   problem: string | null;
 }
 
+/** A letter an ended appointment left behind, or a revoked one with a notice still to send. */
+export interface UnfinishedLetter {
+  letterId: string;
+  kind: AppointmentLetterKind;
+  studentName: string;
+  matricNumber: string;
+  lecturerName: string;
+  problem: 'Still issued' | 'Notice not sent';
+}
+
 export interface MadeAppointmentLetters {
   made: number;
   results: Array<{
@@ -329,6 +339,8 @@ export interface GeneratedLetter {
   withdrawnAt: string | null;
   revokedAt: string | null;
   revokeReason: string;
+  /** Revoked, but someone on it could not be notified yet. */
+  revokeNoticeDue?: boolean;
   content?: string;
   /** The Malay page, when the letter has one. */
   contentMs?: string;

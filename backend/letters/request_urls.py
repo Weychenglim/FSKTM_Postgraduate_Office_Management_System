@@ -24,6 +24,7 @@ urlpatterns = [
     path("requests/<int:pk>/reissue/", views.reissue, name="letter-request-reissue"),
     path("appointment-letters/missing/", views.missing_letters, name="appointment-letters-missing"),
     path("appointment-letters/create/", views.create_missing_letters, name="appointment-letters-create"),
+    path("appointment-letters/unfinished/", views.unfinished_revocations, name="appointment-letters-unfinished"),
     path("appointment-letters/received/", views.received_letters, name="appointment-letters-received"),
     path("lists/", list_views.lists_view, name="letter-lists"),
     path("lists/<int:pk>/", list_views.list_detail_view, name="letter-list-detail"),

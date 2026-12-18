@@ -33,6 +33,7 @@ EXTENSION_REASONS = {
 RECORD = "SUBMISSION"
 WITHDRAWN = "This submission has been withdrawn."
 NO_LONGER_YOURS = "This submission is no longer for you."
+CLOSED_NOTICE = "{title} is closed. You can no longer send this file."
 INSTRUCTIONS_LIMIT = 2000
 CLOSE, ACCEPT_LATE = Submission.AfterDue.CLOSE, Submission.AfterDue.ACCEPT_LATE
 ALL = Submission.Stage.ALL
@@ -335,6 +336,10 @@ def _record(submission, action, actor, details=None):
     )
 
 
+def _moment(value):
+    return timezone.localtime(value).isoformat() if value else None
+
+
 def _values(submission):
     return {
         "title": submission.title,
@@ -342,10 +347,10 @@ def _values(submission):
         "programmes": list(submission.programmes),
         "stage": submission.stage,
         "instructions": submission.instructions,
-        "opensAt": submission.opens_at.isoformat() if submission.opens_at else None,
-        "dueAt": submission.due_at.isoformat(),
+        "opensAt": _moment(submission.opens_at),
+        "dueAt": _moment(submission.due_at),
         "afterDue": submission.after_due,
-        "lateUntil": submission.late_until.isoformat() if submission.late_until else None,
+        "lateUntil": _moment(submission.late_until),
     }
 
 
@@ -479,7 +484,7 @@ def create(values, *, actor, semester):
         _fit_type(submission.doc_type, submission.stage, submission)
         _record(submission, SubmissionChange.Action.CREATED, actor, _values(submission))
         recipients = [student.user for student in expected_students(submission) if student.user.is_active]
-        transaction.on_commit(lambda: tell_students(submission, recipients, reminder=False))
+        tell_students(submission, recipients, reminder=False)
     return submission
 
 
@@ -511,18 +516,24 @@ def _tell_changes(submission, told, record, at):
     """After a change, tell students who still have to send it what is different for them."""
     current = _still_to_send(submission, at)
     added = [user for user, (_dates, can_send) in current.items() if user not in told and can_send]
-    moved = [
-        user for user, (dates, can_send) in current.items()
-        if user in told and told[user][0] != dates and (can_send or told[user][1])
-    ]
+    moved, reopened, closed = [], [], []
+    for user, (dates, can_send) in current.items():
+        if user not in told:
+            continue
+        old_dates, could_send = told[user]
+        if dates != old_dates and (can_send or could_send):
+            moved.append(user)
+        elif can_send != could_send:
+            (reopened if can_send else closed).append(user)
     dropped = [(user, False) for user, (_dates, could_send) in told.items() if user not in current and could_send]
+    until = f" until {due_text(submission.late_until)}" if submission.late_until else ""
+    late_notice = f"You can send {{title}} again{until}. It was due {{due}}, so it will be marked late."
 
-    def tell():
-        tell_students(submission, added, reminder=False, key=f"new:{record.pk}")
-        tell_dates(submission, moved, record, "Due date changed", "{title} is now due {due}.")
-        tell_withdrawn(submission.pk, submission.title, dropped, key=f"withdrawn:{record.pk}")
-
-    transaction.on_commit(tell)
+    tell_students(submission, added, reminder=False, key=f"new:{record.pk}")
+    tell_dates(submission, moved, record, "Due date changed", "{title} is now due {due}.")
+    tell_dates(submission, reopened, record, "Submission open again", late_notice)
+    tell_dates(submission, closed, record, "Submission closed", CLOSED_NOTICE)
+    tell_withdrawn(submission.pk, submission.title, dropped, key=f"withdrawn:{record.pk}")
 
 
 def change(submission, values, *, actor, confirmed):
@@ -566,8 +577,8 @@ def set_open(submission, is_open, *, actor):
         if is_open:
             heading, message = "Submission open again", "{title} is open again. It is due {due}."
         else:
-            heading, message = "Submission closed", "{title} is closed. You can no longer send this file."
-        transaction.on_commit(lambda: tell_dates(submission, users, record, heading, message))
+            heading, message = "Submission closed", CLOSED_NOTICE
+        tell_dates(submission, users, record, heading, message)
     return submission
 
 
@@ -590,7 +601,8 @@ def give_extension(submission, student, *, due_at, reason, actor):
         )
         record = _record(submission, SubmissionChange.Action.EXTENDED, actor, {"matric": student.matric_no, "dueAt": due_at.isoformat(), "reason": extension.reason})
         if before != due_at and student.user.is_active:
-            transaction.on_commit(lambda: tell_dates(submission, [student.user], record, "Extension given", "You have more time for {title}. It is now due {due}."))
+            message = "You have more time for {title}. It is now due {due}." if due_at > now() else "Your due date for {title} is now {due}."
+            tell_dates(submission, [student.user], record, "Extension given", message)
     return extension
 
 
@@ -604,7 +616,7 @@ def remove_extension(submission, student, *, actor):
         extension.delete()
         record = _record(submission, SubmissionChange.Action.EXTENSION_REMOVED, actor, {"matric": student.matric_no})
         if moved and student.user.is_active:
-            transaction.on_commit(lambda: tell_dates(submission, [student.user], record, "Extension removed", "Your extension for {title} was removed. It is due {due}."))
+            tell_dates(submission, [student.user], record, "Extension removed", "Your extension for {title} was removed. It is due {due}.")
 
 
 def reminded_today(submission, actor):
@@ -629,7 +641,7 @@ def remind(submission, *, actor):
         if not recipients:
             raise SubmissionRefused("Every student who can still send it has already sent it.")
         _record(submission, SubmissionChange.Action.REMINDED, actor, {"students": len(recipients)})
-        transaction.on_commit(lambda: tell_students(submission, recipients, reminder=True))
+        tell_students(submission, recipients, reminder=True)
     return len(recipients)
 
 
@@ -648,7 +660,7 @@ def remove(submission):
         pk, title, doc_type = submission.pk, submission.title, submission.doc_type
         submission.delete()
         _drop_if_unused(doc_type)
-        transaction.on_commit(lambda: tell_withdrawn(pk, title, recipients))
+        tell_withdrawn(pk, title, recipients)
     return len(recipients)
 
 
@@ -678,16 +690,17 @@ def tell_dates(submission, recipients, record, heading, message):
         text = message.format(title=submission.title, due=due)
         if submission.is_open and not_open_yet(submission, now()):
             text = f"{text} It opens on {due_text(submission.opens_at)}."
+        elif not submission.is_open and message != CLOSED_NOTICE:
+            text = f"{text} It is closed for now."
         _notify(submission, users, key=f"dates:{record.pk}", title=title, summary=f"Due {due}" if submission.is_open else text, message=text)
-        email_users(
-            users,
-            DEADLINE,
-            title,
-            f"{text}\n\nOpen it in the portal: {portal_link('/files?tab=todo')}\n\n"
-            "You get this email because deadline reminders are on in your Settings.\n\n"
-            f"{SIGN_OFF}",
-            wait=False,
-        )
+        _email(users, title, f"{text}\n\nOpen it in the portal: {portal_link('/files?tab=todo')}")
+
+
+def _email(users, subject, text):
+    """Sent once the change is saved. The notices are saved with the change itself."""
+    users = list(users)
+    body = f"{text}\n\nYou get this email because deadline reminders are on in your Settings.\n\n{SIGN_OFF}"
+    transaction.on_commit(lambda: email_users(users, DEADLINE, subject, body, wait=False), robust=True)
 
 
 def _notify(submission, recipients, *, key, title, summary, message):
@@ -722,15 +735,8 @@ def _tell(submission, recipients, due, *, reminder, key):
         submission, recipients, key=f"reminder:{timezone.localdate().isoformat()}" if reminder else key,
         title=title, summary=f"Due {due}", message=message,
     )
-    email_users(
-        [user for user in recipients if user.role == User.Role.STUDENT],
-        DEADLINE,
-        title,
-        f"{message}\n\n{instructions}Send it in the portal: {portal_link('/files?tab=todo')}\n\n"
-        "You get this email because deadline reminders are on in your Settings.\n\n"
-        f"{SIGN_OFF}",
-        wait=False,
-    )
+    students = [user for user in recipients if user.role == User.Role.STUDENT]
+    _email(students, title, f"{message}\n\n{instructions}Send it in the portal: {portal_link('/files?tab=todo')}")
 
 
 def withdrawn_text(title, sent):
@@ -760,12 +766,4 @@ def tell_withdrawn(pk, title, recipients, key="withdrawn"):
         ignore_conflicts=True,
     )
     for sent in (False, True):
-        email_users(
-            [user for user, was_sent in recipients if was_sent == sent],
-            DEADLINE,
-            subject,
-            f"{withdrawn_text(title, sent)}\n\n"
-            "You get this email because deadline reminders are on in your Settings.\n\n"
-            f"{SIGN_OFF}",
-            wait=False,
-        )
+        _email([user for user, was_sent in recipients if was_sent == sent], subject, withdrawn_text(title, sent))

@@ -45,6 +45,18 @@ class ConnectedMarksReminderTests(APITestCase):
         return Notification.objects.filter(recipient=self.supervisor, target_module='MARKS',
                                            title__istartswith='Marks due')
 
+    def test_an_extension_made_on_the_screen_is_announced_once(self):
+        self.prepare()
+        closes_at = self.now + timedelta(days=2)
+        self.client.force_authenticate(self.office)
+        response = self.client.patch(f'/api/marks/periods/{self.period_obj.pk}/',
+            {'closesAt': closes_at.isoformat(), 'reason': 'More time for evaluators'}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        for _ in range(2):
+            send_deadline_reminders(now=self.now)
+        extended = Notification.objects.get(recipient=self.supervisor, title__startswith='Deadline extended')
+        self.assertIn(f'{timezone.localtime(closes_at):%d %B %Y}', extended.message)
+
     def test_later_personal_deadline_suppresses_normal_period_due_notice(self):
         self.prepare()
         self.grant_until(6)
@@ -232,6 +244,18 @@ class ConnectedAppointmentReminderTests(APITestCase):
         self.assertEqual(notices.count(),2)
         send_deadline_reminders(now=self.now+timedelta(days=2))
         self.assertEqual(notices.count(),3)
+
+    def test_an_extended_window_is_announced_once(self):
+        period=self.operation(end_days=1)
+        closes_at=self.now+timedelta(days=2)
+        self.client.force_authenticate(self.office)
+        response=self.client.post(f'/api/academics/operational-periods/{period.pk}/extend/',
+            {'closesAt':closes_at.isoformat(),'reason':'More time to apply','expectedRevision':period.revision},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        for _ in range(2):
+            send_deadline_reminders(now=self.now)
+        extended=Notification.objects.get(recipient=self.student_profile.student,title__startswith='Deadline extended')
+        self.assertIn(f'{timezone.localtime(closes_at):%d %B %Y}',extended.message)
 
     def test_panel_operational_reminders_go_to_supervisor_and_never_student(self):
         self.operation('PANEL_RECOMMENDATION')

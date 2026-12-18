@@ -294,6 +294,10 @@ class CompoundLifecycleAcceptanceTests(CompoundLifecycleFixture, APITestCase):
         self.lecturer_transition(self.new_panel, 'RETIRING')
         blocked = self.lecturer_transition(self.new_panel, 'RETIRED', 409)
         self.assertEqual(blocked.data['blockers']['pendingCoSupervisorNominations'], 1)
+        for record_id, expected in ((None, 400), ([pending.pk], 400), (pending.pk + 999, 404)):
+            self.post(self.office,
+                f'/api/accounts/participants/lecturers/{self.new_panel.lecturer.staff_no}/pending-work/cancel/',
+                {'recordType': 'CO_SUPERVISOR_NOMINATION', 'recordId': record_id, 'reason': 'Wrong request'}, expected)
         self.post(self.office,
             f'/api/accounts/participants/lecturers/{self.new_panel.lecturer.staff_no}/pending-work/cancel/',
             {'recordType': 'CO_SUPERVISOR_NOMINATION', 'recordId': pending.pk,

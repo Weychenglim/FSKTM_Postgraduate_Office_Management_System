@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from academics.services import current_effective_semester
 from accounts.authorization import office_actor, coordinator_manages_programme, coordinator_scope_q, programme_coordinators
-from accounts.eligibility import user_is_assignable_lecturer
+from accounts.eligibility import user_can_finish_work
 from accounts.models import Coordinator, Lecturer, Student, User
 from .models import (CoSupervisorAppointment, CoSupervisorNomination, PanelAppointment,
                      PanelRecommendation, ResearchAmendment, ResearchAmendmentEvent,
@@ -123,7 +123,7 @@ def _lock_student(student_id):
 
 def _primary(student, profile):
     row = SupervisorAppointment.objects.filter(student=student, status='ACTIVE').select_related('supervisor').first()
-    if not row or row.supervisor_id != profile.supervisor_id or not user_is_assignable_lecturer(row.supervisor):
+    if not row or row.supervisor_id != profile.supervisor_id or not user_can_finish_work(row.supervisor):
         raise AmendmentConflict('A current eligible primary supervisor is required.')
     return row
 
@@ -326,7 +326,7 @@ def can_decide(row, actor, *, lock=False):
         if review_status(row) != 'PENDING_SUPERVISOR':
             return False
         primary = row.team_snapshot.get('primary')
-        return bool(primary and primary['userId'] == actor.pk and user_is_assignable_lecturer(actor)
+        return bool(primary and primary['userId'] == actor.pk and user_can_finish_work(actor)
                     and SupervisorAppointment.objects.filter(pk=primary['appointmentId'], status='ACTIVE', supervisor=actor).exists())
     programme = (row.destination_programme if row.status == 'PENDING_DESTINATION_COORDINATOR' else row.source_programme)
     return row.kind == 'TRANSFER' and row.status in {'PENDING_SOURCE_COORDINATOR', 'PENDING_DESTINATION_COORDINATOR'} and coordinator_manages_programme(actor, programme, lock=lock)
@@ -435,7 +435,7 @@ def scoped_requests(actor, *, routine=True):
         return rows.filter(coordinator_scope_q(actor, 'student__programme') |
             (Q(status='PENDING_DESTINATION_COORDINATOR') & coordinator_scope_q(actor, 'destination_programme')) |
             Q(events__actor=actor)).distinct()
-    if user_is_assignable_lecturer(actor):
+    if user_can_finish_work(actor):
         active = SupervisorAppointment.objects.filter(supervisor=actor, status='ACTIVE').values('student_id')
         return rows.filter(kind='RESEARCH', student_id__in=active)
     return rows.none()
@@ -451,7 +451,7 @@ def current_profiles(actor):
         return rows.filter(student_id=actor.pk)
     if actor.role == User.Role.COORDINATOR:
         return rows.filter(coordinator_scope_q(actor, 'student__student__programme'))
-    if user_is_assignable_lecturer(actor):
+    if user_can_finish_work(actor):
         return rows.filter(student_id__in=SupervisorAppointment.objects.filter(supervisor=actor, status='ACTIVE').values('student_id'))
     return rows.none()
 

@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from accounts.db_errors import lost_race
 from accounts.models import User
-from accounts.eligibility import user_is_assignable_lecturer
+from accounts.eligibility import user_can_finish_work
 from .student_eligibility import student_is_workflow_eligible
 from . import research_amendments as service
 from .models import ResearchAmendment, ResearchProfileRevision
@@ -124,7 +124,7 @@ def options(request):
 @permission_classes([IsAuthenticated])
 def profiles(request):
     actor = request.user
-    if not actor.is_active or not (service.office(actor) or actor.role == User.Role.COORDINATOR or user_is_assignable_lecturer(actor)):
+    if not actor.is_active or not (service.office(actor) or actor.role == User.Role.COORDINATOR or user_can_finish_work(actor)):
         return Response({'error': 'Research profile browsing is available to authorised staff.'}, status=403)
     from .research_profiles import profile_page
     return Response(profile_page(actor, request.query_params))

@@ -29,7 +29,6 @@ from .registry_views import (
 from .participant_lifecycle import ParticipantLifecycleConflict
 from .semester_rules import (
     LEAVE_OUTCOMES,
-    end_leaves,
     intake_label,
     limit_warnings,
     not_on_semester,
@@ -41,6 +40,7 @@ from .semester_rules import (
     rule_for,
     rules_by_programme,
     serialize_progress,
+    settle_leaves,
     start_of,
     starts_later,
     status_follows_row,
@@ -516,7 +516,7 @@ def _move_students(portal, semester, matrics, actor):
         if not portal or not portal.is_active or from_parts(portal.academic_session, portal.term) != semester:
             raise SemesterConflict("The active semester changed. Reload the page and check the list again.")
         first_update = not StudentSemesterMove.objects.filter(session=semester.session, term=semester.term).exists()
-        back = end_leaves(semester, actor=actor) if first_update else []
+        back = settle_leaves(semester, actor=actor) if first_update else []
         active = list(Student.objects.filter(status=Student.Status.ACTIVE).select_for_update().order_by("pk"))
         on_it = set(on_semester(semester).values_list("student_id", flat=True))
         if semester.is_special:

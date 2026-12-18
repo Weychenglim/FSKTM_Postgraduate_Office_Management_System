@@ -11,7 +11,7 @@ from accounts.models import CoordinatorDelegation, Student
 from announcements.models import Notification
 
 from .fixtures import CS, DS, TEST_MEDIA, pdf_bytes, upload
-from .models import Document, DocumentVersion, SubmissionEntry
+from .models import Document, DocumentVersion, SubmissionChange, SubmissionEntry
 from .submissions import due_text
 from .test_submissions import BASE, SubmissionBase, at
 
@@ -318,11 +318,62 @@ class ChangedDateNoticeTests(SubmissionBase):
             [("Extension removed: Draft", f"Your extension for Draft was removed. It is due {due_text(self.due + timedelta(days=1))}.")],
         )
 
+    def test_an_extension_that_gives_no_more_time_yet_says_so(self):
+        self.post("open/", {"open": False})
+        self.clear()
+        later = self.due + timedelta(days=3)
+        self.extend(later)
+        self.assertEqual(
+            self.told(),
+            [("Extension given: Draft", f"You have more time for Draft. It is now due {due_text(later)}. It is closed for now.")],
+        )
+        self.post("open/", {"open": True})
+        self.clear()
+        with at(self.due + timedelta(days=9)):
+            self.extend(self.due + timedelta(days=4))
+        self.assertEqual(
+            self.told(),
+            [("Extension given: Draft", f"Your due date for Draft is now {due_text(self.due + timedelta(days=4))}.")],
+        )
+
     def test_closing_and_reopening_is_told(self):
         self.post("open/", {"open": False})
         self.assertEqual(self.told(), [("Submission closed: Draft", "Draft is closed. You can no longer send this file.")])
         self.post("open/", {"open": True})
         self.assertEqual(self.told(), [("Submission open again: Draft", f"Draft is open again. It is due {due_text(self.due)}.")])
+
+    def test_a_changed_late_rule_tells_only_students_whose_access_changed(self):
+        until = self.due + timedelta(days=6)
+        reopened = ("Submission open again: Draft", f"You can send Draft again until {due_text(until)}. It was due {due_text(self.due)}, so it will be marked late.")
+        closed = ("Submission closed: Draft", "Draft is closed. You can no longer send this file.")
+        late = {"afterDue": "ACCEPT_LATE", "lateUntil": until.isoformat()}
+        steps = (
+            (late, reopened),
+            (late, None),
+            ({"afterDue": "CLOSE", "lateUntil": None}, closed),
+            (late, reopened),
+            ({"afterDue": "ACCEPT_LATE", "lateUntil": (self.due + timedelta(days=1)).isoformat()}, closed),
+        )
+        with at(self.due + timedelta(days=2)):
+            for body, notice in steps:
+                with self.subTest(body=body):
+                    self.change(**body)
+                    self.assertEqual(self.told(), [notice] if notice else [])
+                    self.assertEqual(self.card(self.bella, self.pk)["canSend"], notice == reopened or (notice is None and body is late))
+            self.extend(self.due + timedelta(days=4))
+            self.clear()
+            self.change(**late)
+            self.assertEqual(self.told(), [])
+        with at(self.due - timedelta(days=1)):
+            self.change(afterDue="CLOSE", lateUntil=None)
+            self.assertEqual(self.told(), [])
+
+    def test_saving_without_changes_adds_nothing_to_the_history(self):
+        self.change(title="Draft report")
+        changes = SubmissionChange.objects.filter(submission_id=self.pk)
+        before = changes.count()
+        self.change()
+        self.assertEqual(changes.count(), before)
 
     def test_students_added_or_dropped_by_a_change_are_told(self):
         today = timezone.localdate()

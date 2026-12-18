@@ -4,7 +4,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from appointments.models import PanelRecommendation, SupervisorApplication
+from appointments.models import CoSupervisorNomination, PanelRecommendation, SupervisorApplication
 
 from .models import Lecturer, Student
 from .participant_lifecycle import (
@@ -128,6 +128,7 @@ def student_transition_view(request, matric_no):
             target_status=target,
             reason=request.data.get("reason", ""),
             exit_reason=str(request.data.get("exitReason", "")),
+            details={"privateReason": True},
         )
     except Student.DoesNotExist:
         return Response({"error": "This person was not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -172,15 +173,20 @@ def lecturer_transition_view(request, staff_no):
 
 
 def _pending_cancel(request, participant):
+    record_id = request.data.get("recordId")
+    if not str(record_id).isdecimal():
+        return Response({"error": "Choose the request to cancel."}, status=status.HTTP_400_BAD_REQUEST)
     try:
         record = cancel_pending_work(
             participant=participant,
             actor=request.user,
             record_type=str(request.data.get("recordType", "")).upper(),
-            record_id=request.data.get("recordId"),
+            record_id=int(record_id),
             reason=request.data.get("reason", ""),
         )
-    except (PanelRecommendation.DoesNotExist, SupervisorApplication.DoesNotExist):
+    except (
+        PanelRecommendation.DoesNotExist, SupervisorApplication.DoesNotExist, CoSupervisorNomination.DoesNotExist,
+    ):
         return Response(
             {"error": "This request was not found."},
             status=status.HTTP_404_NOT_FOUND,

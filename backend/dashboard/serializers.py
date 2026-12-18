@@ -154,12 +154,12 @@ class TimelineEntryUpdateSerializer(TimelinePeriodLinkMixin, RejectUnknownFields
     operationalPeriodId = serializers.IntegerField(required=False, allow_null=True, min_value=1)
     marksPeriodId = serializers.IntegerField(required=False, allow_null=True, min_value=1)
     level = serializers.ChoiceField(choices=SemesterTimelineEntry.Level.choices, required=False)
-    title = serializers.CharField(required=False, allow_blank=False, trim_whitespace=True)
+    title = serializers.CharField(required=False, max_length=255, allow_blank=False, trim_whitespace=True)
     detail = serializers.CharField(required=False, allow_blank=False, trim_whitespace=True)
-    action = serializers.CharField(required=False, allow_blank=False, trim_whitespace=True)
+    action = serializers.CharField(required=False, max_length=255, allow_blank=False, trim_whitespace=True)
     deadlineStart = serializers.DateField(required=False)
     deadlineEnd = serializers.DateField(required=False)
-    weekLabel = serializers.CharField(required=False, allow_blank=True, trim_whitespace=True)
+    weekLabel = serializers.CharField(required=False, max_length=64, allow_blank=True, trim_whitespace=True)
     targetRoles = serializers.ListField(
         child=serializers.CharField(trim_whitespace=True),
         required=False,
@@ -200,12 +200,12 @@ class TimelineEntryCreateSerializer(TimelinePeriodLinkMixin, RejectUnknownFields
     marksPeriodId = serializers.IntegerField(required=False, allow_null=True, min_value=1)
     semesterId = serializers.IntegerField(min_value=1, required=False)
     level = serializers.ChoiceField(choices=SemesterTimelineEntry.Level.choices)
-    title = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    title = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
     detail = serializers.CharField(allow_blank=False, trim_whitespace=True)
-    action = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    action = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
     deadlineStart = serializers.DateField()
     deadlineEnd = serializers.DateField()
-    weekLabel = serializers.CharField(required=False, allow_blank=True, trim_whitespace=True)
+    weekLabel = serializers.CharField(required=False, max_length=64, allow_blank=True, trim_whitespace=True)
     targetRoles = serializers.ListField(
         child=serializers.CharField(trim_whitespace=True),
         allow_empty=False,

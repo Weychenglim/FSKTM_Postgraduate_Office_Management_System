@@ -70,7 +70,10 @@ def parse_timeline_workbook(uploaded_file):
     except Exception as exc:
         return [], [f"Could not read Excel workbook: {exc}"]
 
-    sheet = workbook["Timeline"] if "Timeline" in workbook.sheetnames else workbook.active
+    sheets = {sheet.title: sheet for sheet in workbook.worksheets}
+    if not sheets:
+        return [], ["The workbook has no sheet to read."]
+    sheet = sheets.get("Timeline") or sheets.get(getattr(workbook.active, "title", None)) or workbook.worksheets[0]
     headers = [normalize_header(cell.value) for cell in sheet[1]]
     missing = [header for header in REQUIRED_HEADERS if header not in headers]
     if missing:
@@ -95,6 +98,8 @@ def parse_timeline_workbook(uploaded_file):
         title = str(get("Title") or "").strip()
         if not title:
             row_errors.append("Title is required.")
+        elif len(title) > 255:
+            row_errors.append("Title must be 255 characters or fewer.")
 
         detail = str(get("Detail") or "").strip()
         if not detail:
@@ -103,6 +108,8 @@ def parse_timeline_workbook(uploaded_file):
         action = str(get("Action") or "").strip()
         if not action:
             row_errors.append("Action is required.")
+        elif len(action) > 255:
+            row_errors.append("Action must be 255 characters or fewer.")
 
         try:
             deadline_start = parse_date(get("Deadline Start"))
@@ -120,6 +127,8 @@ def parse_timeline_workbook(uploaded_file):
             row_errors.append("Deadline End cannot be before Deadline Start.")
 
         week_label = str(get("Week Label") or "").strip()
+        if len(week_label) > 64:
+            row_errors.append("Week Label must be 64 characters or fewer.")
 
         try:
             target_roles = parse_target_roles(get("Target Roles"))

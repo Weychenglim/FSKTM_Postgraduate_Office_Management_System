@@ -63,6 +63,7 @@ def email_users(users, kind, subject, message, *, wait=True):
         allowed.append(user)
     if not allowed:
         return 0
+    subject = " ".join(subject.split())
     messages = [(subject, message, settings.DEFAULT_FROM_EMAIL, [user.email]) for user in allowed]
     if wait or not _sends_by_smtp():
         return _send(messages)

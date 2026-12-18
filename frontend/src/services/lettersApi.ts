@@ -27,6 +27,7 @@ import {
   LetterTemplate,
   MadeAppointmentLetters,
   MissingAppointmentLetter,
+  UnfinishedLetter,
 } from '../types';
 import { MOCK_LETTER_TEMPLATES } from '../mocks/letters';
 import { letterDataFromIssued, letterFileName } from '../utils/letterDocument';
@@ -306,6 +307,16 @@ export async function makeMissingAppointmentLetters(): Promise<MadeAppointmentLe
     method: 'POST',
     body: JSON.stringify({ all: true }),
   });
+}
+
+/** Office: letters an ended appointment left behind, and revoked letters with a notice still to send. */
+export async function getUnfinishedLetters(): Promise<UnfinishedLetter[]> {
+  return request<UnfinishedLetter[]>('/letters/appointment-letters/unfinished/');
+}
+
+/** Office: revoke those letters and send the notices. */
+export async function finishLetters(): Promise<{ finished: number; left: UnfinishedLetter[] }> {
+  return request<{ finished: number; left: UnfinishedLetter[] }>('/letters/appointment-letters/unfinished/', { method: 'POST' });
 }
 
 /** Office: issue an appointment letter again with the current details. */

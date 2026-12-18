@@ -87,7 +87,7 @@ def add_document(*, actor, upload, title=""):
 
 
 def _locked(document_id):
-    document = FaqDocument.objects.select_for_update().filter(pk=document_id).first() if str(document_id).isdigit() else None
+    document = FaqDocument.objects.select_for_update().filter(pk=document_id).first() if str(document_id).isdecimal() else None
     if document is None:
         raise FaqRefused({"error": "No such document."}, status=404)
     return document
@@ -100,7 +100,7 @@ def replace_document(*, actor, document_id, upload):
     old_file = document.file.name
     count = _store(document, checked)
     storage = document.file.storage
-    transaction.on_commit(lambda: storage.delete(old_file) if old_file and storage.exists(old_file) else None)
+    transaction.on_commit(lambda: storage.delete(old_file) if old_file and storage.exists(old_file) else None, robust=True)
     record(document, actor, Action.DOCUMENT_REPLACED, {"file": checked.original_name, "passages": count})
     return document
 

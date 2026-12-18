@@ -66,6 +66,10 @@ class ManagingListsTests(ListTestCase):
         ordered = self.as_office().post(f"{LISTS}{self.recipients.pk}/order/", {"groupIds": ids}, format="json")
         self.assertEqual([group["id"] for group in ordered.data["groups"]], ids)
         self.assertEqual(ordered.data["groups"][0]["name"], "Insurance companies")
+        for group_ids in (5, "12", None, [None]):
+            with self.subTest(group_ids=group_ids):
+                refused = self.as_office().post(f"{LISTS}{self.recipients.pk}/order/", {"groupIds": group_ids}, format="json")
+                self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_entries_with_saved_addresses_reach_the_student_form(self):
         self.add_item(self.transport, name="Grab Malaysia", addressLine1="Level 35, Menara MAX", city="Kuala Lumpur", postcode="50250")

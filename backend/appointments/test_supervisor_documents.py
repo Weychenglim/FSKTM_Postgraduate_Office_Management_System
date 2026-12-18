@@ -18,6 +18,7 @@ from rest_framework.test import APITestCase
 from academics.models import AcademicSemester
 from academics.test_capacity_helpers import publish_test_capacity_plan
 from accounts.models import Coordinator, Lecturer, OfficeStaff, Student, Supervisor
+from documents.fixtures import broken_part, unknown_packing
 
 from .research_intent_test_helpers import valid_research_intent_json
 from .models import (
@@ -392,6 +393,20 @@ class SupervisorDocumentTests(APITestCase):
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertFalse(SupervisorApplication.objects.exists())
                 SupervisorDocumentRequirement.objects.all().delete()
+
+    def test_damaged_docx_files_are_refused(self):
+        good = docx_file().read()
+        damaged = {
+            "spoiled": broken_part(good, "word/document.xml"),
+            "packing": unknown_packing(good, "word/document.xml"),
+            "renamed": good.replace(b"[Content_Types].xml", b"[content_types].xml"),
+        }
+        self.create_requirement()
+        for name, content in damaged.items():
+            with self.subTest(name=name):
+                response = self.submit_application(file=SimpleUploadedFile("proposal.docx", content))
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertFalse(SupervisorApplication.objects.exists())
 
     def test_duplicate_content_and_total_size_limit_are_rejected(self):
         self.create_requirement()

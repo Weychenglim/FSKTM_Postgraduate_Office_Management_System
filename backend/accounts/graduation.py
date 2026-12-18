@@ -3,7 +3,9 @@
 Unfinished work is checked first, where someone can still fix it. Some of it
 stops a student. The rest only warns.
 """
-from django.db import transaction
+import logging
+
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from academics.services import current_effective_semester
@@ -19,6 +21,7 @@ from .semester_rules import (
     STUDIED,
     active_semester,
     intake_label,
+    on_leave_now,
     progress_of,
     rows_of,
     rules_by_programme,
@@ -27,8 +30,11 @@ from .semester_rules import (
 )
 from .semesters import from_parts
 
+logger = logging.getLogger(__name__)
+
 READY, CHECK, STOP = "ready", "check", "stop"
 GRADUATED = "GRADUATED"
+NOT_SAVED = "The graduation could not be saved. Try again."
 
 
 class _Skip(Exception):
@@ -251,6 +257,9 @@ def graduate(matrics, *, last, actor, early_approved=()):
                 _graduate_one(student.pk, last, actor, student.matric_no.casefold() in approved)
         except (_Skip, ParticipantLifecycleConflict, ValueError) as exc:
             skipped.append({"matric": student.matric_no, "name": name, "why": str(exc)})
+        except DatabaseError:
+            logger.exception("Student %s could not be graduated.", student.pk)
+            skipped.append({"matric": student.matric_no, "name": name, "why": NOT_SAVED})
         else:
             graduated.append({"matric": student.matric_no, "name": name})
     return {"graduated": graduated, "skipped": skipped}
@@ -258,11 +267,12 @@ def graduate(matrics, *, last, actor, early_approved=()):
 
 @transaction.atomic
 def correct_graduation(matric, *, actor, reason):
-    """Undo a wrong graduation: back to Active. Closed appointments stay closed."""
+    """Undo a wrong graduation: back to Active, or to leave when this semester is leave. Closed appointments stay closed."""
     student = Student.objects.select_for_update().select_related("user").get(matric_no__iexact=matric)
     if student.status != Student.Status.GRADUATED:
         raise ParticipantLifecycleConflict("Only a graduated student can be corrected.", {})
     StudentCompletion.objects.filter(pk=student.pk).delete()
-    _set_student_status(student, target=Student.Status.ACTIVE, actor=actor, reason=reason, affected={"correction": True})
+    target = Student.Status.DEFERRED if on_leave_now(student) else Student.Status.ACTIVE
+    _set_student_status(student, target=target, actor=actor, reason=reason, affected={"correction": True})
     student.refresh_from_db()
     return student

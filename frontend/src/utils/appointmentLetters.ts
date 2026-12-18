@@ -6,7 +6,7 @@
 // Wording for appointment letters (UC22): letters made by themselves when a
 // coordinator approves a supervisor, panel or supporting supervisor appointment.
 
-import type { AppointmentLetterKind, GeneratedLetter, LetterRecipient, MissingAppointmentLetter } from '../types';
+import type { AppointmentLetterKind, GeneratedLetter, LetterRecipient, MissingAppointmentLetter, UnfinishedLetter } from '../types';
 import { isAppointmentLetter } from './letterDocument';
 
 /** The banner above the issued letters, or null when nothing is missing. */
@@ -23,6 +23,17 @@ export function missingLettersSummary(rows: readonly MissingAppointmentLetter[])
         ? reasons.join(' ')
         : `${ready} can be created now. ${blocked} cannot yet: ${reasons.join(' ')}`;
   return { title, detail, ready, blocked };
+}
+
+/** The banner for letters that still need revoking or a notice, or null when there are none. */
+export function unfinishedLettersSummary(rows: readonly UnfinishedLetter[]) {
+  if (!rows.length) return null;
+  const issued = rows.filter((row) => row.problem === 'Still issued').length;
+  const plural = (count: number) => (count === 1 ? '' : 's');
+  if (issued === 0) {
+    return { title: `${rows.length} revoked letter${plural(rows.length)}: notice not sent`, action: 'Send notices' };
+  }
+  return { title: `${issued} letter${plural(issued)} of ended appointments to revoke`, action: 'Revoke and notify' };
 }
 
 export const APPOINTMENT_ROLE: Record<AppointmentLetterKind, string> = {

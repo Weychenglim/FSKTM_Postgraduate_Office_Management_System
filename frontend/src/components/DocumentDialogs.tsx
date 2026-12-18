@@ -85,7 +85,7 @@ export const NewVersionDialog: React.FC<DialogProps> = ({ document, isOpen, onCl
         <PortalButton variant="primary" icon={Upload} isLoading={busy} onClick={() => void send()}>Upload</PortalButton>
       </>}
     >
-      <input ref={input} type="file" className="sr-only" accept={acceptAttribute(['PDF', 'DOCX', 'IMAGE', 'XLSX', 'PPTX'])} onChange={event => setFile(event.target.files?.[0] ?? null)} />
+      <input ref={input} type="file" className="sr-only" accept={acceptAttribute(['PDF', 'DOCX', 'IMAGE', 'XLSX', 'PPTX'])} onChange={event => { setFile(event.target.files?.[0] ?? null); event.target.value = ''; }} />
       {file ? (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">

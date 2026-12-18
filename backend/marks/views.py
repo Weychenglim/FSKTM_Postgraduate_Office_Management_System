@@ -80,7 +80,7 @@ def export_mark_records_view(request):
     scope = request.data.get('scope', 'Selected records')
     if (not isinstance(ids, list) or not ids or len(ids) > 20000 or
             any(not isinstance(value, str) or not value.startswith('MRK-') or
-                not value[4:].isascii() or not value[4:].isdigit() or len(value) > 24 for value in ids) or
+                not value[4:].isascii() or not value[4:].isdecimal() or len(value) > 24 for value in ids) or
             not isinstance(scope, str) or len(scope) > 4000):
         return Response({'error': 'Supply 1–20,000 valid record IDs and a filter description.'}, status=400)
     keys = {int(value[4:]) for value in ids}
@@ -1137,7 +1137,7 @@ def mark_record_detail_view(request, record_id):
             {"error": "Only Office Staff/Admin can view mark record details."},
             status=status.HTTP_403_FORBIDDEN,
         )
-    if not record_id.startswith("MRK-") or not record_id[4:].isdigit():
+    if not record_id.startswith("MRK-") or not record_id[4:].isdecimal():
         return Response(
             {"error": "Mark record was not found."},
             status=status.HTTP_404_NOT_FOUND,
@@ -1344,7 +1344,7 @@ def mark_record_detail_view(request, record_id):
 def mutate_submitted_mark_record(request, record_id, *, reopen):
     if not may_edit_submitted_marks(request.user):
         return Response({"error": "Only authorized Office Staff/Admin with Marks change permission may perform this operation."}, status=403)
-    if not record_id.startswith("MRK-") or not record_id[4:].isdigit():
+    if not record_id.startswith("MRK-") or not record_id[4:].isdecimal():
         return Response({"error": "Mark record was not found."}, status=404)
     entry = MarkEntry.objects.filter(task_id=int(record_id[4:])).first()
     if entry is None:

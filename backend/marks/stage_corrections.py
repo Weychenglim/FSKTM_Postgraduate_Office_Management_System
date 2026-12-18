@@ -25,7 +25,7 @@ def stage_review_pending(task):
 
 def stage_review_resolution(task):
     """Offer only existing eligible recovery; submitted academic decisions stay manual."""
-    from accounts.eligibility import user_is_assignable_lecturer
+    from accounts.eligibility import user_can_finish_work
     from appointments.student_eligibility import profile_student_is_workflow_eligible
     from .services import _task_is_submitted
     from .stage_eligibility import profile_stage_eligibility
@@ -36,7 +36,7 @@ def stage_review_resolution(task):
             or not profile_in_scope(task.period, task.profile, task.evaluator_role)):
         return None
     if task.lifecycle_status == 'PAUSED' and (
-            not appointment_matches(task) or not user_is_assignable_lecturer(task.evaluator)):
+            not appointment_matches(task) or not user_can_finish_work(task.evaluator)):
         return 'RETIRE_MARKS_TASK'
     return {'PAUSED': 'RESUME_MARKS_TASK', 'RETIRED': 'RELEASE_STAGE_REVIEW'}.get(task.lifecycle_status)
 

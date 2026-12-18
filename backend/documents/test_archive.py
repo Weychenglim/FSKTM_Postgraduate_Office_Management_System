@@ -128,6 +128,15 @@ class HistoryTests(DocumentPeople, ArchiveClient, APITestCase):
         self.assertEqual(sharing["detail"], "Now shared with Programme coordinators only")
         self.assertIn("show", self.history("?show=settings").data)
 
+    def test_sharing_with_a_programme_that_is_not_one_is_refused(self):
+        notes = self.made(self.supervisor, "staff-document", "Meeting notes", audience="OFFICE")
+        self.client.force_authenticate(self.supervisor)
+        for programmes in (5, [5], [["x"]], "Unknown"):
+            with self.subTest(programmes=programmes):
+                response = self.client.put(f"/api/documents/{notes['id']}/sharing/", {"audience": "ACADEMIC", "programmes": programmes}, format="json")
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("programmes", response.data)
+
     def test_only_the_office_reads_the_history(self):
         for user in (self.supervisor, self.coordinator, self.ali.user):
             self.client.force_authenticate(user)

@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 import pypdfium2 as pdfium
 from PIL import Image
 
+from .office_files import UNREADABLE
 from .pdfium import LOCK
 
 PAGE_WIDTH = 1100
@@ -22,6 +23,10 @@ WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
 class PreviewMissing(Exception):
+    pass
+
+
+class PreviewUnreadable(Exception):
     pass
 
 
@@ -44,6 +49,8 @@ def pdf_page_png(content, number):
             scale = min(scale, MAX_HEIGHT / max(height, 1))
             image = page.render(scale=scale, may_draw_forms=True).to_pil()
             page.close()
+        except pdfium.PdfiumError as error:
+            raise PreviewUnreadable() from error
         finally:
             pdf.close()
     return _png(image.convert("RGB"))
@@ -57,8 +64,11 @@ def image_png(content):
 
 def docx_text(content):
     """Paragraph and table text of a Word file, cut at MAX_TEXT characters."""
-    with zipfile.ZipFile(io.BytesIO(content)) as archive:
-        root = ElementTree.fromstring(archive.read("word/document.xml"))
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            root = ElementTree.fromstring(archive.read("word/document.xml"))
+    except UNREADABLE as error:
+        raise PreviewUnreadable() from error
     lines = []
     for paragraph in root.iter(f"{WORD}p"):
         text = "".join(node.text or "" for node in paragraph.iter(f"{WORD}t"))

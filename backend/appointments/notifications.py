@@ -25,9 +25,9 @@ def publish_workflow_notification(
         recipient_id=recipient_id,
         event_key=event_key,
         defaults={
-            "title": title,
+            "title": title[:255],
             "service": "Postgraduate Office",
-            "summary": summary,
+            "summary": summary[:255],
             "message": message,
             "priority": priority,
             "is_announcement": False,

@@ -1,8 +1,9 @@
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
+
+from config.request_checks import ObjectParser
 
 from .models import SupervisorAppointment
 from .serializers import SupervisorApplicationSerializer
@@ -13,7 +14,7 @@ from .supervisor_replacement import (
 
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
-@parser_classes([JSONParser])
+@parser_classes([ObjectParser])
 def replacement_view(request, pk):
     require_office(request.user)
     if request.method == "GET":

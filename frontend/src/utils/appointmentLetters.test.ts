@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { GeneratedLetter, MissingAppointmentLetter } from '../types';
+import type { GeneratedLetter, MissingAppointmentLetter, UnfinishedLetter } from '../types';
 import { SIDEBAR_ITEMS } from '../constants/navigation';
 import { APP_ROUTES, isKnownAppPath, routeForFileLetter, routeForNotificationTarget, sidebarItemForPath } from '../constants/routes';
-import { canReissue, letterOrigin, missingLettersSummary, recipientsLine } from './appointmentLetters';
+import { canReissue, letterOrigin, missingLettersSummary, recipientsLine, unfinishedLettersSummary } from './appointmentLetters';
 import {
   LETTERHEAD,
   findPlaceholderProblems,
@@ -155,5 +155,14 @@ assert.match(tab, /coordinator \? undefined : 'Each time you are approved for a 
 const letterPage = readFileSync(resolve('src/components/AppointmentLetterPage.tsx'), 'utf8');
 assert.match(letterPage, /closing=\{letterClosing\(letter\)\}/);
 assert.match(letterPage, /This letter isn't available to you\./);
+
+const unfinished = (problem: UnfinishedLetter['problem']): UnfinishedLetter => ({
+  letterId: '1', kind: 'panel', studentName: 'Aina', matricNumber: 'S1', lecturerName: 'Dr. Tan', problem,
+});
+assert.equal(unfinishedLettersSummary([]), null);
+assert.deepEqual(unfinishedLettersSummary([unfinished('Notice not sent')]), { title: '1 revoked letter: notice not sent', action: 'Send notices' });
+assert.deepEqual(unfinishedLettersSummary([unfinished('Still issued'), unfinished('Still issued'), unfinished('Notice not sent')]), {
+  title: '2 letters of ended appointments to revoke', action: 'Revoke and notify',
+});
 
 console.log('Appointment letter tests passed.');

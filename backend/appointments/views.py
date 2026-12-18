@@ -158,7 +158,7 @@ def panel_record_from_appointment(appointment, contacts=None):
             if appointment.status == PanelAppointment.Status.ACTIVE
             else "Ended"
         ),
-        "updatedDate": appointment.updated_at.strftime("%d %b %Y"),
+        "updatedDate": format_display_date(appointment.updated_at),
         "appointmentLifecycle": appointment_lifecycle_payload(appointment),
         **panel_waiting_metadata(recommendation),
     }
@@ -221,7 +221,7 @@ def panel_record_from_recommendation(recommendation):
             many=True,
         ).data,
         "status": display_status,
-        "updatedDate": recommendation.updated_at.strftime("%d %b %Y"),
+        "updatedDate": format_display_date(recommendation.updated_at),
         **panel_waiting_metadata(recommendation),
     }
 
@@ -253,7 +253,7 @@ def panel_record_from_profile(profile, supervisor_name):
         "rejectionReason": "",
         "workflow": [],
         "status": "No Panel",
-        "updatedDate": profile.updated_at.strftime("%d %b %Y"),
+        "updatedDate": format_display_date(profile.updated_at),
         "waitingSince": None,
         "waitingDays": None,
         "waitingOn": None,

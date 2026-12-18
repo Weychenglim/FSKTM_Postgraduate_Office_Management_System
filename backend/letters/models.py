@@ -290,6 +290,8 @@ class GeneratedLetter(models.Model):
         related_name="+",
     )
     revoke_reason = models.CharField(max_length=500, blank=True, default="")
+    # An appointment letter was revoked and someone on it has not been told yet.
+    revoke_notice_due = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -370,6 +372,7 @@ class GeneratedLetter(models.Model):
             "withdrawnAt": _moment(self.withdrawn_at),
             "revokedAt": _moment(self.revoked_at),
             "revokeReason": self.revoke_reason,
+            "revokeNoticeDue": self.revoke_notice_due,
             "requestDetails": dict(self.request_details or {}),
             "validUntil": self.valid_until.isoformat() if self.valid_until else None,
         }

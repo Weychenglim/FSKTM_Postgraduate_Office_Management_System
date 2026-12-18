@@ -171,6 +171,7 @@ export const EditTimelineEntryDrawer: React.FC<EditTimelineEntryDrawerProps> = (
                   <input
                     type="text"
                     required
+                    maxLength={255}
                     value={eventName}
                     onChange={(e) => setEventName(e.target.value)}
                     placeholder="Enter explicit milestone title"

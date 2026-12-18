@@ -18,6 +18,8 @@ There is no background worker: scheduled announcements are released and
 finished ones expired at the start of the two list endpoints, and by the
 ``release_announcements`` command run from Task Scheduler or cron.
 """
+import logging
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Min, Q
@@ -42,6 +44,7 @@ from .serializers import AnnouncementSerializer
 from .upload_security import validate_attachment
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 # Roles allowed to publish announcements. Students are receive-only.
 SENDER_ROLES = {"Office Staff/Admin", "Programme Coordinator", "Lecturer"}
@@ -136,7 +139,9 @@ def _apply_sender_scope(announcement, author):
     Returns an error dict, or None."""
     scope = _sender_scope(author)
     if scope is None:
-        announcement.target_students = []
+        # Without its author, a lecturer's notice still goes only to the students it named.
+        if author is not None:
+            announcement.target_students = []
         return None
     if announcement.audiences != [Announcement.Audience.STUDENTS]:
         return {"audiences": "You can only send announcements to your own students."}
@@ -304,7 +309,7 @@ def _fan_out(announcement):
     if recipients:
         # Only people getting it for the first time are emailed, and only once
         # the delivery is committed.
-        transaction.on_commit(lambda fresh=recipients: _email_announcement(announcement, fresh))
+        transaction.on_commit(lambda fresh=recipients: _email_announcement(announcement, fresh), robust=True)
     notifications = [_notification_for(announcement, recipient) for recipient in recipients]
     Notification.objects.bulk_create(notifications, ignore_conflicts=True)
     return Notification.objects.filter(announcement=announcement).count()
@@ -429,32 +434,69 @@ def _prepare(announcement, now):
     return _publishable(announcement)
 
 
-def _still_reaches_own_students(announcement):
-    """Bring a coordinator's or lecturer's scheduled notice up to date with the
-    students they have now. False when there are none left to send it to."""
+NO_LONGER_A_SENDER = "The sender's account can no longer send announcements."
+NOT_THEIR_STUDENTS = "You can no longer send to these students."
+NOBODY_TO_SEND_TO = "There is nobody to send it to now."
+
+
+def _sender_problem(announcement):
+    """Why this notice's sender can no longer send it, or None. A notice kept
+    after its sender's account was deleted belongs to the office."""
     author = announcement.created_by
     if author is None:
-        return True
-    if announcement.target_students:
-        announcement.target_students = _supervisee_ids(author)
-        return bool(announcement.target_students)
-    mine = (_sender_scope(author) or {}).get("programmes")
-    return mine is None or all(programme in mine for programme in announcement.target_programmes)
+        return NO_LONGER_A_SENDER if announcement.target_students else None
+    return None if author.is_active and _is_sender(author) else NO_LONGER_A_SENDER
 
 
-def _tell_author_not_sent(announcement):
-    Notification.objects.get_or_create(
-        recipient=announcement.created_by,
-        event_key=f"ANN-{announcement.pk}-not-sent-{announcement.publish_at:%Y%m%d%H%M}",
-        defaults={
-            "title": f"Announcement not sent: {announcement.title}"[:255],
-            "summary": "You no longer have students it can be sent to.",
-            "message": "This scheduled announcement was not sent because you no longer have students it can be sent to. "
-            "It is saved as a draft.",
-            "is_announcement": False,
-            "reference": f"ANN-{announcement.pk}",
-        },
-    )
+def _release_problem(announcement):
+    """Why a due notice can't go out now, or None. Brings a coordinator's or
+    lecturer's notice up to date with the students they have now."""
+    problem = _sender_problem(announcement)
+    if problem:
+        return problem
+    author = announcement.created_by
+    if author is not None:
+        # Only a lecturer's notice names its students, so a sender whose role
+        # changed since must not send it to a different group.
+        if bool(announcement.target_students) != (author.role == User.Role.LECTURER):
+            return NOT_THEIR_STUDENTS
+        refused = _apply_sender_scope(announcement, author)
+        if refused:
+            return next(iter(refused.values()))
+    return None if _recipients_for(announcement).exists() else NOBODY_TO_SEND_TO
+
+
+def _tell_not_sent(announcement, problem):
+    """Tell the sender, or the office when the sender can no longer sign in or send."""
+    author = announcement.created_by
+    if author is None or _sender_problem(announcement):
+        people = User.objects.filter(role=User.Role.OFFICE_ADMIN, is_active=True)
+    else:
+        people = [author]
+    for user in people:
+        Notification.objects.get_or_create(
+            recipient=user,
+            event_key=f"ANN-{announcement.pk}-not-sent-{announcement.publish_at:%Y%m%d%H%M}",
+            defaults={
+                "title": f"Announcement not sent: {announcement.title}"[:255],
+                "summary": problem,
+                "message": f"This scheduled announcement was not sent. {problem} It is saved as a draft.",
+                "is_announcement": False,
+                "reference": f"ANN-{announcement.pk}",
+            },
+        )
+
+
+def _release(announcement, now):
+    problem = _release_problem(announcement)
+    if problem:
+        Announcement.objects.filter(pk=announcement.pk).update(status=Announcement.Status.DRAFT, updated_at=now)
+        _tell_not_sent(announcement, problem)
+        return False
+    announcement.status = Announcement.Status.ACTIVE
+    announcement.save(update_fields=["status", "target_students", "updated_at"])
+    _fan_out(announcement)
+    return True
 
 
 def release_due_announcements(now=None):
@@ -480,14 +522,12 @@ def release_due_announcements(now=None):
         )
         released = 0
         for announcement in due:
-            if not _still_reaches_own_students(announcement):
-                Announcement.objects.filter(pk=announcement.pk).update(status=Announcement.Status.DRAFT, updated_at=now)
-                _tell_author_not_sent(announcement)
-                continue
-            announcement.status = Announcement.Status.ACTIVE
-            announcement.save(update_fields=["status", "target_students", "updated_at"])
-            _fan_out(announcement)
-            released += 1
+            # One that fails stays scheduled for the next run and does not hold up the others.
+            try:
+                with transaction.atomic():
+                    released += _release(announcement, now)
+            except Exception:
+                logger.exception("Scheduled announcement %s was not sent.", announcement.pk)
         expired = Announcement.objects.filter(
             status__in=LIVE_STATUSES, expires_at__lte=now
         ).update(status=Announcement.Status.EXPIRED, updated_at=now)
@@ -572,7 +612,6 @@ def _update_announcement(request, pk):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    was_live = announcement.status in LIVE_STATUSES
     previous_file = announcement.attachment.name if announcement.attachment else ""
     partial = request.method == "PATCH"
     serializer = AnnouncementSerializer(data=request.data, partial=partial)
@@ -588,9 +627,11 @@ def _update_announcement(request, pk):
         key in serializer.validated_data for key in ("target", "audiences", "targetProgrammes", "targetIntakes")
     )
     invalid = None
-    if reach_changed or (announcement.status in LIVE_STATUSES and not was_live):
+    if reach_changed or announcement.status in LIVE_STATUSES:
         invalid = _apply_sender_scope(announcement, announcement.created_by)
     invalid = invalid or _prepare(announcement, timezone.now())
+    if not invalid and announcement.status == Announcement.Status.SCHEDULED and _sender_problem(announcement):
+        invalid = {"publishAt": f"{NO_LONGER_A_SENDER} Publish it now instead."}
     if invalid:
         return Response(invalid, status=status.HTTP_400_BAD_REQUEST)
 
@@ -655,11 +696,20 @@ def audience_options(request):
 def recipient_count(request):
     """How many people an announcement with these settings would reach now.
 
-    Query: ``target`` or repeated ``audiences``, and repeated ``programmes`` /
-    ``intakes``.
+    Query: ``target`` or repeated ``audiences``, repeated ``programmes`` /
+    ``intakes``, and ``announcement`` for one that is already saved: it goes to
+    its author's students, whoever sends it.
     """
     _require_sender(request)
     params = request.query_params
+    author, named = request.user, []
+    if params.get("announcement"):
+        if not params["announcement"].isdecimal():
+            raise NotFound("Announcement not found.")
+        saved = get_object_or_404(Announcement, pk=params["announcement"])
+        _require_can_read(request, saved)
+        _require_can_manage(request, saved)
+        author, named = saved.created_by, saved.target_students
     fields = {
         "target": params.get("target") or Announcement.Audience.ALL,
         "targetProgrammes": params.getlist("programmes"),
@@ -669,8 +719,8 @@ def recipient_count(request):
         fields["audiences"] = params.getlist("audiences")
     serializer = AnnouncementSerializer(data=fields, partial=True)
     serializer.is_valid(raise_exception=True)
-    draft = Announcement(**serializer.to_model_kwargs())
-    invalid = _apply_sender_scope(draft, request.user) or _targeting_errors(draft)
+    draft = Announcement(**serializer.to_model_kwargs(), target_students=named)
+    invalid = _apply_sender_scope(draft, author) or _targeting_errors(draft)
     if invalid:
         return Response(invalid, status=status.HTTP_400_BAD_REQUEST)
     return Response({"recipients": _recipients_for(draft).count()})
@@ -682,7 +732,7 @@ def _delete_file_after_commit(field_file, name):
     if not name:
         return
     storage = field_file.storage
-    transaction.on_commit(lambda: storage.delete(name))
+    transaction.on_commit(lambda: storage.delete(name), robust=True)
 
 
 @api_view(["GET"])

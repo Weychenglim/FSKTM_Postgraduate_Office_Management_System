@@ -19,7 +19,7 @@ DS, CS, AI = APPROVED_PROGRAMMES
 PASSWORD = "Scope-pass-4411!"
 
 
-class SenderScopeTests(APITestCase):
+class SenderScopeFixtures(APITestCase):
     def setUp(self):
         self.office = self.user("office.scope@example.test", User.Role.OFFICE_ADMIN)
         self.supervisor = self.lecturer("sup.scope@example.test", "SC-L1")
@@ -91,6 +91,14 @@ class SenderScopeTests(APITestCase):
         self.client.force_authenticate(user)
         return {row["title"] for row in self.client.get("/api/notifications/").data}
 
+    def schedule(self, actor, **fields):
+        publish_at = timezone.now() + timedelta(hours=1)
+        response = self.post(actor, audiences=["All Students"], publishAt=publish_at.isoformat(), **fields)
+        self.assertEqual(response.data["status"], "Scheduled", response.data)
+        return Announcement.objects.get(pk=response.data["id"]), publish_at + timedelta(minutes=1)
+
+
+class SenderScopeTests(SenderScopeFixtures):
     def test_everyone_leaves_out_graduated_and_withdrawn_students(self):
         reached = self.recipients(self.post(self.office, audiences=["All"]))
         self.assertNotIn(self.graduated_cs.user_id, reached)
@@ -148,12 +156,6 @@ class SenderScopeTests(APITestCase):
         Announcement.objects.filter(pk=draft["id"]).update(target="All", target_students=[])
         response = self.client.patch(f"/api/announcements/{draft['id']}/", {"status": "Active"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-
-    def schedule(self, actor, **fields):
-        publish_at = timezone.now() + timedelta(hours=1)
-        response = self.post(actor, audiences=["All Students"], publishAt=publish_at.isoformat(), **fields)
-        self.assertEqual(response.data["status"], "Scheduled", response.data)
-        return Announcement.objects.get(pk=response.data["id"]), publish_at + timedelta(minutes=1)
 
     def test_a_scheduled_notice_goes_to_the_students_supervised_when_it_is_sent(self):
         notice, due = self.schedule(self.supervisor)

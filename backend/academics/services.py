@@ -58,6 +58,7 @@ def current_effective_semester():
     return semester
 
 
+@transaction.atomic
 def create_semester(*, actor, **values):
     semester = AcademicSemester(created_by=actor, **values)
     semester.full_clean()

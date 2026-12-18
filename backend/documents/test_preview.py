@@ -3,11 +3,12 @@ import os
 import zipfile
 from unittest import mock
 
+import pypdfium2 as pdfium
 from django.core.cache import cache
 from PIL import Image
 from rest_framework.test import APITestCase
 
-from .fixtures import TEST_MEDIA, DocumentPeople, image_bytes, office_bytes, pdf_bytes
+from .fixtures import TEST_MEDIA, DocumentPeople, broken_part, image_bytes, office_bytes, pdf_bytes
 from .models import Document, DocumentEvent
 from .previews import docx_text
 from .test_access import DocumentClient
@@ -61,6 +62,16 @@ class PreviewTests(DocumentPeople, DocumentClient, APITestCase):
         sheet = self.get(self.office, f"/api/documents/{self.sheet['id']}/preview/").data
         self.assertEqual((sheet["available"], sheet["reason"]), (False, "Preview isn't available for this file type. Download it to open."))
         self.assertEqual(self.get(self.office, f"/api/documents/{self.sheet['id']}/preview/pages/1/").status_code, 404)
+
+    def test_a_page_or_text_that_cannot_be_drawn_is_explained(self):
+        with mock.patch("documents.previews.pdfium.PdfDocument.__getitem__", side_effect=pdfium.PdfiumError("Failed to load page.")):
+            page = self.get(self.ali.user, f"/api/documents/{self.thesis['id']}/preview/pages/1/")
+        self.assertEqual(page.status_code, 422)
+        self.assertEqual(page.data["detail"], "This page can't be shown. Download the file to open it.")
+        with mock.patch("documents.views._read", return_value=broken_part(office_bytes("docx"), "word/document.xml")):
+            info = self.get(self.ali.user, f"/api/documents/{self.notes['id']}/preview/")
+        self.assertEqual((info.status_code, info.data["available"]), (200, False))
+        self.assertIn("Download it to open", info.data["reason"])
 
     def test_previews_follow_the_view_right(self):
         for path in (f"/api/documents/{self.thesis['id']}/preview/", f"/api/documents/{self.thesis['id']}/preview/pages/1/"):

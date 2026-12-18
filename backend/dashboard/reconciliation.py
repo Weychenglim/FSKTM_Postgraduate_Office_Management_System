@@ -6,7 +6,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from accounts.eligibility import user_is_assignable_lecturer
+from accounts.eligibility import user_can_finish_work, user_is_assignable_lecturer
 from appointments.student_eligibility import available_students, student_is_workflow_eligible, profile_student_is_workflow_eligible
 from accounts.authorization import coordinator_manages_programme, programme_coordinators
 from accounts.db_errors import lost_race
@@ -32,8 +32,10 @@ from academics.models import (
 )
 from appointments.models import (
     AppointmentWorkflowEvent,
+    CoSupervisorNomination,
     PanelAppointment,
     PanelRecommendation,
+    ResearchAmendment,
     StudentResearchProfile,
     SupervisorApplication,
     SupervisorAppointment,
@@ -531,7 +533,7 @@ def detect_reconciliation_issues(*, include_accepted=False):
     issues.extend(co_supervisor_reconciliation_issues())
     issues.extend(amendment_reconciliation_issues())
     for coordinator in Coordinator.objects.select_related("lecturer__user").filter(
-        programme_managed=""
+        programme_managed="", lecturer__user__is_active=True
     ):
         user = coordinator.lecturer.user
         issues.append(
@@ -563,7 +565,7 @@ def detect_reconciliation_issues(*, include_accepted=False):
             )
         )
 
-    for user in User.objects.filter(role=User.Role.COORDINATOR).select_related(
+    for user in User.objects.filter(role=User.Role.COORDINATOR, is_active=True).select_related(
         "lecturer"
     ):
         lecturer = getattr(user, "lecturer", None)
@@ -626,7 +628,19 @@ def detect_reconciliation_issues(*, include_accepted=False):
         PanelRecommendation.objects.filter(
             status=PanelRecommendation.Status.PENDING_COORDINATOR
         ).values_list("profile__programme", flat=True)
+    ) | set(
+        CoSupervisorNomination.objects.filter(
+            status=CoSupervisorNomination.Status.PENDING_COORDINATOR
+        ).values_list("student__programme", flat=True)
     )
+    Research = ResearchAmendment.Status
+    for statuses, field in (
+        ((Research.PENDING_COORDINATOR, Research.PENDING_SOURCE_COORDINATOR), "source_programme"),
+        ((Research.PENDING_DESTINATION_COORDINATOR,), "destination_programme"),
+    ):
+        pending_programmes |= set(
+            ResearchAmendment.objects.filter(status__in=statuses).values_list(field, flat=True)
+        )
     for programme in sorted(filter(None, pending_programmes)):
         if programme_coordinators(programme).exists():
             continue
@@ -1045,7 +1059,7 @@ def _detect_marks_issues():
             continue
         if submitted:
             continue
-        appointment_valid = user_is_assignable_lecturer(task.evaluator) and task.pk in current_appointments
+        appointment_valid = user_can_finish_work(task.evaluator) and task.pk in current_appointments
         period_valid = task.period.allows_assignment or bool(task_window_active(task))
         action = None
         reason = None
@@ -1207,6 +1221,17 @@ def _detect_marks_issues():
     return issues
 
 
+def _predecessor_closed(appointment):
+    """Closed by this replacement, or already ended when the replacement was approved."""
+    earlier = appointment.supersedes
+    if earlier.status == earlier.Status.ACTIVE:
+        return False
+    return earlier.end_outcome == earlier.EndOutcome.REPLACED or (
+        earlier.ended_at is not None
+        and timezone.localdate(earlier.ended_at) <= appointment.appointment_date
+    )
+
+
 def _detect_appointment_integrity_issues():
     issues = []
     appointment_specs = (
@@ -1251,11 +1276,7 @@ def _detect_appointment_integrity_issues():
                 problems.append(
                     "Replacement lineage differs between workflow and appointment."
                 )
-            if appointment.supersedes_id and (
-                appointment.supersedes.status == appointment.supersedes.Status.ACTIVE
-                or appointment.supersedes.end_outcome
-                != appointment.supersedes.EndOutcome.REPLACED
-            ):
+            if appointment.supersedes_id and not _predecessor_closed(appointment):
                 problems.append("The superseded appointment is not closed as replaced.")
             if not problems:
                 continue

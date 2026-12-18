@@ -227,7 +227,13 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     const missing = (err?: unknown) => {
       if (cancelled) return;
       const removed = err instanceof ApiError && (err.body as { removed?: boolean } | undefined)?.removed;
-      feedback?.(removed ? "This student's data has been removed." : 'This student record could not be found.', 'warning');
+      const failed = err !== undefined && !(err instanceof ApiError && [403, 404, 410].includes(err.status));
+      feedback?.(
+        removed ? "This student's data has been removed."
+          : failed ? 'This student record could not be opened. Please try again.'
+            : 'This student record could not be found.',
+        failed ? 'danger' : 'warning',
+      );
       navigate(APP_ROUTES.registry, { replace: true });
     };
     getStudentById(openStudent).then((row) => {
@@ -324,6 +330,10 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   // quotes them and neutralises spreadsheet formulas typed into free-text
   // fields such as a student's phone number.
   const handleExportCSV = () => {
+    if (loading || error) {
+      triggerToast('The student list has not loaded yet.', 'warning');
+      return;
+    }
     downloadCsv('FSKTM_Student_Registry_Export.csv', filteredStudents, [
       { header: 'Student ID', value: (s) => s.id },
       { header: 'Full Name', value: (s) => s.name },
@@ -417,7 +427,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     e.stopPropagation();
     setDragActive(false);
 
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    if (!isProcessingCsv && !saving && e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
       void previewImportFile(file);
     }
@@ -432,7 +442,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   };
 
   const triggerFileSelect = () => {
-    fileInputRef.current?.click();
+    if (!isProcessingCsv && !saving) fileInputRef.current?.click();
   };
 
   const clearImport = () => {
@@ -791,8 +801,8 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   // After a reload or a status change the list can shrink below the page the
   // office was on; move back to the last real page instead of an empty one.
   useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
+    if (!loading && !error && currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages, loading, error]);
   const displayedStudents = filteredStudents.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage);
 
   // Render variables for Bulk Indicators
@@ -1258,6 +1268,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                               e.stopPropagation();
                               clearImport();
                             }}
+                            disabled={saving}
                             className="px-3 py-1.5 bg-[#f8fafc] border border-slate-205 hover:bg-rose-50 hover:text-rose-600 rounded-lg text-[9.5px] font-extrabold uppercase tracking-wide transition-colors"
                           >
                             Upload Different File
@@ -1275,6 +1286,12 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                         </div>
                       )}
                     </div>
+
+                    {csvFatalError && !uploadedFile && !isProcessingCsv && csvPreviewRecords.length === 0 && (
+                      <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-semibold text-rose-800 whitespace-pre-wrap">
+                        {csvFatalError}
+                      </p>
+                    )}
 
                     {/* TEMPLATE DOWNLOAD & COLUMN GUIDE */}
                     <div className="border-t border-slate-100 mt-5 pt-4 select-none">

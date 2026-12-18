@@ -16,7 +16,7 @@ import { PortalButton } from './PortalPrimitives';
 import { RecordPage } from './RecordPage';
 import { LoadingState, ErrorState } from './StateViews';
 import { AlertMessage } from './AlertMessage';
-import { FORM_ROW, FormRow, LetterFormFields, answersFor, missingAnswers, type LetterAnswers } from './LetterFormFields';
+import { FORM_ROW, FormRow, LetterFormFields, answersFor, missingAnswers, stillOffered, type LetterAnswers } from './LetterFormFields';
 import { shortDate } from './IssuedLetters';
 import type { GeneratedLetter, LetterForm, LetterRequestDetails, LetterTemplate } from '../types';
 import { ApiError, getLetterForm, inactiveStudentReason, isAlreadyRequested, requestLetter } from '../services';
@@ -101,10 +101,15 @@ export const StudentLetterRequestForm: React.FC<StudentLetterRequestFormProps> =
     setFormLoading(true);
     setFormError(null);
     getLetterForm(template.id)
-      .then(setForm)
+      .then((found) => {
+        const usable = stillOffered(found.questions, details, answers);
+        setDetails(usable.details);
+        setAnswers(usable.answers);
+        setForm(found);
+      })
       .catch((err) => setFormError(err instanceof Error ? err.message : 'Could not load the form.'))
       .finally(() => setFormLoading(false));
-  }, [template.id]);
+  }, [template.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     loadForm();

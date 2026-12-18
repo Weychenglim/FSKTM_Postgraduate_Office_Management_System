@@ -5,7 +5,7 @@ from django.test import SimpleTestCase, override_settings
 from PIL import Image
 from reportlab.pdfgen import canvas
 
-from .fixtures import image_bytes, office_bytes, pdf_bytes, upload
+from .fixtures import MAIN, broken_part, image_bytes, office_bytes, pdf_bytes, unknown_packing, upload
 from .models import DocumentType
 from .validation import UploadRejected, check_upload, clean_name, title_from_name
 
@@ -117,6 +117,17 @@ class RefusedFileTests(SimpleTestCase):
         self.refused("broken.docx", b"PK\x03\x04 not really a zip", "damaged")
         self.refused("missing.docx", office_bytes("xlsx"), "not a normal .docx")
 
+    def test_damaged_office_files_are_refused(self):
+        for ext, part in (("docx", "word/document.xml"), ("xlsx", "xl/workbook.xml"), ("pptx", "ppt/presentation.xml")):
+            with self.subTest(ext=ext):
+                content = office_bytes(ext)
+                self.refused(f"spoiled.{ext}", broken_part(content, part), "damaged")
+                self.refused(f"packing.{ext}", unknown_packing(content, part), "damaged")
+                self.refused(f"types.{ext}", broken_part(content, "[Content_Types].xml"), "damaged")
+        odd_text = '<?xml version="1.0" encoding="utf-99"?><w:document/>'
+        with mock.patch.dict("documents.fixtures.MAIN", {"docx": (*MAIN["docx"][:2], odd_text)}):
+            self.refused("odd.docx", office_bytes("docx"), "damaged")
+
     def test_encrypted_entries_and_too_many_parts(self):
         content = bytearray(office_bytes("docx"))
         central = content.find(b"PK\x01\x02")
@@ -134,3 +145,6 @@ class RefusedFileTests(SimpleTestCase):
         with mock.patch("documents.validation.MAX_IMAGE_PIXELS", 100):
             self.refused("huge.png", image_bytes("PNG", size=(20, 20)), "too large")
         self.refused("broken.png", b"\x89PNG\r\n\x1a\nnope", "could not be opened")
+        spoiled = bytearray(image_bytes("PNG"))
+        spoiled[spoiled.find(b"IDAT") + 1] = 0
+        self.refused("spoiled.png", bytes(spoiled), "could not be opened")

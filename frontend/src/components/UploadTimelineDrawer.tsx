@@ -209,7 +209,7 @@ export const UploadTimelineDrawer: React.FC<UploadTimelineDrawerProps> = ({ isOp
           onDrop={event => { event.preventDefault(); chooseFile(event.dataTransfer.files[0] || null); }}>
           <Upload className="mx-auto h-6 w-6 text-slate-500" />
           <input ref={input} type="file" aria-label="Calendar workbook" accept=".xlsx" disabled={busy} className="hidden"
-            onChange={event => chooseFile(event.target.files?.[0] || null)} />
+            onChange={event => { chooseFile(event.target.files?.[0] || null); event.target.value = ''; }} />
           <p className="card-description">{file ? file.name : 'Drop an Excel .xlsx workbook here (maximum 10 MB).'}</p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <PortalButton variant="secondary" onClick={() => input.current?.click()} disabled={busy}>Browse File</PortalButton>

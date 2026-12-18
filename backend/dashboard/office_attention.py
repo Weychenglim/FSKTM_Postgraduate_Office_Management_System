@@ -60,7 +60,7 @@ def build_office_attention_tasks(user):
     )
     programmes = {}
     for kind, model, field in specifications:
-        ids = [t['recordId'] for t in tasks if t.get('recordType') == kind and str(t.get('recordId', '')).isdigit()]
+        ids = [t['recordId'] for t in tasks if t.get('recordType') == kind and str(t.get('recordId', '')).isdecimal()]
         if ids:
             programmes.update({(kind, str(pk)): (value or '').strip() or 'Not recorded' for pk, value in model.objects.filter(pk__in=ids).values_list('pk', field)})
     return [{**task, 'programme': programmes.get((task.get('recordType'), task.get('recordId')), task.get('programme') or 'Faculty-wide')} for task in tasks]

@@ -128,6 +128,7 @@ export const AddTimelineEntryDrawer: React.FC<AddTimelineEntryDrawerProps> = ({
                   <input
                     type="text"
                     required
+                    maxLength={255}
                     value={eventName}
                     onChange={(e) => setEventName(e.target.value)}
                     placeholder="e.g. Panel Recommendation Period"

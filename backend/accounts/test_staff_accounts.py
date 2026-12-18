@@ -431,6 +431,12 @@ class ListTests(StaffAccountsBase):
         self.assertEqual([row["name"] for row in response.data["results"]], ["Delta Signed Off", "Gamma Waiting"])
         self.assertEqual(self.client.get(f"{STAFF}?pageSize=500").data["pageSize"], 100)
 
+    def test_a_page_past_the_end_shows_the_last_page(self):
+        for page in (9, 10 ** 30):
+            with self.subTest(page=page):
+                response = self.client.get(f"{STAFF}?pageSize=2&page={page}")
+                self.assertEqual((response.status_code, response.data["page"], len(response.data["results"])), (200, 3, 1))
+
     def test_bad_filters_are_refused(self):
         for query in ("?role=STUDENT", "?status=retired", "?page=0", "?pageSize=abc"):
             with self.subTest(query=query):

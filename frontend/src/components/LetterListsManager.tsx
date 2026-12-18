@@ -8,7 +8,7 @@
 // and simple lists for "Choose from a list" questions. An entry letters used can
 // only be hidden, so issued letters keep what they said.
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FeedbackTone } from './DecisionFeedback';
 import { ArrowDownAZ, ClipboardPaste, GripVertical, Eye, EyeOff, ListChecks, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import { PortalButton, PortalConfirmModal, StatusBadge } from './PortalPrimitives';
@@ -57,6 +57,8 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(WORKSPACE_PAGE_SIZE);
+  const [opening, setOpening] = useState(false);
+  const latestChoice = useRef(0);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
@@ -73,6 +75,8 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
   const pasteTitle = useModalTitle();
 
   const load = useCallback(async (keep?: Selection | null) => {
+    latestChoice.current += 1;
+    setOpening(false);
     setLoading(true);
     setError(null);
     try {
@@ -81,7 +85,8 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
       const recipientList = lists.find((list) => list.kind === 'RECIPIENTS');
       const recipientDetail = recipientList ? await getChoiceList(recipientList.id) : null;
       setRecipients(recipientDetail);
-      const next = keep ?? (recipientDetail ? { listId: recipientDetail.id, groupId: recipientDetail.groups[0]?.id ?? null } : lists[0] ? { listId: lists[0].id, groupId: null } : null);
+      const kept = keep && lists.some((list) => list.id === keep.listId) ? keep : null;
+      const next = kept ?? (recipientDetail ? { listId: recipientDetail.id, groupId: recipientDetail.groups[0]?.id ?? null } : lists[0] ? { listId: lists[0].id, groupId: null } : null);
       setSelection(next);
       setDetail(next && next.listId !== recipientDetail?.id ? await getChoiceList(next.listId) : recipientDetail);
     } catch (err) {
@@ -97,27 +102,54 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
 
   const refresh = async (keep: Selection | null = selection) => {
     if (!keep) return load(null);
-    const fresh = await getChoiceList(keep.listId);
-    if (fresh.kind === 'RECIPIENTS') setRecipients(fresh);
-    setDetail(fresh);
-    setSelection(keep);
-    setSummaries(await getChoiceLists());
+    const choice = ++latestChoice.current;
+    try {
+      const [fresh, lists] = await Promise.all([getChoiceList(keep.listId), getChoiceLists()]);
+      if (fresh.kind === 'RECIPIENTS') setRecipients(fresh);
+      setSummaries(lists);
+      if (choice !== latestChoice.current) return;
+      setOpening(false);
+      setDetail(fresh);
+      setSelection(keep);
+    } catch {
+      setSelection(keep);
+      setError('Your change was saved, but the latest lists could not be loaded. Please try again.');
+    }
   };
 
   const choose = async (next: Selection) => {
     setSearch('');
     setPage(1);
     setSelection(next);
+    const choice = ++latestChoice.current;
+    setOpening(false);
     if (detail?.id === next.listId) return;
     if (recipients?.id === next.listId) {
       setDetail(recipients);
       return;
     }
+    setDetail(null);
+    setOpening(true);
     try {
-      setDetail(await getChoiceList(next.listId));
+      const fresh = await getChoiceList(next.listId);
+      if (choice === latestChoice.current) setDetail(fresh);
     } catch (err) {
+      if (choice !== latestChoice.current) return;
+      setSelection(null);
       onMessage(errorText(err, 'Could not open this list.'), 'danger');
+    } finally {
+      if (choice === latestChoice.current) setOpening(false);
     }
+  };
+
+  const openGroup = (form: GroupForm) => {
+    setFormError(null);
+    setGroupForm(form);
+  };
+
+  const openList = (form: ListForm) => {
+    setFormError(null);
+    setListForm(form);
   };
 
   const run = async (action: () => Promise<unknown>, done?: string) => {
@@ -174,13 +206,14 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
         `Added ${result.created.length} ${noun.toLowerCase()}${result.created.length === 1 ? '' : 's'}.` +
           (result.skipped.length ? ` Already listed: ${result.skipped.join(', ')}.` : ''),
       );
-      setPasting(null);
-      await refresh();
     } catch (err) {
       setFormError(errorText(err, 'Those names could not be added.'));
+      return;
     } finally {
       setBusy(false);
     }
+    setPasting(null);
+    await refresh();
   };
 
   const saveGroup = async () => {
@@ -252,7 +285,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
   };
 
   if (loading) return <LoadingState message="Loading the lists…" />;
-  if (error) return <ErrorState message={error} onRetry={() => void load()} />;
+  if (error) return <ErrorState message={error} onRetry={() => void load(selection)} />;
 
   const simpleLists = summaries.filter((list) => list.kind === 'SIMPLE');
   const navButton = (active: boolean) =>
@@ -283,7 +316,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
                 );
               })}
             </ul>
-            <PortalButton size="sm" variant="ghost" icon={Plus} className="w-full justify-start" onClick={() => setGroupForm({ name: '', nameMs: '', itemNoun: 'Organisation', allowOther: true })}>
+            <PortalButton size="sm" variant="ghost" icon={Plus} className="w-full justify-start" onClick={() => openGroup({ name: '', nameMs: '', itemNoun: 'Organisation', allowOther: true })}>
               Add purpose
             </PortalButton>
           </section>
@@ -308,14 +341,16 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
               })}
             </ul>
           )}
-          <PortalButton size="sm" variant="ghost" icon={Plus} className="w-full justify-start" onClick={() => setListForm({ name: '', itemNoun: '', description: '' })}>
+          <PortalButton size="sm" variant="ghost" icon={Plus} className="w-full justify-start" onClick={() => openList({ name: '', itemNoun: '', description: '' })}>
             New list
           </PortalButton>
         </section>
       </aside>
 
       <section aria-labelledby="list-detail-heading" className="lg:col-span-8 xl:col-span-9 rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {!detail || (isRecipients && !group) ? (
+        {opening ? (
+          <LoadingState message="Loading the list…" />
+        ) : !detail || (isRecipients && !group) ? (
           <EmptyState icon={ListChecks} title="Choose a list" description="Pick a purpose or a list on the left to see its entries." />
         ) : (
           <div className="space-y-5 p-5 sm:py-7">
@@ -339,7 +374,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
               <div className="flex shrink-0 flex-wrap gap-2">
                 {isRecipients && group ? (
                   <>
-                    <PortalButton size="sm" icon={Pencil} onClick={() => setGroupForm({ id: group.id, name: group.name, nameMs: group.nameMs, itemNoun: group.itemNoun, allowOther: group.allowOther })}>Edit</PortalButton>
+                    <PortalButton size="sm" icon={Pencil} onClick={() => openGroup({ id: group.id, name: group.name, nameMs: group.nameMs, itemNoun: group.itemNoun, allowOther: group.allowOther })}>Edit</PortalButton>
                     <PortalButton size="sm" icon={group.hidden ? Eye : EyeOff} disabled={busy} onClick={() => void run(() => updateChoiceGroup(group.id, { hidden: !group.hidden }), group.hidden ? `"${group.name}" is available again.` : `"${group.name}" is hidden from new requests.`).then((ok) => ok && refresh())}>
                       {group.hidden ? 'Show to students' : 'Hide from students'}
                     </PortalButton>
@@ -349,7 +384,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
                   </>
                 ) : (
                   <>
-                    <PortalButton size="sm" icon={Pencil} onClick={() => setListForm({ id: detail.id, name: detail.name, itemNoun: detail.itemNoun, description: detail.description })}>Edit</PortalButton>
+                    <PortalButton size="sm" icon={Pencil} onClick={() => openList({ id: detail.id, name: detail.name, itemNoun: detail.itemNoun, description: detail.description })}>Edit</PortalButton>
                     <PortalButton size="sm" variant="ghost" icon={Trash2} disabled={busy || detail.usedBy.length > 0} title={detail.usedBy.length ? 'A letter still asks from this list.' : undefined} onClick={() => setDeleting({ kind: 'list', id: detail.id, name: detail.name })}>
                       Delete
                     </PortalButton>

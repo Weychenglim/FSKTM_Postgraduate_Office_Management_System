@@ -82,6 +82,8 @@ class SupportingSupervisorLetterTests(LifecycleFixtures):
         notice = Notification.objects.get(event_key=f"letters:appointment-letter-missing:{SUPPORTING}:{appointment.pk}", recipient=self.office)
         self.assertIn("supporting supervisor appointment was approved", notice.message)
         self.make_template(purpose=LetterPurpose.CO_SUPERVISOR_APPOINTMENT, content="{{CO_SUPERVISOR_NAME}} for {{STUDENT_NAME}}", reference_prefix="UMF/PG/CSV")
+        for wrong in ({"kind": [], "id": appointment.pk}, {"kind": SUPPORTING, "id": None}, SUPPORTING):
+            self.assertEqual(self.client.post(CREATE, {"appointments": [wrong]}, format="json").status_code, 400)
         made = self.client.post(CREATE, {"appointments": [{"kind": SUPPORTING, "id": appointment.pk}]}, format="json")
         self.assertEqual(made.data["made"], 1, made.data)
 

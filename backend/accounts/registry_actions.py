@@ -12,7 +12,7 @@ from .participant_lifecycle import (
     transition_student,
 )
 from .registry_views import _find_student, _require_office_admin, to_record
-from .semester_rules import LEAVE_OUTCOMES, active_semester, leave_problem, record_semester
+from .semester_rules import LEAVE_OUTCOMES, active_semester, leave_problem, on_leave_now, record_semester
 
 LEAVE, END_LEAVE, WITHDRAW, TERMINATE, DECEASED, REINSTATE = "LEAVE", "END_LEAVE", "WITHDRAW", "TERMINATE", "DECEASED", "REINSTATE"
 
@@ -53,12 +53,14 @@ def _record_leave(student, outcome, actor, reason):
 
 
 def _reinstate(student, actor, reason):
+    """Back to the status this semester stands for. A leave still on record is ended by the office, not here."""
     if student.status not in (Student.Status.TERMINATED, Student.Status.DECEASED):
         raise ParticipantLifecycleConflict("Only a student recorded as terminated or passed away can be reinstated.", {})
     if student.status == Student.Status.DECEASED and not student.user.is_active:
         student.user.is_active = True
         student.user.save(update_fields=["is_active"])
-    _set_student_status(student, target=Student.Status.ACTIVE, actor=actor, reason=reason, affected={"reinstated": True})
+    target = Student.Status.DEFERRED if on_leave_now(student) else Student.Status.ACTIVE
+    _set_student_status(student, target=target, actor=actor, reason=reason, affected={"reinstated": True})
     student.exit_reason = ""
     student.save(update_fields=["exit_reason"])
 

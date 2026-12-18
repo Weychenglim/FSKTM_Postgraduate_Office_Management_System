@@ -251,14 +251,14 @@ export const FaqEntryPage: React.FC<{ entryId: string | null }> = ({ entryId }) 
       .then(found => {
         if (cancelled) return;
         setEntry(found);
-        setForm(formFrom(found));
+        setForm(current => (entry && !same(current, formFrom(entry)) ? current : formFrom(found)));
       })
       .catch(err => !cancelled && setLoadProblem(errorText(err, 'Could not open this answer.')))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [entryId, reload]);
+  }, [entryId, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saved = useMemo(() => (entry ? formFrom(entry) : EMPTY), [entry]);
   const dirty = !done.current && (entry ? !same(form, saved) : Boolean(form.question.trim() || form.answer.trim() || form.altQuestions.length));
@@ -303,10 +303,16 @@ export const FaqEntryPage: React.FC<{ entryId: string | null }> = ({ entryId }) 
         });
         return;
       }
-      let updated = Object.keys(changes()).length ? await updateFaqEntry(entry.id, changes()) : entry;
-      if (publish && updated.status !== 'PUBLISHED') updated = await stepFaqEntry(entry.id, 'publish');
-      setEntry(updated);
-      setForm(formFrom(updated));
+      let updated = entry;
+      if (Object.keys(changes()).length) {
+        updated = await updateFaqEntry(entry.id, changes());
+        setEntry(updated);
+        setForm(formFrom(updated));
+      }
+      if (publish && updated.status !== 'PUBLISHED') {
+        updated = await stepFaqEntry(entry.id, 'publish');
+        setEntry(updated);
+      }
       setToast({ message: publish ? 'Published. Students get this answer now.' : 'Changes saved.', tone: 'success' });
     } catch (err) {
       const fields = fieldErrors(err);
@@ -323,7 +329,7 @@ export const FaqEntryPage: React.FC<{ entryId: string | null }> = ({ entryId }) 
     try {
       const updated = await stepFaqEntry(entry.id, name);
       setEntry(updated);
-      setForm(formFrom(updated));
+      if (!dirty) setForm(formFrom(updated));
       setToast({ message, tone: 'success' });
     } catch (err) {
       setToast({ message: errorText(err, 'Could not change the answer.'), tone: 'danger' });

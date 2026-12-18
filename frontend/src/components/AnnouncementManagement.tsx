@@ -209,6 +209,7 @@ export const AnnouncementManagement: React.FC = () => {
         audiences: sendTo,
         targetProgrammes,
         targetIntakes,
+        announcementId: editingId,
       })
         .then((count) => { if (!cancelled) setRecipientCount(count); })
         .catch((err) => {
@@ -221,7 +222,7 @@ export const AnnouncementManagement: React.FC = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [sendTo, targetProgrammes, targetIntakes]);
+  }, [sendTo, targetProgrammes, targetIntakes, editingId]);
 
   // --- 5. Handlers ---
   const handleAudienceClick = (audience: AnnouncementItem['target']) => {
@@ -246,6 +247,7 @@ export const AnnouncementManagement: React.FC = () => {
   const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
     if (file) setAttachedFile(file);
+    e.target.value = '';
   };
 
   const handleRemoveAttachment = () => {
@@ -381,6 +383,7 @@ export const AnnouncementManagement: React.FC = () => {
       audiences,
       targetProgrammes: draft.targetProgrammes ?? [],
       targetIntakes: draft.targetIntakes ?? [],
+      announcementId: draft.id,
     }).catch(() => null);
     setPendingPublish({ draft, count, schedule: isScheduledFor(toMalaysiaDateTimeLocalValue(draft.publishAt)) });
   };

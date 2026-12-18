@@ -4,11 +4,11 @@ Listens for new rows in the status history (``ParticipantLifecycleAudit``), so
 the status service itself is not changed and every route that changes a status
 gives the same notice.
 """
-from django.db import transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from announcements.models import Notification
+from announcements.wording import sentence
 
 from .models import ParticipantLifecycleAudit
 
@@ -41,35 +41,31 @@ CORRECTED_NOTICE = (
 STATUS_WORDS = {"DEFERRED": "On semester leave"}
 
 
-def send_status_notice(audit_id):
-    audit = ParticipantLifecycleAudit.objects.select_related("student__user").get(pk=audit_id)
-    notice = CORRECTED_NOTICE if audit.affected_records.get("correction") else NOTICES.get(audit.new_status)
-    user = audit.student.user if audit.student_id else None
-    if notice is None or user is None or not user.is_active:
+def send_status_notice(audit):
+    corrected = audit.affected_records.get("correction") and audit.new_status == "ACTIVE"
+    notice = CORRECTED_NOTICE if corrected else NOTICES.get(audit.new_status)
+    user = audit.student.user
+    if notice is None or not user.is_active:
         return
     title, advice = notice
     words = STATUS_WORDS.get(audit.new_status, audit.new_status.capitalize())
-    Notification.objects.bulk_create(
-        [
-            Notification(
-                recipient=user,
-                event_key=f"registry:student-status:{audit.pk}",
-                title=title,
-                service="Postgraduate Office",
-                summary=f"Your status is now {words}.",
-                message=f"The PG office changed your status to {words}. Reason: {audit.reason} {advice}",
-                is_announcement=False,
-                module_label="Student Registry",
-                target_module="DASHBOARD",
-                record_type="STUDENT_STATUS",
-                record_id=str(audit.student_id),
-            )
-        ],
-        ignore_conflicts=True,
+    reason = "" if audit.affected_records.get("privateReason") else f"Reason: {sentence(audit.reason)} "
+    Notification.objects.create(
+        recipient=user,
+        event_key=f"registry:student-status:{audit.pk}",
+        title=title,
+        service="Postgraduate Office",
+        summary=f"Your status is now {words}.",
+        message=f"The PG office changed your status to {words}. {reason}{advice}",
+        is_announcement=False,
+        module_label="Student Registry",
+        target_module="DASHBOARD",
+        record_type="STUDENT_STATUS",
+        record_id=str(audit.student_id),
     )
 
 
 @receiver(post_save, sender=ParticipantLifecycleAudit, dispatch_uid="registry_student_status_notices")
 def student_status_changed(sender, instance, created, raw=False, **kwargs):
     if created and not raw and instance.student_id:
-        transaction.on_commit(lambda: send_status_notice(instance.pk), robust=True)
+        send_status_notice(instance)

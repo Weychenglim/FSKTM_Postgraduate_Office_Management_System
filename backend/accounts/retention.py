@@ -301,8 +301,7 @@ def remove_student_data(student, actor):
 
 def remove_students(students, *, actor, reference):
     """Remove each student in its own transaction. Returns (removed numbers, names that failed)."""
-    log = RetentionRemoval.objects.create(reference=reference, removed_by=actor, removed_by_name=actor.full_name)
-    removed, failed = [], []
+    removed, failed, log = [], [], None
     for student in students:
         name = student.user.full_name
         try:
@@ -310,15 +309,19 @@ def remove_students(students, *, actor, reference):
                 number = remove_student_data(student, actor)
                 if number is None:
                     continue
-                entry = RetentionRemoval.objects.select_for_update().get(pk=log.pk)
-                entry.records = [*entry.records, number]
-                entry.save(update_fields=["records"])
+                if log is None:
+                    entry = RetentionRemoval.objects.create(
+                        reference=reference, removed_by=actor, removed_by_name=actor.full_name, records=[number]
+                    )
+                else:
+                    entry = RetentionRemoval.objects.select_for_update().get(pk=log.pk)
+                    entry.records = [*entry.records, number]
+                    entry.save(update_fields=["records"])
+            log = entry
             removed.append(number)
         except Exception:
             logger.exception("Could not remove the data of student %s", student.pk)
             failed.append(name)
-    if not removed:
-        log.delete()
     return removed, failed
 
 

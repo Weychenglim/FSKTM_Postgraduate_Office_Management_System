@@ -7,6 +7,8 @@ links to other files.
 import io
 import re
 import zipfile
+import zlib
+from lzma import LZMAError
 from pathlib import PurePosixPath
 from xml.etree import ElementTree
 
@@ -26,6 +28,11 @@ CONTENT_TYPES_NS = "{http://schemas.openxmlformats.org/package/2006/content-type
 RELATIONSHIPS_NS = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 MACRO_EXTENSIONS = {".bin", ".docm", ".dotm", ".xlsm", ".xlsb", ".xltm", ".xlam", ".pptm", ".potm", ".ppsm", ".ppam"}
 DRIVE_LETTER = re.compile(r"^[A-Za-z]:")
+UNREADABLE = (
+    zipfile.BadZipFile, zlib.error, LZMAError, ElementTree.ParseError,
+    EOFError, LookupError, OSError, RuntimeError, ValueError,
+)
+DAMAGED = "This file is damaged. Save it again and upload the new copy."
 
 
 class OfficeFileProblem(Exception):
@@ -51,8 +58,15 @@ def _unsafe_name(name):
 def _parse(archive, name):
     try:
         return ElementTree.fromstring(archive.read(name))
-    except (ElementTree.ParseError, KeyError, zipfile.BadZipFile):
-        raise OfficeFileProblem("This file is damaged. Save it again and upload the new copy.")
+    except UNREADABLE:
+        raise OfficeFileProblem(DAMAGED)
+
+
+def _broken(archive):
+    try:
+        return archive.testzip() is not None
+    except UNREADABLE:
+        return True
 
 
 def check_office_file(content, kind):
@@ -62,8 +76,8 @@ def check_office_file(content, kind):
         )
     try:
         archive = zipfile.ZipFile(io.BytesIO(content))
-    except (zipfile.BadZipFile, ValueError):
-        raise OfficeFileProblem("This file is damaged. Save it again and upload the new copy.")
+    except UNREADABLE:
+        raise OfficeFileProblem(DAMAGED)
     with archive:
         entries = archive.infolist()
         if len(entries) > MAX_ENTRIES:
@@ -86,8 +100,8 @@ def check_office_file(content, kind):
         main_part, main_type = MAIN_PARTS[kind]
         if "[Content_Types].xml" not in names or "_rels/.rels" not in names or main_part not in names:
             raise OfficeFileProblem(f"This is not a normal {SAVE_AS[kind]} file. Save it again and upload the new copy.")
-        if archive.testzip() is not None:
-            raise OfficeFileProblem("This file is damaged. Save it again and upload the new copy.")
+        if _broken(archive):
+            raise OfficeFileProblem(DAMAGED)
 
         types = _parse(archive, "[Content_Types].xml")
         declared = {}
@@ -101,6 +115,7 @@ def check_office_file(content, kind):
             raise OfficeFileProblem(
                 f"This is not a normal {SAVE_AS[kind]} file. Templates, add-ins and macro files are not accepted."
             )
+        _parse(archive, main_part)
 
         for name in names:
             lowered = name.lower()

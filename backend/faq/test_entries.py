@@ -240,6 +240,8 @@ class ListTests(FaqBase):
         response = self.client.get(f"{ENTRIES}?pageSize=3&page=2")
         self.assertEqual(response.data["count"], 4)
         self.assertEqual(len(response.data["results"]), 1)
+        past_the_end = self.client.get(f"{ENTRIES}?pageSize=3&page={10 ** 30}")
+        self.assertEqual((past_the_end.data["page"], past_the_end.data["results"]), (2, response.data["results"]))
 
 
 class CategoryTests(FaqBase):

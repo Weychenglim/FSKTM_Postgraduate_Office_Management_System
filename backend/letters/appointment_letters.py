@@ -16,7 +16,8 @@ Generation. A failed letter never undoes the approval.
 import logging
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.timezone import localtime
 
@@ -321,66 +322,76 @@ def notify_recipients(letter, *, replaces="", resend=0):
             record_id=letter.pk,
             reference=letter.reference_number,
         )
-        link = "/letters/my-letters" if relation(letter, user) == STUDENT else f"/files/letters/{letter.pk}"
-        emails.append((user, title, message, portal_link(link)))
+        emails.append((user, title, message))
+    _email_people(letter, emails)
 
+
+def _email_people(letter, emails):
     def send():
-        for user, title, message, link in emails:
+        for user, title, message in emails:
+            link = "/letters/my-letters" if relation(letter, user) == STUDENT else f"/files/letters/{letter.pk}"
             email_users(
                 [user],
                 LETTER,
                 title,
-                f"{message}\n\nOpen it in the portal: {link}\n\n"
+                f"{message}\n\nOpen it in the portal: {portal_link(link)}\n\n"
                 "You get this email because email alerts are on in your Settings.\n\n"
                 f"{SIGN_OFF}",
                 wait=False,
             )
 
-    transaction.on_commit(send)
-
-
-def notify_revoked(letter, reason):
-    """Tell the lecturers on a revoked appointment letter; ``revoke_appointment_letter``
-    tells the student."""
-    for user in letter.recipients.filter(is_active=True).exclude(pk=letter.student.user_id if letter.student_id else None):
-        send_notice(
-            user,
-            event_key=f"letters:letter-revoked:{letter.pk}",
-            title=f"Letter revoked: {letter.template_name}",
-            summary=f"Reference {letter.reference_number}",
-            message=(
-                f"The {letter.template_name} for "
-                f"{(letter.student_data or {}).get('studentName') or 'the student'} "
-                f"({letter.reference_number}) is no longer valid. Reason: {reason}"
-            ),
-            record_type=LETTER_RECORD,
-            record_id=letter.pk,
-            reference=letter.reference_number,
-            priority=Notification.Priority.HIGH,
-        )
+    transaction.on_commit(send, robust=True)
 
 
 def revoke_appointment_letter(letter, *, actor, reason):
-    """Revoke an issued appointment letter and tell everyone on it. The office's
-    Revoke uses this, and so does an appointment that ends."""
+    """Revoke an issued appointment letter. Once that is saved, ``tell_revoked``
+    tells everyone on it."""
     letter.status = GeneratedLetter.Status.REVOKED
     letter.revoked_at = timezone.now()
     letter.revoked_by = actor
     letter.revoke_reason = reason
-    letter.save(update_fields=["status", "revoked_at", "revoked_by", "revoke_reason"])
-    if letter.student is not None:
-        send_notice(
-            letter.student.user,
-            event_key=f"letters:letter-revoked:{letter.pk}",
-            title=f"Letter revoked: {letter.template_name}",
-            summary=f"Reference {letter.reference_number}",
-            message=f"Your {letter.template_name} ({letter.reference_number}) is no longer valid. Reason: {reason}",
-            record_type=LETTER_RECORD,
-            record_id=letter.pk,
-            reference=letter.reference_number,
-            priority=Notification.Priority.HIGH,
-        )
-    notify_revoked(letter, reason)
+    letter.revoke_notice_due = True
+    letter.save(update_fields=["status", "revoked_at", "revoked_by", "revoke_reason", "revoke_notice_due"])
+
+
+def tell_revoked(letter):
+    """Tell everyone on a revoked appointment letter. If someone could not be
+    told the letter stays due, and telling them again reaches nobody twice."""
+    student = letter.student.user if letter.student_id else None
+    name = (letter.student_data or {}).get("studentName") or "the student"
+    lecturers = letter.recipients.filter(is_active=True).exclude(pk=student.pk if student else None)
+    told = True
+    title = f"Letter revoked: {letter.template_name}"
+    for user in [*([student] if student else []), *lecturers]:
+        whose = f"Your {letter.template_name}" if user == student else f"The {letter.template_name} for {name}"
+        message = f"{whose} ({letter.reference_number}) is no longer valid. Reason: {letter.revoke_reason}"
+        try:
+            with transaction.atomic():
+                new = send_notice(
+                    user,
+                    event_key=f"letters:letter-revoked:{letter.pk}",
+                    title=title,
+                    summary=f"Reference {letter.reference_number}",
+                    message=message,
+                    record_type=LETTER_RECORD,
+                    record_id=letter.pk,
+                    reference=letter.reference_number,
+                    priority=Notification.Priority.HIGH,
+                )
+                if new:
+                    _email_people(letter, [(user, title, message)])
+        except Exception:
+            logger.exception("User %s was not told that letter %s was revoked.", user.pk, letter.pk)
+            told = False
+    if told:
+        try:
+            with transaction.atomic():
+                GeneratedLetter.objects.filter(pk=letter.pk).update(revoke_notice_due=False)
+            letter.revoke_notice_due = False
+        except DatabaseError:
+            logger.exception("Letter %s is still marked as waiting for its revoke notices.", letter.pk)
+            told = False
+    return told
 
 
 def notify_office_missing(appointment, problem):
@@ -519,23 +530,72 @@ def revoke_after_end(model, appointment_id):
     """Run after an appointment ends: its letter is revoked and the people on it
     are told. A letter still waiting for the office is withdrawn instead. An
     appointment that ran its course keeps its letter, as the record that it happened."""
+    revoked = []
     try:
-        appointment = model.objects.get(pk=appointment_id)
-        if appointment.status == model.Status.ACTIVE:
-            return
-        field = KINDS[kind_of(appointment)][2]
-        reason = _end_reason(appointment)
         with transaction.atomic():
+            appointment = model.objects.get(pk=appointment_id)
+            if appointment.status == model.Status.ACTIVE:
+                return
+            field = KINDS[kind_of(appointment)][2]
             for letter in GeneratedLetter.objects.select_for_update().filter(**{field: appointment}, status__in=LIVE):
                 if letter.status == GeneratedLetter.Status.ISSUED:
                     if appointment.end_outcome != "COMPLETED":
-                        revoke_appointment_letter(letter, actor=appointment.ended_by, reason=reason)
+                        revoke_appointment_letter(letter, actor=appointment.ended_by, reason=_end_reason(appointment))
+                        revoked.append(letter)
                 else:
                     letter.status = GeneratedLetter.Status.WITHDRAWN
                     letter.withdrawn_at = timezone.now()
                     letter.save(update_fields=["status", "withdrawn_at"])
     except Exception:
         logger.exception("The letter for ended %s %s was not revoked.", model.__name__, appointment_id)
+        return
+    for letter in revoked:
+        tell_revoked(letter)
+
+
+def _unfinished_letters():
+    """``(letter, still live)`` for letters left behind when an appointment
+    ended, and for revoked letters somebody has not been told about."""
+    left = Q(pk__in=[])
+    for model, _, field in KINDS.values():
+        ended = Q(**{f"{field}__isnull": False}) & ~Q(**{f"{field}__status": model.Status.ACTIVE})
+        kept = Q(status=GeneratedLetter.Status.ISSUED, **{f"{field}__end_outcome": "COMPLETED"})
+        left |= ended & ~kept
+    live = Q(status__in=LIVE) & left
+    due = Q(status=GeneratedLetter.Status.REVOKED, revoke_notice_due=True)
+    letters = GeneratedLetter.objects.filter(live | due).select_related(
+        "supervisor_appointment__supervisor", "panel_appointment__panel_member", "co_supervisor_appointment__supervisor",
+    )
+    return [(letter, letter.status in LIVE) for letter in letters]
+
+
+def unfinished_letters():
+    """What the office sees of ``_unfinished_letters``."""
+    rows = []
+    for letter, live in _unfinished_letters():
+        details, lecturer = letter.student_data or {}, appointed(letter)
+        rows.append(
+            {
+                "letterId": str(letter.pk),
+                "kind": kind_of_letter(letter),
+                "studentName": details.get("studentName", ""),
+                "matricNumber": details.get("matricNumber", ""),
+                "lecturerName": lecturer.full_name if lecturer else "",
+                "problem": "Still issued" if live else "Notice not sent",
+            }
+        )
+    return rows
+
+
+def finish_letters():
+    """Revoke the letters left behind and tell whoever was missed. Returns what is still unfinished."""
+    for letter, live in _unfinished_letters():
+        if live:
+            appointment = letter.appointment
+            revoke_after_end(type(appointment), appointment.pk)
+        else:
+            tell_revoked(letter)
+    return unfinished_letters()
 
 
 def missing_appointment_letters():
