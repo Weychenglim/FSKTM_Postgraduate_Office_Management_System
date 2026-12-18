@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LetterFormFields, answersFor, missingAnswers } from '../components/LetterFormFields';
+import { LetterFormFields, answersFor, missingAnswers, stillOffered } from '../components/LetterFormFields';
 import { daysLeft, isCurrentRequest, requestSteps } from '../components/IssuedLetters';
 import { formSummary } from '../components/LetterTypesList';
 import { APP_ROUTES, isKnownAppPath, sidebarItemForPath } from '../constants/routes';
@@ -52,6 +52,18 @@ assert.deepEqual(missingAnswers(questions, { ...EMPTY_REQUEST_DETAILS, ...ktmbAd
 // only the office's own questions are sent, and a yes or no is always sent
 assert.deepEqual(answersFor(questions, { TRAVEL_DATE: ' 2026-12-01 ', EMBASSY: '', stray: 'x' }), { TRAVEL_DATE: '2026-12-01', WITH_FAMILY: false });
 
+// asking again keeps only what the office still offers
+const past = { ...EMPTY_REQUEST_DETAILS, ...ktmbAddress, purpose: 'TRANSPORTATION', organisation: 'KTMB (old name)', organisationId: 97, include: ['CURRENT_SEMESTER', 'GONE'] };
+const again = stillOffered(questions, past, { TRAVEL_DATE: 'next week', EMBASSY: '9', WITH_FAMILY: true, stray: 'x' });
+assert.equal(again.details.organisation, 'Keretapi Tanah Melayu Berhad (KTMB)');
+assert.deepEqual(again.details.include, ['CURRENT_SEMESTER']);
+assert.deepEqual(again.answers, { WITH_FAMILY: true });
+const closedList = [{ ...questions[0], options: [{ ...purposes[0], allowOther: false }] } as LetterFormQuestion];
+assert.equal(stillOffered(closedList, { ...past, organisation: 'Gone Bank', organisationId: 12 }, {}).details.organisation, '');
+const keptName = stillOffered([questions[0]], { ...past, organisation: 'Gone Bank', organisationId: 12 }, {}).details;
+assert.deepEqual([keptName.organisation, keptName.typedIn], ['Gone Bank', true]);
+assert.equal(stillOffered([questions[0]], { ...past, purpose: 'BANKING' }, {}).details.purpose, '');
+
 // the form shows a row per question, in the Maya layout
 const html = renderToStaticMarkup(
   <LetterFormFields
@@ -68,7 +80,7 @@ for (const label of ['Programme', 'Purpose', 'Recipient', 'Address line 1', 'Sta
   assert.ok(html.includes(label), `the form shows ${label}`);
 }
 assert.ok(html.indexOf('Purpose') < html.indexOf('Travel date') && html.indexOf('Travel date') < html.indexOf('Application date'), 'rows follow the question order');
-assert.match(html, /type="date"/);
+assert.match(html, /id="letter-form-answer-TRAVEL_DATE"[^>]*aria-haspopup="dialog"|aria-haspopup="dialog"[^>]*id="letter-form-answer-TRAVEL_DATE"/);
 assert.equal((html.match(/aria-required="true"/g) ?? []).length, 5, 'every address line but the second is required, with the state and country');
 const preview = renderToStaticMarkup(
   <LetterFormFields questions={questions} programme="" applicationDate="" details={EMPTY_REQUEST_DETAILS} onDetails={() => undefined} answers={{}} onAnswer={() => undefined} preview />,

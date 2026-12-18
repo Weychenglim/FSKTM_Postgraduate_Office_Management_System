@@ -33,7 +33,7 @@ from .access import (
 from . import submissions
 from .history import SHOWS, history_rows
 from .models import Document, DocumentEvent, DocumentStudent, DocumentType
-from .previews import PreviewMissing, docx_text, image_png, pdf_page_png
+from .previews import PreviewMissing, PreviewUnreadable, docx_text, image_png, pdf_page_png
 from .serializers import SENDERS, detail_dict, document_dict, with_details
 from .services import (
     AlreadyReplaced,
@@ -88,7 +88,7 @@ def _flag(value, default=False):
 
 def _list(data, key):
     values = data.getlist(key) if hasattr(data, "getlist") else data.get(key) or []
-    if isinstance(values, str):
+    if not isinstance(values, (list, tuple)):
         values = [values]
     items = []
     for value in values:
@@ -416,7 +416,7 @@ def _upload(request, scope):
         if raw_semester == "none":
             semester = None
         else:
-            semester = AcademicSemester.objects.filter(pk=raw_semester if raw_semester.isdigit() else 0).first()
+            semester = AcademicSemester.objects.filter(pk=raw_semester if raw_semester.isdecimal() else 0).first()
             if semester is None:
                 errors["semester"] = ["Choose a semester from the list."]
 
@@ -575,7 +575,7 @@ def download_view(request, pk):
     version = document.current_version
     number = request.query_params.get("version")
     if number:
-        version = document.versions.filter(number=number if str(number).isdigit() else 0).first()
+        version = document.versions.filter(number=number if str(number).isdecimal() else 0).first()
     if version is None:
         return Response({"detail": NOT_AVAILABLE}, status=status.HTTP_404_NOT_FOUND)
     try:
@@ -603,7 +603,7 @@ def _version_of(request, document):
     number = request.query_params.get("version")
     if not number:
         return document.current_version
-    return document.versions.filter(number=number if str(number).isdigit() else 0).first()
+    return document.versions.filter(number=number if str(number).isdecimal() else 0).first()
 
 
 def _stored(version):
@@ -649,7 +649,11 @@ def preview_view(request, pk):
         content = _read(version)
         if content is None:
             return Response(FILE_MISSING, status=status.HTTP_404_NOT_FOUND)
-        payload["text"], payload["truncated"] = docx_text(content)
+        try:
+            payload["text"], payload["truncated"] = docx_text(content)
+        except PreviewUnreadable:
+            payload["available"] = False
+            payload["reason"] = "Preview isn't available for this file. Download it to open."
     else:
         payload["reason"] = "Preview isn't available for this file type. Download it to open."
     record_event(document, DocumentEvent.Action.PREVIEWED, request.user, version_number=version.number)
@@ -680,6 +684,11 @@ def preview_page_view(request, pk, number):
             raise PreviewMissing()
     except PreviewMissing:
         return Response({"detail": "That page does not exist."}, status=status.HTTP_404_NOT_FOUND)
+    except PreviewUnreadable:
+        return Response(
+            {"detail": "This page can't be shown. Download the file to open it."},
+            status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
     response = HttpResponse(picture, content_type="image/png")
     response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"
@@ -769,13 +778,13 @@ def _edit(request, scope, document):
         changes["description"] = description
     if "semester" in data and user.role != User.Role.STUDENT:
         raw = str(data.get("semester") or "").strip()
-        semester = None if raw in ("", "none") else AcademicSemester.objects.filter(pk=raw if raw.isdigit() else 0).first()
+        semester = None if raw in ("", "none") else AcademicSemester.objects.filter(pk=raw if raw.isdecimal() else 0).first()
         if raw not in ("", "none") and semester is None:
             errors["semester"] = ["Choose a semester from the list."]
         changes["semester"] = semester
     students = None
     if "students" in data and not document.is_staff_file and user.role != User.Role.STUDENT:
-        matrics = list(dict.fromkeys(_list(data, "students") if not isinstance(data.get("students"), list) else data.get("students")))
+        matrics = list(dict.fromkeys(_list(data, "students")))
         if not matrics or len(matrics) > MAX_STUDENTS:
             errors["students"] = [f"A file can be linked to 1 to {MAX_STUDENTS} students."]
         else:
@@ -874,9 +883,8 @@ def sharing_view(request, pk):
     audience = str(data.get("audience") or "")
     if audience not in Document.Audience.values:
         errors["audience"] = ["Choose who can see this staff file."]
-    raw = data.get("programmes") if isinstance(data.get("programmes"), list) else _list(data, "programmes")
-    for value in raw:
-        programme = normalise_programme(str(value))
+    for value in _list(data, "programmes"):
+        programme = normalise_programme(value)
         if programme is None:
             errors["programmes"] = [f"Unknown programme: {value}."]
         elif programme not in programmes:

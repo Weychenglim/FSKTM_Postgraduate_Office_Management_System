@@ -1,4 +1,6 @@
 """Creating and deleting documents, and the notices they send."""
+import logging
+
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
@@ -15,6 +17,8 @@ from .models import (
     DocumentVersion,
     version_path,
 )
+
+logger = logging.getLogger(__name__)
 
 FILES_MODULE = "FILES"
 DOCUMENT_RECORD = "STUDENT_DOCUMENT"
@@ -168,7 +172,7 @@ def _remove_files(names):
         try:
             default_storage.delete(name)
         except OSError:
-            pass
+            logger.warning("Could not delete %s", name)
 
 
 def add_version(document, *, actor, checked, note):
@@ -207,6 +211,7 @@ def add_version(document, *, actor, checked, note):
 def update_details(document, *, actor, changes, students=None):
     with transaction.atomic():
         document = Document.objects.select_for_update().get(pk=document.pk)
+        reached = {user.pk for user, _ in people_reached(document)} if students is not None else set()
         before = {
             "title": document.title,
             "description": document.description,
@@ -227,8 +232,23 @@ def update_details(document, *, actor, changes, students=None):
         }
         changed = {key: {"before": before[key], "after": after[key]} for key in before if before[key] != after[key]}
         if changed:
-            record_event(document, DocumentEvent.Action.DETAILS_CHANGED, actor, details=changed)
+            event = record_event(document, DocumentEvent.Action.DETAILS_CHANGED, actor, details=changed)
+            if "students" in changed:
+                _tell_newcomers(document, students, reached, actor, event)
     return document
+
+
+def _tell_newcomers(document, students, reached, actor, event):
+    """Tell the people who can see a file only since this change."""
+    about = f" about {_student_names(students)}" if students else ""
+    _notify(
+        [user for user, _ in people_reached(document, students) if user.pk not in reached and user.pk != actor.pk],
+        document,
+        event_key=f"documents:shared:{document.pk}:e{event.pk}",
+        title=f"{actor.full_name} shared a file with you",
+        summary=f"{document.doc_type.label}: {document.title}",
+        message=f"{actor.full_name} shared {document.title}{about}.",
+    )
 
 
 def sharing_of(document):
@@ -254,16 +274,7 @@ def change_sharing(document, *, actor, sharing):
             actor,
             details={"before": before, "after": sharing_of(document)},
         )
-        newcomers = [user for user, _ in people_reached(document, students) if user.pk not in reached and user.pk != actor.pk]
-        about = f" about {_student_names(students)}" if students else ""
-        transaction.on_commit(lambda: _notify(
-            newcomers,
-            document,
-            event_key=f"documents:shared:{document.pk}:e{event.pk}",
-            title=f"{actor.full_name} shared a file with you",
-            summary=f"{document.doc_type.label}: {document.title}",
-            message=f"{actor.full_name} shared {document.title}{about}.",
-        ))
+        _tell_newcomers(document, students, reached, actor, event)
     return document
 
 

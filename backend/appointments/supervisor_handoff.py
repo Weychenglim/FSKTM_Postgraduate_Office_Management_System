@@ -45,6 +45,16 @@ def _profile_has_downstream_history(profile):
     )
 
 
+def _earlier_supervision_ended(profile, student):
+    """The profile's supervisor was appointed to this student and nobody is now."""
+    appointments = SupervisorAppointment.objects.filter(student=student)
+    return (
+        profile.student_id == student.pk
+        and appointments.filter(supervisor_id=profile.supervisor_id).exists()
+        and not appointments.filter(status=SupervisorAppointment.Status.ACTIVE).exists()
+    )
+
+
 def _resolve_research_profile(application):
     from .supervisor_replacement import is_office_replacement, resolve_replacement_profile
     student_user = application.student.user
@@ -92,7 +102,9 @@ def _resolve_research_profile(application):
         )
 
     has_history = _profile_has_downstream_history(profile)
-    is_replacement = application.replaces_appointment_id is not None
+    is_replacement = application.replaces_appointment_id is not None or _earlier_supervision_ended(
+        profile, application.student
+    )
     if (
         has_history
         and profile.supervisor_id != application.proposed_supervisor_id

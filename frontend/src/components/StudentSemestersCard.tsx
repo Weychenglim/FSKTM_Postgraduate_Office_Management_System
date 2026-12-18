@@ -24,8 +24,9 @@ import {
   validSession,
 } from '../utils/registrySemesters';
 import { DialogShell } from './DocumentDialogs';
-import { PortalButton, StatusBadge } from './PortalPrimitives';
+import { PortalButton, PortalConfirmModal, StatusBadge } from './PortalPrimitives';
 import { SelectMenu } from './SelectMenu';
+import { ErrorState } from './StateViews';
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
@@ -36,7 +37,9 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
   const titleId = useId();
   const [progress, setProgress] = useState<StudentSemesters | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [removing, setRemoving] = useState<StudentSemesterRow | null>(null);
   const [session, setSession] = useState('');
   const [term, setTerm] = useState<SemesterTerm>('SEMESTER_I');
   const [outcome, setOutcome] = useState<SemesterOutcome>('STUDIED');
@@ -53,7 +56,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
       .then(found => { if (!cancelled) setProgress(found); })
       .catch(err => { if (!cancelled) setLoadError(errorText(err, 'Could not load the semesters.')); });
     return () => { cancelled = true; };
-  }, [matric]);
+  }, [matric, attempt]);
 
   const open = (next: Dialog) => {
     setProblem(null);
@@ -81,6 +84,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
       setProblem(errorText(err, 'Could not save this.'));
     } finally {
       setBusy(false);
+      setRemoving(null);
     }
   };
 
@@ -106,7 +110,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
     }
   };
 
-  if (loadError) return <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-[13px] font-bold text-rose-700">{loadError}</p>;
+  if (loadError) return <ErrorState message={loadError} onRetry={() => setAttempt(value => value + 1)} />;
   if (!progress) return <p className="app-card p-5 text-[13px] font-semibold text-slate-500">Loading the semesters...</p>;
 
   const warnings: SemesterNotice[] = (progress.warnings ?? []).map(warning => ({ tone: warning.level === 'stop' ? 'rose' : 'amber', text: warning.text }));
@@ -159,7 +163,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
           <PortalButton onClick={() => setDialog(null)}>Close</PortalButton>
         ) : <>
           {dialog?.kind === 'change' && (
-            <PortalButton variant="danger" className="mr-auto" disabled={busy} onClick={() => { const { row } = dialog; void run(() => removeStudentSemester(matric, row.id)); }}>
+            <PortalButton variant="danger" className="mr-auto" disabled={busy} onClick={() => setRemoving(dialog.row)}>
               Remove
             </PortalButton>
           )}
@@ -226,6 +230,16 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
         )}
         {problem && <p role="alert" className="text-[13px] font-semibold text-rose-700">{problem}</p>}
       </DialogShell>
+      <PortalConfirmModal
+        isOpen={removing !== null}
+        title="Remove this semester?"
+        message={removing ? `${displaySemester(removing.label)} will be removed from this student's record.` : ''}
+        confirmLabel="Remove"
+        tone="danger"
+        isLoading={busy}
+        onConfirm={() => { if (removing) void run(() => removeStudentSemester(matric, removing.id)); }}
+        onCancel={() => setRemoving(null)}
+      />
     </section>
   );
 };

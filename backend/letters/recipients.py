@@ -57,7 +57,7 @@ def clean_request_details(raw, question=None):
     item_id = str(raw.get("organisationId") or "")
     if group is not None:
         visible = ChoiceItem.objects.filter(group=group, hidden=False)
-        item = visible.filter(pk=item_id).first() if item_id.isdigit() else None
+        item = visible.filter(pk=item_id).first() if item_id.isdecimal() else None
         if item is None and organisation:
             item = next((entry for entry in visible if entry.name.casefold() == organisation.casefold()), None)
         if item is None:

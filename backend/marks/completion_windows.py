@@ -2,7 +2,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
-from accounts.eligibility import user_is_assignable_lecturer
+from accounts.eligibility import user_can_finish_work
 from appointments.student_eligibility import profile_student_is_workflow_eligible
 from accounts.models import Student, User
 from accounts.authorization import office_actor as is_office_actor
@@ -47,7 +47,7 @@ def _window_candidate(task, now):
         and (not period.opens_at or period.opens_at <= now)
         and period.academic_semester_id
         and period.academic_semester.lifecycle_status in ('ACTIVE', 'CLOSED')
-        and user_is_assignable_lecturer(task.evaluator))
+        and user_can_finish_work(task.evaluator))
 
 
 def _submitted(task):

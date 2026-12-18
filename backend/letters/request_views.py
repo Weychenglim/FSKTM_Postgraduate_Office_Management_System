@@ -40,6 +40,7 @@ from accounts.models import Student, User
 from accounts.semester_rules import enrolment_problem
 from announcements.emails import LETTER, SIGN_OFF, email_users, portal_link
 from announcements.models import Notification
+from announcements.wording import sentence
 
 from .appointment_letters import (
     KINDS,
@@ -47,6 +48,7 @@ from .appointment_letters import (
     LetterValuesMissing,
     appointed,
     create_letters,
+    finish_letters,
     hold_appointment,
     letter_values,
     missing_appointment_letters,
@@ -54,6 +56,8 @@ from .appointment_letters import (
     recipient_rows,
     reissue_letter,
     revoke_appointment_letter,
+    tell_revoked,
+    unfinished_letters,
 )
 from .details import letter_details
 from .eligibility import inactive_student_refusal, template_problem, template_refusal
@@ -185,7 +189,8 @@ def _email_student(letter, subject, message):
             "You get this email because email alerts are on in your Settings.\n\n"
             f"{SIGN_OFF}",
             wait=False,
-        )
+        ),
+        robust=True,
     )
 
 
@@ -654,7 +659,7 @@ def reject_request(request, pk):
                 summary="See the reason in My letters",
                 message=(
                     f"The postgraduate office did not approve your request for a {letter.template_name}. "
-                    f"Reason: {reason} You can request it again when ready."
+                    f"Reason: {sentence(reason)} You can request it again when ready."
                 ),
                 record_type=LETTER_RECORD,
             )
@@ -746,13 +751,13 @@ def revoke_letter(request, pk):
             return _conflict("Only an issued letter can be revoked.")
         if letter.is_automatic:
             revoke_appointment_letter(letter, actor=request.user, reason=reason)
-            return Response(letter.to_public_dict())
-        letter.status = Status.REVOKED
-        letter.revoked_at = timezone.now()
-        letter.revoked_by = request.user
-        letter.revoke_reason = reason
-        letter.save(update_fields=["status", "revoked_at", "revoked_by", "revoke_reason"])
-        if letter.student is not None:
+        else:
+            letter.status = Status.REVOKED
+            letter.revoked_at = timezone.now()
+            letter.revoked_by = request.user
+            letter.revoke_reason = reason
+            letter.save(update_fields=["status", "revoked_at", "revoked_by", "revoke_reason"])
+        if letter.student is not None and not letter.is_automatic:
             _notify(
                 letter.student.user,
                 letter,
@@ -766,7 +771,6 @@ def revoke_letter(request, pk):
                 record_type=LETTER_RECORD,
                 priority=Notification.Priority.HIGH,
             )
-        if letter.student is not None:
             # A student may already be using the letter, so the email goes out
             # like the approval and rejection emails do.
             _email_student(
@@ -775,6 +779,8 @@ def revoke_letter(request, pk):
                 f"The postgraduate office revoked your {letter.template_name} ({letter.reference_number}). "
                 f"It is no longer valid.\n\nReason: {reason}",
             )
+    if letter.is_automatic:
+        tell_revoked(letter)
     return Response(letter.to_public_dict())
 
 
@@ -789,7 +795,7 @@ def _selection(data):
         return None, {"appointments": f"Choose at most {MAX_CREATE} appointments at a time."}
     selection = []
     for item in items:
-        kind = item.get("kind") if isinstance(item, dict) else None
+        kind = str(item.get("kind") or "") if isinstance(item, dict) else ""
         try:
             appointment_id = int(item.get("id")) if isinstance(item, dict) else None
         except (TypeError, ValueError):
@@ -819,6 +825,19 @@ def create_missing_letters(request):
     results = create_letters(selection, request.user)
     made = sum(1 for row in results if row["letterId"])
     return Response({"made": made, "results": results})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def unfinished_revocations(request):
+    """Office: letters an ended appointment left behind, and revoked letters
+    with a notice still to send. POST finishes them."""
+    _require_office(request)
+    if request.method == "GET":
+        return Response(unfinished_letters())
+    before = len(unfinished_letters())
+    left = finish_letters()
+    return Response({"finished": max(before - len(left), 0), "left": left})
 
 
 @api_view(["GET"])

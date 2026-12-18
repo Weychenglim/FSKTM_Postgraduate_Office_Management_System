@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
 from academics.models import AcademicSemester
-from accounts.eligibility import user_is_assignable_lecturer
+from accounts.eligibility import user_can_finish_work
 from accounts.models import Lecturer, Student
 from accounts.authorization import office_actor, can_correct_marks
 from appointments.models import StudentResearchProfile
@@ -1123,7 +1123,7 @@ def resume_student_evaluation_tasks(*, profile, actor, reason, leave_task_ids=No
             continue
         snapshot = _task_entry_snapshot(task)
         if (task.period.allows_assignment and appointment_matches(task)
-                and user_is_assignable_lecturer(task.evaluator)
+                and user_can_finish_work(task.evaluator)
                 and not has_other_submission(task)
                 and profile_in_scope(task.period, profile, task.evaluator_role)):
             task.lifecycle_status = EvaluationTask.Lifecycle.ACTIVE
@@ -1285,7 +1285,7 @@ def reconcile_evaluation_task(*, task_id, action, actor, reason, expected_stage_
             or not profile_in_scope(task.period, task.profile, task.evaluator_role)
             or not task.period.allows_assignment
             or not appointment_matches(task)
-            or not user_is_assignable_lecturer(task.evaluator)
+            or not user_can_finish_work(task.evaluator)
             or has_other_submission(task)
         ):
             raise MarksStateConflict(

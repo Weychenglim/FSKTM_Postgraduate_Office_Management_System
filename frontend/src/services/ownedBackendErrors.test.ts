@@ -56,6 +56,17 @@ try {
     );
   }
 
+  for (const [body, message] of [
+    [{ weekLabel: ['This field is required.'] }, 'Week label is required.'],
+    [{ title: ['Ensure this field has no more than 255 characters.'] }, 'Ensure title has no more than 255 characters.'],
+    [{ new_password: ['This field may not be blank.'] }, 'New password may not be blank.'],
+    [{ results: [{}, { lecturerId: ['This field may not be null.'] }] }, 'Lecturer may not be null.'],
+    [{ reason: ['Enter a reason.'] }, 'Enter a reason.'],
+  ] as const) {
+    globalThis.fetch = (async () => jsonResponse(body, 400)) as typeof fetch;
+    await assert.rejects(getSupervisorAppointments(), (error: unknown) => error instanceof ApiError && error.message === message, message);
+  }
+
   globalThis.fetch = (async () => {
     throw new Error('Django is unavailable');
   }) as typeof fetch;

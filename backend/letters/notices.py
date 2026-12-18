@@ -6,7 +6,7 @@ LETTERS_MODULE = "LETTERS"
 
 def send_notice(recipient, *, event_key, title, summary, message, record_type, record_id, reference="",
                 priority=Notification.Priority.NORMAL):
-    Notification.objects.get_or_create(
+    _notice, created = Notification.objects.get_or_create(
         recipient=recipient,
         event_key=event_key,
         defaults={
@@ -23,3 +23,4 @@ def send_notice(recipient, *, event_key, title, summary, message, record_type, r
             "record_id": str(record_id),
         },
     )
+    return created

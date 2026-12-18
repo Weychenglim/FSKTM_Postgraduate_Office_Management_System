@@ -9,6 +9,7 @@
 // and by the live preview in the letter type editor.
 
 import React, { createContext, useContext, useState } from 'react';
+import { DateField } from './DateFields';
 import { SelectMenu } from './SelectMenu';
 import type { LetterFormQuestion, LetterRecipientPurpose, LetterRequestDetails } from '../types';
 import { COUNTRIES, MALAYSIA, MALAYSIAN_STATES, asksState } from '../utils/addressPlaces';
@@ -330,18 +331,34 @@ export const LetterFormFields: React.FC<LetterFormFieldsProps> = ({
         </FormRow>
       );
     }
+    if (question.kind === 'date') {
+      return (
+        <FormRow key={name} label={question.label ?? ''} htmlFor={id} required={question.required} hint={question.hint || undefined} error={error}>
+          <DateField
+            id={id}
+            value={typeof value === 'string' ? value : ''}
+            disabled={off}
+            clearable={!question.required}
+            onChange={(next) => onAnswer(name, next)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={question.hint ? `${id}-hint` : undefined}
+            className="sm:max-w-[14rem]"
+          />
+        </FormRow>
+      );
+    }
     return (
       <FormRow key={name} label={question.label ?? ''} htmlFor={id} required={question.required} hint={question.hint || undefined} error={error}>
         <input
           id={id}
-          type={question.kind === 'date' ? 'date' : 'text'}
+          type="text"
           value={typeof value === 'string' ? value : ''}
-          maxLength={question.kind === 'date' ? undefined : 300}
+          maxLength={300}
           disabled={off}
           onChange={(event) => onAnswer(name, event.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={question.hint ? `${id}-hint` : undefined}
-          className={`form-control form-control-md ${question.kind === 'date' ? 'sm:max-w-[14rem]' : ''} ${error ? 'form-control-error' : ''}`}
+          className={`form-control form-control-md ${error ? 'form-control-error' : ''}`}
         />
       </FormRow>
     );
@@ -366,6 +383,32 @@ export const LetterFormFields: React.FC<LetterFormFieldsProps> = ({
     </Compact.Provider>
   );
 };
+
+/** A past request's details and answers, without choices the office no longer offers. */
+export function stillOffered(questions: readonly LetterFormQuestion[], details: LetterRequestDetails, answers: LetterAnswers) {
+  let kept = details;
+  const keptAnswers: LetterAnswers = {};
+  for (const question of questions) {
+    if (question.kind === 'recipient') {
+      const purpose = question.options.find((option) => option.code === details.purpose);
+      const entry = purpose?.organisations.find((item) => String(item.id) === String(details.organisationId ?? '')) ?? purpose?.organisations.find((item) => sameName(item.name, details.organisation));
+      if (!purpose) kept = { ...kept, purpose: '', organisation: '', organisationId: null, typedIn: false };
+      else if (entry) kept = { ...kept, organisation: entry.name, organisationId: entry.id, typedIn: false };
+      else kept = { ...kept, organisation: purpose.allowOther ? details.organisation : '', organisationId: null, typedIn: purpose.allowOther && details.organisation !== '' };
+    } else if (question.kind === 'extras') {
+      kept = { ...kept, include: details.include.filter((code) => question.options.some((option) => option.code === code)) };
+    } else if (question.name) {
+      const value = answers[question.name];
+      const usable =
+        question.kind === 'yesno'
+          ? typeof value === 'boolean'
+          : typeof value === 'string' &&
+            (question.kind === 'choice' ? question.list.items.some((item) => item.id === value) : question.kind === 'date' ? /^\d{4}-\d{2}-\d{2}$/.test(value) : true);
+      if (usable) keptAnswers[question.name] = value;
+    }
+  }
+  return { details: kept, answers: keptAnswers };
+}
 
 /** The answers to send: only the office's own questions, by tag name. */
 export function answersFor(questions: readonly LetterFormQuestion[], answers: LetterAnswers): LetterAnswers {

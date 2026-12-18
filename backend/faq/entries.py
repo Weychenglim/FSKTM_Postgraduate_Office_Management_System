@@ -146,7 +146,7 @@ def entry_dict(entry, detail=False):
 
 
 def _category(category_id):
-    category = FaqCategory.objects.filter(pk=category_id).first() if str(category_id).isdigit() else None
+    category = FaqCategory.objects.filter(pk=category_id).first() if str(category_id).isdecimal() else None
     if category is None:
         raise FaqRefused({"category": "Choose a category."})
     return category
@@ -215,7 +215,7 @@ def create_entry(*, actor, data, publish=False):
 
 
 def _locked(entry_id):
-    entry = FaqEntry.objects.select_for_update().filter(pk=entry_id).first() if str(entry_id).isdigit() else None
+    entry = FaqEntry.objects.select_for_update().filter(pk=entry_id).first() if str(entry_id).isdecimal() else None
     if entry is None:
         raise FaqRefused({"error": "No such entry."}, status=404)
     return entry

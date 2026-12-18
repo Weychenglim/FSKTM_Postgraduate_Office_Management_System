@@ -1,7 +1,9 @@
 import hashlib
 import io
 import zipfile
+import zlib
 from dataclasses import dataclass
+from lzma import LZMAError
 from pathlib import PurePosixPath
 
 from django.core.exceptions import ValidationError
@@ -231,7 +233,7 @@ def _validate_docx(content):
                 raise ValidationError("Macro-enabled DOCX files are not accepted.")
             if archive.testzip() is not None:
                 raise ValidationError("DOCX archive integrity check failed.")
-    except zipfile.BadZipFile as exc:
+    except (zipfile.BadZipFile, zlib.error, LZMAError, EOFError, KeyError, OSError, RuntimeError) as exc:
         raise ValidationError("DOCX archive is malformed.") from exc
 
 

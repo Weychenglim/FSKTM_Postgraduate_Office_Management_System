@@ -240,7 +240,7 @@ def paused():
 
 
 def _daily_key():
-    return f"faq-ai:used:{timezone.now().date().isoformat()}"
+    return f"faq-ai:used:{timezone.localdate().isoformat()}"
 
 
 def used_today():
@@ -260,7 +260,7 @@ def _take(key, limit):
 
 def _student_key(student):
     who = hashlib.sha256(str(student).encode()).hexdigest()[:24]
-    return f"faq-ai:student:{who}:{timezone.now().date().isoformat()}"
+    return f"faq-ai:student:{who}:{timezone.localdate().isoformat()}"
 
 
 def redact(text):

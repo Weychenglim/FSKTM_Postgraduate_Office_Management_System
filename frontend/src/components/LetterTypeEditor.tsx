@@ -331,7 +331,7 @@ export const LetterTypeEditor: React.FC<LetterTypeEditorProps> = ({ template, pl
       setProblems(found);
       const first = Object.keys(found)[0] as EditorField | undefined;
       if (first) setStep(stepOf(first));
-      onMessage(`Not saved: ${err instanceof Error ? err.message : 'please try again.'}`);
+      onMessage(`Not saved: ${err instanceof Error ? err.message : 'please try again.'}`, 'danger');
     } finally {
       setSaving(false);
     }

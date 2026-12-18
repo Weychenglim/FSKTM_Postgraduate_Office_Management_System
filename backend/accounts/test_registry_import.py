@@ -11,8 +11,11 @@ from django.db import DatabaseError, connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from openpyxl import Workbook
+from openpyxl.chart import BarChart, Reference
 from rest_framework import status
 from rest_framework.test import APITestCase
+
+from documents.fixtures import broken_part, unknown_packing
 
 from . import registry_import, registry_views
 from .models import RegistryImportBatch, Student, User
@@ -118,6 +121,16 @@ class RegistryImportTests(APITestCase):
         self.assertEqual(row["programme"], CS)
         self.assertEqual(row["name"], "Tan, Mei Ling")
 
+    def test_a_csv_with_unreadable_characters_is_refused(self):
+        text = "\n".join([HEADER, f"WGA260010,Mei\x00 Ling,{CS},mei@example.test,"])
+        for raw in (text.encode(), text.replace("\x00", "").encode("utf-16")):
+            for dry_run in (True, False):
+                with self.subTest(raw=raw[:4], dry_run=dry_run):
+                    response = self._post(SimpleUploadedFile("intake.csv", raw, content_type="text/csv"), dry_run=dry_run)
+                    self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertIn("CSV UTF-8", str(response.data))
+        self.assertEqual(Student.objects.count(), 1)
+
     def test_xlsx_preview_matches_csv(self):
         response = self._post(
             xlsx_file(
@@ -170,6 +183,33 @@ class RegistryImportTests(APITestCase):
         self.assertIn("more than 3", response.data["error"])
 
     # Commit
+
+    def test_a_damaged_workbook_is_refused(self):
+        good = xlsx_file([HEADER.split(","), ["WGA260001", "Aisyah", DS, "aisyah@example.test", ""]]).read()
+        damaged = [
+            change(good, part)
+            for change in (broken_part, unknown_packing)
+            for part in ("xl/workbook.xml", "xl/worksheets/sheet1.xml", "[Content_Types].xml")
+        ]
+        for number, content in enumerate(damaged):
+            with self.subTest(number=number):
+                response = self._post(SimpleUploadedFile("intake.xlsx", content), dry_run=True)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("not a valid XLSX", response.data["error"])
+
+    def test_a_chart_sheet_is_never_offered_or_read(self):
+        workbook = Workbook()
+        workbook.active.append(HEADER.split(","))
+        workbook.active.append(["WGA260001", "Aisyah", DS, "aisyah@example.test", ""])
+        chart = BarChart()
+        chart.add_data(Reference(workbook.active, min_col=1, min_row=1, max_row=2))
+        workbook.create_chartsheet("Chart", 0).add_chart(chart)
+        workbook.active = 0
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+        response = self._post(SimpleUploadedFile("intake.xlsx", buffer.getvalue()), dry_run=True)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._statuses(response), ["Ready"])
 
     def test_xlsx_import_creates_accounts_and_records_the_batch(self):
         response = self._post(

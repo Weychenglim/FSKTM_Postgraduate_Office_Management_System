@@ -8,11 +8,12 @@ student (D1, D7). Every change is kept as an ``AccountChange`` row.
 Technical Administrator accounts never appear here.
 """
 import hashlib
+import logging
 
 from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import Q
 
 from academics.capacity import CapacityRole, resolve_lecturer_capacity
@@ -55,6 +56,7 @@ from .tokens import ACTIVATION, RESET, activation_link
 from .validators import MATRIC_PATTERN
 from .views import send_password_reset_email
 
+logger = logging.getLogger(__name__)
 
 OFFICE = User.Role.OFFICE_ADMIN
 LECTURER = User.Role.LECTURER
@@ -594,7 +596,10 @@ def link_kind(user):
 
 def send_access_link(*, actor, user, kind):
     sent = send_activation_email(user) if kind == ACTIVATION else send_password_reset_email(user)
-    record(user, actor, AccountChange.Action.LINK_SENT, {"kind": kind, "sent": sent})
+    try:
+        record(user, actor, AccountChange.Action.LINK_SENT, {"kind": kind, "sent": sent})
+    except DatabaseError:
+        logger.exception("The link sent to user %s is missing from the account history.", user.pk)
     return sent
 
 

@@ -180,6 +180,10 @@ export const FaqDocumentsTab: React.FC = () => {
               type="file"
               accept=".pdf,.docx"
               className="block w-full text-[13px] text-slate-700 file:mr-3 file:rounded-lg file:border file:border-slate-200 file:bg-white file:px-3 file:py-2 file:text-[12px] file:font-bold file:text-slate-700"
+              onClick={event => {
+                event.currentTarget.value = '';
+                setFile(null);
+              }}
               onChange={event => {
                 setFile(event.target.files?.[0] ?? null);
                 setProblem(null);

@@ -76,8 +76,8 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
   };
 
   const finish = async (message: string) => {
-    const updated = await getStudentById(student.id);
-    if (updated) onChanged(updated, message);
+    const updated = await getStudentById(student.id).catch(() => undefined);
+    onChanged(updated ?? { ...student, displayStatus: 'Graduated' }, message);
     setKind(null);
   };
 
@@ -96,7 +96,8 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
         refused(result.skipped);
         await finish(`${student.name} has graduated.`);
       } else if (kind === 'CORRECT') {
-        onChanged(await correctGraduation(student.id, reason.trim()), `${student.name} is Active again.`);
+        const updated = await correctGraduation(student.id, reason.trim());
+        onChanged(updated, `${student.name}: ${shownStatus(updated)}.`);
         setKind(null);
       } else {
         const updated = await studentStatusAction(student.id, { action: kind, reason: reason.trim(), ...(kind === 'LEAVE' ? { outcome: leave } : {}), ...(kind === 'TERMINATE' ? { exitReason } : {}) });

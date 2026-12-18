@@ -20,7 +20,7 @@ for (const guarded of [
   assert.match(registry, guarded, `write action is not hidden from read-only users: ${guarded}`);
 }
 for (const guarded of [
-  /actions=\{readOnly \? undefined : \(\s*<div className="flex items-center gap-2">\s*<PortalButton icon=\{Pencil\} onClick=\{openEditor\}>Edit details/,
+  /actions=\{readOnly \? undefined : \(\s*<div className="flex items-center gap-2">\s*<PortalButton icon=\{Pencil\} disabled=\{student\.expectedCompletionEstimate === undefined\} onClick=\{openEditor\}>Edit details/,
   /const menu = !readOnly && student\.accountStatus === 'Verified'/,
   /\{readOnly \? \(((?:(?!PortalButton)[\s\S]){0,700})\) : \(\s*<>\s*<StudentStatusCards[\s\S]{0,700}<StudentStatusActions[\s\S]{0,1600}Send password reset link[\s\S]{0,800}Reactivate account/,
   /\{!readOnly && \(\s*<>\s*<DialogShell\s+title="Edit details"/,

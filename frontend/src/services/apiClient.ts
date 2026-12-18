@@ -125,6 +125,13 @@ export function refreshAuthToken(): Promise<string | null> {
 
 // HTTP helper
 
+/** "This field is required." becomes "Week label is required." */
+function nameField(message: string, key: string): string {
+  const name = key.replace(/(_id|Id)$/, '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().trim();
+  if (!name) return message;
+  return message.replace(/\bthis field\b/i, found => (found[0] === 'T' ? name[0].toUpperCase() + name.slice(1) : name));
+}
+
 /**
  * Pull a human-readable message out of an error response body. Handles our
  * Django/DRF shapes: `{ error }`, `{ detail }`, field errors like
@@ -147,7 +154,7 @@ function messageFromErrorBody(body: unknown): string | null {
   for (const [key, value] of Object.entries(record)) {
     if (key === 'code') continue;
     const message = messageFromErrorBody(value);
-    if (message) return message;
+    if (message) return nameField(message, key);
   }
   return null;
 }

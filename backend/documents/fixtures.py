@@ -66,6 +66,28 @@ def image_bytes(fmt="PNG", size=(40, 30), exif=None):
     return buffer.getvalue()
 
 
+def broken_part(content, name):
+    """The same zip with the packed bytes of one part spoiled."""
+    data = bytearray(content)
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        start = archive.getinfo(name).header_offset + 30 + len(name)
+    data[start:start + 6] = b"\xff" * 6
+    return bytes(data)
+
+
+def unknown_packing(content, name):
+    """The same zip with one part marked as packed in a way Python can't read."""
+    data = bytearray(content)
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        start = archive.getinfo(name).header_offset
+    data[start + 8:start + 10] = b"\x63\x00"
+    entry = data.find(b"PK\x01\x02")
+    while data[entry + 46:entry + 46 + len(name)] != name.encode():
+        entry = data.find(b"PK\x01\x02", entry + 4)
+    data[entry + 10:entry + 12] = b"\x63\x00"
+    return bytes(data)
+
+
 def office_bytes(ext="docx", *, extra_files=None, content_type=None, extra_types=""):
     part, main_type, body = MAIN[ext]
     buffer = io.BytesIO()

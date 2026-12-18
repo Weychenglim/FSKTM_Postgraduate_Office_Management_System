@@ -142,6 +142,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "config.request_checks.ReadableAddressMiddleware",
     "maintenance.middleware.MaintenanceMiddleware",
 ]
 
@@ -307,6 +308,11 @@ REST_FRAMEWORK = {
     ),
     # APIs are private by default. Authentication endpoints opt into AllowAny.
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_PARSER_CLASSES": (
+        "config.request_checks.ObjectParser",
+        "config.request_checks.TextFormParser",
+        "config.request_checks.UploadFormParser",
+    ),
     # Do not trust X-Forwarded-For until a known reverse-proxy chain is configured.
     "NUM_PROXIES": max(env_int("DRF_NUM_PROXIES", 0), 0),
 }

@@ -185,7 +185,7 @@ def ask(text, *, typed=True, question_id=None, token=None, student=None):
 
 def open_entry(entry_id, *, question_id=None, token=None):
     """A choice or a related question the student picked."""
-    entry = FaqEntry.objects.published().select_related("category").filter(pk=entry_id).first() if str(entry_id).isdigit() else None
+    entry = FaqEntry.objects.published().select_related("category").filter(pk=entry_id).first() if str(entry_id).isdecimal() else None
     if entry is None:
         raise ChatRefused("That answer is no longer available.", status=404)
     asked = question_for(question_id, token) if question_id and token else None

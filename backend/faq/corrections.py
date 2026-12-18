@@ -53,7 +53,7 @@ def load_corrections(path, *, actor=None, draft=False):
         if not answer:
             counts["skipped"] += 1
             continue
-        entry = FaqEntry.objects.select_for_update().filter(pk=number).first() if str(number or "").isdigit() else None
+        entry = FaqEntry.objects.select_for_update().filter(pk=number).first() if str(number or "").isdecimal() else None
         if entry is None:
             counts["problems"].append(f"Line {line}: no entry number {number}.")
             continue

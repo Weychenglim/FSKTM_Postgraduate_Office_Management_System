@@ -103,7 +103,7 @@ for (const file of [
   'SubmissionsBoard', 'IssuedLetters', 'FileRepository', 'CoordinatorDelegations',
   'RecordGraduations', 'StudentStatusActions', 'AnnouncementManagement',
   'AcademicSemesterManagement', 'AddTimelineEntryDrawer', 'CoordinatorBrowsePrimitives',
-  'EditTimelineEntryDrawer', 'InformationalEventExtension', 'LecturerAvailabilityPage',
+  'EditTimelineEntryDrawer', 'InformationalEventExtension', 'LecturerAvailabilityPage', 'LetterFormFields',
   'MarkEntryPeriodConfig', 'MarksCompletionWindows', 'MarksEntryHistory',
   'OperationalPeriodManagement', 'PanelBrowse', 'RequestWorkspacePrimitives',
   'SubmissionScheduleField', 'SupervisorRequestHistory', 'WorkflowReports',

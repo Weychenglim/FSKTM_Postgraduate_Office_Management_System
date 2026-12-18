@@ -120,9 +120,10 @@ def login_view(request):
     if user.is_technical_admin:
         raise TechnicalAccountForbidden()
 
-    User.objects.filter(pk=user.pk).update(last_portal_login=timezone.now())
     remember = serializer.validated_data["rememberMe"]
-    refresh = issue_refresh(user, remember)
+    with transaction.atomic():
+        User.objects.filter(pk=user.pk).update(last_portal_login=timezone.now())
+        refresh = issue_refresh(user, remember)
     response = Response(
         {"token": str(refresh.access_token), "user": user.to_public_dict()}
     )
@@ -156,7 +157,8 @@ def refresh_view(request):
     # that arrives mid-rotation already finds the grace.
     note_rotation(request, request.auth, tab)
     serializer = SessionTokenRefreshSerializer(data={"refresh": str(request.auth)})
-    serializer.is_valid(raise_exception=True)
+    with transaction.atomic():
+        serializer.is_valid(raise_exception=True)
     response = Response({"token": serializer.validated_data["access"]})
     return set_refresh_cookie(
         response,
@@ -221,16 +223,15 @@ def change_password_view(request):
     )
     serializer.is_valid(raise_exception=True)
 
+    # The new session keeps the "Remember me" choice of the one in use.
+    remember = remembered(request.auth)
     with transaction.atomic():
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.must_change_password = False
         request.user.save(update_fields=["password", "must_change_password"])
         blacklist_user_refresh_tokens(request.user)
-
-    # The new session keeps the "Remember me" choice of the one in use.
+        refresh = issue_refresh(request.user, remember)
     end_session(request, signed_in_tab(request))
-    remember = remembered(request.auth)
-    refresh = issue_refresh(request.user, remember)
     response = Response(
         {
             "message": "Your password has been updated.",

@@ -250,8 +250,8 @@ class GraduationTests(Base):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual((response.data["academicStatus"], response.data["displayStatus"]), ("Active", "Active"))
         self.assertFalse(StudentCompletion.objects.exists())
-        notice = self.student.user.notifications.get()
-        self.assertEqual((notice.title, notice.summary), ("Your graduation record was corrected", "Your status is now Active."))
+        notice = self.student.user.notifications.get(title="Your graduation record was corrected")
+        self.assertEqual(notice.summary, "Your status is now Active.")
         self.assertEqual(len(self.graduate("TG1").data["graduated"]), 1)
 
     def test_a_graduation_from_before_this_can_be_corrected(self):

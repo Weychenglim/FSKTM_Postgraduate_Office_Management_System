@@ -13,6 +13,7 @@ from academics.models import AcademicSemester
 from academics.test_capacity_helpers import publish_test_capacity_plan
 from openpyxl import Workbook, load_workbook
 
+from documents.fixtures import MAIN, broken_part, unknown_packing
 from dashboard.upload_security import (
     MAX_TIMELINE_ARCHIVE_ENTRIES,
     MAX_TIMELINE_UNCOMPRESSED_BYTES,
@@ -340,6 +341,47 @@ class DashboardTimelineApiTests(APITestCase):
             response.data,
             {"errors": ["Timeline file is missing required XLSX workbook structure."]},
         )
+
+    def test_upload_rejects_spoiled_or_unreadable_parts(self):
+        self.authenticate(self.admin)
+        good = workbook_upload([]).read()
+        for change in (broken_part, unknown_packing):
+            with self.subTest(change=change.__name__):
+                content = change(good, "xl/workbook.xml")
+                response = self.upload({"file": SimpleUploadedFile("spoiled.xlsx", content)}, format="multipart")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertTrue(response.data["errors"])
+
+    def test_upload_and_create_reject_text_that_is_too_long(self):
+        self.authenticate(self.admin)
+        rows = self.valid_rows()
+        rows[0][1], rows[1][3], rows[2][6] = "T" * 256, "A" * 256, "W" * 65
+        response = self.upload({"file": workbook_upload(rows)}, format="multipart")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        for message in ("Row 2: Title must be", "Row 3: Action must be", "Row 4: Week Label must be"):
+            self.assertIn(message, str(response.data))
+
+        uploaded = self.upload({"file": workbook_upload(self.valid_rows())}, format="multipart")
+        entry_id = uploaded.data["timeline"]["levels"][0]["entries"][0]["id"]
+        entry = {
+            "level": "P1", "title": "Proposal", "detail": "Proposal", "action": "Student", "weekLabel": "Week 1",
+            "deadlineStart": date.today().isoformat(), "deadlineEnd": date.today().isoformat(), "targetRoles": ["STUDENT"],
+        }
+        for field, length in (("title", 256), ("action", 256), ("weekLabel", 65)):
+            with self.subTest(field=field):
+                created = self.client.post("/api/dashboard/timeline/entries/", {**entry, field: "x" * length}, format="json")
+                self.assertEqual(created.status_code, status.HTTP_400_BAD_REQUEST)
+                changed = self.client.patch(f"/api/dashboard/timeline/entries/{entry_id}/", {field: "x" * length}, format="json")
+                self.assertEqual(changed.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_upload_rejects_a_workbook_with_no_sheet(self):
+        self.authenticate(self.admin)
+        with ZipFile(workbook_upload([])) as archive:
+            parts = {name: archive.read(name) for name in archive.namelist()}
+        parts["xl/workbook.xml"] = MAIN["xlsx"][2].encode()
+        response = self.upload({"file": archive_upload(parts)}, format="multipart")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data, {"errors": ["The workbook has no sheet to read."]})
 
     def test_upload_rejects_corrupt_zip_entry(self):
         self.authenticate(self.admin)

@@ -96,7 +96,7 @@ def clean_questions(raw, custom_fields=(), purpose=LetterPurpose.REQUEST, recipi
         if kind == "choice":
             list_id = item.get("listId")
             if list_id not in (None, ""):
-                if not ChoiceList.objects.filter(pk=list_id if str(list_id).isdigit() else None, kind=ChoiceList.Kind.SIMPLE).exists():
+                if not ChoiceList.objects.filter(pk=list_id if str(list_id).isdecimal() else None, kind=ChoiceList.Kind.SIMPLE).exists():
                     return None, f"Choose the saved list for \"{label}\"."
                 question["listId"] = int(list_id)
             else:
@@ -178,7 +178,7 @@ def clean_answers(questions, raw):
             answers[name] = {**saved, "answer": chosen, "value": chosen, "valueMs": chosen}
         else:
             entries = ChoiceItem.objects.filter(choice_list_id=question["listId"], hidden=False)
-            item = entries.filter(pk=text).first() if text.isdigit() else entries.filter(name__iexact=text).first()
+            item = entries.filter(pk=text).first() if text.isdecimal() else entries.filter(name__iexact=text).first()
             if item is None:
                 errors[name] = "Choose one from the list."
                 continue

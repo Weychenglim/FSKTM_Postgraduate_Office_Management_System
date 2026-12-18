@@ -4,6 +4,7 @@ Office Staff/Admin only. The rules live in ``staff_accounts``; the read shape
 matches the frontend ``StaffAccount`` type.
 """
 import logging
+from math import ceil
 
 from django.db import IntegrityError
 from rest_framework import serializers, status
@@ -244,10 +245,12 @@ def staff_accounts_view(request):
         role=role,
         status=account_status,
     ).order_by("full_name", "pk")
+    total = queryset.count()
+    page = min(page, max(1, ceil(total / page_size)))
     start = (page - 1) * page_size
     return Response(
         {
-            "count": queryset.count(),
+            "count": total,
             "page": page,
             "pageSize": page_size,
             "results": [to_staff_dict(user, request.user) for user in queryset[start : start + page_size]],

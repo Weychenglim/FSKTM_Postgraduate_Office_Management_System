@@ -350,7 +350,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
       busy={saving || accessSaving}
       actions={readOnly ? undefined : (
         <div className="flex items-center gap-2">
-          <PortalButton icon={Pencil} onClick={openEditor}>Edit details</PortalButton>
+          <PortalButton icon={Pencil} disabled={student.expectedCompletionEstimate === undefined} onClick={openEditor}>Edit details</PortalButton>
           <OverflowMenu label="More account actions" actions={menu} />
         </div>
       )}

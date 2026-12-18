@@ -12,5 +12,5 @@ APPROVED_PROGRAMMES = [
 
 
 def normalise_programme(value):
-    cleaned = (value or "").strip().upper()
+    cleaned = str(value or "").strip().upper()
     return next((p for p in APPROVED_PROGRAMMES if p.upper() == cleaned), None)

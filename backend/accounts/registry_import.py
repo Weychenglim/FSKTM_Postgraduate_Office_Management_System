@@ -26,7 +26,6 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db.models.functions import Lower
 from openpyxl import load_workbook
-from openpyxl.utils.exceptions import InvalidFileException
 
 from .models import Lecturer, OfficeStaff, Student
 from .programmes import normalise_programme
@@ -48,6 +47,7 @@ IMPORT_HEADERS = ["student_id", "full_name", "programme", "email", "phone", "int
 # The original template had only these; files without the last two still import.
 REQUIRED_TEMPLATE_HEADERS = IMPORT_HEADERS[:5]
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
+NOT_A_WORKBOOK = "That file is not a valid XLSX workbook."
 DEFAULT_MAX_IMPORT_BYTES = 2 * 1024 * 1024
 MAX_IMPORT_ROWS = 1000
 # Same limits as single registration, so the preview predicts the commit.
@@ -152,6 +152,8 @@ def _csv_delimiter(text):
 
 def _csv_lines(raw):
     text = _decode_csv(raw)
+    if "\x00" in text:
+        raise ImportFileError("The CSV file could not be read. Save it as \"CSV UTF-8\" and try again.")
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=_csv_delimiter(text))
     try:
         for cells in reader:
@@ -165,18 +167,12 @@ def _csv_lines(raw):
 
 def _open_workbook(raw):
     if not raw.startswith(b"PK\x03\x04"):
-        raise ImportFileError("That file is not a valid XLSX workbook.")
-    try:
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            expanded = sum(entry.file_size for entry in archive.infolist())
-    except (zipfile.BadZipFile, OSError) as exc:
-        raise ImportFileError("That file is not a valid XLSX workbook.") from exc
+        raise ImportFileError(NOT_A_WORKBOOK)
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        expanded = sum(entry.file_size for entry in archive.infolist())
     if expanded > MAX_XLSX_UNCOMPRESSED_BYTES:
         raise ImportFileError("That workbook is too large to import. Save it as CSV and try again.")
-    try:
-        return load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
-    except (InvalidFileException, zipfile.BadZipFile, KeyError, OSError) as exc:
-        raise ImportFileError("That file is not a valid XLSX workbook.") from exc
+    return load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
 
 
 def _sheet_lines(sheet, limit):
@@ -198,15 +194,25 @@ def _sheet_lines(sheet, limit):
             return
 
 
+def _sheet_names(workbook):
+    """Sheets that hold rows; a chart sheet has none."""
+    names = [sheet.title for sheet in workbook.worksheets]
+    if not names:
+        raise ImportFileError(NOT_A_WORKBOOK)
+    return names
+
+
 def _pick_sheet(workbook, requested):
     """The requested sheet, else the first sheet (the open one first) whose top
     rows name at least two import fields, else the open sheet."""
-    names = workbook.sheetnames
+    names = _sheet_names(workbook)
     if requested is not None:
         if requested not in names:
             raise ImportOptionsError({"sheet": [f'This workbook has no sheet called "{requested}".']})
         return requested
-    active = workbook.active.title
+    active = getattr(workbook.active, "title", None)
+    if active not in names:
+        active = names[0]
     for name in [active, *(name for name in names if name != active)]:
         if any(header_score(cells) >= 2 for _, cells in _sheet_lines(workbook[name], HEADER_SCAN_ROWS)):
             return name
@@ -227,6 +233,17 @@ def _check_upload(uploaded_file):
     return extension
 
 
+def _workbook_lines(raw, sheet):
+    workbook = _open_workbook(raw)
+    try:
+        chosen = _pick_sheet(workbook, sheet)
+        # Enough rows to see past title rows and still notice a file over the limit.
+        lines = list(_sheet_lines(workbook[chosen], MAX_IMPORT_ROWS + HEADER_SCAN_ROWS + 1))
+        return _sheet_names(workbook), chosen, lines
+    finally:
+        workbook.close()
+
+
 def load_import_lines(uploaded_file, sheet=None):
     """``(sheet names, chosen sheet, [(row number, cells)])`` for the file's
     non-blank rows. A CSV has no sheets."""
@@ -236,14 +253,13 @@ def load_import_lines(uploaded_file, sheet=None):
         sheets, chosen = [], None
         lines = [(line, cells) for line, cells in _csv_lines(raw) if any(cells)]
     else:
-        workbook = _open_workbook(raw)
         try:
-            sheets = list(workbook.sheetnames)
-            chosen = _pick_sheet(workbook, sheet)
-            # Enough rows to see past title rows and still notice a file over the limit.
-            lines = list(_sheet_lines(workbook[chosen], MAX_IMPORT_ROWS + HEADER_SCAN_ROWS + 1))
-        finally:
-            workbook.close()
+            sheets, chosen, lines = _workbook_lines(raw, sheet)
+        except (ImportFileError, ImportOptionsError):
+            raise
+        except Exception as exc:
+            # A damaged workbook can fail anywhere inside the reader.
+            raise ImportFileError(NOT_A_WORKBOOK) from exc
     if not lines:
         raise ImportFileError("The file is empty.")
     return sheets, chosen, lines

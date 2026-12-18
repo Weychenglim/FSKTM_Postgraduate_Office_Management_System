@@ -58,7 +58,7 @@ export const ProgrammeRules: React.FC = () => {
   const [courseName, setCourseName] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'danger' } | null>(null);
   const [removing, setRemoving] = useState<{ programme: string; later: LaterProgrammeRule } | null>(null);
 
   useEffect(() => {
@@ -117,7 +117,7 @@ export const ProgrammeRules: React.FC = () => {
         researchCourseName: courseName.trim(),
       }));
       setEditing(null);
-      setToast('Saved.');
+      setToast({ message: 'Saved.', tone: 'success' });
     } catch (err) {
       setProblem(errorText(err, 'Could not save this programme.'));
     } finally {
@@ -131,10 +131,10 @@ export const ProgrammeRules: React.FC = () => {
     try {
       setRules(await removeProgrammeRule(removing.later.id));
       setRemoving(null);
-      setToast('Removed.');
+      setToast({ message: 'Removed.', tone: 'success' });
     } catch (err) {
       setRemoving(null);
-      setToast(errorText(err, 'Could not remove this rule.'));
+      setToast({ message: errorText(err, 'Could not remove this rule.'), tone: 'danger' });
     } finally {
       setBusy(false);
     }
@@ -248,7 +248,7 @@ export const ProgrammeRules: React.FC = () => {
         onConfirm={() => void remove()}
         onCancel={() => setRemoving(null)}
       />
-      <PortalToast message={toast} tone="success" durationMs={toastDuration()} onClose={() => setToast(null)} />
+      <PortalToast message={toast?.message ?? null} tone={toast?.tone ?? 'success'} durationMs={toastDuration(toast?.tone)} onClose={() => setToast(null)} />
     </div>
   );
 };

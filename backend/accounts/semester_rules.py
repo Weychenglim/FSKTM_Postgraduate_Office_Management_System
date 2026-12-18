@@ -262,6 +262,14 @@ def record_semester(student, semester, *, actor=None, outcome=STUDIED, note=""):
     return row, created
 
 
+def on_leave_now(student):
+    """Whether the active semester is recorded as leave."""
+    active = active_semester()
+    return active is not None and student.semesters.filter(
+        session=active.session, term=active.term, outcome__in=LEAVE_OUTCOMES,
+    ).exists()
+
+
 def status_follows_row(student, actor, session, term):
     """The active semester's row is the one record of leave, so the status follows it. Other rows leave the status alone."""
     from .participant_lifecycle import transition_student
@@ -269,8 +277,7 @@ def status_follows_row(student, actor, session, term):
     active = active_semester()
     if active is None or (session, term) != (active.session, active.term):
         return
-    row = student.semesters.filter(session=active.session, term=active.term).first()
-    on_leave = bool(row and row.outcome in LEAVE_OUTCOMES)
+    on_leave = on_leave_now(student)
     if student.status == Student.Status.ACTIVE and on_leave:
         transition_student(matric_no=student.matric_no, actor=actor, target_status="DEFERRED", reason="Recorded as leave on the student's semesters")
     elif student.status == Student.Status.DEFERRED and not on_leave:
@@ -324,28 +331,27 @@ def put_on_semester(students, semester, *, outcome, actor, note=""):
     StudentRegistry.objects.bulk_update(changed, ["current_semester"])
 
 
-def end_leaves(semester, *, actor):
-    """Leave is one semester at a time, so a new semester ends it unless leave was already recorded for it.
-    Returns the ids of the students who came back."""
+def settle_leaves(semester, *, actor):
+    """Leave is one semester at a time, so a new semester ends it unless leave is already recorded for it, and
+    starts the leave recorded for it in advance. Returns the ids of the students who came back."""
     from academics.services import SemesterConflict
     from .participant_lifecycle import ParticipantLifecycleConflict, transition_student
 
+    def change(student, target, reason, problem):
+        try:
+            transition_student(matric_no=student.matric_no, actor=actor, target_status=target, reason=reason)
+        except (ParticipantLifecycleConflict, PermissionError, ValueError) as exc:
+            raise SemesterConflict(f"{problem} for {student.matric_no}. Review the student status and retry.") from exc
+
+    on_leave = on_semester(semester).filter(outcome__in=LEAVE_OUTCOMES)
     ended = []
-    for student in Student.objects.filter(status=Student.Status.DEFERRED).exclude(pk__in=on_semester(semester)):
+    for student in Student.objects.filter(status=Student.Status.DEFERRED).exclude(pk__in=on_leave).order_by("pk"):
         if starts_later(student, semester):
             continue
-        try:
-            transition_student(
-                matric_no=student.matric_no,
-                actor=actor,
-                target_status="ACTIVE",
-                reason=f"Semester leave ended when {semester.label} started",
-            )
-        except (ParticipantLifecycleConflict, PermissionError, ValueError) as exc:
-            raise SemesterConflict(
-                f"Could not end leave for {student.matric_no}. Review the student status and retry."
-            ) from exc
+        change(student, "ACTIVE", f"Semester leave ended when {semester.label} started", "Could not end leave")
         ended.append(student.pk)
+    for student in Student.objects.filter(status=Student.Status.ACTIVE, pk__in=on_leave).order_by("pk"):
+        change(student, "DEFERRED", f"Leave was recorded for {semester.label}", "Could not start the recorded leave")
     return ended
 
 
@@ -358,7 +364,7 @@ def move_everyone_on(portal, actor=None):
     semester = from_parts(portal.academic_session, portal.term)
     if semester is None:
         raise SemesterConflict("Check the academic session and term before activating this semester.")
-    back = end_leaves(semester, actor=actor)
+    back = settle_leaves(semester, actor=actor)
     active = list(Student.objects.filter(status=Student.Status.ACTIVE).select_for_update().order_by("pk"))
     skip = set(on_semester(semester).values_list("student_id", flat=True))
     if semester.is_special:
@@ -384,8 +390,11 @@ def leave_problem(student):
         return "There is no active semester."
     if starts_later(student, semester):
         return "This student has not started yet."
-    if semester.is_special and not student.semesters.filter(session=semester.session, term=semester.term).exists():
+    row = student.semesters.filter(session=semester.session, term=semester.term).first()
+    if semester.is_special and row is None:
         return "This student is not taking the Special Semester."
+    if row is not None and row.outcome == NOT_REGISTERED:
+        return f"This student is not registered for {semester.label}. Correct that semester on the Student Record first."
     return None
 
 

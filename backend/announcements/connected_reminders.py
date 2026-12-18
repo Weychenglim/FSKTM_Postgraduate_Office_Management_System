@@ -2,8 +2,9 @@
 from collections import defaultdict
 
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
-from accounts.eligibility import profile_student_is_workflow_eligible, user_is_assignable_lecturer
+from accounts.eligibility import profile_student_is_workflow_eligible, user_can_finish_work
 from accounts.models import Student, User
 from academics.models import OperationalEnforcement, OperationalException, OperationalPeriod, OperationalPeriodAudit
 from academics.operational_periods import applies, eligible_participant, resolve_availability
@@ -22,6 +23,12 @@ def closing_phase(left, days):
 
 def due_text(left):
     return 'today' if left == 0 else 'tomorrow' if left == 1 else f'in {left} days'
+
+
+def _still_current(audit, period):
+    """Whether this extension set the closing time the period has now. The audit keeps the date as text, in any time zone."""
+    closes_at = audit.after_values.get('closesAt')
+    return bool(closes_at) and parse_datetime(closes_at) == period.closes_at
 
 
 def notice(user, key, title, message, module, record_type, record_id, *, urgent=False):
@@ -45,7 +52,7 @@ def marks_notices(now, days, *, recipient_id=None, period_id=None):
     groups = defaultdict(list)
     result = []
     for task in tasks:
-        if not user_is_assignable_lecturer(task.evaluator) or not profile_student_is_workflow_eligible(task.profile):
+        if not user_can_finish_work(task.evaluator) or not profile_student_is_workflow_eligible(task.profile):
             continue
         access = task_access(task, now)
         if not access['canSubmit']:
@@ -81,7 +88,7 @@ def marks_notices(now, days, *, recipient_id=None, period_id=None):
                     'MARKS', 'EVALUATION_PERIOD', period_id))
         for audit in MarksConfigurationAudit.objects.filter(entity_type='PERIOD', entity_id=period_id, action='EXTEND'):
             # Older changes superseded by another deadline must not be announced later.
-            if audit.after_values.get('closesAt') != period.closes_at.isoformat():
+            if not _still_current(audit, period):
                 continue
             result.append(notice(evaluator, f"extended:marks:{audit.pk}:{evaluator_id}",
                 f"Deadline extended: {period.name}",
@@ -158,7 +165,7 @@ def operation_notices(now, days, *, recipient_id=None, period_id=None):
                     f'Your deadline is {timezone.localtime(due):%d %B %Y, %I:%M %p} (Malaysia).',
                     module, 'OPERATIONAL_PERIOD', period.pk))
             for audit in period.audits.filter(action='EXTEND'):
-                if audit.after_values.get('closesAt') != period.closes_at.isoformat():
+                if not _still_current(audit, period):
                     continue
                 result.append(notice(participant, f'extended:operation:{audit.pk}:{student.pk}:{participant.pk}',
                     f'Deadline extended: {name}',

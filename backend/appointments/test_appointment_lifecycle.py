@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as datetime_timezone
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -174,6 +174,13 @@ class AppointmentLifecycleTests(APITestCase):
             panel_member=self.panel,
             approved_by=self.coordinator,
         )
+
+    def test_panel_records_show_the_malaysia_date(self):
+        appointment = self._panel_appointment()
+        PanelAppointment.objects.filter(pk=appointment.pk).update(updated_at=datetime(2026, 10, 4, 16, 40, tzinfo=datetime_timezone.utc))
+        self.client.force_authenticate(user=self.office)
+        row = self.client.get("/api/appointments/panel/").data[0]
+        self.assertEqual(row["updatedDate"], "05 Oct 2026")
 
     def _post_end(self, kind, appointment, user, outcome="WITHDRAWN"):
         self.client.force_authenticate(user=user)

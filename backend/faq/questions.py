@@ -115,12 +115,12 @@ def review_questions(*, actor, ids, action, entry_id=None, text=""):
     """Settle a group: add it to an entry as another way to ask, note that an
     entry was created for it, or dismiss it. Returns how many were settled."""
     questions = list(
-        FaqQuestion.objects.select_for_update().filter(pk__in=[pk for pk in ids if str(pk).isdigit()], review=Review.WAITING)
+        FaqQuestion.objects.select_for_update().filter(pk__in=[pk for pk in ids if str(pk).isdecimal()], review=Review.WAITING)
     )
     if not questions:
         raise FaqRefused({"error": "These questions have already been handled. Reload the list."}, status=409)
     if action in ("add", "create"):
-        entry = FaqEntry.objects.filter(pk=entry_id).first() if str(entry_id or "").isdigit() else None
+        entry = FaqEntry.objects.filter(pk=entry_id).first() if str(entry_id or "").isdecimal() else None
         if entry is None:
             raise FaqRefused({"entryId": "Choose the entry."})
     if action == "add":

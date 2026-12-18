@@ -95,7 +95,8 @@ class SetUpTests(SubmissionBase):
 
     def test_only_coordinators_set_them_up_for_their_own_programmes(self):
         self.assertEqual(self.make(self.office).status_code, 403)
-        self.assertIn("programmes", self.make(programmes=[DS]).data)
+        for programmes in ([DS], 5, [5], [None]):
+            self.assertIn("programmes", self.make(programmes=programmes).data)
         self.assertIn("dueAt", self.make(dueAt=(timezone.now() - timedelta(hours=1)).isoformat()).data)
         self.assertIn("lateUntil", self.make(afterDue="ACCEPT_LATE", lateUntil=(self.due - timedelta(days=1)).isoformat()).data)
         self.assertIn("type", self.make(type="staff-document").data)

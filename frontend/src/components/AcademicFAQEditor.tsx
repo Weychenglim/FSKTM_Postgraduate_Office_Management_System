@@ -273,16 +273,21 @@ const AddToAnswer: React.FC<{ group: FaqQuestionGroup; onDone: (message: string)
 
   useEffect(() => {
     if (!search.trim()) return setFound([]);
+    let live = true;
     const timer = setTimeout(() => {
       setProblem(null);
       getFaqEntries({ search, category: '', status: '', page: 1 })
-        .then(result => setFound(result.results.slice(0, 6).map(entry => ({ id: entry.id, question: entry.question }))))
+        .then(result => { if (live) setFound(result.results.slice(0, 6).map(entry => ({ id: entry.id, question: entry.question }))); })
         .catch(err => {
+          if (!live) return;
           setFound([]);
           setProblem(errorText(err, 'Could not search the answers.'));
         });
     }, 250);
-    return () => clearTimeout(timer);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [search]);
 
   const options = [...(group.lastEntry ? [group.lastEntry] : []), ...(candidates ?? []), ...found].filter(

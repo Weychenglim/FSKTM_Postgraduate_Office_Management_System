@@ -17,14 +17,23 @@ def student_is_workflow_eligible(student, *, current_semester=_CURRENT_SEMESTER_
     return not starts_later(student, current_semester)
 
 
-def user_is_assignable_lecturer(user):
+def _lecturer_is(user, *statuses):
     if not user or user.role != User.Role.LECTURER or not user.is_active:
         return False
     try:
         lecturer = user.lecturer
     except ObjectDoesNotExist:
         return False
-    return lecturer.lifecycle_status == Lecturer.Lifecycle.ACTIVE
+    return lecturer.lifecycle_status in statuses
+
+
+def user_is_assignable_lecturer(user):
+    return _lecturer_is(user, Lecturer.Lifecycle.ACTIVE)
+
+
+def user_can_finish_work(user):
+    """A retiring lecturer gets nothing new but still finishes the work they hold."""
+    return _lecturer_is(user, Lecturer.Lifecycle.ACTIVE, Lecturer.Lifecycle.RETIRING)
 
 
 def profile_student_is_workflow_eligible(profile):

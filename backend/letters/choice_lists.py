@@ -242,7 +242,7 @@ def delete_group(group):
 def _group_for(choice_list, group_id):
     if choice_list.kind != ChoiceList.Kind.RECIPIENTS:
         return None
-    group = choice_list.groups.filter(pk=group_id).first() if str(group_id or "").isdigit() else None
+    group = choice_list.groups.filter(pk=group_id).first() if str(group_id or "").isdecimal() else None
     if group is None:
         raise ListProblem("Choose the purpose this entry belongs to.", "groupId")
     return group
@@ -327,11 +327,12 @@ def reorder(choice_list, data):
     """Put groups, or the items of one group, in the order given by their ids."""
     if "groupIds" in data:
         rows = {str(group.pk): group for group in choice_list.groups.all()}
-        ids = [str(i) for i in data.get("groupIds") or []]
+        given = data.get("groupIds")
     else:
         group = _group_for(choice_list, data.get("groupId")) if choice_list.kind == ChoiceList.Kind.RECIPIENTS else None
         rows = {str(item.pk): item for item in choice_list.items.filter(group=group)}
-        ids = [str(i) for i in data.get("itemIds") or []]
+        given = data.get("itemIds")
+    ids = [str(i) for i in given] if isinstance(given, list) else []
     if sorted(ids) != sorted(rows):
         raise ListProblem("The list changed while you were ordering it. Reload the page and try again.")
     for order, pk in enumerate(ids):

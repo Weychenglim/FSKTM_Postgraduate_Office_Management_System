@@ -130,3 +130,32 @@ class EditTests(DocumentPeople, DocumentClient, APITestCase):
         moved = self.patch(self.supervisor, self.evaluation, {"students": [self.ali.matric_no, self.bella.matric_no]})
         self.assertEqual([student["matric"] for student in moved.data["students"]], [self.ali.matric_no, self.bella.matric_no])
         self.assertIn("students", self.patch(self.supervisor, self.evaluation, {"students": [self.chen.matric_no]}).data)
+
+    def test_people_who_can_see_a_file_only_after_a_change_are_told(self):
+        told = lambda: set(Notification.objects.filter(
+            record_id=str(self.evaluation["id"]), event_key__contains=":e",
+        ).values_list("recipient__email", flat=True))
+        self.client.force_authenticate(self.supervisor)
+        before = {row["email"] for row in self.reached()}
+        self.patch(self.supervisor, self.evaluation, {"title": "Evaluation 2"})
+        self.assertEqual(told(), set())
+        self.patch(self.supervisor, self.evaluation, {"students": [self.ali.matric_no, self.bella.matric_no]})
+        self.assertEqual(told(), {row["email"] for row in self.reached()} - before)
+        self.assertTrue(told())
+
+    def reached(self):
+        from .access import people_reached
+        return [{"email": user.email} for user, _ in people_reached(Document.objects.get(pk=self.evaluation["id"]))]
+
+    def test_only_known_students_can_be_linked(self):
+        self.client.force_authenticate(self.supervisor)
+        for students in ([None], [5], 5, [[self.ali.matric_no, None]]):
+            with self.subTest(students=students):
+                response = self.client.patch(f"/api/documents/{self.evaluation['id']}/", {"students": students}, format="json")
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("students", response.data)
+
+    def test_a_semester_that_is_not_a_plain_number(self):
+        response = self.patch(self.supervisor, self.evaluation, {"semester": "\u00b2"})
+        self.assertEqual((response.status_code, list(response.data)), (400, ["semester"]))
+        self.assertEqual(self.client.get("/api/documents/?semester=\u00b2").status_code, 400)

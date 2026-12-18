@@ -1,8 +1,8 @@
 """Whether the portal is under maintenance, and the technical administrator's
 changes to it (in Django admin or from the command line).
 
-Every signed-in request asks, so the answer is kept in the cache and read from
-the database only when the cache has lost it.
+Every signed-in request asks, so the answer is kept in the cache for a few
+seconds. A change made by another process is picked up when that runs out.
 """
 import math
 from datetime import timedelta
@@ -15,6 +15,7 @@ from django.utils import timezone
 from .models import MaintenanceEvent, PortalMaintenance
 
 CACHE_KEY = "portal-maintenance"
+CACHE_SECONDS = 15
 NOTHING = {"startsAt": None, "expectedEnd": None, "message": ""}
 OFF, PLANNED, ON = "off", "planned", "on"
 
@@ -43,15 +44,15 @@ def current():
     found = cache.get(CACHE_KEY)
     if found is None:
         found = _snapshot(PortalMaintenance.objects.filter(pk=1).first())
-        cache.set(CACHE_KEY, found, None)
+        cache.set(CACHE_KEY, found, CACHE_SECONDS)
     return found
 
 
 def _remember(snapshot):
     # Set now so this request sees it, and again on commit in case a request
     # that missed the cache read the old row in between.
-    cache.set(CACHE_KEY, snapshot, None)
-    transaction.on_commit(lambda: cache.set(CACHE_KEY, snapshot, None))
+    cache.set(CACHE_KEY, snapshot, CACHE_SECONDS)
+    transaction.on_commit(lambda: cache.set(CACHE_KEY, snapshot, CACHE_SECONDS))
 
 
 def status(snapshot=None, now=None):

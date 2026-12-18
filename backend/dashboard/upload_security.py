@@ -1,4 +1,6 @@
 import re
+import zlib
+from lzma import LZMAError
 from pathlib import PurePosixPath
 from zipfile import BadZipFile, LargeZipFile, ZipFile
 
@@ -66,7 +68,7 @@ def validate_timeline_upload(uploaded_file):
             content_types = archive.read("[Content_Types].xml").lower()
             if b"vbaproject" in content_types or b"macroenabled" in content_types:
                 return ["Macro-enabled XLSX content is not allowed."]
-    except (BadZipFile, LargeZipFile, OSError, RuntimeError, ValueError):
+    except (BadZipFile, LargeZipFile, zlib.error, LZMAError, EOFError, OSError, RuntimeError, ValueError):
         return ["Timeline file is not a valid XLSX workbook."]
     finally:
         uploaded_file.seek(0)

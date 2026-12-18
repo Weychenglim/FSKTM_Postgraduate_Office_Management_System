@@ -3,13 +3,15 @@
 Managing entries and categories is for Office Staff/Admin only. The read
 shape matches the frontend ``FaqEntry`` type.
 """
-from datetime import date
+
+from math import ceil
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied
@@ -94,7 +96,7 @@ def _entries(params):
         ).distinct()
     category = (params.get("category") or "").strip()
     if category:
-        entries = entries.filter(category_id=category if category.isdigit() else 0)
+        entries = entries.filter(category_id=category if category.isdecimal() else 0)
     return entries.order_by("category__position", "position", "pk")
 
 
@@ -129,10 +131,12 @@ def entries_view(request):
         counts[row["status"]] = row["total"]
     if entry_status:
         matching = matching.filter(status=entry_status)
+    total = matching.count()
+    page = min(page, max(1, ceil(total / page_size)))
     start = (page - 1) * page_size
     return Response(
         {
-            "count": matching.count(),
+            "count": total,
             "page": page,
             "pageSize": page_size,
             "statusCounts": counts,
@@ -250,7 +254,7 @@ def review_list_view(request):
     require_office(request)
     content, _ = review_workbook(include_all=request.query_params.get("all") == "1")
     response = HttpResponse(content, content_type=XLSX)
-    response["Content-Disposition"] = f'attachment; filename="faq-review-{date.today().isoformat()}.xlsx"'
+    response["Content-Disposition"] = f'attachment; filename="faq-review-{timezone.localdate().isoformat()}.xlsx"'
     return response
 
 

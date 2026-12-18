@@ -209,6 +209,9 @@ class FileTests(DocumentBase):
 
 
 class PassageSplitTests(APITestCase):
+    def test_characters_the_database_cannot_keep_are_left_out(self):
+        self.assertEqual(passages([(1, "Pay\x00 the fees.\x00")]), [(1, "Pay the fees.")])
+
     def test_passages_end_at_a_sentence_and_never_cross_a_page(self):
         sentence = "This sentence has exactly eight words in it. "
         long_page = sentence * 40

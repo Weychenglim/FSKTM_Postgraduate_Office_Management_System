@@ -389,8 +389,9 @@ const LetterRequestReview: React.FC<{
           : `Approved. ${issued.referenceNumber} was issued to ${issued.studentName}, who has been notified.`,
       );
       if (openNext.current) {
-        const next = await getLetterRequests({ status: 'Pending' }).then((rows) => rows.find((row) => row.id !== request.id)).catch(() => undefined);
-        if (!next) onMessage('That was the last request waiting.');
+        const waiting = await getLetterRequests({ status: 'Pending' }).catch(() => null);
+        const next = waiting?.find((row) => row.id !== request.id);
+        if (waiting && !next) onMessage('That was the last request waiting.');
         onDecided(next?.id);
       } else {
         onDecided();

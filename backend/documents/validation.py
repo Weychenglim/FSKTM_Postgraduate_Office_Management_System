@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from django.conf import settings
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 from announcements.upload_security import DANGEROUS_EXTENSIONS
 
@@ -143,7 +143,7 @@ def _reencode_image(content, extension):
             return output.getvalue()
     except UploadRejected:
         raise
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+    except Exception:
         raise UploadRejected("This image could not be opened. Save it again and upload that copy.")
 
 

@@ -109,12 +109,14 @@ export const UploadNewDocument: React.FC<UploadNewDocumentProps> = ({
   useEffect(() => {
     if (!initialStudent) return;
     let cancelled = false;
+    const notAdded = () => !cancelled && setErrors(current => ({ ...current, students: `${initialStudent} could not be added. Search for the student.` }));
     searchTaggableStudents(initialStudent)
       .then(found => {
         const match = found.find(student => student.matric.toLowerCase() === initialStudent.toLowerCase());
-        if (!cancelled && match) setStudents(current => (current.length ? current : [match]));
+        if (!match) notAdded();
+        else if (!cancelled) setStudents(current => (current.length ? current : [match]));
       })
-      .catch(() => undefined);
+      .catch(notAdded);
     return () => {
       cancelled = true;
     };
@@ -296,7 +298,14 @@ export const UploadNewDocument: React.FC<UploadNewDocumentProps> = ({
                   )
                 ) : (
                   <Field label="Students" htmlFor="document-students">
-                    <StudentPicker inputId="document-students" picked={students} onChange={setStudents} />
+                    <StudentPicker
+                      inputId="document-students"
+                      picked={students}
+                      onChange={picked => {
+                        setStudents(picked);
+                        setErrors(current => ({ ...current, students: '' }));
+                      }}
+                    />
                     <FieldError message={errors.students} />
                   </Field>
                 )}
@@ -331,7 +340,10 @@ export const UploadNewDocument: React.FC<UploadNewDocumentProps> = ({
                   aria-label="Choose a file"
                   className="sr-only"
                   accept={acceptAttribute(kinds.length ? kinds : fallbackKinds)}
-                  onChange={event => chooseFile(event.target.files?.[0] ?? null)}
+                  onChange={event => {
+                    chooseFile(event.target.files?.[0] ?? null);
+                    event.target.value = '';
+                  }}
                 />
                 {file ? (
                   <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">

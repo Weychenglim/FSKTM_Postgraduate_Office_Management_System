@@ -60,6 +60,7 @@ from .semester_rules import (
     rules_by_programme,
     seed_student,
     shown_status,
+    status_follows_row,
 )
 from .semesters import stored_label
 from .session_tokens import blacklist_user_refresh_tokens
@@ -676,7 +677,10 @@ def student_import_view(request):
         batch.problems = problems + [
             _batch_entry(r, issue=EMAIL_NOT_SENT) for r in unsent
         ]
-        batch.save(update_fields=["invitations_failed", "problems"])
+        try:
+            batch.save(update_fields=["invitations_failed", "problems"])
+        except DatabaseError:
+            logger.exception("The unsent activation emails of import %s could not be recorded.", batch.pk)
     return Response(
         {"batch": batch.to_public_dict(), "rows": results},
         status=status.HTTP_201_CREATED,
@@ -1001,6 +1005,12 @@ def student_record_detail_view(request, matric_no):
             typed = read_semester(data["semester"])
             if typed:
                 record_semester(student, typed, actor=request.user)
+                try:
+                    status_follows_row(student, request.user, typed.session, typed.term)
+                except ParticipantLifecycleConflict as exc:
+                    transaction.set_rollback(True)
+                    return Response({"error": str(exc)}, status=status.HTTP_409_CONFLICT)
+                student.refresh_from_db()
             registry, _ = StudentRegistry.objects.get_or_create(student=student)
             registry.current_semester = data["semester"]
             registry.save(update_fields=["current_semester", "updated_at"])

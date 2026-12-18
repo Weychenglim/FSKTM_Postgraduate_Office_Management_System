@@ -95,6 +95,7 @@ export const StudentFAQChatbot: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [input, setInput] = useState('');
   const nextId = useRef(1);
+  const conversation = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const newestQuestion = useRef<HTMLDivElement>(null);
   const topicsButton = useRef<HTMLDivElement>(null);
@@ -127,13 +128,15 @@ export const StudentFAQChatbot: React.FC = () => {
     setItems(current => current.map(item => (item.id === id && item.kind === 'reply' ? { ...item, ...change } : item)));
 
   const run = async (asked: string, typed: boolean, load: () => Promise<FaqReply>) => {
+    const current = conversation.current;
     setBusy(true);
     try {
-      add({ kind: 'reply', asked, typed, reply: await load(), feedback: 'none', contact: '' });
+      const reply = await load();
+      if (current === conversation.current) add({ kind: 'reply', asked, typed, reply, feedback: 'none', contact: '' });
     } catch (err) {
-      add({ kind: 'problem', text: problemText(err), retry: err instanceof ApiError && err.status === 400 ? undefined : () => void run(asked, typed, load) });
+      if (current === conversation.current) add({ kind: 'problem', text: problemText(err), retry: err instanceof ApiError && err.status === 400 ? undefined : () => void run(asked, typed, load) });
     } finally {
-      setBusy(false);
+      if (current === conversation.current) setBusy(false);
     }
   };
 
@@ -160,6 +163,8 @@ export const StudentFAQChatbot: React.FC = () => {
   };
 
   const startOver = () => {
+    conversation.current += 1;
+    setBusy(false);
     setItems([]);
     setInput('');
     setTopicsOpen(false);
@@ -171,7 +176,8 @@ export const StudentFAQChatbot: React.FC = () => {
       const result = await sendFaqFeedback(item.reply.questionId, item.reply.token, helpful);
       update(item.id, { feedback: helpful ? 'yes' : 'no', contact: result.contactText });
     } catch {
-      update(item.id, { feedback: helpful ? 'yes' : 'no', contact: helpful ? '' : start?.contactText ?? '' });
+      update(item.id, helpful ? { feedback: 'none' } : { feedback: 'no', contact: start?.contactText ?? '' });
+      if (helpful) add({ kind: 'problem', text: 'Your feedback could not be sent. Please try again.' });
     }
   };
 

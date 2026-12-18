@@ -150,10 +150,8 @@ export const FileRepository: React.FC = () => {
   const lecturerView = options !== null && !options.isOffice;
   const coordinatorView = Boolean(options?.isCoordinator);
   useEffect(() => {
-    if (!filters.student || !lecturerView) {
-      setAppointmentLetters([]);
-      return;
-    }
+    setAppointmentLetters([]);
+    if (!filters.student || !lecturerView) return;
     let cancelled = false;
     setLettersFailed(false);
     getReceivedLetters(filters.student)

@@ -54,7 +54,7 @@ def semesters_left(current, target, intake=""):
     if now is None:
         return ""
     count = (target or "").strip()
-    if count.isdigit():
+    if count.isdecimal():
         start = read_semester(intake)
         if start is None or int(count) > MAX_COUNT:
             return ""
