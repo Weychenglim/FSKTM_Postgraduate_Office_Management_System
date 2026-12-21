@@ -86,9 +86,10 @@
 .marks-workspace [data-mark-record-table] th:nth-child(1) { width: 19%; }
 .marks-workspace [data-mark-record-table] th:nth-child(2) { width: 19%; }
 .marks-workspace [data-mark-record-table] th:nth-child(3) { width: 16%; }
-.marks-workspace [data-mark-record-table] th:nth-child(4) { width: 16%; }
-.marks-workspace [data-mark-record-table] th:nth-child(5) { width: 17%; }
+.marks-workspace [data-mark-record-table] th:nth-child(4) { width: 14%; }
+.marks-workspace [data-mark-record-table] th:nth-child(5) { width: 19%; }
 .marks-workspace [data-mark-record-table] th:nth-child(6) { width: 13%; }
+.mark-record-results :is(th, td):nth-child(5) { padding-inline-end: 2rem; }
 .mark-record-results :is(th, td):last-child { padding-inline: 12px; }
 .mark-record-student { display: block; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
 .mark-record-secondary { display: block; margin-top: 4px; color: #64748b; font-size: 12px; }
