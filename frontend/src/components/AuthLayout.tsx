@@ -6,6 +6,7 @@
 import React from 'react';
 import { GraduationCap } from 'lucide-react';
 import { motion } from 'motion/react';
+import { APP_ROUTES } from '../constants/routes';
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -75,8 +76,8 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
         <div id="left-footer" className="mt-8 pt-4 hidden md:flex flex-col sm:flex-row justify-between items-start sm:items-center text-[11px] text-slate-500 font-medium relative z-10 gap-2 text-left">
           <span id="copyright-text">© 2026 FACULTY OF COMPUTER SCIENCE AND INFORMATION TECHNOLOGY (FSKTM)</span>
           <div id="footer-links" className="flex items-center gap-4">
-            <a href="#" className="hover:text-indigo-300 transition-colors">Privacy</a>
-            <a href="#" className="hover:text-indigo-300 transition-colors">Terms</a>
+            <a href={APP_ROUTES.privacy} className="hover:text-indigo-300 transition-colors">Privacy</a>
+            <a href={APP_ROUTES.terms} className="hover:text-indigo-300 transition-colors">Terms</a>
           </div>
         </div>
       </div>
