@@ -21,6 +21,7 @@ from academics.operational_periods import assert_intake_allowed
 from accounts.models import Lecturer, Student
 
 from .student_eligibility import profile_student_is_workflow_eligible, student_is_workflow_eligible
+from .student_panel import NOT_ASSIGNED, current_supervisors
 from .ageing import panel_waiting_metadata, supervisor_waiting_metadata
 from .section_a import SectionAField, capture_section_a
 from .research_intent import ResearchIntentField
@@ -1469,9 +1470,9 @@ class PanelAssignmentSerializer(serializers.ModelSerializer):
     studentName = serializers.CharField(source="profile.display_name")
     researchTitle = serializers.CharField(source="profile.proposed_topic")
     researchArea = serializers.CharField(source="profile.research_area")
-    supervisor = serializers.CharField(source="supervisor.full_name")
+    supervisor = serializers.SerializerMethodField()
     supervisorDepartment = serializers.SerializerMethodField()
-    supervisorEmail = serializers.EmailField(source="supervisor.email")
+    supervisorEmail = serializers.SerializerMethodField()
     appointmentDate = serializers.SerializerMethodField()
     programme = serializers.CharField(source="profile.programme")
     intake = serializers.SerializerMethodField()
@@ -1546,8 +1547,25 @@ class PanelAssignmentSerializer(serializers.ModelSerializer):
     def get_initials(self, obj):
         return "".join(part[0] for part in obj.profile.display_name.split()[:2]).upper()
 
+    def _supervisor(self, obj):
+        if obj.status != PanelAppointment.Status.ACTIVE:
+            return obj.supervisor
+        supervisors = self.context.setdefault("current_supervisors", {})
+        if obj.profile_id not in supervisors:
+            supervisors.update(current_supervisors([obj.profile]))
+        return supervisors[obj.profile_id]
+
+    def get_supervisor(self, obj):
+        user = self._supervisor(obj)
+        return user.full_name if user else NOT_ASSIGNED
+
+    def get_supervisorEmail(self, obj):
+        user = self._supervisor(obj)
+        return user.email if user else None
+
     def get_supervisorDepartment(self, obj):
-        return department_for_user(obj.supervisor)
+        user = self._supervisor(obj)
+        return department_for_user(user) if user else None
 
 
 class StudentResearchProfileSummarySerializer(serializers.Serializer):
@@ -1589,7 +1607,7 @@ class StudentPanelAppointmentSerializer(serializers.Serializer):
 
 
 def student_panel_appointment_payload(profile):
-    from .student_panel import NOT_ASSIGNED, current_student_panel_records, current_supervisor_names
+    from .student_panel import current_student_panel_records, current_supervisor_names
 
     appointment, recommendation = current_student_panel_records(profile)
     supervisor_name = current_supervisor_names([profile])[profile.pk]

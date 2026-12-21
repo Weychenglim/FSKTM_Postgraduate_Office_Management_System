@@ -32,7 +32,7 @@ export function PanelAssignmentDetail({assignment,onBack,onOpenMarksEntry,onOpen
   const presentation=toAssignmentPanelPresentation(resolved);
   const record={...presentation,appointmentDate:panelRecordedDate(resolved.appointmentDate) ?? presentation.appointmentDate};
   const openSource = onSourceRequestChange ?? (open => setSourceAppointment(open ? resolved.appointmentId : null));
-  if((sourceRequestOpen ?? sourceAppointment===resolved.appointmentId) && record.id != null)return <RecordPage title="Panel recommendation" backLabel="Back to Panel assignment" onBack={()=>openSource(false)}><PanelRecommendationDetail record={record} contextAction={<ViewStudentRecordAction studentId={record.studentId} onOpen={onOpenStudent}/>}/></RecordPage>;
+  if((sourceRequestOpen ?? sourceAppointment===resolved.appointmentId) && record.id != null)return <RecordPage title="Panel recommendation" backLabel="Back to Panel assignment" onBack={()=>openSource(false)}><PanelRecommendationDetail record={resolved.recommendation ?? record} contextAction={<ViewStudentRecordAction studentId={record.studentId} onOpen={onOpenStudent}/>}/></RecordPage>;
   return <RecordPage title="Panel assignment" backLabel="Back to My Panel students" onBack={onBack}>
     <PanelAssignmentDetails onViewRequest={()=>openSource(true)} academicTeam={resolved.academicTeam ?? null} record={record} contextAction={<ViewStudentRecordAction studentId={record.studentId} onOpen={onOpenStudent}/>} markingAction={onOpenMarksEntry&&record.appointmentLifecycle?.status==='ACTIVE'?<AppointmentMarkingAction key={record.studentId} studentId={record.studentId} role="PANEL" onOpen={onOpenMarksEntry}/>:undefined}/>
   </RecordPage>;

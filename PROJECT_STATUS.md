@@ -5,6 +5,16 @@
 - F05: A graduated student's semesters cannot be added, removed or changed to another outcome until the graduation is corrected. Notes can still be edited. The Registry hides those controls.
 - F06: Removing a student's last semester clears the current semester. Other record edits no longer recreate semesters; they are only created when an intake is first entered.
 - Passed 2,812 backend tests (2 skipped), including 7 new regression tests that fail on the previous code, 263 frontend tests and TypeScript. No schema change.
+## F01 and F02 · Final integrated audit (20 December 2026)
+
+- RP2 rollover and capacity forecasts now account for returns after leave or non-registration. Workflow Reconciliation directs Office to review missed releases. No existing records were changed.
+- Lecturer and Programme Coordinator Panel assignments now use current supervision for contact details and search. Approved requests retain the original nominator.
+- Passed 140 focused backend tests on isolated PostgreSQL, 83 frontend tests, TypeScript and Django system checks. No schema change.
+- The B05–B10 handoff changes have merged. Letters and Registry findings F03–F06 remain with the teammate.
+
+## Mark Entry Records · Desktop column spacing (19 December 2026)
+
+Moved Mark & status closer to Deadline and increased the space before Action. The production build, TypeScript check, and focused browser checks for desktop records, responsive cards and export passed.
 
 ## Third integrated audit · Teammate follow-up (15 December 2026)
 

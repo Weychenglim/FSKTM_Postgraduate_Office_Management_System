@@ -1,6 +1,6 @@
 """Release appointments from an RP2 attempt when Registry advances to Completed."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 
 from django.db import transaction
 from django.db.models import Q
@@ -10,15 +10,16 @@ from academics.models import AcademicSemester
 from academics.services import SemesterConflict
 from accounts.models import Student
 from accounts.project_stages import (
-    COMPLETED, NOT_STUDYING, NO_SEMESTER_ROW, P2, project_stages, semesters_before,
+    COMPLETED, NO_SEMESTER_ROW, ON_LEAVE, P2, UNREGISTERED, project_stages,
 )
 from . import appointment_lifecycle, co_supervision
 from .models import CoSupervisorAppointment, PanelAppointment, SupervisorAppointment
 
 
 _ROLES = (
-    (SupervisorAppointment, "student_id", "supervisor_id", "application"),
+    # Close supporting appointments before primary supervision closes pending nominations.
     (CoSupervisorAppointment, "student_id", "supervisor_id", "nomination"),
+    (SupervisorAppointment, "student_id", "supervisor_id", "application"),
     (PanelAppointment, "profile__student_id", "panel_member_id", "recommendation"),
 )
 
@@ -31,9 +32,14 @@ def _older_appointments(semester, model, student_field, source):
     ).exclude(**{f"{student_field}__isnull": True}).order_by()
 
 
-def _finished_students(semester, prior, student_ids, *, forecast=False):
+def _prior_semesters(semester):
+    return list(AcademicSemester.objects.filter(starts_on__lt=semester.starts_on).order_by("-starts_on"))
+
+
+def _completion_terms(semester, prior, student_ids, *, forecast=False, review=False):
+    """Map students to the rollover when their RP2 appointments became due for release."""
     if not student_ids:
-        return set()
+        return {}
 
     target = project_stages(semester, student_ids)
     candidates = {pk for pk, answer in target.items() if answer.state == COMPLETED}
@@ -42,18 +48,22 @@ def _finished_students(semester, prior, student_ids, *, forecast=False):
         candidates.update(pk for pk, answer in target.items()
                           if answer.reason == NO_SEMESTER_ROW and answer.record_id is None)
 
-    finished = set()
+    finished = {}
+    completion = dict.fromkeys(candidates, semester)
     for previous in prior:
         if not candidates or previous.lifecycle_status == AcademicSemester.Lifecycle.DRAFT:
             break
         stages = project_stages(previous, candidates)
-        finished.update(pk for pk, answer in stages.items() if answer.stage == P2)
-        if previous.term != AcademicSemester.Term.SPECIAL:
-            break
-        # A Special Semester may be skipped, or the first Completed lookup may
-        # have appeared there only after the student's registration was entered.
+        finished.update((pk, completion[pk]) for pk, answer in stages.items() if answer.stage == P2)
+        # Keep a missed release visible in later terms without flagging appointments
+        # made since completion. Only the original rollover can close them automatically.
+        if review:
+            completion.update((pk, previous) for pk, answer in stages.items() if answer.state == COMPLETED)
+        # Registry carries RP2 over leave and non-registration. A Special
+        # Semester can also show Completed only after late registration.
         candidates = {pk for pk, answer in stages.items()
-                      if answer.state in (NOT_STUDYING, COMPLETED)}
+                      if answer.reason in (ON_LEAVE, UNREGISTERED)
+                      or (answer.state == COMPLETED and (review or previous.term == AcademicSemester.Term.SPECIAL))}
     return finished
 
 
@@ -62,7 +72,7 @@ def expected_rp2_releases(semester, user_ids):
     supervisor, panel = Counter(), Counter()
     if semester.lifecycle_status != AcademicSemester.Lifecycle.DRAFT or semester.ends_on < timezone.localdate():
         return supervisor, panel
-    prior = semesters_before(semester)
+    prior = _prior_semesters(semester)
     if not prior or prior[0].lifecycle_status == AcademicSemester.Lifecycle.DRAFT:
         return supervisor, panel
 
@@ -71,13 +81,40 @@ def expected_rp2_releases(semester, user_ids):
              .filter(**{f"{lecturer_field}__in": user_ids}).values_list(student_field, lecturer_field))
         for model, student_field, lecturer_field, source in _ROLES
     ]
-    active_students = Student.objects.filter(
-        pk__in={pk for rows in assignments for pk, _ in rows}, status=Student.Status.ACTIVE,
+    # Registry settles semester leave before moving students at activation.
+    returning_students = Student.objects.filter(
+        pk__in={pk for rows in assignments for pk, _ in rows},
+        status__in=(Student.Status.ACTIVE, Student.Status.DEFERRED),
     ).values_list("pk", flat=True)
-    finished = _finished_students(semester, prior, set(active_students), forecast=True)
+    finished = _completion_terms(semester, prior, set(returning_students), forecast=True)
     for counter, rows in zip((supervisor, supervisor, panel), assignments):
         counter.update(lecturer_id for pk, lecturer_id in rows if pk in finished)
     return supervisor, panel
+
+
+def completed_rp2_appointments(semester, *, moved_ids=None, review=False):
+    """Yield old active appointments due for release, supporting supervisors first."""
+    prior = _prior_semesters(semester)
+    if not prior or prior[0].lifecycle_status == AcademicSemester.Lifecycle.DRAFT:
+        return
+
+    student_ids = set()
+    for model, field, _, source in _ROLES:
+        rows = _older_appointments(semester, model, field, source)
+        if moved_ids is not None:
+            rows = rows.filter(**{f"{field}__in": moved_ids})
+        student_ids.update(rows.values_list(field, flat=True))
+    finished = _completion_terms(semester, prior, student_ids, review=review)
+    if not review and finished:
+        locked = Student.objects.select_for_update().filter(pk__in=finished).order_by("pk")
+        finished = _completion_terms(semester, prior, set(locked.values_list("pk", flat=True)))
+    by_term = defaultdict(set)
+    for pk, term in finished.items():
+        by_term[term].add(pk)
+    for term, ids in by_term.items():
+        for model, field, _, source in _ROLES:
+            rows = _older_appointments(term, model, field, source)
+            yield model, rows.filter(**{f"{field}__in": ids}).order_by("pk")
 
 
 @transaction.atomic
@@ -88,28 +125,10 @@ def release_completed_rp2_appointments(semester, *, actor, moved_ids=None):
     semester = AcademicSemester.objects.select_for_update().get(pk=semester.pk)
     if not semester.is_active:
         raise SemesterConflict("The semester is no longer active. Reload and try again.")
-    prior = semesters_before(semester)
-    if not prior or prior[0].lifecycle_status == AcademicSemester.Lifecycle.DRAFT:
-        return
-
-    assignments = [
-        (model, student_field, _older_appointments(semester, model, student_field, source))
-        for model, student_field, _, source in _ROLES
-    ]
-    if moved_ids is not None:
-        assignments = [(model, field, rows.filter(**{f"{field}__in": moved_ids}))
-                       for model, field, rows in assignments]
-    student_ids = {pk for _, field, rows in assignments for pk in rows.values_list(field, flat=True)}
-    candidates = _finished_students(semester, prior, student_ids)
-    if not candidates:
-        return
-    locked = Student.objects.select_for_update().filter(pk__in=candidates).order_by("pk")
-    finished = _finished_students(semester, prior, set(locked.values_list("pk", flat=True)))
     reason = f"RP2 appointment released at rollover to {semester.label} after Registry showed Completed."
 
-    # End supporting appointments before primary supervision closes its pending nominations.
-    for model, field, rows in (assignments[1], assignments[0], assignments[2]):
-        for appointment_id in rows.filter(**{f"{field}__in": finished}).order_by("pk").values_list("pk", flat=True):
+    for model, rows in completed_rp2_appointments(semester, moved_ids=moved_ids):
+        for appointment_id in rows.values_list("pk", flat=True):
             values = {"appointment_id": appointment_id, "actor": actor,
                       "outcome": model.EndOutcome.COMPLETED, "reason": reason}
             try:
