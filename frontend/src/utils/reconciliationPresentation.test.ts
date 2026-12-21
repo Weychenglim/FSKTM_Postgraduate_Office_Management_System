@@ -63,8 +63,11 @@ test('assignment gaps direct Office to the responsible workflow for each cause',
   }
 });
 
-test('all 30 reconciliation checks have a relevant destination and a specific instruction', () => {
+test('all 31 reconciliation checks have a relevant destination and a specific instruction', () => {
   const groups = [
+    ['SUPERVISOR_APPOINTMENTS','SUPERVISOR_APPOINTMENT','/supervisor-appointments/supervisees/M001','RP2_APPOINTMENT_STILL_ACTIVE'],
+    ['SUPERVISOR_APPOINTMENTS','CO_SUPERVISOR_APPOINTMENT','/supervisor-appointments/supervisees/M001','RP2_APPOINTMENT_STILL_ACTIVE'],
+    ['PANEL_APPOINTMENTS','PANEL_APPOINTMENT','/panel-appointments/records/appointment-3','RP2_APPOINTMENT_STILL_ACTIVE'],
     ['WORKFLOW_TRACKING', 'CAPACITY_PLAN', '/dashboard/lecturer-capacity',
       'CAPACITY_PLAN_MISSING CAPACITY_PLAN_INCOMPLETE CAPACITY_MULTIPLE_PUBLISHED CAPACITY_AVAILABILITY_OVERLAP CAPACITY_ENTRY_ROLE_MISMATCH'],
     ['WORKFLOW_TRACKING', 'USER', '/registry/staff',
@@ -95,7 +98,7 @@ test('all 30 reconciliation checks have a relevant destination and a specific in
       seen.add(issueType);
     }
   }
-  assert.equal(seen.size,30);
+  assert.equal(seen.size,31);
 });
 
 test('legacy differences explain authority without claiming capacity is invalid', () => {

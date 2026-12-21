@@ -1,3 +1,9 @@
+## F01 and F02 · RP2 completion and Panel contacts (20 December 2026)
+
+`appointments.rp_rollover` checks Registry stages across leave and non-registration for capacity forecasts, activation and manual moves. Release rechecks the stage under a student lock. Reconciliation uses the same lookup in read-only mode, tracing consecutive Completed terms back to the first completion. It flags only appointments predating that term and routes Office to the existing end controls.
+
+`appointments.student_panel.current_supervisors` resolves primary contacts in bulk. Active lecturer assignments expose the current contact at the top level. Coordinator records include `appointmentSupervisor` separately from the nomination. Appointment views and searches use the current contact while request details retain the nominator.
+
 ## B03 and B04 · Panel records and ended appointment links (15 December 2026)
 
 `appointments.student_panel.current_supervisor_contacts` resolves current names and emails in one lookup for the active Panel list. Only unlinked profiles use their stored supervisor. Office appointment views and exports use the top-level contact fields. The nested recommendation retains the original nominator for request details.
@@ -124,7 +130,7 @@ The root `RouterProvider` disables router-managed React transitions so the authe
 
 ## Marks record card deadline presentation (7 December 2026)
 
-Mark Entry Records uses a shared deadline renderer in the table and responsive cards. It reads the existing record’s deadline metadata, applies the same wording and formats due dates in Malaysia time. The cards render the evaluator and role from the same record used by the table.
+Mark Entry Records uses a shared deadline renderer in the table and responsive cards. It reads the existing record’s deadline metadata, applies the same wording and formats due dates in Malaysia time. The cards render the evaluator and role from the same record used by the table. The desktop table allocates 14% to Deadline and 19% to Mark & status, with extra end padding in Mark & status to give the row action more space.
 
 ## Workflow export results panel (6 December 2026)
 

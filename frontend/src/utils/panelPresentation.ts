@@ -38,9 +38,20 @@ export function toOfficePanelPresentation(row:PanelRecord):PanelPresentation {
   const status:PanelPresentation['status']=row.status==='Expired'?'EXPIRED':row.status==='No Panel'?'NOT_SUBMITTED':row.status==='Recommendation'?'SUBMITTED_TO_PANEL':row.status==='Pending'?'PENDING_COORDINATOR':row.status==='Approved'||row.status==='Ended'?'APPROVED':row.status==='Rejected'&&row.rejectionStage==='Selected Panel'?'REJECTED_BY_PANEL':row.status==='Rejected'&&row.rejectionStage==='Programme Coordinator'?'REJECTED_BY_COORDINATOR':'UNKNOWN';
   return {projectStage:row.projectStage,projectSemester:row.projectSemester,id:row.recommendationId??undefined,studentId:row.id,studentName:row.studentName,programme:row.programme,semester:row.semester,supervisorName:row.supervisor,proposedTopic:row.researchTitle??'',researchArea:row.researchArea,abstract:row.abstract,recommendedMember:row.panelMember,recommendedMemberId:row.panelMemberId??'',panelMemberEmail:row.panelMemberEmail,panelMemberDepartment:row.panelMemberDepartment,status,submittedDate:'',submittedAt:row.recommendationSubmittedAt,panelDecisionAt:row.panelDecisionAt,coordinatorDecisionAt:row.coordinatorDecisionAt,cancelledAt:row.cancelledAt,rejectionReason:row.rejectionReason,cancellationReason:row.cancellationReason,workflow:row.workflow,appointmentLifecycle:row.appointmentLifecycle,appointmentDate:panelRecordedDate(row.appointmentDate),waitingDays:row.waitingDays,waitingOn:row.waitingOn};
 }
+/** Coordinator records serve both the nomination and the appointment. */
+export function toCoordinatorPanelAppointment(record:PanelPresentation):PanelPresentation {
+  const contact = record.appointmentLifecycle?.status === 'ACTIVE' && record.appointmentSupervisor;
+  return contact ? {...record, supervisorName:contact.name, supervisorEmail:contact.email ?? undefined} : record;
+}
 export function toAssignmentPanelPresentation(row:PanelAssignment):PanelPresentation {
-  if(row.recommendation)return {...row.recommendation, projectStage:row.projectStage, projectSemester:row.projectSemester};
-  return {projectStage:row.projectStage,projectSemester:row.projectSemester,studentId:row.studentId,studentName:row.studentName,programme:row.programme??'',semester:row.intake,proposedTopic:row.researchTitle,researchArea:row.researchArea,abstract:row.abstract,supervisorName:row.supervisor,supervisorEmail:row.supervisorEmail,recommendedMember:row.panelMemberName??'',recommendedMemberId:row.panelMemberId??'',status:'APPROVED',submittedDate:'',submittedAt:row.recommendationSubmittedAt,panelDecisionAt:row.panelDecisionAt,coordinatorDecisionAt:row.coordinatorDecisionAt,appointmentDate:panelRecordedDate(row.appointmentDate),appointmentLifecycle:row.appointmentLifecycle};
+  if(row.recommendation)return {
+    ...row.recommendation, projectStage:row.projectStage, projectSemester:row.projectSemester,
+    ...(row.status === 'ACTIVE' && {
+      supervisorName:row.supervisor,
+      supervisorEmail:row.supervisorEmail ?? undefined,
+    }),
+  };
+  return {projectStage:row.projectStage,projectSemester:row.projectSemester,studentId:row.studentId,studentName:row.studentName,programme:row.programme??'',semester:row.intake,proposedTopic:row.researchTitle,researchArea:row.researchArea,abstract:row.abstract,supervisorName:row.supervisor,supervisorEmail:row.supervisorEmail ?? undefined,recommendedMember:row.panelMemberName??'',recommendedMemberId:row.panelMemberId??'',status:'APPROVED',submittedDate:'',submittedAt:row.recommendationSubmittedAt,panelDecisionAt:row.panelDecisionAt,coordinatorDecisionAt:row.coordinatorDecisionAt,appointmentDate:panelRecordedDate(row.appointmentDate),appointmentLifecycle:row.appointmentLifecycle};
 }
 export function toSubmittedPanelPresentation(row:SubmittedRecommendation):PanelPresentation {
   if(row.recommendation)return row.recommendation;

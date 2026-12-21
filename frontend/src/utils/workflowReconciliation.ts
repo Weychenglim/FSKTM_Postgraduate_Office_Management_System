@@ -129,6 +129,9 @@ export function reconciliationOwningRoute(issue: ReconciliationIssue) {
     return params.size ? `${APP_ROUTES.dashboardLecturerCapacity}?${params}` : APP_ROUTES.dashboardLecturerCapacity;
   }
   if (issue.issueType === 'MARKS_ASSIGNMENT_GAP') return assignmentGapStep(issue).route;
+  if (issue.issueType === 'RP2_APPOINTMENT_STILL_ACTIVE' && issue.recordType !== 'PANEL_APPOINTMENT' && issue.studentId) {
+    return routeForSupervisorSupervisee(issue.studentId);
+  }
   if (issue.issueType === 'MARKS_TASK_INCONSISTENT' && state.registryReviewRequired === true) {
     return issue.studentId ? routeForStudentRecord(issue.studentId) : APP_ROUTES.registryStudents;
   }
@@ -347,6 +350,11 @@ export function reconciliationExplanation(issue: ReconciliationIssue) {
       next = repairable
         ? 'Verify the original Coordinator approval, then use the repair below to create the final appointment from that approval.'
         : 'Open the approved request and check the blocker below. Recheck this finding once the prerequisite has been resolved.';
+      break;
+    case 'RP2_APPOINTMENT_STILL_ACTIVE':
+      effect = 'An earlier appointment still uses lecturer capacity after RP2 completion.';
+      next = 'Confirm completion with the Programme Coordinator. If the student is repeating RP2, ask the Coordinator to correct the stage. Otherwise end the listed appointment as Completed, then recheck.';
+      actionLabel = issue.recordType === 'PANEL_APPOINTMENT' ? 'View Panel appointment' : 'View supervisory team';
       break;
     case 'APPOINTMENT_LINEAGE_INCONSISTENT':
       effect = 'The saved appointment and its approval or replacement history disagree.';

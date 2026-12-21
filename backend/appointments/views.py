@@ -83,7 +83,7 @@ from .serializers import (
     staff_no_for_user,
     student_panel_appointment_payload,
 )
-from .student_panel import current_supervisor_contacts, current_supervisor_names
+from .student_panel import current_supervisor_contacts, current_supervisor_names, current_supervisors
 from .supervisor_documents import (
     DocumentRequirementsNotConfigured,
     create_requirement,
@@ -917,6 +917,9 @@ def panel_recommendation_detail_view(request, pk):
     appointment = getattr(recommendation, "panel_appointment", None)
     if appointment and appointment.status == PanelAppointment.Status.ACTIVE:
         payload.update(current_stage_fields(recommendation.profile.student_id))
+        if request.user.role == User.Role.COORDINATOR:
+            name, email = current_supervisor_contacts([recommendation.profile])[recommendation.profile_id]
+            payload["appointmentSupervisor"] = {"name": name, "email": email}
     return Response(payload)
 
 
@@ -996,12 +999,17 @@ def coordinator_workspace_view(request):
         if recommendation.pk in decision_ids
     ]
     appointments = [row.panel_appointment for row in recommendations if hasattr(row, "panel_appointment")]
+    contacts = current_supervisor_contacts(
+        row.profile for row in appointments if row.status == PanelAppointment.Status.ACTIVE
+    )
     semester = current_effective_semester()
     stages = panel_appointment_stages(appointments, semester)
     records = PanelRecommendationSerializer(recommendations, many=True, context={"request": request}).data
-    for record in records:
+    for recommendation, record in zip(recommendations, records):
         lifecycle = record.get("appointmentLifecycle")
         if lifecycle and lifecycle["status"] == "ACTIVE":
+            name, email = contacts[recommendation.profile_id]
+            record["appointmentSupervisor"] = {"name": name, "email": email}
             record["projectStage"] = stages.get(lifecycle["appointmentId"])
             record["projectSemester"] = semester.label if semester else None
     return Response(
@@ -1493,7 +1501,10 @@ def assignments_view(request):
     )
     semester = current_effective_semester()
     stages = panel_appointment_stages(appointments, semester)
-    records = PanelAssignmentSerializer(appointments, many=True).data
+    supervisors = current_supervisors(
+        row.profile for row in appointments if row.status == PanelAppointment.Status.ACTIVE
+    )
+    records = PanelAssignmentSerializer(appointments, many=True, context={"current_supervisors": supervisors}).data
     for appointment, record in zip(appointments, records):
         if appointment.status == "ACTIVE":
             record["projectStage"] = stages.get(appointment.pk)

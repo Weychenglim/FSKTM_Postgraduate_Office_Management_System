@@ -1,3 +1,9 @@
+## F01 and F02 · RP2 completion and Panel contacts (20 December 2026)
+
+Keep appointments through semester leave or non-registration. When Registry next shows Completed after RP2, release earlier primary, supporting and Panel appointments at rollover. Forecast those releases for returning students. Preserve approved repeats and new appointments. Reconciliation must identify missed releases for Office review and link to the relevant team or Panel appointment.
+
+Active Panel assignments and searches for lecturers and Programme Coordinators use the current primary supervisor or “Not assigned”. Keep the original nominator on approved requests and the recorded supervisor on past appointments.
+
 ## B03 and B04 · Panel supervision and appointment notices (15 December 2026)
 
 Active Panel records in Office, including linked exports, show the current primary supervisor or “Not assigned”. A confirmed Panel remains assigned when supervision ends. Preserve the original nominator on the request and the recorded supervisor on past appointments.

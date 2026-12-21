@@ -260,8 +260,8 @@ export interface PanelAssignment extends WorkflowAgeingMetadata {
   researchArea?: string;
   abstract?: string;
   initials?: string;
-  supervisorDepartment?: string;
-  supervisorEmail?: string;
+  supervisorDepartment?: string | null;
+  supervisorEmail?: string | null;
   recommendationSubmittedAt?: string | null;
   panelDecisionAt?: string | null;
   coordinatorDecisionAt?: string | null;
@@ -286,6 +286,7 @@ export type PanelRecommendationStatus =
 
 // A panel-member recommendation a lecturer drafts/submits for a supervisee.
 export interface PanelRecommendationDraft extends WorkflowAgeingMetadata {
+  appointmentSupervisor?: {name: string; email: string | null};
   projectStage?: string | null;
   projectSemester?: string | null;
   acceptanceCapacity?: SupervisorAcceptanceCapacity | null;

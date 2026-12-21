@@ -7,7 +7,7 @@ import {PanelAppointmentRecordCard,panelAppointmentHistory} from './PanelRecordD
 import {PanelDetailFact,PanelStudentOverview,PanelResearchDetails,PanelMemberDetails} from './PanelDetailLayout';
 import {SupervisionDetailSection,SupervisionPerson,supervisionDetailBody as body} from './SupervisionDetailLayout';
 import {PortalButton,StatusBadge} from './PortalPrimitives';
-import {panelRequestPending,panelStatusLabel, panelStatusTone,type PanelPresentation} from '../utils/panelPresentation';
+import {panelRequestPending,panelStatusLabel, panelStatusTone,toCoordinatorPanelAppointment,type PanelPresentation} from '../utils/panelPresentation';
 
 import type {PanelAcademicTeam} from '../types/appointment';
 
@@ -17,7 +17,7 @@ export function PanelAssignmentDetails({record,contextAction,actions,academicTea
   const sourceAction=record.status==='APPROVED'&&record.id != null&&onViewRequest?<PortalButton icon={FileText} size="sm" disabled={busy} onClick={()=>onViewRequest(String(record.id))}>View approved application</PortalButton>:null;
   const changes=panelAppointmentHistory(lifecycle);
   return <div data-panel-assignment-detail className="space-y-7">
-    <PanelStudentOverview record={record} actions={contextAction} assignment={academicTeam !== undefined} appointmentDetails/>
+    <PanelStudentOverview record={toCoordinatorPanelAppointment(record)} actions={contextAction} assignment={academicTeam !== undefined} appointmentDetails/>
     <div data-panel-assignment-columns className="grid min-w-0 items-start gap-7 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-7">{academicTeam !== undefined ? <SupervisionDetailSection title="Academic team" icon={UsersRound} contentClassName="mt-4 min-w-0">
         <div className="space-y-6">
