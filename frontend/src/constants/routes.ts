@@ -74,6 +74,9 @@ export const APP_ROUTES = {
   notifications: '/notifications',
   settings: '/settings',
   myProfile: '/my-profile',
+  privacy: '/privacy',
+  terms: '/terms',
+  manual: '/manual',
 } as const;
 
 const SIDEBAR_TO_ROUTE: Record<SidebarItemId, string> = {
@@ -211,7 +214,7 @@ export const isKnownAppPath = (pathname: string): boolean => {
   }
 
   // The student's own profile page sits under the Dashboard sidebar entry.
-  if (pathname === APP_ROUTES.myProfile) {
+  if (pathname === APP_ROUTES.myProfile || pathname === APP_ROUTES.privacy || pathname === APP_ROUTES.terms || pathname === APP_ROUTES.manual) {
     return true;
   }
 

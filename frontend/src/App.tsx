@@ -8,6 +8,7 @@ import {recordPathWithSearch} from './utils/recordNavigation';
 import React, { useState, useEffect, useRef } from 'react';
 import { Navigate, matchPath, useLocation, useNavigate } from 'react-router';
 import { AuthLayout } from './components/AuthLayout';
+import { POLICY_TITLES, PolicyPage, PublicPolicyPage, SystemManualPage } from './components/PolicyPages';
 import { LoginCard } from './components/LoginCard';
 import { ForgotPasswordFlow } from './components/ForgotPasswordFlow';
 import { AppLayout } from './components/AppLayout';
@@ -222,10 +223,13 @@ export default function App() {
   const activeSidebarItem = sidebarItemForPath(pathname);
 
   useEffect(() => {
-    const page = !currentUser
+    const page = pathname === APP_ROUTES.privacy ? POLICY_TITLES.privacy
+      : pathname === APP_ROUTES.terms ? POLICY_TITLES.terms
+      : !currentUser
       ? pathname === APP_ROUTES.forgotPassword ? 'Forgot password' : pathname === APP_ROUTES.resetPassword || pathname === APP_ROUTES.activateAccount ? 'Set password' : 'Sign in'
       : pathname === APP_ROUTES.myProfile ? 'My Profile'
       : pathname === APP_ROUTES.settings ? 'Settings'
+      : pathname === APP_ROUTES.manual ? 'System Manual'
       : pathname === APP_ROUTES.notifications ? 'Notifications & Announcements'
       : (currentUser.role === 'Student' && STUDENT_SIDEBAR_LABELS[activeSidebarItem]) || activeSidebarItem;
     document.title = `${page} | FSKTM PostGrad System`;
@@ -492,6 +496,14 @@ export default function App() {
       );
     }
 
+    if (pathname === APP_ROUTES.privacy || pathname === APP_ROUTES.terms) {
+      return (
+        <div id="application-entry" className="min-h-screen bg-[#f1f5f9]">
+          <PublicPolicyPage kind={pathname === APP_ROUTES.privacy ? 'privacy' : 'terms'} onBack={() => navigate(APP_ROUTES.login)} />
+        </div>
+      );
+    }
+
     if (pathname !== APP_ROUTES.login) {
       const returnState: SignInReturnState | null = signedOutOnPurpose.current ? null : { from: `${pathname}${location.search}` };
       return <Navigate to={APP_ROUTES.login} replace state={returnState} />;
@@ -561,7 +573,7 @@ export default function App() {
       {/* ==================== FRONTEND: PORTAL DASHBOARD WORKSPACE ==================== */}
       <NotificationsProvider>
         <AppLayout
-          activeItem={pathname === APP_ROUTES.myProfile || pathname === APP_ROUTES.settings ? '' : activeSidebarItem}
+          activeItem={[APP_ROUTES.myProfile, APP_ROUTES.settings, APP_ROUTES.privacy, APP_ROUTES.terms, APP_ROUTES.manual].includes(pathname as never) ? '' : activeSidebarItem}
           onNavigate={(target) => {
             setMarksRecordStatusTab('All Records');
             navigate(routeForSidebarItem(target));
@@ -834,7 +846,11 @@ export default function App() {
                 recordReturn={hasStudentRecordSource ? { label: studentRecordSource.label, onBack: returnFromStudentRecord } : undefined}
               />
             ) : activeSidebarItem === SIDEBAR_ITEMS.DASHBOARD ? (
-              pathname === APP_ROUTES.myProfile && !isStudentWorkspace ? (
+              pathname === APP_ROUTES.privacy || pathname === APP_ROUTES.terms ? (
+                <PolicyPage kind={pathname === APP_ROUTES.privacy ? 'privacy' : 'terms'} />
+              ) : pathname === APP_ROUTES.manual ? (
+                <SystemManualPage role={currentUser.role} />
+              ) : pathname === APP_ROUTES.myProfile && !isStudentWorkspace ? (
                 <Navigate to={APP_ROUTES.dashboard} replace />
               ) : pathname === APP_ROUTES.myProfile ? (
                 <StudentMyRecords

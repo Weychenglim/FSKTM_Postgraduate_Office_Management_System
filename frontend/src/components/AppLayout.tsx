@@ -14,6 +14,8 @@ import { PortalButton } from './PortalPrimitives';
 import { RecordPageProvider } from './RecordPage';
 import {DecisionFeedbackProvider} from './DecisionFeedback';
 import { OFFICE_CONTACT } from '../constants/office';
+import { APP_ROUTES } from '../constants/routes';
+import { useNavigate } from 'react-router';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -44,6 +46,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   activeModal,
   setActiveModal
 }) => {
+  const navigate = useNavigate();
   const listState = useRef(new Map<string, unknown>());
   // Responsive sidebar drawer: open on desktop (lg+), closed on mobile by default
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -107,6 +110,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             <div id="footer-actions-links" className="flex items-center flex-wrap gap-4 uppercase tracking-wider font-sans text-slate-400">
               <button
                 type="button"
+                onClick={() => navigate(APP_ROUTES.privacy)}
                 className="hover:text-slate-800 transition-colors cursor-pointer"
               >
                 Privacy Policy
@@ -114,6 +118,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               <span>|</span>
               <button
                 type="button"
+                onClick={() => navigate(APP_ROUTES.terms)}
+                className="hover:text-slate-800 transition-colors cursor-pointer"
+              >
+                Terms of Use
+              </button>
+              <span>|</span>
+              <button
+                type="button"
+                onClick={() => navigate(APP_ROUTES.manual)}
                 className="hover:text-slate-800 transition-colors cursor-pointer"
               >
                 System Manual
