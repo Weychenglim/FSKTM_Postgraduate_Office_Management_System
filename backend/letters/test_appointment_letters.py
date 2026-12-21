@@ -36,6 +36,7 @@ from appointments.models import (
 from .appointment_letters import (
     LETTER_RECORD,
     MISSING_RECORD,
+    NO_SUPERVISOR,
     create_appointment_letter,
     make_letter_after_approval,
 )
@@ -146,6 +147,9 @@ class AppointmentLetterFixtures(APITestCase):
             return create()
 
     def appoint_panel(self, student, member, *, linked=True, matric=None, run=True):
+        if not SupervisorAppointment.objects.filter(student=student, status=SupervisorAppointment.Status.ACTIVE).exists():
+            self.appoint_supervisor(student, self.supervisor, run=False)
+
         def create():
             profile = StudentResearchProfile.objects.create(
                 student=student.user if linked else None,
@@ -251,6 +255,70 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         self.assertEqual(titles[self.ali.user], "Your panel appointment letter is ready")
         self.assertEqual(titles[self.panel], "Appointment letter: panel member for Ali Hassan")
         self.assertEqual(titles[self.supervisor], "Copy of Ali Hassan's panel appointment letter")
+
+    def end_supervision(self, student):
+        SupervisorAppointment.objects.filter(student=student).update(
+            status=SupervisorAppointment.Status.ENDED, ended_at=timezone.now(), ended_by=self.office,
+        )
+
+    def test_a_reissued_panel_letter_never_names_a_former_supervisor(self):
+        self.make_template(PANEL_LETTER)
+        self.appoint_panel(self.ali, self.panel)
+        old = GeneratedLetter.objects.get()
+        self.end_supervision(self.ali)
+
+        self.as_user(self.office)
+        refused = self.client.post(f"{REQUESTS}{old.pk}/reissue/", {}, format="json")
+        self.assertEqual((refused.status_code, refused.data["detail"]), (status.HTTP_409_CONFLICT, NO_SUPERVISOR))
+        self.assertEqual(GeneratedLetter.objects.count(), 1)
+        old.refresh_from_db()
+        self.assertEqual(old.status, GeneratedLetter.Status.ISSUED)
+
+        self.appoint_supervisor(self.ali, self.outsider, run=False)
+        with self.captureOnCommitCallbacks(execute=True):
+            reissued = self.client.post(f"{REQUESTS}{old.pk}/reissue/", {}, format="json")
+        self.assertEqual(reissued.status_code, status.HTTP_201_CREATED, reissued.data)
+        new = GeneratedLetter.objects.get(pk=reissued.data["id"])
+        self.assertIn("Supervisor: Dr Outsider", new.content)
+        self.assertNotIn("Dr Supervisor", new.content)
+        self.assertEqual(set(new.recipients.all()), {self.ali.user, self.panel, self.outsider})
+        self.assertFalse(self.notices(new).filter(recipient=self.supervisor).exists())
+
+    def test_a_panel_letter_is_not_made_while_the_student_has_no_supervisor(self):
+        self.make_template(PANEL_LETTER)
+        appointment = self.appoint_panel(self.ali, self.panel, run=False)
+        self.end_supervision(self.ali)
+        letter, problem = create_appointment_letter(appointment, actor=self.office)
+        self.assertIsNone(letter)
+        self.assertEqual(problem, NO_SUPERVISOR)
+        self.as_user(self.office)
+        row = next(item for item in self.client.get(MISSING).data if item["matricNumber"] == "LTR-S1")
+        self.assertEqual(row["problem"], NO_SUPERVISOR)
+
+    def test_a_waiting_panel_letter_goes_to_the_supervisor_at_approval(self):
+        self.make_template(
+            PANEL_LETTER,
+            content=PANEL_CONTENT + "\nRoom: {{ROOM}}",
+            custom_fields=[{"name": "ROOM", "label": "Room", "hint": ""}],
+        )
+        self.appoint_panel(self.ali, self.panel)
+        letter = GeneratedLetter.objects.get()
+        self.assertEqual(letter.status, GeneratedLetter.Status.PENDING)
+        self.end_supervision(self.ali)
+
+        self.as_user(self.office)
+        self.assertEqual(self.client.get(f"{REQUESTS}{letter.pk}/").data["problem"], NO_SUPERVISOR)
+        refused = self.client.post(f"{REQUESTS}{letter.pk}/approve/", {"values": {"ROOM": "B-1"}}, format="json")
+        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
+
+        self.appoint_supervisor(self.ali, self.outsider, run=False)
+        with self.captureOnCommitCallbacks(execute=True):
+            approved = self.client.post(f"{REQUESTS}{letter.pk}/approve/", {"values": {"ROOM": "B-1"}}, format="json")
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        letter.refresh_from_db()
+        self.assertIn("Supervisor: Dr Outsider", letter.content)
+        self.assertEqual(set(letter.recipients.all()), {self.ali.user, self.panel, self.outsider})
+        self.assertEqual({notice.recipient for notice in self.notices(letter)}, {self.ali.user, self.panel, self.outsider})
 
     def test_panel_letter_finds_an_older_profile_by_matric_number(self):
         self.make_template(PANEL_LETTER)

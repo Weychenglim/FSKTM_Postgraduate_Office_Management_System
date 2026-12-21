@@ -1,3 +1,11 @@
+## F03–F06 · Panel letters and graduated semesters (21 December 2026)
+
+- F03: Panel and supporting supervisor letters name and copy only the current primary supervisor. Making, approving or reissuing one is refused while the student has no active supervisor. Approval refreshes the recipients.
+- F04: Correcting a graduation puts back the later semesters the graduation removed, with their outcome and note. A Not registered semester again blocks new appointment work.
+- F05: A graduated student's semesters cannot be added, removed or changed to another outcome until the graduation is corrected. Notes can still be edited. The Registry hides those controls.
+- F06: Removing a student's last semester clears the current semester. Other record edits no longer recreate semesters; they are only created when an intake is first entered.
+- Passed 2,812 backend tests (2 skipped), including 7 new regression tests that fail on the previous code, 263 frontend tests and TypeScript. No schema change.
+
 ## Third integrated audit · Teammate follow-up (15 December 2026)
 
 [B05–B10 handoff](docs/TEAMMATE_STAGING_HANDOFF_2026-12-15.md) prepared. Registry B05, B06 and B08 and Letters B07 are the recommended staging blockers. Announcements B09 and Documents B10 remain open. Joint verification is pending.

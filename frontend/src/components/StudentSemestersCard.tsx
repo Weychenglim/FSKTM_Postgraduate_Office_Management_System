@@ -182,7 +182,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
                 <span className="text-[13px] font-semibold text-slate-800">{displaySemester(row.label)}</span>
                 <span className="flex items-center gap-3">
                   <StatusBadge tone={OUTCOME_TONE[row.outcome]}>{row.outcomeLabel}</StatusBadge>
-                  {!readOnly && (
+                  {!readOnly && !progress.graduated && (
                     <button type="button" className="text-blue-700 hover:text-blue-900 text-[11px] font-extrabold uppercase tracking-wider" aria-label={`Change ${row.label}`} onClick={() => open({ kind: 'change', row })}>
                       Change
                     </button>
@@ -195,7 +195,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
         {dialog?.kind === 'list' && !readOnly && (
           <div className="flex flex-wrap justify-end gap-2">
             {progress.hasRule && <PortalButton size="sm" onClick={() => open({ kind: 'extension' })}>{progress.extensionSemesters ? 'Change extension' : 'Add extension'}</PortalButton>}
-            <PortalButton size="sm" onClick={() => open({ kind: 'add' })}>Add semester</PortalButton>
+            {!progress.graduated && <PortalButton size="sm" onClick={() => open({ kind: 'add' })}>Add semester</PortalButton>}
           </div>
         )}
         {dialog?.kind === 'add' && (
