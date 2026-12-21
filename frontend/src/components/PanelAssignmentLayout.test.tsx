@@ -4,7 +4,8 @@ import React from 'react';
 import {renderToStaticMarkup as render} from 'react-dom/server';
 import {PanelAssignmentDetail} from './PanelAssignmentDetail';
 import {PanelAppointmentDetail} from './PanelAppointmentDetail';
-import {toOfficePanelPresentation} from '../utils/panelPresentation';
+import {toAssignmentPanelPresentation,toOfficePanelPresentation} from '../utils/panelPresentation';
+import {filterPanelAssignments} from '../utils/panelAssignments';
 import {PanelAppointmentRecordCard} from './PanelRecordDetails';
 import {PanelSuperviseeDetails} from './PanelSuperviseeRoster';
 import {PanelRecommendationReviewDrawer} from './LecturerPanelAppointments';
@@ -14,6 +15,30 @@ const lifecycle={appointmentId:9,status:'ACTIVE' as const,endOutcome:null,endRea
 const recommendation:PanelRecommendationDraft={id:71,studentId:'PG071',studentName:'Aina Sofea Rahman',programme:'Data Science',semester:'Semester I',supervisorName:'Dr Nadia',recommendedMember:'Dr Amir',recommendedMemberId:'L071',proposedTopic:'Current research title',researchArea:'Explainable AI',abstract:'First paragraph.\n\nSecond paragraph.',status:'APPROVED',submittedDate:'20 Oct 2026',justification:'Relevant subject expertise.',appointmentLifecycle:lifecycle,workflow:[]};
 const assignment:PanelAssignment={academicTeam:null,appointmentId:9,studentId:'PG071',studentName:recommendation.studentName,researchTitle:recommendation.proposedTopic,supervisor:'Dr Nadia',appointmentDate:'2026-10-20',status:'ACTIVE',recommendation,appointmentLifecycle:lifecycle};
 const student:PanelRecommendationSupervisee={studentId:'PG071',studentName:recommendation.studentName,programme:'Data Science',semester:'Semester I',proposedTopic:recommendation.proposedTopic,researchArea:'Explainable AI',abstract:recommendation.abstract!,supervisorName:'Dr Nadia',supervisorId:'L001',supervisorAppointmentId:2,panelAppointmentId:9,currentPanelMember:'Dr Appointed',currentPanelMemberId:'L009',canRecommend:true};
+
+test('current Panel contacts and search follow the replacement while requests keep the nominator',()=>{
+  const original={...recommendation,supervisorEmail:'former@example.test'};
+  const current={...original,appointmentSupervisor:{name:'Dr New',email:'current@example.test'}};
+  const coordinator=(record:PanelRecommendationDraft,sourceRequestOpen=false)=>render(
+    <PanelRecommendationReviewDrawer isOpen presentation="appointment" recommendation={record}
+      reviewerRole="PROGRAMME_COORDINATOR" sourceRequestOpen={sourceRequestOpen} onClose={()=>{}}/>);
+  const html=coordinator(current);
+  assert.match(html,/Dr New/);
+  assert.match(html,/current@example.test/);
+  assert.doesNotMatch(html,/Dr Nadia|former@example.test/);
+  assert.match(coordinator(current,true),/former@example.test/);
+  const vacant=coordinator({...current,appointmentSupervisor:{name:'Not assigned',email:null}});
+  assert.match(vacant,/Not assigned/);
+  assert.doesNotMatch(vacant,/former@example.test/);
+  assert.equal(filterPanelAssignments([current],{q:'Dr New'}).length,1);
+  assert.equal(filterPanelAssignments([current],{q:'Dr Nadia'}).length,0);
+  const lecturer={...assignment,recommendation:original,supervisor:'Dr New',supervisorEmail:'current@example.test'};
+  assert.equal(toAssignmentPanelPresentation(lecturer).supervisorName,'Dr New');
+  assert.equal(toAssignmentPanelPresentation({...lecturer,supervisor:'Not assigned',supervisorEmail:null}).supervisorEmail,undefined);
+  const request=render(<PanelAssignmentDetail assignment={lecturer} sourceRequestOpen onBack={()=>{}}/>);
+  assert.match(request,/former@example.test/);
+  assert.doesNotMatch(request,/current@example.test/);
+});
 
 test('Assignments prioritise appointed member and current research with compact lifecycle beside content',()=>{
   const html=render(<PanelAssignmentDetail assignment={assignment} onBack={()=>{}} onOpenMarksEntry={()=>{}} onOpenStudent={()=>{}}/>);

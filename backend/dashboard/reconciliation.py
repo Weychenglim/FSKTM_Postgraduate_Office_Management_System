@@ -17,6 +17,8 @@ from academics.capacity_services import (
     validate_published_capacity_ready,
 )
 from academics.capacity import CapacityConflict
+from academics.services import current_effective_semester
+from appointments.rp_rollover import completed_rp2_appointments
 from appointments.capacity_reassessment import assert_request_capacity
 from appointments.co_supervision import CoSupervisionConflict, assert_no_supporting_role
 from appointments.panel_access import coordinator_can_decide_panel, has_current_nominator
@@ -32,6 +34,7 @@ from academics.models import (
 )
 from appointments.models import (
     AppointmentWorkflowEvent,
+    CoSupervisorAppointment,
     CoSupervisorNomination,
     PanelAppointment,
     PanelRecommendation,
@@ -924,6 +927,7 @@ def detect_reconciliation_issues(*, include_accepted=False):
 
     issues.extend(_detect_marks_issues())
     issues.extend(_detect_appointment_integrity_issues())
+    issues.extend(_missed_rp2_releases())
     if include_accepted:
         return issues
     accepted = accepted_issue_audits(issues)
@@ -1219,6 +1223,34 @@ def _detect_marks_issues():
             )
         )
     return issues
+
+
+def _missed_rp2_releases():
+    semester = current_effective_semester()
+    if not semester:
+        return
+    roles = {
+        SupervisorAppointment: ("SUPERVISOR_APPOINTMENT", "Primary supervisor"),
+        CoSupervisorAppointment: ("CO_SUPERVISOR_APPOINTMENT", "Supporting supervisor"),
+        PanelAppointment: ("PANEL_APPOINTMENT", "Panel"),
+    }
+    for model, rows in completed_rp2_appointments(semester, review=True):
+        record_type, role = roles[model]
+        panel = model is PanelAppointment
+        for row in rows.select_related("profile" if panel else "student"):
+            student = row.profile if panel else row.student
+            yield ReconciliationIssue(
+                issue_id=_issue_id("RP2_APPOINTMENT_STILL_ACTIVE", record_type, row.pk),
+                module="PANEL_APPOINTMENTS" if panel else "SUPERVISOR_APPOINTMENTS",
+                issue_type="RP2_APPOINTMENT_STILL_ACTIVE", severity="BLOCKING",
+                repairability="REVIEW_REQUIRED",
+                title=f"{role} appointment still active after RP2",
+                summary=f"Registry shows Completed in {semester.label}. This earlier appointment still counts towards workload.",
+                record_type=record_type, record_id=str(row.pk),
+                programme=student.programme, student_id=student.matric_no,
+                current_state={"semesterId": semester.pk, "semesterLabel": semester.label,
+                               "status": row.status, "role": role, "projectStage": "COMPLETED"},
+            )
 
 
 def _predecessor_closed(appointment):

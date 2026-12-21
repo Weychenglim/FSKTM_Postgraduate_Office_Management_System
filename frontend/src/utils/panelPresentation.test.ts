@@ -17,7 +17,7 @@ assert.equal(steps[1].state,'unknown','A terminal status does not prove historic
 assert.equal(steps[2].state,'unknown');
 const office=toOfficePanelPresentation({recordId:'recommendation-71',id:'PG71',studentName:'Same student',programme:'Computing',semester:row.semester!,supervisor:'Dr Supervisor',panelMember:'Dr Panel',status:'Pending',updatedDate:'15 Oct 2026',recommendation:row});
 const assigned=toAssignmentPanelPresentation({appointmentId:90,studentId:'PG71',studentName:'Same student',researchTitle:'Same title',supervisor:'Dr Supervisor',appointmentDate:'15 Oct 2026',status:'ACTIVE',recommendation:row});
-assert.deepEqual(office,assigned,'Shared exact recommendation content does not depend on the staff host');
+assert.deepEqual({...office,supervisorEmail:undefined},assigned,'Shared exact recommendation content does not depend on the staff host');
 assert.equal(toSubmittedPanelPresentation({id:'REC-71',recommendationId:71,studentId:'PG71',studentName:'Same student',researchTitle:'Same title',recommendedPanel:'Dr Panel',status:'Rejected',date:'15 Oct 2026',semester:''}).status,'UNKNOWN','A display outcome cannot invent which reviewer rejected');
 console.log('Panel factual progress, uncertainty and staff DTO normalization passed');
 

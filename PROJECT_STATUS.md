@@ -1,3 +1,14 @@
+## F01 and F02 · Final integrated audit (20 December 2026)
+
+- RP2 rollover and capacity forecasts now account for returns after leave or non-registration. Workflow Reconciliation directs Office to review missed releases. No existing records were changed.
+- Lecturer and Programme Coordinator Panel assignments now use current supervision for contact details and search. Approved requests retain the original nominator.
+- Passed 140 focused backend tests on isolated PostgreSQL, 83 frontend tests, TypeScript and Django system checks. No schema change.
+- The B05–B10 handoff changes have merged. Letters and Registry findings F03–F06 remain with the teammate.
+
+## Mark Entry Records · Desktop column spacing (19 December 2026)
+
+Moved Mark & status closer to Deadline and increased the space before Action. The production build, TypeScript check, and focused browser checks for desktop records, responsive cards and export passed.
+
 ## Third integrated audit · Teammate follow-up (15 December 2026)
 
 [B05–B10 handoff](docs/TEAMMATE_STAGING_HANDOFF_2026-12-15.md) prepared. Registry B05, B06 and B08 and Letters B07 are the recommended staging blockers. Announcements B09 and Documents B10 remain open. Joint verification is pending.

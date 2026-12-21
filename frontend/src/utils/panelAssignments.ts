@@ -1,4 +1,4 @@
-import {panelRecordedDate, type PanelPresentation} from './panelPresentation';
+import {panelRecordedDate, toCoordinatorPanelAppointment, type PanelPresentation} from './panelPresentation';
 
 export type PanelAssignmentView = 'current' | 'past';
 export type PanelAssignmentFilters = {view?: PanelAssignmentView; q?: string; programme?: string; semester?: string;
@@ -21,7 +21,7 @@ export function filterPanelAssignments(records: PanelPresentation[], filters: Pa
     const date = panelRecordedDate(record.appointmentDate || record.coordinatorDecisionAt)?.slice(0, 10) || '';
     return (!filters.lecturer || panelLecturerKey(record) === filters.lecturer)
       && (!search || [record.studentName, record.studentId, record.recommendedMember, record.recommendedMemberId,
-        record.supervisorName, record.proposedTopic].some(value => value?.toLowerCase().includes(search)))
+        toCoordinatorPanelAppointment(record).supervisorName, record.proposedTopic].some(value => value?.toLowerCase().includes(search)))
       && (filters.view === 'past' || !filters.projectStage || record.projectStage === filters.projectStage)
       && (!filters.programme || record.programme === filters.programme)
       && (!filters.semester || record.semester === filters.semester)

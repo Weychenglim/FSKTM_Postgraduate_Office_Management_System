@@ -332,6 +332,69 @@ class RPStageAppointmentHandoffTests(APITestCase):
         self.assertEqual(self.stage(following).state, 'COMPLETED')
         self.assertEqual(self.workload(following), (0, 0))
 
+    def prepare_return_after_rp2(self, outcome='LEAVE', *, starts_on=None):
+        self.semester = self.advance(starts_on=timezone.localdate()-timezone.timedelta(days=20))
+        self.assertEqual(self.stage(self.semester).stage, 'P2')
+        leave = self.prepare_next(term='SEMESTER_I', session='2100/2101',
+                                  starts_on=timezone.localdate()-timezone.timedelta(days=10))
+        self.client.force_authenticate(self.office)
+        response = self.client.post(f'/api/registry/students/{self.student.matric_no}/semesters/', {
+            'session': leave.academic_session, 'term': leave.term, 'outcome': outcome,
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.semester = self.activate_next(leave, expect_studied=False)
+        self.assertEqual(self.stage(leave).state, 'NOT_STUDYING')
+        self.assertEqual(self.workload(leave), (1, 1))
+        return self.prepare_next(term='SEMESTER_II', session='2100/2101', starts_on=starts_on)
+
+    def test_forecast_and_release_on_return_from_rp2_leave(self):
+        from .rp_rollover import expected_rp2_releases
+        target = self.prepare_return_after_rp2()
+        supervisor, panel = expected_rp2_releases(target, [self.supervisor.pk, self.panel.pk])
+        self.assertEqual((supervisor[self.supervisor.pk], panel[self.panel.pk]), (1, 1))
+        self.activate_next(target)
+        self.assertEqual(self.stage(target).state, 'COMPLETED')
+        self.assertEqual(self.workload(target), (0, 0))
+
+    def test_completed_after_nonregistration_releases_old_appointments(self):
+        target = self.prepare_return_after_rp2('NOT_REGISTERED')
+        self.activate_next(target)
+        self.assertEqual(self.stage(target).state, 'COMPLETED')
+        self.assertEqual(self.workload(target), (0, 0))
+
+    def test_repeat_after_leave_keeps_appointments(self):
+        from .rp_rollover import expected_rp2_releases
+        target = self.prepare_return_after_rp2()
+        ProjectRegistration.objects.create(student=self.student, academic_semester=target,
+                                           source='COORDINATOR', stage='P2')
+        self.assertEqual(expected_rp2_releases(target, [self.supervisor.pk, self.panel.pk]), ({}, {}))
+        self.activate_next(target)
+        self.assertEqual(self.stage(target).stage, 'P2')
+        self.assertEqual(self.workload(target), (1, 1))
+
+    def test_missed_release_is_reviewable_without_ending_new_appointments(self):
+        from dashboard.reconciliation import detect_reconciliation_issues
+        nomination = CoSupervisorNomination.objects.create(student=self.student,
+            primary_appointment=self.supervisor_appointment, nominator=self.supervisor,
+            candidate=self.new_supervisor, academic_semester=self.semester, status='APPROVED')
+        CoSupervisorAppointment.objects.create(nomination=nomination, student=self.student,
+            supervisor=self.new_supervisor, approved_by=self.coordinator)
+        target = self.prepare_return_after_rp2(starts_on=timezone.localdate()-timezone.timedelta(days=5))
+        with patch('appointments.rp_rollover.release_completed_rp2_appointments'):
+            self.activate_next(target)
+        def missed():
+            return {issue.record_type for issue in detect_reconciliation_issues()
+                    if issue.issue_type == 'RP2_APPOINTMENT_STILL_ACTIVE'}
+        self.assertEqual(missed(), {'SUPERVISOR_APPOINTMENT', 'CO_SUPERVISOR_APPOINTMENT', 'PANEL_APPOINTMENT'})
+        PanelRecommendation.objects.filter(pk=self.panel_appointment.recommendation_id).update(
+            academic_semester=target)
+        self.assertEqual(missed(), {'SUPERVISOR_APPOINTMENT', 'CO_SUPERVISOR_APPOINTMENT'})
+        self.assertEqual(self.workload(target), (1, 1))
+        self.semester = target
+        following = self.advance(term='SEMESTER_I', session='2101/2102')
+        self.assertEqual(self.workload(following), (1, 1))
+        self.assertEqual(missed(), {'SUPERVISOR_APPOINTMENT', 'CO_SUPERVISOR_APPOINTMENT'})
+
     def test_non_project_states_create_no_tasks_and_preserve_appointments(self):
         before = self.appointment_snapshot()
         p1, p2 = self.period(self.semester, 'P1'), self.period(self.semester, 'P2')
@@ -489,6 +552,31 @@ class RPStageAppointmentHandoffTests(APITestCase):
 
     def test_supervisor_replacement_in_rp2_keeps_panel_stage_and_rp1_history(self):
         self.replacement_in_rp2('SUPERVISOR')
+
+    def test_panel_contacts_follow_primary_but_preserve_nominator(self):
+        self.new_supervisor.lecturer.department = 'Networks'
+        self.new_supervisor.lecturer.save(update_fields=['department'])
+        self.replacement_in_rp2('SUPERVISOR')
+        def check(name, email, department):
+            self.client.force_authenticate(self.panel)
+            base = '/api/appointments/panel/'
+            for row in (self.client.get(base+'assignments/').data[0],
+                        self.client.get(base+f'appointments/{self.panel_appointment.pk}/').data):
+                self.assertEqual((row['supervisor'], row['supervisorEmail'], row['supervisorDepartment']),
+                                 (name, email, department))
+                self.assertEqual(row['recommendation']['supervisorName'], self.supervisor.full_name)
+            self.client.force_authenticate(self.coordinator)
+            for row in (self.client.get(base+'coordinator-workspace/').data['records'][0],
+                        self.client.get(base+f'recommendations/{self.panel_appointment.recommendation_id}/').data):
+                self.assertEqual(row['appointmentSupervisor'], {'name': name, 'email': email})
+                self.assertEqual(row['supervisorName'], self.supervisor.full_name)
+        check(self.new_supervisor.full_name, self.new_supervisor.email, 'Networks')
+        SupervisorAppointment.objects.filter(student=self.student, status='ACTIVE').update(status='ENDED')
+        check('Not assigned', None, None)
+        PanelAppointment.objects.filter(pk=self.panel_appointment.pk).update(status='ENDED')
+        self.client.force_authenticate(self.panel)
+        past = self.client.get('/api/appointments/panel/assignments/').data[0]
+        self.assertEqual(past['supervisorEmail'], self.supervisor.email)
 
     def test_panel_replacement_in_rp2_keeps_supervisor_stage_and_rp1_history(self):
         self.replacement_in_rp2('PANEL')
