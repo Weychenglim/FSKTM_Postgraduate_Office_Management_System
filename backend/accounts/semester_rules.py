@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
-from .models import ProgrammeRule, Student, StudentRegistry, StudentSemester, StudentSemesterMove
+from .models import ProgrammeRule, Student, StudentCompletion, StudentRegistry, StudentSemester, StudentSemesterMove
 from .registry_programmes import programme_key
 from .semesters import Semester, following, from_parts, nth_normal, read, seeded_semesters
 
@@ -237,14 +237,17 @@ def minimum_problem(student, *, early_approved=False, rules=None):
 def sync_current(student):
     """The record's current semester follows the student's latest semester."""
     rows = rows_of(student)
-    if not rows:
+    latest = from_parts(rows[-1].session, rows[-1].term) if rows else None
+    if rows and latest is None:
         return
-    latest = from_parts(rows[-1].session, rows[-1].term)
-    if latest is None:
+    label = latest.label if latest else ""
+    registry = _registry(student)
+    if registry is None and not label:
         return
-    registry, _ = StudentRegistry.objects.get_or_create(student=student)
-    if registry.current_semester != latest.label:
-        registry.current_semester = latest.label
+    if registry is None:
+        registry = StudentRegistry.objects.create(student=student)
+    if registry.current_semester != label:
+        registry.current_semester = label
         registry.save(update_fields=["current_semester", "updated_at"])
 
 
@@ -260,6 +263,13 @@ def record_semester(student, semester, *, actor=None, outcome=STUDIED, note=""):
     if created:
         sync_current(student)
     return row, created
+
+
+GRADUATED_LOCK = "This student has graduated. Correct the graduation before changing their semesters."
+
+
+def graduated(student):
+    return student.status == Student.Status.GRADUATED or StudentCompletion.objects.filter(student=student).exists()
 
 
 def on_leave_now(student):
@@ -499,5 +509,6 @@ def serialize_progress(student, rules=None):
         "extensionSemesters": progress.extension,
         "extensionReason": progress.extension_reason,
         "warnings": limit_warnings(progress),
+        "graduated": graduated(student),
         "rows": [serialize_row(row) for row in progress.rows],
     }

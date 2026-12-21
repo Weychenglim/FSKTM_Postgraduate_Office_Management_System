@@ -51,8 +51,10 @@ from .registry_template import TEMPLATE_FILE_NAME, XLSX_CONTENT_TYPE, build_temp
 from .registry_programmes import programme_values, remember_choices
 from .semesters import read as read_semester
 from .semester_rules import (
+    GRADUATED_LOCK,
     active_semester,
     expected_completion,
+    graduated,
     intake_label,
     progress_of,
     maximum_flag,
@@ -938,6 +940,7 @@ def student_record_detail_view(request, matric_no):
                 return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             student.refresh_from_db()
 
+        first_intake = "intakeDate" in data and not student.intake_semester
         student_fields = []
         if "programme" in data and data["programme"] != student.programme:
             # The research profile carries its own programme, and the two must match.
@@ -1002,6 +1005,10 @@ def student_record_detail_view(request, matric_no):
             blacklist_user_refresh_tokens(student.user)
 
         if "semester" in data:
+            shown = _registry_or_none(student)
+            if graduated(student) and data["semester"] != (shown.current_semester if shown else ""):
+                transaction.set_rollback(True)
+                return Response({"error": GRADUATED_LOCK}, status=status.HTTP_409_CONFLICT)
             typed = read_semester(data["semester"])
             if typed:
                 record_semester(student, typed, actor=request.user)
@@ -1018,7 +1025,8 @@ def student_record_detail_view(request, matric_no):
             registry, _ = StudentRegistry.objects.get_or_create(student=student)
             registry.expected_completion = data["expectedCompletion"]
             registry.save(update_fields=["expected_completion", "updated_at"])
-        seed_student(student, actor=request.user)
+        if first_intake:
+            seed_student(student, actor=request.user)
 
     student.refresh_from_db()
     payload = _record_detail(student)

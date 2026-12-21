@@ -303,6 +303,61 @@ class GraduationTests(Base):
         self.assertEqual(len(self.client.post(url, body, format="json").data["graduated"]), 1)
         self.assertFalse(self.student.semesters.filter(term="SPECIAL").exists())
 
+    def test_correcting_puts_back_the_semester_they_did_not_register_for(self):
+        from appointments.student_eligibility import student_is_workflow_eligible as can_be_appointed
+
+        AcademicSemester.objects.create(code="earlier", academic_session=ACTIVE_SESSION, term="SEMESTER_II", created_by=self.office, starts_on=timezone.localdate() - timedelta(days=120), ends_on=timezone.localdate() - timedelta(days=30), lifecycle_status="CLOSED")
+        semesters_for(self.student, "Semester I, 2025/2026")
+        row = self.row(self.student)
+        row.outcome, row.note = Outcome.NOT_REGISTERED, "Did not pay"
+        row.save()
+        self.assertFalse(can_be_appointed(self.student))
+        result = self.client.post("/api/registry/graduation/graduate/", {"matrics": ["TG1"], "lastSession": ACTIVE_SESSION, "lastTerm": "SEMESTER_II"}, format="json")
+        self.assertEqual(len(result.data["graduated"]), 1, result.data)
+        self.assertFalse(self.student.semesters.filter(term=ACTIVE_TERM).exists())
+        response = self.client.post("/api/registry/graduation/correct/", {"matric": "TG1", "reason": "Marked by mistake"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        back = self.row(self.student)
+        self.assertEqual((back.outcome, back.note), (Outcome.NOT_REGISTERED, "Did not pay"))
+        self.assertEqual(self.student.registry.current_semester, "Special Semester, 2026/2027 Session")
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.status, Student.Status.ACTIVE)
+        self.assertFalse(can_be_appointed(self.student))
+        audit = ParticipantLifecycleAudit.objects.filter(student=self.student).first()
+        self.assertEqual(audit.affected_records["restoredSemesters"], [back.pk])
+
+    def test_correcting_twice_does_not_put_a_semester_back_twice(self):
+        AcademicSemester.objects.create(code="earlier", academic_session=ACTIVE_SESSION, term="SEMESTER_II", created_by=self.office, starts_on=timezone.localdate() - timedelta(days=120), ends_on=timezone.localdate() - timedelta(days=30), lifecycle_status="CLOSED")
+        semesters_for(self.student, "Semester I, 2025/2026")
+        url, body = "/api/registry/graduation/graduate/", {"matrics": ["TG1"], "lastSession": ACTIVE_SESSION, "lastTerm": "SEMESTER_II"}
+        self.client.post(url, body, format="json")
+        self.client.post("/api/registry/graduation/correct/", {"matric": "TG1", "reason": "Mistake"}, format="json")
+        self.graduate("TG1")
+        self.client.post("/api/registry/graduation/correct/", {"matric": "TG1", "reason": "Mistake again"}, format="json")
+        self.assertEqual(self.student.semesters.filter(term=ACTIVE_TERM).count(), 1)
+
+    def test_a_graduate_semesters_cannot_change_until_the_graduation_is_corrected(self):
+        self.graduate("TG1")
+        row = self.row(self.student)
+        url = f"/api/registry/students/TG1/semesters/{row.pk}/"
+        for response in (
+            self.client.delete(url),
+            self.client.patch(url, {"outcome": "NOT_REGISTERED"}, format="json"),
+            self.client.post("/api/registry/students/TG1/semesters/", {"session": "2027/2028", "term": "SEMESTER_I"}, format="json"),
+            self.client.patch("/api/registry/students/TG1/", {"semester": "Semester I, 2027/2028 Session"}, format="json"),
+        ):
+            self.assertEqual(response.status_code, 409, response.data)
+            self.assertEqual(response.data["error"], "This student has graduated. Correct the graduation before changing their semesters.")
+        self.assertEqual(self.student.semesters.count(), 3)
+        self.assertEqual(self.row(self.student).outcome, Outcome.STUDIED)
+        noted = self.client.patch(url, {"note": "Convocation 2027", "outcome": "STUDIED"}, format="json")
+        self.assertEqual(noted.status_code, 200, noted.data)
+        self.assertTrue(noted.data["graduated"])
+        self.assertEqual(self.row(self.student).note, "Convocation 2027")
+        self.assertEqual(self.client.patch("/api/registry/students/TG1/", {"phone": "012-9990000"}, format="json").status_code, 200)
+        self.client.post("/api/registry/graduation/correct/", {"matric": "TG1", "reason": "Mistake"}, format="json")
+        self.assertEqual(self.client.patch(url, {"outcome": "NOT_REGISTERED"}, format="json").status_code, 200)
+
     def test_unfinished_work_stops_graduation(self):
         from unittest.mock import patch
 

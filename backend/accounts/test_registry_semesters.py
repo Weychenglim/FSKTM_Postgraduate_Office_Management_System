@@ -293,6 +293,17 @@ class RegistrySemesterApiTests(APITestCase):
         self.assertEqual(self.student.registry.current_semester, "Semester I, 2026/2027 Session")
         self.assertEqual(self.client.delete(self.url(f"semesters/{rows[1].pk}/")).status_code, 404)
 
+    def test_removing_every_semester_stays_removed_after_another_edit(self):
+        self.client.force_authenticate(self.office)
+        for row in list(self.student.semesters.all()):
+            self.assertEqual(self.client.delete(self.url(f"semesters/{row.pk}/")).status_code, 200)
+        self.student.registry.refresh_from_db()
+        self.assertEqual(self.student.registry.current_semester, "")
+        response = self.client.patch(self.url(), {"phone": "012-9990000"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(self.student.semesters.exists())
+        self.assertEqual(self.client.get(self.url("semesters/")).data["rows"], [])
+
     def test_an_extension_needs_a_reason_and_stops_at_three(self):
         self.client.force_authenticate(self.office)
         url = self.url("semester-extension/")

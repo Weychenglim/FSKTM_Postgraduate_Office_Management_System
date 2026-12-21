@@ -92,6 +92,7 @@ export interface StudentSemesters {
   extensionSemesters: number;
   extensionReason: string;
   warnings: SemesterWarning[];
+  graduated?: boolean;
   rows: StudentSemesterRow[];
 }
 

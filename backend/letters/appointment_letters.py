@@ -53,6 +53,7 @@ STUDENT, SUPERVISOR_ROLE, PANEL_ROLE, SUPPORTING_ROLE = "Student", "Supervisor",
 NOT_LINKED = "The research profile is not linked to a student account."
 NOT_ACTIVE = "This appointment is no longer active."
 NOT_MADE = "Something went wrong while making it."
+NO_SUPERVISOR = "The student has no current supervisor. The letter can be made once a supervisor is appointed."
 
 
 class LetterRefused(Exception):
@@ -118,15 +119,16 @@ def _primary_appointment(student):
 
 def _supervisor(appointment, student):
     """The supervisor named on the letter: the appointed one for a supervisor
-    letter, the student's current primary supervisor for the others."""
+    letter, the student's current primary supervisor for the others, or None
+    when the student has none now."""
     if isinstance(appointment, SupervisorAppointment):
         return appointment.supervisor
-    primary = _primary_appointment(student)
-    if primary:
-        return primary.supervisor
-    if isinstance(appointment, CoSupervisorAppointment):
-        return appointment.nomination.primary_appointment.supervisor
-    return appointment.supervisor
+    primary = _primary_appointment(student) if student is not None else None
+    return primary.supervisor if primary else None
+
+
+def supervisor_problem(appointment, student):
+    return NO_SUPERVISOR if _supervisor(appointment, student) is None else None
 
 
 def appointment_values(appointment):
@@ -136,8 +138,8 @@ def appointment_values(appointment):
     supervisor = _supervisor(appointment, student)
     profile = _research_profile(student)
     values.update(
-        supervisorName=supervisor.full_name,
-        supervisorDepartment=_department(supervisor),
+        supervisorName=supervisor.full_name if supervisor else "",
+        supervisorDepartment=_department(supervisor) if supervisor else "",
         coordinatorName=appointment.approved_by.full_name,
         appointmentDate=_day(appointment.appointment_date),
     )
@@ -192,7 +194,7 @@ def recipients_for(appointment, student):
         people.append(appointment.supervisor)
     people.append(_supervisor(appointment, student))
     unique = {}
-    for person in people:
+    for person in filter(None, people):
         unique.setdefault(person.pk, person)
     return list(unique.values())
 
@@ -456,6 +458,8 @@ def create_appointment_letter(appointment, *, actor=None):
             if problem:
                 return None, problem
             existing = live_letter(appointment)
+            if existing is None and (problem := supervisor_problem(appointment, student)):
+                return None, problem
             if existing:
                 return existing, None
             template = active_template(purpose)
@@ -625,7 +629,7 @@ def missing_appointment_letters():
                     "matricNumber": matric,
                     "lecturerName": lecturer.full_name,
                     "appointedOn": _day(appointment.appointment_date),
-                    "problem": student_problem(student) or template_issue,
+                    "problem": student_problem(student) or template_issue or supervisor_problem(appointment, student),
                     "_order": appointment.created_at,
                 }
             )
@@ -689,7 +693,7 @@ def reissue_letter(letter_id, actor, typed_in=None):
         template = active_template(old.purpose)
         problem = template_problem(template, kind)
         student = appointment_student(appointment)
-        problem = problem or student_problem(student)
+        problem = problem or student_problem(student) or supervisor_problem(appointment, student)
         if problem:
             raise LetterRefused(problem)
         values = appointment_values(appointment)

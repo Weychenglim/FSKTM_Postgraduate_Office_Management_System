@@ -28,7 +28,9 @@ from .registry_views import (
 )
 from .participant_lifecycle import ParticipantLifecycleConflict
 from .semester_rules import (
+    GRADUATED_LOCK,
     LEAVE_OUTCOMES,
+    graduated,
     intake_label,
     limit_warnings,
     not_on_semester,
@@ -257,6 +259,8 @@ def student_semesters_view(request, matric_no):
     try:
         with transaction.atomic():
             student = _held(student)
+            if graduated(student):
+                return Response({"error": GRADUATED_LOCK}, status=status.HTTP_409_CONFLICT)
             if starts_later(student, semester):
                 return Response(
                     {"error": f"{semester.label} is before this student's intake."},
@@ -293,11 +297,16 @@ def student_semester_detail_view(request, matric_no, row_id):
             if row is None:
                 return Response({"error": "That semester is no longer on this record."}, status=status.HTTP_404_NOT_FOUND)
             if request.method == "DELETE":
+                if graduated(student):
+                    return Response({"error": GRADUATED_LOCK}, status=status.HTTP_409_CONFLICT)
                 row.delete()
             else:
                 serializer = ChangeSemesterSerializer(data=request.data)
                 serializer.is_valid(raise_exception=True)
-                for field, value in serializer.validated_data.items():
+                changes = serializer.validated_data
+                if "outcome" in changes and changes["outcome"] != row.outcome and graduated(student):
+                    return Response({"error": GRADUATED_LOCK}, status=status.HTTP_409_CONFLICT)
+                for field, value in changes.items():
                     setattr(row, field, value.strip() if field == "note" else value)
                 row.save()
             sync_current(student)

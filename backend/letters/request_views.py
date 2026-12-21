@@ -47,6 +47,7 @@ from .appointment_letters import (
     LetterRefused,
     LetterValuesMissing,
     appointed,
+    appointment_student,
     create_letters,
     finish_letters,
     hold_appointment,
@@ -54,8 +55,10 @@ from .appointment_letters import (
     missing_appointment_letters,
     notify_recipients,
     recipient_rows,
+    recipients_for,
     reissue_letter,
     revoke_appointment_letter,
+    supervisor_problem,
     tell_revoked,
     unfinished_letters,
 )
@@ -440,7 +443,9 @@ def _review(letter):
     elif letter.student is None:
         problem = "The student's account no longer exists."
     elif letter.is_automatic:
-        problem = _current_student_problem(letter.student)
+        problem = _current_student_problem(letter.student) or supervisor_problem(
+            letter.appointment, appointment_student(letter.appointment)
+        )
     elif template_problem(letter.student, template):
         problem = _audience_problem(letter.student, template)
     else:
@@ -596,6 +601,7 @@ def approve_request(request, pk):
         issue_letter(letter, letter.template, letter_values(letter), typed, request.user)
         reference = letter.reference_number
         if letter.is_automatic:
+            letter.recipients.set(recipients_for(letter.appointment, appointment_student(letter.appointment)))
             notify_recipients(letter)
             return Response(letter.to_public_dict())
         replaced = []

@@ -12,7 +12,7 @@ from academics.services import current_effective_semester
 from appointments.models import ResearchAmendment
 from letters.models import AUTOMATIC_PURPOSES, GeneratedLetter
 
-from .models import Student, StudentCompletion, StudentRegistry
+from .models import ParticipantLifecycleAudit, Student, StudentCompletion, StudentRegistry, StudentSemester
 from .participant_lifecycle import ParticipantLifecycleConflict, _set_student_status, student_blockers, transition_student
 from .project_stages import P2, project_stages, semesters_before
 from .registry_views import _avatar_bg, _initials
@@ -265,6 +265,29 @@ def graduate(matrics, *, last, actor, early_approved=()):
     return {"graduated": graduated, "skipped": skipped}
 
 
+def _restore_removed_semesters(student):
+    """Put back the semesters after the last one that graduating removed, so a
+    Not registered semester still stops new work once the graduation is undone."""
+    graduated = ParticipantLifecycleAudit.objects.filter(student=student, new_status=GRADUATED).first()
+    history = (graduated.affected_records or {}).get("removedSemesterHistory") if graduated else None
+    restored = []
+    for item in history or []:
+        if student.semesters.filter(session=item["session"], term=item["term"]).exists():
+            continue
+        row = StudentSemester.objects.create(
+            student=student,
+            session=item["session"],
+            term=item["term"],
+            outcome=item["outcome"],
+            note=item.get("note", ""),
+            created_by_id=item.get("createdById"),
+        )
+        restored.append(row.pk)
+    if restored:
+        sync_current(student)
+    return restored
+
+
 @transaction.atomic
 def correct_graduation(matric, *, actor, reason):
     """Undo a wrong graduation: back to Active, or to leave when this semester is leave. Closed appointments stay closed."""
@@ -272,7 +295,10 @@ def correct_graduation(matric, *, actor, reason):
     if student.status != Student.Status.GRADUATED:
         raise ParticipantLifecycleConflict("Only a graduated student can be corrected.", {})
     StudentCompletion.objects.filter(pk=student.pk).delete()
+    restored = _restore_removed_semesters(student)
     target = Student.Status.DEFERRED if on_leave_now(student) else Student.Status.ACTIVE
-    _set_student_status(student, target=target, actor=actor, reason=reason, affected={"correction": True})
+    _set_student_status(
+        student, target=target, actor=actor, reason=reason, affected={"correction": True, "restoredSemesters": restored}
+    )
     student.refresh_from_db()
     return student

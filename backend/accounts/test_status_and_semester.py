@@ -134,7 +134,8 @@ class LeaveAndReturnTests(Base, OfficeActions):
 
     def test_a_corrected_graduation_returns_to_leave_when_the_semester_is_leave(self):
         self.assertEqual(len(self.graduate("LR1").data["graduated"]), 1)
-        self.set_semester(self.key, "LEAVE")
+        self.assertEqual(self.set_semester(self.key, "LEAVE").status_code, 409)
+        self.student.semesters.filter(session=self.key[0], term=self.key[1]).update(outcome="LEAVE")
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post("/api/registry/graduation/correct/", {"matric": "LR1", "reason": "Wrong student"}, format="json")
         self.assertEqual(response.status_code, 200, response.data)
