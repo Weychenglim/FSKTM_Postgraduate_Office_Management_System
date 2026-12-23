@@ -44,6 +44,7 @@ export interface DashboardTaskTargetMetadata {
 export interface DashboardTask
   extends WorkflowAgeingMetadata, DeadlineMetadata, DashboardTaskTargetMetadata {
   id: string;
+  context?: string;
   name: string;
   status: string;
   statusText: string;

@@ -1,3 +1,13 @@
+## Dashboard action lists (23 December 2026)
+
+Lecturers, Programme Coordinators and Students see up to five prioritised actions per selected group. View all actions provides access to every authorised item. Lecturers and Coordinators can search by task or displayed student name, filter by category and deadline status, and sort by priority, longest wait or earliest deadline. Students can distinguish personal work, requests awaiting others and upcoming academic dates. Waiting duration alone never indicates an overdue task.
+
+Office keeps four groups in the default Needs attention preview and can expand the remaining groups in place. Keep the full Office inbox, group links and record destinations available.
+
+## Deployment environments (22 December 2026)
+
+Provide separate UAT and production configurations using the same application images and scheduled jobs. Keep credentials, data, backups and TLS material separate. UAT must support synthetic local rehearsals. Production must use approved release images and host settings. Actual provisioning and release require a separate deployment decision.
+
 ## F01 and F02 · RP2 completion and Panel contacts (20 December 2026)
 
 Keep appointments through semester leave or non-registration. When Registry next shows Completed after RP2, release earlier primary, supporting and Panel appointments at rollover. Forecast those releases for returning students. Preserve approved repeats and new appointments. Reconciliation must identify missed releases for Office review and link to the relevant team or Panel appointment.

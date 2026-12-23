@@ -1,0 +1,43 @@
+name: fsktm-uat
+
+x-api-image: &api-image fsktm-uat-api:local
+
+services:
+  db:
+    extends: {file: ../compose.yaml, service: db}
+  prepare:
+    extends: {file: ../compose.yaml, service: prepare}
+    image: *api-image
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api.Dockerfile
+  django:
+    extends: {file: ../compose.yaml, service: django}
+    image: *api-image
+  scheduler:
+    extends: {file: ../compose.yaml, service: scheduler}
+    image: *api-image
+  web:
+    extends: {file: ../compose.yaml, service: web}
+    image: fsktm-uat-web:local
+    build:
+      context: ../..
+      dockerfile: deploy/docker/web.Dockerfile
+    environment:
+      CSP_MODE: report-only
+    ports:
+      - "${BIND_IP:-127.0.0.1}:80:80"
+      - "${BIND_IP:-127.0.0.1}:443:443"
+    volumes:
+      - type: bind
+        source: ${TLS_DIR:-./.env.tls}
+        target: /etc/letsencrypt
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  database:
+  media:
+  static:
+  faq:

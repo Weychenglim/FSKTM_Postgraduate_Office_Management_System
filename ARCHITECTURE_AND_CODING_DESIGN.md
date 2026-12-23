@@ -1,3 +1,15 @@
+## Dashboard action lists (23 December 2026)
+
+The authenticated `/api/dashboard/tasks/` endpoint retains the 20-row default for calls without filters. `dashboard/action_pages.py` validates page, pageSize (1–50), group, search, category, state and sort. It processes the existing role-scoped feed in memory before slicing. Counts include search, category and deadline filters across groups. Pagination bounds response size but still builds the complete authorised feed per request.
+
+`MonitoringTasksCard` uses the shared read hook, modal, select and pagination controls. Upcoming timeline dates are distinct from assigned work with future deadlines. Co-supervisor nominations identify whether the lecturer is the current reviewer. Office expands summaries from its separate attention endpoint without changing its inbox query or routing. No schema change is required.
+
+## UAT and production deployment (22 December 2026)
+
+[UAT](deploy/uat/README.md) and [production](deploy/production/README.md) extend services from [deploy/compose.yaml](deploy/compose.yaml). Each directory has a Compose entry point, separate environment file and project-scoped volumes. UAT builds the Dockerfiles in `deploy/docker` and reports CSP violations. Production takes explicit image references for the same reviewed release and enforces CSP.
+
+The preparation job migrates PostgreSQL, creates the database cache and collects static files before Gunicorn starts. One scheduler runs the management commands in each environment. Only Nginx publishes ports. It sees collected static files and TLS credentials without access to private media. The shared tools in `deploy/scripts` take an explicit environment, pause writes for paired database and media backups, and restore only into new drill projects. The FAQ cache is rebuildable.
+
 ## F01 and F02 · RP2 completion and Panel contacts (20 December 2026)
 
 `appointments.rp_rollover` checks Registry stages across leave and non-registration for capacity forecasts, activation and manual moves. Release rechecks the stage under a student lock. Reconciliation uses the same lookup in read-only mode, tracing consecutive Completed terms back to the first completion. It flags only appointments predating that term and routes Office to the existing end controls.

@@ -1,9 +1,9 @@
 # Release and staging runbook
 
-This is preparation for a future staging server. No hosting provider, domain,
-server, or production database has been provisioned. The existing reference
-deployment is Linux with Nginx, PostgreSQL, and a managed Django WSGI process.
-Use a separate staging database and synthetic accounts for acceptance testing.
+The [UAT](uat/README.md) and [production](production/README.md) Compose projects
+extend [shared service definitions](compose.yaml). Run Compose from the selected
+environment directory. Use separate hosts or bind addresses, credentials,
+certificates, data volumes and backup locations. Use only synthetic data in UAT.
 
 Local synthetic browser acceptance and its limits are recorded in
 [`BROWSER_ACCEPTANCE_2026-10-05.md`](../docs/BROWSER_ACCEPTANCE_2026-10-05.md).
@@ -14,9 +14,9 @@ HTTPS, proxy routing, email delivery or recovery configuration.
 
 - Confirm the faculty's hosting owner, domain, TLS certificate management,
   access policy, email sender, backup location, retention, and recovery targets.
-- Select a production WSGI server and service manager. A WSGI server is not
-  currently included in `backend/requirements.txt`; install and pin the approved
-  runtime in the deployment environment. Do not expose Django `runserver`.
+- The [shared Docker build](docker/api.Dockerfile) pins Gunicorn in the API image and
+  uses Docker restart policies. Confirm the runtime for the target host.
+  Do not expose Django `runserver`.
 - Allocate storage for PostgreSQL data, WAL, logs, uploads, backups, and temporary
   restore/test databases. Monitor free space on the actual database volume.
   A small database alone does not guarantee enough operating headroom.

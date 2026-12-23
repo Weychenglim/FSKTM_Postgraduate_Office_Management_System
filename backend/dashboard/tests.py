@@ -378,8 +378,37 @@ class DashboardSummaryTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data["tasks"]), 20)
 
+        params = {"page": 3, "pageSize": 10, "category": "Academic deadlines"}
+        page = self.client.get("/api/dashboard/tasks/", params).data
+        self.assertEqual((page["total"], len(page["tasks"])), (25, 5))
+        self.assertEqual({row["context"] for row in page["tasks"]}, {"P1"})
+        filtered = self.client.get("/api/dashboard/tasks/", {**params, "search": "ACTION 25"}).data
+        self.assertEqual((filtered["total"], filtered["page"]), (1, 1))
+        self.assertEqual(filtered["tasks"][0]["name"], "Timeline action 25")
+        self.assertEqual(self.client.get("/api/dashboard/tasks/", {"pageSize": 51}).status_code, 400)
+
 
 class DashboardActionOrderingTests(SimpleTestCase):
+    def test_action_page_groups_and_filters_preserve_ownership_and_deadlines(self):
+        from .action_pages import action_page
+
+        rows = [
+            dict(name="Appointment", target="Panel", waitingDays=49, waitingOn="SELECTED_PANEL"),
+            dict(name="Appointment", target="Panel", waitingDays=60, waitingForOthers=True),
+            dict(name="Submit report", target="Files", deadlineState="UPCOMING", dueAt="2026-12-31"),
+            dict(name="Presentation", target="Timeline", recordType="TIMELINE_ENTRY",
+                 deadlineState="UPCOMING", dueAt="2026-12-25", context="P2"),
+        ]
+        page = action_page(rows, {}, student=False)
+        self.assertEqual(page["counts"], {"all": 4, "action": 2, "waiting": 1, "upcoming": 1})
+        self.assertEqual(action_page(rows, {"sort": "oldest"}, student=False)["tasks"][0], rows[1])
+        self.assertEqual(action_page(rows, {"sort": "deadline"}, student=False)["tasks"][0], rows[3])
+        self.assertEqual(action_page(rows, {"state": "OVERDUE"}, student=False)["total"], 0)
+        self.assertEqual(action_page(rows, {"group": "action"}, student=True)["tasks"], [rows[2]])
+        filtered = action_page(rows, {"category": "Academic deadlines", "search": "p2"}, student=True)
+        self.assertEqual(filtered["counts"], {"all": 1, "upcoming": 1})
+        self.assertEqual(filtered["tasks"], [rows[3]])
+
     def test_action_priority_orders_deadlines_waiting_and_timeline(self):
         tasks = [
             {

@@ -1,0 +1,37 @@
+name: fsktm-production
+
+x-api-image: &api-image ${PRODUCTION_API_IMAGE:?specify a tested API release}
+
+services:
+  db:
+    extends: {file: ../compose.yaml, service: db}
+  prepare:
+    extends: {file: ../compose.yaml, service: prepare}
+    image: *api-image
+  django:
+    extends: {file: ../compose.yaml, service: django}
+    image: *api-image
+  scheduler:
+    extends: {file: ../compose.yaml, service: scheduler}
+    image: *api-image
+  web:
+    extends: {file: ../compose.yaml, service: web}
+    image: ${PRODUCTION_WEB_IMAGE:?specify a tested web release}
+    environment:
+      CSP_MODE: enforced
+    ports:
+      - "${BIND_IP:?specify the approved bind address}:80:80"
+      - "${BIND_IP:?specify the approved bind address}:443:443"
+    volumes:
+      - type: bind
+        source: ${TLS_DIR:?provide the production certificate directory}
+        target: /etc/letsencrypt
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  database:
+  media:
+  static:
+  faq:

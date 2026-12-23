@@ -1,3 +1,31 @@
+## Dashboard action lists (23 December 2026)
+
+- Added five-row previews, grouped counts and a paginated full list for Lecturers, Programme Coordinators and Students. Added staff filters, assessment context and direct nomination and lecturer evaluation links. Office can expand its four-group preview.
+- Passed 48 targeted Django tests, then reran the two ordering tests including the new filtering case. Passed 17 frontend tests, TypeScript checking and 20 Office browser scenarios at each of four widths, including expansion and collapse.
+- An isolated browser check using 32 synthetic tasks passed at 1280 and 320 pixels for preview size, pagination, search, selection and simplified student controls. Live account testing and deployment were not performed.
+
+## Timeline workbook browser regression (23 December 2026)
+
+- Corrected the calendar draft and timeline feedback tests to verify the selected filename and workbook contents sent to preview after template downloads, retries and Keep editing. The native file picker clears after selection.
+- Both targeted browser suites passed at all configured widths (137 scenario checks). Application behavior is unchanged.
+
+## Shared deployment and Azure UAT phase 2 (22 December 2026)
+
+- [UAT](deploy/uat/README.md) and [production](deploy/production/README.md) share the service definitions, image builds, scheduler and backup tools. Each has a separate Compose project, credentials, private storage and TLS configuration. Production requires release images and enforces CSP. No live release was made.
+- Four deployment and scheduler tests passed. UAT passed HTTPS checks and an isolated restore reproduced 175 migration records. A temporary local production project passed Nginx validation and HTTPS checks for enforced CSP, API, admin and static files. It used the UAT build, a test certificate and disposable credentials. Nginx warned about the older HTTP/2 syntax retained for the existing 1.19.4-compatible template. Django reported the expected HSTS subdomain and preload warnings.
+- The API test build used cached Python wheels. Local services are down with UAT volumes preserved. The production host, trusted certificates, real mail, off-site backups and monitoring remain operator tasks.
+- [Phase 2 complete](docs/AZURE_UAT_CHECK_2026-12-21.md). Microsoft.Compute is registered. Indonesia Central had 0 of 10 Basv2 family vCPUs and 0 of 6 regional vCPUs in use. Standard_B2als_v2 fits both limits with Ubuntu 24.04 x64 at US$31.24/month compute, approximately US$39.69 with disk and IPv4. No VM was created. Phase 7 awaits the hosting and budget decision.
+
+## Local UAT deployment (22 December 2026)
+
+- [Compose setup and recovery instructions](deploy/uat/README.md) cover phases 3–6. No Azure resources were provisioned.
+- The loopback HTTPS test passed for the frontend, API, admin and static files. Gunicorn started two workers. Both scheduler tests passed and all five commands completed on the empty UAT database. Django reported the expected HSTS subdomain and preload warnings.
+- A fresh restore reproduced all 175 migration records and a synthetic private file. The API image was tested using locally cached, hash-checked Python packages after slow downloads. A clean online build, real certificates, SMTP delivery, populated workflows and host backup scheduling remain unverified.
+
+## Azure UAT hosting check paused (21 December 2026)
+
+- [Saved the allowed regions and estimated VM costs](docs/AZURE_UAT_CHECK_2026-12-21.md). The target VM size and subscription quota remain unverified. No Azure resources were created.
+
 ## F03–F06 · Panel letters and graduated semesters (21 December 2026)
 
 - F03: Panel and supporting supervisor letters name and copy only the current primary supervisor. Making, approving or reissuing one is refused while the student has no active supervisor. Approval refreshes the recipients.

@@ -263,6 +263,7 @@ def _mark_actions(user, now):
             _task(
                 id=f"marks_{task.pk}",
                 name=f"Marks entry: {task.profile.display_name}",
+                context=" · ".join(filter(None, [task.period.assessment, task.period.name])),
                 status=status,
                 statusText=("Completion window · " if window else "") + _deadline_text(metadata),
                 target="Marks Entry",
@@ -331,6 +332,7 @@ def _timeline_actions(user, now):
             _task(
                 id=f"timeline_{entry.pk}",
                 name=entry.title or entry.detail,
+                context=entry.level,
                 status=display_status.lower(),
                 statusText=entry.week_label or _deadline_text(metadata),
                 target="Timeline Management",

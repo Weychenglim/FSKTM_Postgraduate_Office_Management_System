@@ -41,7 +41,10 @@ const toolGroups=[
 
 export const AdministrationDashboard:React.FC<AdministrationDashboardProps>=({onNavigateToTab,onNavigateToRoute,onNavigateToMarksRecords,onNavigateToTimeline})=>{
   const attention=useOfficeRead(getOfficeAttention),summary=useOfficeRead(getDashboardSummary),workload=useOfficeRead(getPanelWorkloads);
-  const preview=officeAttentionPreview(attention.data?.summary??[]);
+  const [expanded,setExpanded]=React.useState(false);
+  const categories=attention.data?.summary??[];
+  const compact=officeAttentionPreview(categories);
+  const preview=expanded?categories:compact;
   const groups={review:preview.filter(row=>row.responsibility==='review'),waiting:preview.filter(row=>row.responsibility==='waiting')};
   const attentionEmpty = !attention.loading && !attention.error && !groups.review.length && !groups.waiting.length;
   const navigate=(route:string)=>{
@@ -66,7 +69,13 @@ export const AdministrationDashboard:React.FC<AdministrationDashboardProps>=({on
         {attention.loading?<LoadingState message="Loading attention records…" className="home-state"/>:attention.error?<ErrorState message={attention.error} onRetry={attention.reload} className="home-state"/>:attentionEmpty?<div className="home-attention-empty" role="status"><CheckCircle2 aria-hidden="true" size={18}/><p>No items need attention.</p></div>:<>
           {attentionRows(groups.review,'For Office review')}{attentionRows(groups.waiting,'Waiting on others')}
         </>}
-        {!attentionEmpty ? <div className="home-attention-footer"><PortalButton size="sm" variant="ghost" onClick={()=>navigate(`${APP_ROUTES.dashboardAttention}?view=all`)}>View all attention</PortalButton></div> : null}
+        {!attentionEmpty && <div className="home-attention-footer flex flex-wrap items-center justify-between gap-2">
+          <PortalButton size="sm" variant="ghost" onClick={()=>navigate(`${APP_ROUTES.dashboardAttention}?view=all`)}>View all attention</PortalButton>
+          {!attention.loading && !attention.error && categories.length>compact.length &&
+            <PortalButton size="sm" variant="secondary" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+              {expanded?'Show fewer groups':`Show all ${categories.length} groups`}
+            </PortalButton>}
+        </div>}
       </PortalCard>
       <OfficeCalendarPreview onOpen={()=>navigate(APP_ROUTES.dashboardTimeline)}/>
     </div></div>

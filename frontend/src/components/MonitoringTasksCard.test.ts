@@ -101,4 +101,19 @@ const undatedTask: DashboardTask = {
   assert.match(html, /2 of 34 items/);
 }
 
+{
+  const html = renderView({
+    tasks: Array.from({ length: 8 }, (_, i) => ({ ...deadlineTask, id: String(i), context: 'P1', name: 'Assessment ' + i })),
+    counts: { all: 8, action: 6, upcoming: 2 }, group: 'all', student: true,
+    onGroup: () => undefined, onOpen: () => undefined,
+  });
+  assert.match(html, /5 of 8 items/);
+  assert.match(html, /My actions \(6\)/);
+  assert.match(html, /Upcoming deadlines \(2\)/);
+  assert.match(html, /Assessment 4/);
+  assert.match(html, /P1/);
+  assert.doesNotMatch(html, /Assessment 5/);
+  assert.match(html, /View all actions/);
+}
+
 console.log('MonitoringTasksCard tests passed');
