@@ -239,6 +239,21 @@ await scenario('calendar extends an event in its editor without operational cont
 });
 await scenario('Office headings and action buttons inherit shared system typography',async()=>{root?.unmount();router?.dispose();root=createRoot(document.getElementById('root')!);const sample=<><PageHeader title="Sample dashboard"/><h2 className="section-heading">Section</h2><PortalButton>Sample action</PortalButton><p className="data-th">Column</p><label className="form-label">Field</label></>;root.render(<><div id="system-sample">{sample}</div><div data-office-dashboard><div id="office-sample" className="office-home">{sample}</div></div></>);await until(()=>document.querySelector('#office-sample button'));for(const selector of ['h1','h2','button','.data-th','.form-label'])for(const prop of ['fontSize','fontWeight','lineHeight','fontFamily','textTransform','letterSpacing'] as const)check(getComputedStyle(document.querySelector(`#system-sample ${selector}`)!)[prop]===getComputedStyle(document.querySelector(`#office-sample ${selector}`)!)[prop],`Office ${selector} ${prop} differs from system`);});
 await scenario('Dashboard full attention button and category entries use the new inbox',async()=>{
+  const originalLength=inboxSummary.length;
+  try {
+    for(const category of ['evaluations','supervision','calendar']){
+      inboxSummary.push({...inboxSummary[0],id:'review:'+category,category,title:category});
+    }
+    await mount('overview');
+    check(visible('[data-office-attention]').length===4,'Office preview should start with four groups');
+    await click('Show all 5 groups');
+    await until(()=>visible('[data-office-attention]').length===5);
+    check(document.documentElement.scrollWidth<=innerWidth+1,'Expanded attention overflowed viewport');
+    await click('Show fewer groups');
+    await until(()=>visible('[data-office-attention]').length===4);
+  } finally {
+    inboxSummary.splice(originalLength);
+  }
   await mount('overview');await click('View all attention');await until(()=>opened==='/dashboard/attention?view=all');
   await mount('overview');document.querySelector<HTMLAnchorElement>('[data-office-attention="review:capacity"]')!.click();await until(()=>opened==='/dashboard/attention?category=capacity&responsibility=review');
   check(!text().includes('Grouped from the current preview'),'Misleading preview copy remains');

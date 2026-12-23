@@ -14,6 +14,7 @@ import { getDashboardSummary, getOwnPanelWorkload, getOwnSupervisorWorkload } fr
 import { DashboardSummary, DashboardTask, PanelWorkloadSummary, SupervisorWorkloadSummary } from '../types';
 import { APP_ROUTES, sidebarItemForPath } from '../constants/routes';
 import { resolveDashboardTaskRoute } from '../utils/workflowAgeing';
+import { lecturerMarksTaskRoute } from '../utils/lecturerMarksRoutes';
 import { ActiveSemesterContext } from './ActiveSemesterContext';
 import { capacityStateLabel, capacityUtilization } from '../utils/lecturerCapacity';
 import { ErrorState, LoadingState } from './StateViews';
@@ -140,7 +141,10 @@ export const LecturerDashboard: React.FC<LecturerDashboardProps> = ({
   }, []);
 
   const navigateToAction = (task: DashboardTask) => {
-    const route = resolveDashboardTaskRoute(task);
+    const taskId = Number(task.recordId);
+    const route = task.targetModule === 'MARKS' && task.recordType === 'EVALUATION_TASK' && Number.isSafeInteger(taskId) && taskId > 0
+      ? lecturerMarksTaskRoute(taskId)
+      : resolveDashboardTaskRoute(task);
     if (onNavigateToRoute) {
       onNavigateToRoute(route);
       return;

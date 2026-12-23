@@ -66,6 +66,9 @@ def co_supervisor_actions(user, now):
                 "waitingSince": timestamp,
                 "waitingDays": days,
                 "waitingOn": waiting_on,
+                "waitingForOthers": user.role == User.Role.LECTURER and (
+                    row.candidate_id != user.pk or waiting_on != "CO_SUPERVISOR"
+                ),
                 "semester": row.academic_semester.label,
                 "semesterCode": row.academic_semester.code,
                 "dueAt": None,

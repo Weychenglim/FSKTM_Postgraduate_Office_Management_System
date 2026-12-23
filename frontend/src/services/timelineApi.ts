@@ -175,7 +175,35 @@ export async function downloadTimelineTemplate(semesterId?: number): Promise<Blo
   return requestBlob(`/dashboard/timeline/template/${semesterId ? `?semesterId=${semesterId}` : ''}`);
 }
 
-export async function getDashboardTasks(): Promise<{ tasks: DashboardTask[]; total?: number }> {
+export type ActionGroup = 'all' | 'action' | 'waiting' | 'upcoming';
+export interface ActionFilters {
+  page: number;
+  pageSize: number;
+  group: ActionGroup;
+  category?: string;
+  state?: string;
+  sort?: string;
+  search?: string;
+}
+export interface ActionPage {
+  tasks: DashboardTask[];
+  total: number;
+  page: number;
+  pageSize: number;
+  categories: string[];
+  counts: Partial<Record<ActionGroup, number>>;
+}
+
+export function getDashboardTasks(filters: ActionFilters): Promise<ActionPage>;
+export function getDashboardTasks(): Promise<{ tasks: DashboardTask[]; total?: number }>;
+export async function getDashboardTasks(filters?: ActionFilters) {
+  if (filters) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== '') params.set(key, String(value));
+    }
+    return request<ActionPage>(`/dashboard/tasks/?${params}`);
+  }
   return request<{ tasks: DashboardTask[]; total?: number }>('/dashboard/tasks/');
 }
 

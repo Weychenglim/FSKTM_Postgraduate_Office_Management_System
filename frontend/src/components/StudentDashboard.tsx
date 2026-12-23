@@ -133,6 +133,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
       <MonitoringTasksCard
         title="Student Action Centre"
+        student
         onTaskClick={navigateToAction}
         projectStage={projectStage ?? null}
       />

@@ -40,6 +40,10 @@ class CoSupervisionTrackingTests(APITestCase):
         self.assertEqual(action["recordId"], str(row.pk))
         self.assertEqual(action["waitingOn"], "CO_SUPERVISOR")
         self.assertEqual(action["waitingDays"], 5)
+        for actor, group in [(self.supervisor, "waiting"), (self.new_supervisor, "action")]:
+            self.client.force_authenticate(actor)
+            page = self.client.get("/api/dashboard/tasks/", {"group": group}).data
+            self.assertIn(action["id"], [item["id"] for item in page["tasks"]])
         self.assertFalse(
             any(
                 item["recordType"] == "CO_SUPERVISOR_NOMINATION"

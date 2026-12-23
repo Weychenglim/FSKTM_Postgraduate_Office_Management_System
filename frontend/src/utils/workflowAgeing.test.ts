@@ -155,5 +155,9 @@ assert.equal(
   '/panel-appointments',
 );
 assert.equal(resolveDashboardTaskRoute(taskDefaults), '/legacy-target');
+assert.equal(
+  resolveDashboardTaskRoute({ ...taskDefaults, targetModule: 'SUPERVISOR_APPOINTMENTS', recordType: 'CO_SUPERVISOR_NOMINATION', recordId: '42' }),
+  '/supervisor-appointments/supporting-requests/42',
+);
 
 console.log('workflowAgeing tests passed');
