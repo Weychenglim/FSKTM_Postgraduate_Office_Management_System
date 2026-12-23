@@ -1,0 +1,12 @@
+**
+!frontend/package*.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/public/
+!deploy/nginx/*.conf
+!deploy/nginx/fsktm-postgraduate.conf.example
+**/.env*
+**/*.pem
+**/*.key
