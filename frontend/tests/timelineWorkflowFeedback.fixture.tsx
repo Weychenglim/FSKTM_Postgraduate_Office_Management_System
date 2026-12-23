@@ -47,6 +47,7 @@ const reportFor = (url: URL) => {
   };
 };
 
+let previewWorkbook: FormDataEntryValue | null = null;
 let root: Root | null = null, mode = '', semesterReads = 0, timelineReads = 0, writes = 0, previews = 0;
 // Exercise workbook creation without starting a browser download in the fixture.
 HTMLAnchorElement.prototype.click = function () { check(this.download.endsWith('.xlsx'), 'Unexpected fixture navigation'); };
@@ -64,6 +65,7 @@ window.fetch = async (url, options = {}) => {
   if (path.endsWith('/timeline/template/')) return response({error: 'Template unavailable.'}, 500);
   if (path.endsWith('/timeline/upload/preview/')) {
     previews++;
+    previewWorkbook = options.body instanceof FormData ? options.body.get('file') : null;
     check(options.body instanceof FormData && options.body.get('semesterId') === '2' && options.body.get('file') instanceof File, 'Preview lost workbook or semester');
     return mode === 'upload-preview-failure' ? response({error: 'Workbook preview unavailable.'}, 500) : response({importedCount: 1, rows: [], warnings: [], requiresAcknowledgement: false, previewToken: 'reviewed-token'});
   }
@@ -79,7 +81,7 @@ window.fetch = async (url, options = {}) => {
 };
 const ReadSearch = () => <output id="fixture-search" hidden>{useLocation().search}</output>;
 const mount = async (nextMode: string, component: React.ReactNode, path = '/') => {
-  root?.unmount(); mode = nextMode; semesterReads = timelineReads = writes = previews = 0;
+  root?.unmount(); previewWorkbook = null; mode = nextMode; semesterReads = timelineReads = writes = previews = 0;
   root = createRoot(document.getElementById('root')!);
   root.render(<MemoryRouter initialEntries={[path]}><ReadSearch/><OfficeDashboardLayout enabled>{component}</OfficeDashboardLayout></MemoryRouter>);
   await pause();
@@ -274,7 +276,11 @@ await scenario('timeline controls filter immediately, reset and paginate in both
   await click('Import from Excel'); check(dialog.textContent?.includes('keep.xlsx'), 'Switching method erased selected workbook');
   const bounds = dialog.getBoundingClientRect(); check(bounds.left >= 0 && bounds.right <= innerWidth + 1 && dialog.scrollWidth <= dialog.clientWidth + 1, 'Add dialog overflows viewport');
   dialog.dispatchEvent(new Event('cancel', {cancelable:true})); await pause();
-  check(button('Keep editing'), 'Closing dirty modal skipped confirmation'); await click('Keep editing'); check(field.files?.[0]?.name === 'keep.xlsx', 'Keep editing erased file');
+  check(button('Keep editing'), 'Closing dirty modal skipped confirmation'); await click('Keep editing');
+  check(dialog.textContent?.includes('keep.xlsx'), 'Keep editing erased the selected filename');
+  await click('Preview import');
+  await until(() => button('Import 1 event'));
+  check(previewWorkbook instanceof File && previewWorkbook.name === 'keep.xlsx' && await previewWorkbook.text() === 'workbook', 'Keep editing lost the original workbook');
   dialog.dispatchEvent(new Event('cancel', {cancelable:true})); await pause(); await click('Discard changes');
   check(!document.querySelector('dialog[open]') && writes === 0, 'Discard wrote data or left dialog open');
   await click('Add events'); await pause(); check((document.querySelector('dialog input[type="text"]') as HTMLInputElement).value === '', 'New modal retained discarded data');
