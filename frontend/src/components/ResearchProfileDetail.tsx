@@ -3,6 +3,7 @@ import {BookOpen, BookOpenText, Clock3} from 'lucide-react';
 import {AppointmentIcon} from './AppointmentPrimitives';
 import {PortalButton, PortalCard} from './PortalPrimitives';
 import {ResearchAbstract} from './ResearchAbstract';
+import {EmptyState} from './StateViews';
 import {SupervisionDetailSection, supervisionDetailLabel, supervisionDetailBody} from './SupervisionDetailLayout';
 import {SupervisorResearchIntentSection} from './SupervisorResearchIntent';
 import type {ResearchAmendmentOptions} from '../services/researchAmendmentsApi';
@@ -66,7 +67,7 @@ export function ResearchProfileDetail({options, actions, hasPendingResearch, onV
     {intent ? <PortalCard padding="lg">
       <SupervisorResearchIntentSection record={intent} embedded headingAs="h2" profileView />
     </PortalCard> : <SupervisionDetailSection title="Current research plan" icon={BookOpenText}>
-      <p className={supervisionDetailBody}>No research intent on record.</p>
+      <EmptyState compact title="No research intent on record." />
     </SupervisionDetailSection>}
   </div>;
 }

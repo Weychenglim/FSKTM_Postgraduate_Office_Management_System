@@ -117,7 +117,9 @@ assert.doesNotMatch(renderRoute({ routeView: 'profile' }), /Submitted explanatio
 assert.match(renderRoute({ routeView: 'new' }), /Permitted request form/);
 assert.doesNotMatch(renderRoute({ routeView: 'new', options: { ...formOptions, canSubmitResearch: false } }), /Permitted request form/);
 assert.doesNotMatch(renderRoute({ routeView: 'new', role: 'Lecturer' }), /Permitted request form/);
-assert.match(renderRoute({ routeView: 'profile', role: 'Lecturer', options: { ...formOptions, profile: null, students: [{ id: 7, name: 'Student One', matricNo: 'M123', programme: 'Current programme' }] } }), /Select a student/);
+const unselectedProfile = renderRoute({ routeView: 'profile', role: 'Lecturer', options: { ...formOptions, profile: null, students: [{ id: 7, name: 'Student One', matricNo: 'M123', programme: 'Current programme' }] } });
+assert.match(unselectedProfile, /<h3[^>]*>No student selected<\/h3>/);
+assert.doesNotMatch(unselectedProfile, /Select a student to view/);
 assert.match(renderRoute({ rows: [] }), /No research change requests/);
 console.log('Routed research views isolate request detail, current profile history and permitted Student form');
 

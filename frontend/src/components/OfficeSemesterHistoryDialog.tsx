@@ -6,6 +6,7 @@ import {formatMalaysiaDate} from '../utils/malaysiaDateTime';
 import {PortalModal, useModalTitle} from './PortalModal';
 import {PortalButton, StatusBadge, getStatusBadgeTone} from './PortalPrimitives';
 import {PortalSelect} from './PortalSelect';
+import {EmptyState} from './StateViews';
 import {WorkspacePagination, useTablePage} from './RequestWorkspacePrimitives';
 
 export function OfficeSemesterHistoryDialog({semesters, selectedId, onClose, onSelect}: {
@@ -24,7 +25,7 @@ export function OfficeSemesterHistoryDialog({semesters, selectedId, onClose, onS
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
         <div>
           <h2 id={titleId} className="section-heading">Past semesters</h2>
-          <p className="card-description mt-1">Select a previous semester to review.</p>
+          {sessions.length > 0 && <p className="card-description mt-1">Select a previous semester to review.</p>}
         </div>
         <button type="button" className="icon-button h-9 w-9 shrink-0" aria-label="Close past semesters" onClick={onClose}><X size={16} aria-hidden="true"/></button>
       </header>
@@ -57,7 +58,7 @@ export function OfficeSemesterHistoryDialog({semesters, selectedId, onClose, onS
             })}
           </ul>
         </section>)}
-        {!page.total && <p role="status" className="card-description">No past semesters are available.</p>}
+        {!page.total && <EmptyState compact announce title="No past semesters are available." />}
       </div>
       <footer className="shrink-0 space-y-2 border-t border-slate-200 px-4 py-3 sm:px-6">
         {!!page.total && <p role="status" className="card-description">Showing {(page.page - 1) * page.pageSize + 1}–{Math.min(page.page * page.pageSize, page.total)} of {page.total}</p>}

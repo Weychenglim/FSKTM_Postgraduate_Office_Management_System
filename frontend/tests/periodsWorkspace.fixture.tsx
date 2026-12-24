@@ -3,6 +3,7 @@ import React from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {createMemoryRouter,RouterProvider,useLocation} from 'react-router';
 import {OfficePeriodsManagement} from '../src/components/OfficePeriodsManagement';
+import {OfficeSemesterHistoryDialog} from '../src/components/OfficeSemesterHistoryDialog';
 import {OfficeDashboardLayout} from '../src/components/OfficeDashboardLayout';
 import {MarkEntryPeriodConfig} from '../src/components/MarkEntryPeriodConfig';
 import {PROGRAMME_OPTIONS} from '../src/constants/programmes';
@@ -106,6 +107,10 @@ if(preview==='semester-dropdown'||preview==='semester-history'){
  else await click('View past semesters');
 }else if(!preview){
 await scenario('semester history stays compact, filters, paginates and restores routes and focus',async()=>{
+ root=createRoot(document.getElementById('root')!);
+ root.render(<OfficeSemesterHistoryDialog semesters={[]} selectedId={null} onClose={()=>{}} onSelect={()=>{}}/>);
+ await until(()=>document.querySelector('dialog[open] [role="status"] h3')?.textContent==='No past semesters are available.');
+ check(!document.querySelector('dialog[open] [aria-label*="pagination"]')&&!text().includes('Select a previous semester to review.'),'Empty history offered unavailable navigation');
  loadHistoryFixture();
  try {
   await mount('/dashboard/periods');

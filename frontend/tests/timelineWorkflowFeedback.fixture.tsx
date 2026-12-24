@@ -203,7 +203,10 @@ await scenario('export results show matching workbook contents and keep the down
   check(Math.abs(download.getBoundingClientRect().right - footer.getBoundingClientRect().right + parseFloat(getComputedStyle(footer).paddingRight)) < 2, 'Download is not right aligned');
   await chooseReport('Active semester', 'All semesters');
   await until(() => results!.textContent!.includes('No matching records'));
+  check(results!.querySelector('[role="status"] h3')?.textContent === 'No matching records', 'Empty report must announce the shared result heading');
   check(!results!.textContent!.includes('Supervisor appointments'), 'Empty selection shows earlier matches');
+  await chooseReport('All semesters', 'Active semester');
+  await until(() => results!.textContent!.includes('29 matching records'));
 });
 await scenario('reports ignore superseded responses and exports match the displayed filter scope',async()=>{
  reportReads=[];exportReads=[];pendingReports=[];await mount('report-race',reports);await until(()=>!button('Download XLSX')?.disabled);

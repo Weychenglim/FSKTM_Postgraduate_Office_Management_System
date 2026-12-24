@@ -2568,3 +2568,9 @@ Historical Calendar and lecturer capacity records are available for review. Hist
 Office can still formally close or archive existing appointment windows for an Expired semester where the existing transition rules allow it. These actions retain their reasons and audit history.
 
 Use uppercase section headings on lightly shaded bands in the operational semester dropdown. Indent the selectable semester rows under their headings so the groups are easy to distinguish at a glance.
+
+## Empty states in the five owned modules
+
+Dashboard and Timeline, Supervisor Appointments, Panel Appointments, Marks, and Workflow and Approval Tracking use the portal’s shared empty state for pages and collections with no records. Nested sections, history and dialogs use compact spacing. Filtered empty results keep the controls visible so users can clear or change their filters. Loading, read failures, access restrictions and actions blocked by business rules retain their own feedback.
+
+The Research profile page keeps its heading and Back navigation when no profile exists. Students see copy about their own account. Staff without a student selection use the existing authorised profile directory, and a successfully loaded empty selection shows copy about the selected student. An unavailable or inaccessible selection uses the existing error feedback. Existing roles and research change rules govern all actions.

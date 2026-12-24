@@ -4,6 +4,7 @@ import {IconHeading} from './IconHeading';
 import {AppointmentIcon} from './AppointmentPrimitives';
 import {PortalCard, StatusBadge} from './PortalPrimitives';
 import {ResearchAbstract} from './ResearchAbstract';
+import {EmptyState} from './StateViews';
 import {ResearchSummaryProfileAction} from './ResearchSummaryProfileAction';
 import {projectStageLabel} from './AttentionProjectStage';
 import type {SupervisoryTeam} from '../types/coSupervision';
@@ -113,7 +114,7 @@ export function SupervisionResearchCard({profile, actions, matricNo, returnLabel
             <div className="mt-2"><ResearchAbstract value={abstract} inset={false}/></div>
           </details> : <ResearchAbstract value={abstract} inset={false}/>}
         </dd></div>
-      </dl> : <p className={supervisionDetailBody}>No current research profile is available.</p>}
+      </dl> : <EmptyState compact icon={BookOpen} title="No current research profile is available." />}
     </SupervisionDetailSection>
   </section>;
 }

@@ -1,11 +1,13 @@
 import React from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {ResearchAmendments} from '../src/components/ResearchAmendments';
+import {RecordPage} from '../src/components/RecordPage';
 import type {UserRole} from '../src/types/auth';
 import type {ResearchAmendment, ResearchRevision} from '../src/services/researchAmendmentsApi';
 
 const container=document.getElementById('root')!;
 const results:{name:string;error:string|null}[]=[];
+const captureEmpty = new URLSearchParams(location.search).has('captureEmpty');
 const check=(condition:unknown,message:string)=>{if(!condition)throw new Error(message);};
 const until=async(predicate:()=>unknown)=>{for(let i=0;i<150;i++){if(predicate())return;await new Promise(r=>setTimeout(r,10));}throw Error(`Timed out: ${container.textContent}`);};
 const snapshot={programme:'Computing',title:'Explainable recommendations for postgraduate academic support',abstract:'First saved paragraph explaining the research purpose.\n\nA second complete paragraph describing the approved methods and scope.'};
@@ -19,15 +21,19 @@ const revisions:ResearchRevision[]=[
 let root:Root|null=null,savedRevisions=revisions,missingProfile=false,failRead=false,longContent=false,actionsEnabled=true;
 let requests:ResearchAmendment[]=[];
 let calls:string[]=[];
+let failureStatus = 500;
+let pendingRead: Promise<void> | undefined;
 function render(role:UserRole='Lecturer',studentId=7,routeView:'profile'|'list'='profile'){
-  root!.render(<ResearchAmendments role={role} hideHeader showRefresh={false} routeView={routeView} studentFilter={studentId} onStudentFilter={()=>{}} onNavigateToNew={kind=>calls.push(kind??'default')} onNavigateToRequest={id=>calls.push(id)}/>);
+  const content = <ResearchAmendments role={role} hideHeader showRefresh={false} routeView={routeView} studentFilter={studentId} onStudentFilter={()=>{}} onNavigateToNew={kind=>calls.push(kind??'default')} onNavigateToRequest={id=>calls.push(id)}/>;
+  root!.render(captureEmpty ? <RecordPage title="Research profile" backLabel="Back to Research changes" onBack={()=>calls.push('back')}>{content}</RecordPage> : content);
 }
 async function mount(role:UserRole='Lecturer',rows=revisions,missing=false,failed=false,routeView:'profile'|'list'='profile'){
   root?.unmount();savedRevisions=rows;missingProfile=missing;failRead=failed;calls=[];
   window.fetch=async(input,init)=>{
     check(!init?.method||init.method==='GET','Only reads are permitted');
     const url=new URL(String(input),location.origin);check(url.pathname.startsWith('/api/appointments/research-amendments/'),'Unexpected API route');
-    if(failRead)return Response.json({detail:'Fixture read failed'},{status:500});
+    await pendingRead;
+    if(failRead)return Response.json({detail:failureStatus === 403 ? 'Profile access denied' : 'Fixture read failed'},{status:failureStatus});
     const studentId=Number(url.searchParams.get('studentId')||7);
     const intentRequested=url.searchParams.get('includeResearchIntent')==='true';
     return Response.json(url.pathname.endsWith('/options/')?{
@@ -87,10 +93,34 @@ await scenario('Student selection resets expanded version details',async()=>{
   check([...history()!.querySelectorAll<HTMLDetailsElement>('details')].every(row=>!row.open),'Another student inherited expanded evidence');geometry();
 });
 await scenario('Empty, unavailable, failed and list views stay honest',async()=>{
-  await mount('Student',[]);check(history()?.textContent?.includes('No research changes recorded yet'),'Empty history needs a clear message');
+  await mount('Student',[]);check(history()?.querySelector('h3')?.textContent?.includes('No research changes recorded yet'),'Empty history needs a clear heading');
+  await mount('Student',[],true);check(container.querySelector('h3')?.textContent==='No research profile available','Missing profile needs the shared heading');
+  check(container.textContent?.includes('recorded for your account')&&!button('Request research change'),'Student missing-profile context or permissions changed');geometry();
   await mount('Lecturer',revisions,true);check(!history()&&!container.querySelector('[data-research-profile-detail]'),'Missing profile has stale reading/history');
-  await mount('Lecturer',revisions,false,true);check(!history(),'Failed load has stale history');
+  check(container.textContent?.includes('recorded for the selected student')&&!container.textContent?.includes('Select a student'),'Selected student context is missing or misleading');geometry();
+  await mount('Lecturer',revisions,false,true);check(!history()&&container.querySelector('[role="alert"]')&&!container.textContent?.includes('No research profile available'),'Failed load looks like empty records');
   await mount('Student',revisions,false,false,'list');check(!history(),'Request list contains profile history');
+});
+await scenario('Pending and restricted reads never show the missing-profile state',async()=>{
+  let releaseRead!: () => void;
+  pendingRead = new Promise<void>(resolve => { releaseRead = resolve; });
+  failureStatus = 403;
+  try {
+    const reading = mount('Lecturer', [], true, true);
+    await until(()=>container.textContent?.includes('Loading research changes'));
+    check(!container.textContent?.includes('No research profile available'),'Empty profile flashed before the response');
+    releaseRead();
+    await reading;
+    check(container.querySelector('[role="alert"]')?.textContent?.includes('Profile access denied'),'Permission failure is missing');
+    failureStatus = 404;
+    await mount('Lecturer', [], true, true);
+    check(container.querySelector('[role="alert"]')?.textContent?.includes('unavailable or outside your authorised scope'),'Scoped 404 should keep a neutral message');
+    check(!container.textContent?.includes('No research profile available'),'Restricted profile was presented as a successful empty read');
+  } finally {
+    releaseRead();
+    pendingRead = undefined;
+    failureStatus = 500;
+  }
 });
 await scenario('Role-specific actions offer Office correction and student research requests',async()=>{
   await mount('Office Staff/Admin');check(!button('Request programme transfer'),'Disabled transfer action rendered');button('Correct research text')!.click();check(calls.join(',')==='CORRECTION','Office action intent lost');
@@ -133,5 +163,11 @@ await scenario('Long research terms and identity wrap without truncation or over
 await scenario('Failed profile reads can retry without creating academic changes',async()=>{
   await mount('Office Staff/Admin',revisions,false,true);failRead=false;button('Retry')!.click();await until(()=>container.querySelector('[data-research-profile-detail]'));check(history(),'Recovered profile lost history');geometry();
 });
-await mount('Office Staff/Admin');
+if (captureEmpty) {
+  await mount('Student', [], true);
+  await until(() => [...container.querySelectorAll('p, h3')].some(element => /No current research profile|No research profile available/.test(element.textContent ?? '')));
+  check(container.querySelector('h1')?.textContent === 'Research profile' && button('Back to Research changes'), 'The profile heading and back action must remain visible');
+} else {
+  await mount('Office Staff/Admin');
+}
 parent.postMessage({type:'research-profile-results',width:innerWidth,results},location.origin);

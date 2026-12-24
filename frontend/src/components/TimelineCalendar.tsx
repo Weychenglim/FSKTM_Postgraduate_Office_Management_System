@@ -6,8 +6,9 @@ import { PortalModal } from './PortalModal';
 
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, ListTodo, X } from 'lucide-react';
+import { CalendarDays, X } from 'lucide-react';
 import { StatusBadge } from './PortalPrimitives';
+import { EmptyState } from './StateViews';
 import { TimelineSubmissionStatus } from './LinkedPeriodStatus';
 import { SemesterTimelineEntry, TimelineLevel } from '../types';
 
@@ -171,12 +172,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
         </div>
 
         {activeEntries.length === 0 ? (
-          <div className="px-5 py-10 text-center bg-white">
-            <ListTodo className="w-6 h-6 mx-auto mb-3 text-slate-400" />
-            <p className="card-value">
-              No {levelLabels[selectedLevel]} events to display.
-            </p>
-          </div>
+          <EmptyState compact announce icon={CalendarDays} title={`No ${levelLabels[selectedLevel]} events to display.`} />
         ) : (
           <div className="p-4 overflow-x-auto">
             <div className="space-y-2" style={{ minWidth: Math.max(640, monthKeys.length * 180) }}>

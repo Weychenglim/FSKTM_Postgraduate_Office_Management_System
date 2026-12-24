@@ -32,7 +32,7 @@ function Fixture({role}: {role: 'Lecturer' | 'Office Staff/Admin' | 'Programme C
   }
   return <LecturerResearchWorkspace role={role} routeView="profile" hideHeader />;
 }
-async function mount(query = '', role: 'Lecturer' | 'Office Staff/Admin' | 'Programme Coordinator' = 'Office Staff/Admin', fromRecords = false) {
+async function mount(query = '', role: 'Lecturer' | 'Office Staff/Admin' | 'Programme Coordinator' = 'Office Staff/Admin', fromRecords = false, emptyDirectory = false) {
   root?.unmount(); calls = []; fail = false;
   window.fetch = async input => {
     const url = new URL(String(input), location.origin); calls.push(url);
@@ -41,7 +41,7 @@ async function mount(query = '', role: 'Lecturer' | 'Office Staff/Admin' | 'Prog
     if (url.pathname.endsWith('/profiles/')) {
       if (fail) return Response.json({error: 'Directory unavailable'}, {status: 500});
       const q = (url.searchParams.get('q') || '').toLowerCase();
-      let rows = students.filter(row => `${row.name} ${row.matricNo} ${row.title}`.toLowerCase().includes(q) && (!url.searchParams.get('programme') || row.programme === url.searchParams.get('programme')));
+      let rows = emptyDirectory ? [] : students.filter(row => `${row.name} ${row.matricNo} ${row.title}`.toLowerCase().includes(q) && (!url.searchParams.get('programme') || row.programme === url.searchParams.get('programme')));
       if (url.searchParams.get('sort') === 'name_desc') rows = [...rows].reverse();
       const size = Number(url.searchParams.get('size') || 10), total = rows.length, pageCount = Math.max(1, Math.ceil(total / size));
       const page = Math.min(Number(url.searchParams.get('page') || 1), pageCount);
@@ -66,7 +66,7 @@ async function mount(query = '', role: 'Lecturer' | 'Office Staff/Admin' | 'Prog
   };
   root = createRoot(container);
   root.render(<MemoryRouter initialEntries={['/supervisor-appointments/research-changes' + (fromRecords ? '' : '/profile') + query]}><Fixture role={role}/></MemoryRouter>);
-  await until(() => fromRecords ? button('Research profiles')?.matches(':enabled') : !!container.querySelector('table') || container.textContent?.includes('Select a student'));
+  await until(() => fromRecords ? button('Research profiles')?.matches(':enabled') : !!container.querySelector('table') || container.querySelector('[role="status"] h3')?.textContent === 'No research profiles available');
 }
 const button = (text: string) => Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(node => node.textContent === text)!;
 function input(value: string) {
@@ -181,6 +181,8 @@ await scenario('pagination moves forward and clear filters recovers from empty s
   input('no such student'); await until(() => container.textContent?.includes('No matching students'));
   button('Clear filters').click(); await until(() => container.querySelectorAll('tbody tr').length === 10);
   check(container.querySelector('tbody')?.textContent?.includes('Student 000'), 'Reset should return to first page');
+  await mount('', 'Programme Coordinator', false, true);
+  check(!container.querySelector('tbody button') && !container.textContent?.includes('Select a student'), 'A genuinely empty directory must not offer a student selection');
 });
 await scenario('errors offer retry and do not leave stale student rows actionable', async () => {
   await mount(); fail = true; button('Next').click(); await until(() => container.textContent?.includes('Directory unavailable'));

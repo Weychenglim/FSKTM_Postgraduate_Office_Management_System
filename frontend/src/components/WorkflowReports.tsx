@@ -12,7 +12,7 @@ import { useListState } from './ListState';
 import { PageHeader, PortalButton, PortalCard } from './PortalPrimitives';
 import { PortalSelect } from './PortalSelect';
 import { WorkspaceFilterCard } from './RequestWorkspacePrimitives';
-import { ErrorState, LoadingState } from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
 
 const recordCountFormat = new Intl.NumberFormat('en-MY');
 
@@ -246,10 +246,7 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps & { route?: ReturnTy
 
               <div className="min-w-0 border-t border-slate-200 pt-4 md:border-l md:border-t-0 md:pl-7 md:pt-0">
                 {matchingCount === 0 ? (
-                  <div role="status">
-                    <h3 className="card-value">No matching records</h3>
-                    <p className="card-description mt-1">Change the filters to find records.</p>
-                  </div>
+                  <EmptyState compact announce title="No matching records" description="Change the filters to find records." />
                 ) : matchingSheets.length > 0 && (
                   <table aria-label="Records by workbook sheet" className="w-full text-sm">
                     <thead className="border-b border-slate-200 text-slate-600">

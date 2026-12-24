@@ -339,7 +339,7 @@ export function StudentSupervisorsOverview({ workspace, actions, content }: { wo
       actions={team?.primarySupervisor ? actions : undefined} programme={team?.programme} semester={team?.primaryAppointmentDetails?.semester}
       email={team?.primaryAppointmentDetails?.email} department={team?.primaryAppointmentDetails?.department} appointmentDate={team?.primaryAppointmentDetails?.appointmentDate ? displayDate(team.primaryAppointmentDetails.appointmentDate) : null}>
         <section aria-label="Supporting supervisors" className="min-w-0 space-y-5 border-t border-slate-200 pt-6"><h3 className={supervisionDetailLabel}>Supporting supervisors</h3>
-          {supporting.length ? supporting.map(row=><SupervisionPerson key={row.id} role="Co-supervisor" name={row.supervisor.name} department={row.supervisor.department} email={row.supervisor.email} appointedOn={displayDate(row.appointmentDate)}/>) : <p className={supervisionDetailBody}>No supporting supervisors assigned.</p>}
+          {supporting.length ? supporting.map(row=><SupervisionPerson key={row.id} role="Co-supervisor" name={row.supervisor.name} department={row.supervisor.department} email={row.supervisor.email} appointedOn={displayDate(row.appointmentDate)}/>) : <EmptyState compact title="No supporting supervisors assigned." />}
         </section>
     </StudentAppointmentCard>
     {content?.requests}
@@ -417,7 +417,7 @@ export function SupervisoryStudentDetailCard({ team, busy, initiallyOpen = false
                     {row.canEnd ? <PortalButton variant="danger" disabled={busy} onClick={()=>onEnd(row)}>End appointment</PortalButton> : null}
                   </footer> : null}
                   <RequestAuditHistory title="Appointment changes" events={supportingAuditEvents(row.history.filter(event=>event.action!=='ACTIVATED'))}/>
-                </SupervisionPerson>)}</div> : !pending.length ? <p className="text-sm leading-6 text-slate-600">No supporting supervisors assigned.</p> : null}
+                </SupervisionPerson>)}</div> : !pending.length ? <EmptyState compact title="No supporting supervisors assigned." /> : null}
                 {pending.length?<div className={supporting.length ? "space-y-4 border-t border-slate-100 pt-4" : "space-y-4"}>{pending.map(row=><CoSupervisorNominationCard compact key={row.id} nomination={row} busy={busy} onAction={onNominationAction}/>)}</div>:null}
               </section>
             </div>
@@ -445,7 +445,7 @@ export function SupervisoryStudentDetailCard({ team, busy, initiallyOpen = false
           <div className="flex items-center gap-3"><AppointmentIcon icon={UsersRound} tone="info"/><p className={supervisionLabelClass}>Supporting supervisors ({supporting.length}/2)</p></div>
           {supporting.length ? supporting.map(row => <CoSupervisorAppointmentCard key={row.id} appointment={row} busy={busy}
             compact relaxed canReplace={canStartNomination && !team.nominations.some(nomination => nomination.replacesAppointmentId === row.id && ['SUBMITTED_TO_CO_SUPERVISOR','PENDING_COORDINATOR'].includes(nomination.status))}
-            onEnd={onEnd} onReplace={onReplace} />) : <p className={supervisionBodyClass}>No supporting supervisors assigned.</p>}
+            onEnd={onEnd} onReplace={onReplace} />) : <EmptyState compact title="No supporting supervisors assigned." />}
           {canStartNomination ? <div className="flex flex-wrap gap-3"><PortalButton size="sm" disabled={busy} onClick={onNominate}>Nominate co-supervisor</PortalButton></div> : null}
         </div>
       </div>

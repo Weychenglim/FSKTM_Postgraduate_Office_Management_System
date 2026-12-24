@@ -9,9 +9,9 @@ import {fileURLToPath} from 'node:url';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 
-// Run with: node --test tests/rubricDrafts.browser.test.mjs
+// Run with: node --test tests/marksPeriodDrafts.browser.test.mjs
 // Uses an isolated headless profile and mocked HTTP responses; no live portal APIs.
-test('mounted marks period draft regressions', {timeout:60000}, async()=>{
+test('mounted marks period draft regressions', {timeout:240000}, async()=>{
   const browsers=[process.env.CHROME_PATH,
     join(process.env.PROGRAMFILES||'C:/Program Files','Google/Chrome/Application/chrome.exe'),
     join(process.env['PROGRAMFILES(X86)']||'C:/Program Files (x86)','Microsoft/Edge/Application/msedge.exe'),
@@ -42,7 +42,7 @@ test('mounted marks period draft regressions', {timeout:60000}, async()=>{
         return {contents:await readFile(fileURLToPath(new URL(`../../.superpowers/sdd/PHASE_FIVE_MARKS_FEEDBACK_PLAN_2026-10-31/baseline/${name}`,import.meta.url)),'utf8'),loader:'tsx',resolveDir:join(fileURLToPath(new URL('../src/components/',import.meta.url)))};
       });}}]:[]});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    for(const width of [1440,390,320]){
+    for(const width of [1440,768,390,320]){
     const {stdout}=await promisify(execFile)(executable,[
       '--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check',
       `--user-data-dir=${join(directory,'profile-'+width)}`,'--dump-dom','--virtual-time-budget=15000',

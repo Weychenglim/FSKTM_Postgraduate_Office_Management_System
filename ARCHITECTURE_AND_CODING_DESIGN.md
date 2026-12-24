@@ -2635,6 +2635,10 @@ The five modules render the controlled `TablePagination` from `frontend/src/comp
 ## Shared table empty states
 
 The five modules reuse the Documents inbox layout from `frontend/src/components/StateViews.tsx`. The optional compact spacing fits nested previews and record history. Empty filter results can opt into status feedback. Table owners supply copy based on their own view and filters and render the empty state after loading and error handling. Keep controls outside the result branch so users can change or clear filters. Render rows and pagination when results return. Cell placeholders within populated records retain their own meaning.
+
+Use the standard spacing for an empty page and compact spacing for a nested section, preview or dialog. Use status announcements for empty collections and filtered results. Preserve the surrounding heading and existing navigation. Dashboard summary widgets and field values keep their local presentation.
+
+The Research profile route renders the shared empty view after a successful profile read with no record. A student sees account-specific copy. Staff who have selected a student see selection-specific copy if the read returns an empty profile. Staff without a selection use the existing scoped directory, which has its own loading, error, filtered-empty and genuine-empty views. The selected-profile API uses the same 404 for a missing or inaccessible record, so the frontend shows a neutral unavailable message through the error view. Explicit API failures continue through the error view. No shared primitives or API contracts changed for this five-module audit.
 ## Calendar and records query state (7 December 2026)
 
 Calendar reads the selected semester and view from the router search params. Existing semester links default to Calendar. The Calendar view is the default and can omit the view key. Invalid semester IDs use the active or first manageable semester. View and semester changes create history entries.

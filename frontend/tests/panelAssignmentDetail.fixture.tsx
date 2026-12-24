@@ -124,7 +124,7 @@ await scenario('Long current research and historical reasons wrap fully',async()
   await mount(<PanelAssignmentDetail assignment={{...assignment,recommendation:row}} onBack={()=>{}}/>);check(container.textContent?.includes(row.abstract),'Abstract truncated');geometry();
 });
 await scenario('Missing lifecycle and unchanged recommendation presentation remain honest',async()=>{
-  await mount(<PanelAssignmentDetail assignment={{...assignment,recommendation:{...recommendation,appointmentLifecycle:null}}} onBack={()=>{}} onOpenMarksEntry={()=>{}}/>);check(container.textContent?.includes('No appointment lifecycle record is available.')&&!button('Open Marks Entry'),'Missing lifecycle gained control');await click('View approved application');check(container.textContent?.includes(recommendation.justification!),'Source evidence lost');await click('Back to Panel assignment');geometry();
+  await mount(<PanelAssignmentDetail assignment={{...assignment,recommendation:{...recommendation,appointmentLifecycle:null}}} onBack={()=>{}} onOpenMarksEntry={()=>{}}/>);check([...container.querySelectorAll('h3')].some(heading=>heading.textContent==='No appointment lifecycle record is available.')&&!button('Open Marks Entry'),'Missing lifecycle gained control');await click('View approved application');check(container.textContent?.includes(recommendation.justification!),'Source evidence lost');await click('Back to Panel assignment');geometry();
   await mount(<PanelAppointmentDetail record={office()} onBack={()=>{}}/>);check(container.querySelector('[data-panel-request-columns]')&&!container.querySelector('[data-panel-assignment-columns]'),'Recommendation route changed');
 });
 

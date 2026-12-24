@@ -3,6 +3,7 @@ import { RequestSummaryCard } from './AppointmentRequestSections';
 import { PortalButton, PortalCard, StatusBadge } from './PortalPrimitives';
 import { RequestSection, ViewStudentRecordAction } from './RequestDetailPrimitives';
 import { RequestStatusBadge } from './RequestStatusBadge';
+import { EmptyState } from './StateViews';
 import { appointmentDetailTypography as text } from './AppointmentPrimitives';
 import { AppointmentProjectStageField, SupervisionResearchCard } from './SupervisionDetailLayout';
 
@@ -28,7 +29,7 @@ export function AppointmentAttentionOverview({ module, studentName, studentId, p
           <RequestStatusBadge status={pendingRequest.status} />
           {pendingRequest.candidate ? <p className={text.body}>Proposed {module === 'Panel' ? 'Panel member' : 'supervisor'}: <span className="font-semibold">{pendingRequest.candidate}</span></p> : null}
           {pendingRequest.onOpen ? <div><PortalButton size="sm" onClick={pendingRequest.onOpen}>View request</PortalButton></div> : null}
-        </> : <p className={text.body}>No ongoing request.</p>}
+        </> : <EmptyState compact title="No ongoing request." />}
       </div>
     </RequestSection></PortalCard>
     {research && (research.title || research.area || research.abstract) ? <SupervisionResearchCard profile={research} matricNo={studentId} returnLabel="Supervisor appointment overview" showProgramme={false} /> : null}
