@@ -8,7 +8,9 @@ export function officeAttentionRecordRoute(row:OfficeAttentionRecord):string {
   const id=row.recordId;
   if(MODULE_PAGES[row.category])return MODULE_PAGES[row.category] as string;
   if(row.recordType==='SUPERVISOR_DOCUMENT_REQUIREMENTS')return APP_ROUTES.supervisorAppointmentRequirements;
-  if(row.recordType==='RECONCILIATION_ISSUE')return APP_ROUTES.dashboardWorkflowReconciliation;
+  if(row.recordType==='RECONCILIATION_ISSUE')return id
+    ? `${APP_ROUTES.dashboardWorkflowReconciliation}?${new URLSearchParams({issue:id})}`
+    : APP_ROUTES.dashboardWorkflowReconciliation;
   if(row.recordType==='LECTURER_CAPACITY')return `${APP_ROUTES.dashboardLecturerCapacity}?${new URLSearchParams(id?{lecturer:id}:{})}`;
   if(row.recordType==='EVALUATION_TASK')return id&&/^\d+$/.test(id)?routeForMarkRecord(`MRK-${id.padStart(5,'0')}`):APP_ROUTES.marksRecords;
   if(row.id==='task_upload')return APP_ROUTES.dashboardTimeline;

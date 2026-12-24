@@ -45,6 +45,22 @@ class OfficeAttentionProjectionTests(SimpleTestCase):
         self.assertEqual(data['programmes'], ['Computing', 'Science'])
         self.assertEqual(self.project(rows, q='no matching student')['total'], 0)
 
+    def test_completion_review_supersedes_only_the_matching_late_submission_row(self):
+        rows = [
+            task(1, recordType='EVALUATION_TASK', targetModule='MARKS', needsLateSubmissionDecision=True),
+            task(2, recordType='EVALUATION_TASK', targetModule='MARKS', needsLateSubmissionDecision=True),
+            task(3, recordType='EVALUATION_TASK', targetModule='MARKS'),
+            task(4, recordType='RECONCILIATION_ISSUE', recordId='MARKS_TASK_INCONSISTENT.EVALUATION_TASK.1',
+                 completionReviewTaskId='1', status='critical', waitingOn=None),
+            task(5, recordType='RECONCILIATION_ISSUE', recordId='MARKS_STAGE_REVIEW.EVALUATION_TASK.2',
+                 status='critical', waitingOn=None),
+        ]
+        data = self.project(rows)
+        self.assertEqual(data['total'], 4)
+        self.assertEqual({row['id'] for row in data['results']}, {'panel_2', 'panel_3', 'panel_4', 'panel_5'})
+        self.assertEqual({group['category']: group['count'] for group in data['summary']},
+                         {'evaluations': 2, 'reconciliation': 2})
+
     def test_capacity_units_deadline_severity_and_completed_exclusion(self):
         rows = [task(1, id='capacity_supervisor_1', recordType='LECTURER_CAPACITY', waitingOn=None),
                 task(2, id='capacity_panel_1', recordType='LECTURER_CAPACITY', waitingOn=None),

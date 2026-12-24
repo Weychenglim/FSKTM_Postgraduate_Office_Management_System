@@ -5,6 +5,11 @@
 - Kept the same dialog dimensions across both extension scopes for Supervisor applications and Panel recommendations. Browser checks compared the rendered width and height at four viewport widths.
 - Passed 42 Django tests, TypeScript checking, three focused frontend tests and 128 browser scenario checks across four widths. Coverage includes both appointment batches, rollback on an ineligible case and selection across pages with 80 fixture candidates. The restarted local backend returned HTTP 200 directly and through the portal proxy.
 
+## Office Needs attention links and marks reminders (24 December 2026)
+
+- Linked reconciliation rows to their exact issue previews and consolidated matching late-submission reminders into the closed-period issue.
+- Passed 38 Django tests, 19 frontend tests, TypeScript checking and 69 browser scenario checks across three widths. The browser test opened both reported issue types by ID beyond the first page.
+
 ## Dashboard action lists (23 December 2026)
 
 - Added five-row previews, grouped counts and a paginated full list for Lecturers, Programme Coordinators and Students. Added staff filters, assessment context and direct nomination and lecturer evaluation links. Office can expand its four-group preview.

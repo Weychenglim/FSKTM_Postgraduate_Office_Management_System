@@ -983,6 +983,8 @@ The Office-only /dashboard/attention route lazily loads OfficeAttentionPage. It 
 
 Search updates the field/URL immediately and debounces only the API search by 200ms; pending searches hide obsolete records. Canonical request parameters ignore the all-view sentinel. Office primary requests use request-ID routes, Panel requests use records/recommendation-ID, and evaluations use exact MRK-padded IDs; supporting and research requests retain their existing detail routes. Return targets are validated and preserve the original query/page. Capacity/calendar items are faculty-wide; programme-specific records without a recorded programme are labelled Not recorded.
 
+The Office attention projection matches closed-period reconciliation findings to late-submission reminders by evaluation task ID before counting, filtering and paging. Reconciliation rows pass the issue ID through the existing issue query parameter, which loads a fresh preview independently of the current list page.
+
 ## Monitoring aligned list (2026-10-20)
 
 Office-scoped heading sizes are 15px for Monitoring and 13px for Count; no shared heading styles or grid tracks change.

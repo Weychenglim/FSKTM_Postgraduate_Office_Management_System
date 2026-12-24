@@ -91,10 +91,17 @@ def category_for(task):
 
 def attention_rows(tasks):
     rows, seen = [], set()
+    completion_review_tasks = {
+        task['completionReviewTaskId'] for task in tasks
+        if task.get('recordType') == 'RECONCILIATION_ISSUE' and task.get('completionReviewTaskId')
+    }
     for task in tasks:
         category = category_for(task)
         status = task['status'].lower()
         if not category or task['id'] in seen or status in {'completed', 'complete', 'done'} or task.get('recordType') == 'TIMELINE_ENTRY':
+            continue
+        if (task.get('recordType') == 'EVALUATION_TASK' and task.get('needsLateSubmissionDecision')
+                and task.get('recordId') in completion_review_tasks):
             continue
         responsibility = 'waiting' if task.get('waitingOn') and task['waitingOn'] != 'FACULTY_PROCESSING' else 'review'
         urgency = {'OVERDUE': 'overdue', 'DUE_TODAY': 'due'}.get(task.get('deadlineState'), 'normal')

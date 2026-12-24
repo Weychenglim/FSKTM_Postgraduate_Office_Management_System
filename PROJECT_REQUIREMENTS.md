@@ -894,6 +894,8 @@ Supervisor and Panel Workload Monitoring filter cards must retain visible border
 
 Provide an Office-only Needs attention page with search, responsibility/category/programme filters and server pagination. Dashboard shows at most four category summaries, with accurate totals calculated before limiting, and View all attention opens the full list. Category entries open the corresponding filtered list; records open existing workspaces. Use existing Office headers, records sections, controls, tables, badges, state views and pagination. Preserve filters/page on return, existing eligibility and semester/carryover rules. Keep Reports and other-role dashboards unchanged. Participant lifecycle and Acting Coordinator Delegations remain protected.
 
+Each reconciliation row opens its exact issue. When an ended evaluation task already has a reconciliation issue for unfinished work, show that issue once and omit the matching late-submission reminder from the list and totals.
+
 ## Monitoring aligned list (2026-10-20)
 
 The Monitoring heading is 15px and Count heading is 13px, slightly larger than their previous sizes; entry typography and aligned columns remain unchanged.
