@@ -862,6 +862,8 @@ An Office-only activation-readiness read and the activation mutation share serve
 
 AcademicSemesterManagement opts into a workspace appearance on shared OfficeToolViews, matching Supervisor workspace navigation classes while preserving the compact default for other consumers. End semester retains the existing close transition and ClosureReview safeguards through PortalButton's danger variant. Local academic-semester-fields styling provides stacked labels, 8px spacing and 14px semibold values for draft/transition inputs and PortalSelect triggers, without changing global controls or APIs.
 
+AcademicSemesterManagement wraps the audit entries and their shared TablePagination in a white, bordered container. Entry padding follows the footer's responsive horizontal spacing. The audit list uses the shared footer for every populated history. SemesterAuditChanges renders the fixed set of changed fields directly.
+
 ## Supervisor application draft controls polish (2026-10-21)
 
 The application reuses its existing PortalToast success tone and four-second dismissal timer for successful saves. Persistent contextual and failure guidance retains the existing draftMessage path. The local sticky toolbar has no card border; its native details popup groups a semantic time element and label in a tinted metadata block, followed by full-width existing PortalButton primary/danger variants with resume/delete icons. Shared primitives, draft state, APIs, concurrency guards and confirmation dialogs remain unchanged. Existing mounted regression coverage checks toast placement/dismissal, timestamp semantics and responsive popup behavior.

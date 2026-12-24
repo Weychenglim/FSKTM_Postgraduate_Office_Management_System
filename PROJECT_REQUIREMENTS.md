@@ -787,6 +787,8 @@ Draft semester details and activation readiness are separate sections. Readiness
 
 Semester Overview/History navigation follows the sentence-case Supervisor workspace treatment. The End semester action uses the shared red danger styling; omit the redundant Lifecycle actions heading. Semester creation/editing and transition forms place labels above controls with clear spacing and darker, heavier entered/selected text. Existing lifecycle permissions, confirmation requirements and deadline rules remain unchanged.
 
+The Semester History audit entries and their pagination footer share a white background, with subtle dividers between entries and above the footer. Show one footer for every populated audit history, including single-page results. Expanded events show all changed fields inline without separate pagination controls.
+
 ## Supervisor application draft controls polish (2026-10-21)
 
 Confirm successful draft saves through the existing dismissible success toast, without adding a save-confirmation paragraph to the form. Keep the sticky intake/Save draft toolbar borderless. In Draft details, distinguish the labelled last-saved timestamp from help text and use full-width primary Resume and destructive Discard buttons. Preserve explicit resume/discard safeguards and inline failure guidance.

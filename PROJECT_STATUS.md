@@ -10,6 +10,12 @@
 - Linked reconciliation rows to their exact issue previews and consolidated matching late-submission reminders into the closed-period issue.
 - Passed 38 Django tests, 19 frontend tests, TypeScript checking and 69 browser scenario checks across three widths. The browser test opened both reported issue types by ID beyond the first page.
 
+## Semester History styling (24 December 2026)
+
+- Matched the audit entries to the white pagination footer and aligned their horizontal spacing.
+- Kept one footer for the audit event list, including single-page results, and removed pagination from expanded field changes.
+- TypeScript checking passed. The semester browser suite passed all 45 scenario checks across desktop and mobile widths.
+
 ## Dashboard action lists (23 December 2026)
 
 - Added five-row previews, grouped counts and a paginated full list for Lecturers, Programme Coordinators and Students. Added staff filters, assessment context and direct nomination and lecturer evaluation links. Office can expand its four-group preview.
