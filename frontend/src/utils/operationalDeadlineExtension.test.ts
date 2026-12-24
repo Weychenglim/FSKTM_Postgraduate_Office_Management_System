@@ -8,8 +8,9 @@ await submitDeadlineExtension({kind:'marks',id:4,closesAt:null},'selected','2026
 assert.deepEqual(calls[1],{url:'/api/marks/completion-windows/',body:{taskIds:[20,21],deadline:'2026-10-22T04:00:00.000Z',reason:'Extra time'}});
 await submitDeadlineExtension({kind:'appointment',id:8,revision:3,closesAt:'2026-10-16T00:00:00Z'},'everyone','2026-10-23T12:00','Extension',{});
 assert.equal(calls[2].body.expectedRevision,3);
-await submitDeadlineExtension({kind:'appointment',id:8,revision:3,closesAt:null},'selected','2026-10-23T12:00','Extra time',{candidate:{studentId:2,participantId:9,studentName:'Student'}});
-assert.deepEqual(calls[3].body,{studentId:2,participantId:9,deadline:'2026-10-23T04:00:00.000Z',reason:'Extra time'});
+await submitDeadlineExtension({kind:'appointment',id:8,revision:3,closesAt:null},'selected','2026-10-23T12:00','Extra time',{cases:[{studentId:2,participantId:9,studentName:'Student'},{studentId:3,participantId:9,studentName:'Another student'}]});
+assert.deepEqual(calls[3].body,{cases:[{studentId:2,participantId:9},{studentId:3,participantId:9}],deadline:'2026-10-23T04:00:00.000Z',reason:'Extra time',expectedRevision:3});
+await assert.rejects(()=>submitDeadlineExtension({kind:'appointment',id:8,revision:3,closesAt:null},'selected','2026-10-23T12:00','Extra time',{}),/Select/);
 await assert.rejects(()=>submitDeadlineExtension({kind:'marks',id:4,closesAt:null},'selected','2026-10-22T12:00','Extra time',{}),/Select/);
 await assert.rejects(()=>submitDeadlineExtension({kind:'marks',id:4,closesAt:'2026-10-24T00:00:00Z'},'everyone','2026-10-22T12:00','Extra time',{}),/later/);
 await assert.rejects(()=>submitDeadlineExtension({kind:'event',id:2,closesAt:null},'everyone','2026-10-22T12:00',' ',{}),/reason/);

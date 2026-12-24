@@ -1,3 +1,10 @@
+## Appointment deadline case picker (24 December 2026)
+
+- Supervisor application and Panel recommendation extension dialogs use the Marks selection pattern with checkboxes, Select all matching, Clear selection and a count that persists across searches and pages.
+- Office saves the selected appointment cases in one transaction. Each case receives its own grant and audit record, and a failed validation rolls back the batch.
+- Kept the same dialog dimensions across both extension scopes for Supervisor applications and Panel recommendations. Browser checks compared the rendered width and height at four viewport widths.
+- Passed 42 Django tests, TypeScript checking, three focused frontend tests and 128 browser scenario checks across four widths. Coverage includes both appointment batches, rollback on an ineligible case and selection across pages with 80 fixture candidates. The restarted local backend returned HTTP 200 directly and through the portal proxy.
+
 ## Dashboard action lists (23 December 2026)
 
 - Added five-row previews, grouped counts and a paginated full list for Lecturers, Programme Coordinators and Students. Added staff filters, assessment context and direct nomination and lecturer evaluation links. Office can expand its four-group preview.

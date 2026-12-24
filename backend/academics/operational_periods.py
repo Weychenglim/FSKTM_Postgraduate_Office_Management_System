@@ -265,30 +265,47 @@ def exception_payload(exception, *, history=True):
     return result
 
 
-@transaction.atomic
 def grant_exception(*, actor, period, student, participant, deadline, reason, expected_revision=None):
+    return grant_exceptions(actor=actor, period=period, cases=[(student.pk, participant.pk)],
+        deadline=deadline, reason=reason, expected_revision=expected_revision)[0]
+
+
+@transaction.atomic
+def grant_exceptions(*, actor, period, cases, deadline, reason, expected_revision=None):
     require_office(actor)
     reason = _reason(reason)
     semester = _semester_lock(period.academic_semester)
     _editable_semester(semester)
     period = OperationalPeriod.objects.select_for_update().get(pk=period.pk)
     _revision(period,expected_revision)
-    student = Student.objects.select_for_update().select_related('user').get(pk=student.pk)
-    participant = User.objects.get(pk=participant.pk)
     if not semester.is_active:
         raise ValidationError('Appointment extra time requires an effective active semester.')
     if period.lifecycle_status != 'PUBLISHED':
         raise ValidationError('Extra time requires a published period.')
-    if not applies(period,student) or not eligible_participant(
-            activity=period.activity, student=student, participant=participant, semester=semester):
-        raise ValidationError('The student and participant are no longer eligible for this activity and scope.')
     if deadline <= period.closes_at or deadline <= timezone.now():
         raise ValidationError({'deadline':'Extra time must be in the future and extend the standard deadline.'})
     if timezone.localtime(deadline).date() > semester.ends_on:
         raise ValidationError({'deadline':'The deadline must fall within the semester.'})
-    later = OperationalPeriod.objects.filter(
+    later = list(OperationalPeriod.objects.filter(
         academic_semester=semester, activity=period.activity, lifecycle_status='PUBLISHED',
-        opens_at__gt=period.closes_at, opens_at__lte=deadline)
+        opens_at__gt=period.closes_at, opens_at__lte=deadline))
+    students = Student.objects.select_for_update().select_related('user').order_by('pk').in_bulk(
+        {student_id for student_id, _ in cases})
+    participants = User.objects.in_bulk({participant_id for _, participant_id in cases})
+    granted = []
+    for student_id, participant_id in cases:
+        student = students.get(student_id)
+        participant = participants.get(participant_id)
+        if not student or not participant:
+            raise ValidationError('One or more selected students or participants could not be found.')
+        granted.append(_grant_case(actor, period, semester, student, participant, deadline, reason, later))
+    return granted
+
+
+def _grant_case(actor, period, semester, student, participant, deadline, reason, later):
+    if not applies(period,student) or not eligible_participant(
+            activity=period.activity, student=student, participant=participant, semester=semester):
+        raise ValidationError('The student and participant are no longer eligible for this activity and scope.')
     if any(applies(other, student) for other in later):
         raise ValidationError({'deadline': 'Extra time must end before the next applicable intake opens.'})
     previous = OperationalException.objects.filter(period=period,student=student.user,participant=participant,revoked_at__isnull=True).order_by('-deadline').first()

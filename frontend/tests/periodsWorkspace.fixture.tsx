@@ -19,6 +19,7 @@ const buttons=()=>[...document.querySelectorAll<HTMLButtonElement>('button')].fi
 const click=async(label:string)=>{const matches=buttons().filter(node=>node.textContent?.trim()===label||node.getAttribute('aria-label')===label);const node=matches.find(node=>node.closest('dialog[open]'))??matches[0];check(node,`Missing ${label}`);node!.click();await new Promise(resolve=>setTimeout(resolve,20));};
 const choose=async(id:string,label:string)=>{if(document.getElementById(id)!.getAttribute('aria-expanded')!=='true')document.getElementById(id)!.click();await until(()=>document.querySelector('[role="listbox"]'));const option=[...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node=>node.textContent?.trim().startsWith(label));check(option,`Missing ${label}`);option!.click();await new Promise(resolve=>setTimeout(resolve,20));};
 const input=(node:HTMLInputElement|HTMLTextAreaElement,value:string)=>{Object.getOwnPropertyDescriptor(node instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value')!.set!.call(node,value);node.dispatchEvent(new Event('input',{bubbles:true}));};
+const dialogSize=(dialog:HTMLDialogElement)=>{const {width,height}=dialog.getBoundingClientRect();return `${width} × ${height}`;};
 const fillSchedule=async(opens:string,closes:string)=>{
  for(const [id,value] of [['submission-opens-date',opens.split('T')[0]],['submission-opens-time',opens.split('T')[1]],['submission-closes-date',closes.split('T')[0]],['submission-closes-time',closes.split('T')[1]]]){await (id.endsWith('-date')?pickDate:pickTime)(id,value);}
 };
@@ -30,11 +31,13 @@ const marksBase={id:4,assessment:'P1',name:'Semester evaluation',semesterId:9,se
 const entry:SemesterTimelineEntry={id:12,level:'P1',step:1,title:'Existing calendar event',detail:'A semester milestone',action:'Student',deadlineStart:'2026-10-01',deadlineEnd:'2026-10-20',targetRoles:['STUDENT'],status:'Upcoming',displayOrder:1,weekLabel:''};
 let periods:OperationalPeriod[]=[],enforcement={SUPERVISOR_APPLICATION:false,PANEL_RECOMMENDATION:false},entries:SemesterTimelineEntry[]=[],hasTimeline=true,calendarFailure=false,failAfterWrite=false,writes:{path:string;body:any;method:string}[]=[],root:Root|null=null,router:ReturnType<typeof createMemoryRouter>|null=null;
 let marksPeriods:any[]=[],periodFailure=false,failPeriodAfterWrite=false,holdMarksDetail=false,releaseMarksDetail:(()=>void)|null=null,holdMarksWrite=false,releaseMarksWrite:(()=>void)|null=null,failCreationLink=false,holdWindowWrite=false,releaseWindowWrite:(()=>void)|null=null;
+let candidateReads=0, candidateReadFailure=false, candidateCount=1;
 window.fetch=async(inputValue,init)=>{
  const url=new URL(String(inputValue),location.origin),path=url.pathname;
  if(init?.method&&init.method!=='GET'){
   const body=JSON.parse(String(init.body||'{}'));writes.push({path,body,method:init.method});
   if(path==='/api/marks/completion-windows/')return Response.json({windows:[]},{status:201});
+  if(path==='/api/academics/operational-periods/1/exceptions/')return Response.json({exceptions:[]},{status:201});
   if(path.endsWith('/operational-periods/enforcement/')){enforcement={...enforcement,[body.activity]:body.enabled};return Response.json({enforcement});}
   if(path==='/api/academics/operational-periods/'){if(holdWindowWrite)await new Promise<void>(resolve=>{releaseWindowWrite=resolve;});if(failCreationLink&&body.timelineEntryId){entries=entries.map(entry=>entry.id===body.timelineEntryId?{...entry,operationalPeriodId:99}:entry);return Response.json({error:'Selected event is already linked'},{status:409});}const saved={...base,...body,id:3,lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT'};periods.push(saved);if(body.timelineEntryId)entries=entries.map(entry=>entry.id===body.timelineEntryId?{...entry,operationalPeriodId:saved.id}:entry);return Response.json(saved,{status:201});}
   const periodEdit=path.match(/^\/api\/academics\/operational-periods\/(\d+)\/$/);if(periodEdit&&init.method==='PATCH'){periods=periods.map(period=>period.id===Number(periodEdit[1])?{...period,...body,revision:period.revision+1}:period);return Response.json(periods.find(period=>period.id===Number(periodEdit[1])));}
@@ -46,7 +49,12 @@ window.fetch=async(inputValue,init)=>{
  }
  if(path==='/api/academics/semesters/')return Response.json(semesters);
  if(path==='/api/academics/operational-periods/')return periodFailure?Response.json({error:'Synthetic period read failed'},{status:503}):Response.json({periods:periods.filter(row=>row.semesterId===Number(url.searchParams.get('semesterId'))),enforcement});
- if(path.includes('/exception-candidates/'))return Response.json({candidates:[{studentId:11,participantId:12,studentName:'Eligible Student',participantName:'Eligible Lecturer'}]});
+ if(path.includes('/exception-candidates/')){
+  candidateReads++;
+  if(candidateReadFailure)return Response.json({error:'Synthetic eligibility read failed'},{status:503});
+  return Response.json({candidates:Array.from({length:candidateCount},(_,index)=>({studentId:index+11,participantId:index+101,
+   studentName:`Eligible Student ${index+1}`,matricNo:`AP${String(index+1).padStart(3,'0')}`,programme:PROGRAMME_OPTIONS[0],participantName:`Eligible Lecturer ${index+1}`}))});
+ }
  if(path.includes('/exceptions/'))return Response.json({exceptions:[]});
  if(/^\/api\/marks\/periods\/\d+\/completion-windows\/$/.test(path))return Response.json({windows:extensionRows});
  if(path==='/api/dashboard/timeline/active/')return calendarFailure?Response.json({error:'Synthetic calendar unavailable'},{status:503}):Response.json({available:hasTimeline,semesterId:9,levels:[{level:'P1',entries}]});
@@ -63,6 +71,7 @@ window.fetch=async(inputValue,init)=>{
 function MarksContext(){const location=useLocation();return <MarkEntryPeriodConfig contextSearch={location.search} onBack={()=>{}} onManageSemesters={()=>{}}/>;}
 const mount=async(path='/dashboard/periods?semester=9',options:{empty?:boolean;missing?:boolean;closed?:boolean;draft?:boolean;draftMarks?:boolean;many?:boolean;linked?:boolean;linkedMarks?:boolean;enforced?:boolean;appointment?:Pick<OperationalPeriod,'activity'|'effectiveStatus'>;marksExpired?:boolean}={})=>{
  root?.unmount();router?.dispose();document.getElementById('root')!.innerHTML='';
+ candidateReads=0;candidateReadFailure=false;candidateCount=1;
  periods=options.empty?[]:[{...base,...(options.draft?{lifecycleStatus:'DRAFT' as const,effectiveStatus:'DRAFT'}:{})},...(options.closed?[{...base,id:8,semesterId:8,lifecycleStatus:'CLOSED' as const,effectiveStatus:'CLOSED'}]:[])];enforcement={SUPERVISOR_APPLICATION:!!options.enforced,PANEL_RECOMMENDATION:false};entries=options.many?Array.from({length:80},(_,index)=>({...entry,id:12+index,title:`Semester event ${index+1}`})):[{...entry,...(options.linked?{operationalPeriodId:1}:options.linkedMarks?{marksPeriodId:4}:{})}];hasTimeline=!options.missing;calendarFailure=false;failAfterWrite=false;periodFailure=false;failPeriodAfterWrite=false;holdMarksDetail=false;releaseMarksDetail=null;holdMarksWrite=false;releaseMarksWrite=null;failCreationLink=false;holdWindowWrite=false;releaseWindowWrite=null;writes=[];
  if(options.appointment){
   periods[0]={...base,...options.appointment};
@@ -241,7 +250,56 @@ await scenario('linked draft editing explains timeline impact and keeps restrict
  await click('Edit draft');await until(()=>document.querySelector('dialog[open]'));check(text().includes('calendar event: Existing calendar event'),'Linked edit target missing');check(text().includes('Saving these dates also updates'),'Linked edit impact missing');
 });
 await scenario('extension confirms common timeline changes and personal extra time separately',async()=>{
- await mount('/dashboard/periods?semester=9',{linked:true,enforced:true});await click('Manage window');await click('Extend deadline');await until(()=>document.querySelector('dialog[open]'));const future=new Date(Date.now()+86400000).toISOString().slice(0,16);await pickDateTime('period-extension-deadline',future);await until(()=>text().includes('reopen submissions'));check(text().includes('These displayed dates will update too.'),'Common extension hides timeline effect');const combo=document.querySelector<HTMLButtonElement>('dialog button[role="combobox"]')!;combo.click();await until(()=>document.querySelector('[role="listbox"]'));const selected=[...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node=>node.textContent?.includes('Selected cases'))!;selected.click();await until(()=>text().includes('general deadline and linked timeline remain unchanged'));check(!document.querySelector('[aria-label="Extension impact"]')?.textContent?.includes('reopen submissions'),'Personal extra time claims to reopen common window');
+ await mount('/dashboard/periods?semester=9',{linked:true,enforced:true});await click('Manage window');await click('Extend deadline');
+ const dialog=document.querySelector<HTMLDialogElement>('dialog[open]')!;
+ const commonSize=dialogSize(dialog);
+ const future=new Date(Date.now()+86400000).toISOString().slice(0,16);
+ await pickDateTime('period-extension-deadline',future);await until(()=>text().includes('reopen submissions'));
+ check(text().includes('These displayed dates will update too.'),'Common extension hides timeline effect');
+ dialog.querySelector<HTMLButtonElement>('button[role="combobox"]')!.click();await until(()=>dialog.querySelector('[role="listbox"]'));
+ [...dialog.querySelectorAll<HTMLElement>('[role="option"]')].find(node=>node.textContent?.trim()==='Selected cases')!.click();
+ await until(()=>dialog.querySelector('table[aria-label="Eligible appointment cases"]'));
+ check(dialog.querySelectorAll('table input[type="checkbox"]').length===1,'Supervisor does not use the multi-case picker');
+ check(dialogSize(dialog)===commonSize,'Supervisor extension dialog resized when switching scope');
+ check(dialog.textContent?.includes('general deadline and linked timeline remain unchanged'),'Personal extra time should explain what happens to the common dates');
+ check(!dialog.querySelector('[aria-label="Extension impact"]')?.textContent?.includes('reopen submissions'),'Personal extra time claims to reopen common window');
+});
+await scenario('appointment extension searches and pages eligible cases and submits the selected identities',async()=>{
+ await mount('/dashboard/periods?semester=9',{appointment:{activity:'PANEL_RECOMMENDATION',effectiveStatus:'ENDED'}});
+ candidateCount=80;candidateReadFailure=true;
+ await click('View Panel recommendations');await click('Manage window');await click('Extend deadline');
+ const dialog=document.querySelector<HTMLDialogElement>('dialog[open]')!;
+ const commonSize=dialogSize(dialog);
+ check(candidateReads===0,'Common extensions should not load candidates');
+ dialog.querySelector<HTMLButtonElement>('button[role="combobox"]')!.click();
+ await until(()=>dialog.querySelector('[role="option"]'));
+ [...dialog.querySelectorAll<HTMLElement>('[role="option"]')].find(option=>option.textContent?.trim()==='Selected cases')!.click();
+ await until(()=>dialog.textContent?.includes('Synthetic eligibility read failed'));
+ candidateReadFailure=false;await click('Retry');
+ const cases=()=>[...dialog.querySelectorAll<HTMLInputElement>('table[aria-label="Eligible appointment cases"] input[type="checkbox"]')];
+ await until(()=>cases().length===10);
+ check(candidateReads===2&&dialog.classList.contains('max-w-4xl'),'Expected one lazy read, one retry and a wider dialog');
+ check(dialogSize(dialog)===commonSize,'Panel extension dialog resized when switching scope');
+ check(dialog.scrollWidth<=dialog.clientWidth+1,'Case table overflows the dialog');
+ const search=dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+ input(search,'lecturer 7');await until(()=>text().includes('Select all matching (11)'));
+ await click('Select all matching (11)');await until(()=>dialog.textContent?.includes('11 selected'));
+ await click('Next');await until(()=>cases().length===1);
+ check(cases()[0].checked,'Select all matching missed cases on another page');
+ await click('Clear selection');await until(()=>!cases()[0].checked);
+ input(search,'');await until(()=>cases()[0]?.getAttribute('aria-label')?.includes('AP001'));
+ await click('Next');await until(()=>cases()[0]?.getAttribute('aria-label')?.includes('AP011'));
+ cases()[0].click();
+ input(search,'lecturer 75');await until(()=>cases().length===1&&cases()[0].getAttribute('aria-label')?.includes('AP075'));
+ await click('Select all matching (1)');
+ input(search,'no match');await until(()=>dialog.textContent?.includes('No cases match your search.'));
+ check(dialog.textContent?.includes('2 selected'),'Selected cases were lost after filtering');
+ await pickDateTime('period-extension-deadline',new Date(Date.now()+86400000).toISOString().slice(0,16));
+ input(dialog.querySelector('textarea')!,'Approved extra time');
+ await until(()=>buttons().some(button=>button.textContent?.trim()==='Save extension'&&!button.disabled));
+ await click('Save extension');await until(()=>!document.querySelector('dialog[open]'));
+ check(writes.length===1&&writes[0].path==='/api/academics/operational-periods/1/exceptions/','Selected cases were not saved in a single request');
+ check(JSON.stringify(writes[0].body.cases)===JSON.stringify([{studentId:21,participantId:111},{studentId:85,participantId:175}]),'Submitted identities did not match the selected rows');
 });
 await scenario('overview enforcement reason protects route navigation and preserves Keep editing',async()=>{
  await mount('/dashboard/periods?semester=9',{enforced:true});await click('Turn off date restrictions');await until(()=>document.querySelector('dialog[open] textarea'));const field=document.querySelector<HTMLTextAreaElement>('dialog[open] textarea')!;input(field,'Keep my rationale');await new Promise(resolve=>setTimeout(resolve,20));await router!.navigate('/marks/config?semester=9');await until(()=>text().includes('Discard unsaved changes?'));check(field.value==='Keep my rationale','Route prompt lost reason');await click('Stay on this page');check(router!.state.location.pathname==='/dashboard/periods','Keep editing allowed navigation');check(field.value==='Keep my rationale','Keep editing discarded reason');

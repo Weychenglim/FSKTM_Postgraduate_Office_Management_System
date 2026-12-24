@@ -54,6 +54,40 @@ class OperationalPeriodTests(TestCase):
             'deadline': deadline.isoformat(), 'reason': 'Extra time',
         }, format='json')
 
+    def test_batch_grants_are_atomic_and_keep_the_common_deadline(self):
+        from academics.models import OperationalException, OperationalPeriod, OperationalPeriodAudit
+
+        period = self.publish(self.create_period())
+        url = f'{BASE}{period["id"]}/exceptions/'
+        second_user = User.objects.create_user(
+            'period-student-two@test.local', role=User.Role.STUDENT, full_name='Second Student')
+        Student.objects.create(user=second_user, matric_no='PERIOD2', programme=self.student.programme)
+        first = {'studentId': self.user.pk, 'participantId': self.user.pk}
+        second = {'studentId': second_user.pk, 'participantId': second_user.pk}
+        deadline = timezone.now() + timedelta(days=3)
+        payload = {'cases': [first, second], 'deadline': deadline.isoformat(),
+                   'reason': 'Approved extra time', 'expectedRevision': period['revision']}
+
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post(url, payload, format='json').status_code, 403)
+        self.client.force_authenticate(self.office)
+        self.assertEqual(self.client.post(url, {**payload, 'cases': [first, first]}, format='json').status_code, 400)
+        invalid = {**second, 'participantId': self.user.pk}
+        failed = self.client.post(url, {**payload, 'cases': [first, invalid]}, format='json')
+        self.assertEqual(failed.status_code, 400, failed.data)
+        self.assertFalse(OperationalException.objects.filter(period_id=period['id']).exists())
+        self.assertFalse(OperationalPeriodAudit.objects.filter(period_id=period['id'], action='GRANT').exists())
+
+        success = self.client.post(url, payload, format='json')
+        self.assertEqual(success.status_code, 201, success.data)
+        self.assertEqual([(row['studentId'], row['participantId']) for row in success.data['exceptions']],
+                         [(self.user.pk, self.user.pk), (second_user.pk, second_user.pk)])
+        self.assertEqual(OperationalException.objects.filter(period_id=period['id'], deadline=deadline).count(), 2)
+        self.assertEqual(OperationalPeriodAudit.objects.filter(period_id=period['id'], action='GRANT').count(), 2)
+        refreshed = OperationalPeriod.objects.get(pk=period['id'])
+        self.assertEqual(refreshed.closes_at.isoformat(), period['closesAt'])
+        self.assertEqual(refreshed.revision, period['revision'])
+
     def test_grant_and_renewal_cannot_reach_next_inclusive_opening(self):
         from academics.models import OperationalException
         first = self.publish(self.create_period())
@@ -370,11 +404,12 @@ class AppointmentIntakeGuardTests(TestCase):
         from types import SimpleNamespace
         return SupervisorApplicationCreateSerializer(data={'proposedSupervisorId':self.supervisor_user.lecturer.staff_no,'projectCourseCodes':'WQD7002','researchTitle':'Research','researchArea':'Area','researchAbstract':'Abstract','researchIntent':valid_research_intent_json()},context={'request':SimpleNamespace(user=self.student_user)})
 
-    def panel_context(self):
+    def panel_context(self, student_user=None):
         from appointments.models import SupervisorApplication, SupervisorAppointment, StudentResearchProfile
-        application=SupervisorApplication.objects.create(student=self.student_user.student,proposed_supervisor=self.supervisor_user,academic_semester=self.academic_semester,research_title='Research',research_area='Area',research_abstract='Abstract',status='APPROVED')
-        appointment=SupervisorAppointment.objects.create(application=application,student=self.student_user.student,supervisor=self.supervisor_user,approved_by=self.coordinator)
-        profile=StudentResearchProfile.objects.create(student=self.student_user,matric_no=self.student_user.student.matric_no,student_name='Student',programme=self.student_user.student.programme,semester='Semester I',proposed_topic='Research',supervisor=self.supervisor_user)
+        student_user = student_user or self.student_user
+        application=SupervisorApplication.objects.create(student=student_user.student,proposed_supervisor=self.supervisor_user,academic_semester=self.academic_semester,research_title='Research',research_area='Area',research_abstract='Abstract',status='APPROVED')
+        appointment=SupervisorAppointment.objects.create(application=application,student=student_user.student,supervisor=self.supervisor_user,approved_by=self.coordinator)
+        profile=StudentResearchProfile.objects.create(student=student_user,matric_no=student_user.student.matric_no,student_name=student_user.full_name,programme=student_user.student.programme,semester='Semester I',proposed_topic='Research',supervisor=self.supervisor_user)
         return appointment, profile
 
     def panel_serializer(self):
@@ -478,6 +513,23 @@ class AppointmentIntakeGuardTests(TestCase):
         candidates=self.client.get(f'{BASE}{period.pk}/exception-candidates/')
         self.assertEqual(candidates.status_code,200,candidates.data)
         self.assertEqual(candidates.data['candidates'],[])
+
+    def test_panel_batch_grants_can_cover_two_students_with_the_same_supervisor(self):
+        self.panel_context()
+        second = User.objects.create_user('panel-period-student@test.local', role=User.Role.STUDENT, full_name='Second Student')
+        Student.objects.create(user=second, matric_no='PANEL2', programme=self.student_user.student.programme)
+        self.panel_context(second)
+        period = self.configure(activity='PANEL_RECOMMENDATION', closes=timezone.now()-timedelta(hours=1))
+        self.client.force_authenticate(self.office_admin)
+        response = self.client.post(f'{BASE}{period.pk}/exceptions/', {
+            'cases': [{'studentId': student.pk, 'participantId': self.supervisor_user.pk}
+                      for student in (self.student_user, second)],
+            'deadline': (timezone.now() + timedelta(days=1)).isoformat(),
+            'reason': 'Approved Panel extra time',
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual({row['studentId'] for row in response.data['exceptions']}, {self.student_user.pk, second.pk})
+        self.assertEqual({row['participantId'] for row in response.data['exceptions']}, {self.supervisor_user.pk})
 
     def test_panel_review_remains_available_after_intake_deadline(self):
         from appointments.models import PanelRecommendation

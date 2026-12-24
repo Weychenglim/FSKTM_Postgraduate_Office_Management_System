@@ -1,4 +1,4 @@
-import { EmptyState } from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { DateField, DateTimeField } from './DateFields';
 import {CalendarClock,CalendarX,Info,Settings2} from 'lucide-react';
@@ -60,6 +60,95 @@ type Extension={target:DeadlineExtensionTarget;name:string;taskId?:number};
 const canGrantLateSubmission=(task:EvaluationPreviewTask)=>task.status!=='SUBMITTED'&&task.canGrantCompletionWindow&&task.periodEffectiveStatus==='CLOSED'&&!task.canSubmit;
 type Action={kind:'publish'|'close'|'archive';period:OperationalPeriod}|{kind:'enforcement';activity:OperationalActivity;enabled:boolean}|{kind:'revoke-appointment';id:number}|{kind:'revoke-marks';id:number};
 
+const appointmentCaseKey = (candidate: OperationalExceptionCandidate) => `${candidate.studentId}:${candidate.participantId}`;
+
+function ExtensionSelectionControls({ noun, matching, selected, allMatchingSelected, onSelectMatching, onClear }: {
+  noun: string;
+  matching: number;
+  selected: number;
+  allMatchingSelected: boolean;
+  onSelectMatching: () => void;
+  onClear: () => void;
+}) {
+  return <div className="flex flex-wrap items-center justify-between gap-3">
+    <p className="text-xs font-semibold text-slate-700" role="status">Eligible {noun} · {matching} · {selected} selected</p>
+    <div className="flex flex-wrap gap-2">
+      <PortalButton type="button" size="sm" disabled={!matching || allMatchingSelected} onClick={onSelectMatching}>Select all matching ({matching})</PortalButton>
+      {selected > 0 && <PortalButton type="button" size="sm" onClick={onClear}>Clear selection</PortalButton>}
+    </div>
+  </div>;
+}
+
+function ExtensionSelectionTable({ label, columns, children }: {
+  label?: string;
+  columns: { label: string; widthClass: string }[];
+  children: React.ReactNode;
+}) {
+  return <table aria-label={label} className="w-full table-fixed text-left text-xs">
+    <colgroup>{columns.map(column => <col key={column.label} className={column.widthClass} />)}</colgroup>
+    <thead className="bg-slate-50 text-slate-600"><tr>{columns.map(column =>
+      <th key={column.label} scope="col" className="px-3 py-3 font-semibold sm:px-4">{column.label}</th>
+    )}</tr></thead>
+    <tbody className="divide-y divide-slate-100">{children}</tbody>
+  </table>;
+}
+
+function AppointmentExtensionCases({ candidates, selected, onSelect, showSupervisor }: {
+  candidates: OperationalExceptionCandidate[];
+  selected: string[];
+  onSelect: React.Dispatch<React.SetStateAction<string[]>>;
+  showSupervisor: boolean;
+}) {
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLocaleLowerCase();
+  const filtered = candidates.filter(candidate => [candidate.studentName, candidate.matricNo ?? candidate.studentId,
+    candidate.programme, showSupervisor ? candidate.participantName : ''].join(' ').toLocaleLowerCase().includes(query));
+  const { rows, ...pagination } = useTablePage(filtered, query);
+  const selectedKeys = new Set(selected);
+  const matchingKeys = filtered.map(appointmentCaseKey);
+  const columns = [
+    { label: 'Student', widthClass: 'w-[38%]' },
+    { label: 'Programme', widthClass: showSupervisor ? 'w-[31%]' : 'w-[62%]' },
+    ...(showSupervisor ? [{ label: 'Supervisor', widthClass: 'w-[31%]' }] : []),
+  ];
+
+  return <section aria-label="Appointment extension cases" className="space-y-3">
+    <label className="form-label block">Search eligible cases
+      <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+        placeholder={showSupervisor ? 'Student name, matric no., programme or supervisor' : 'Student name, matric no. or programme'}
+        className="form-control form-control-md mt-2 w-full" />
+    </label>
+    <ExtensionSelectionControls noun="cases" matching={matchingKeys.length} selected={selected.length}
+      allMatchingSelected={matchingKeys.every(key => selectedKeys.has(key))}
+      onSelectMatching={() => onSelect(current => [...new Set([...current, ...matchingKeys])])}
+      onClear={() => onSelect([])} />
+    {rows.length ? <div className="overflow-hidden rounded-lg border border-slate-200">
+      <ExtensionSelectionTable label="Eligible appointment cases" columns={columns}>
+        {rows.map(candidate => {
+          const key = appointmentCaseKey(candidate);
+          const matric = candidate.matricNo ?? candidate.studentId;
+          return <tr key={key} className={selectedKeys.has(key) ? 'bg-blue-50/60' : 'bg-white'}>
+            <td className="px-3 py-4 align-top sm:px-4">
+              <label className="flex cursor-pointer items-start gap-2">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand-navy"
+                  aria-label={`Select ${candidate.studentName}, ${matric}${showSupervisor && candidate.participantName ? `, ${candidate.participantName}` : ''}`}
+                  checked={selectedKeys.has(key)} onChange={event => {
+                    const checked = event.target.checked;
+                    onSelect(current => checked ? [...current, key] : current.filter(value => value !== key));
+                  }} />
+                <span className="min-w-0 [overflow-wrap:anywhere]"><span className="block font-semibold text-slate-900">{candidate.studentName}</span><span className="mt-1 block text-slate-500">{matric}</span></span>
+              </label>
+            </td>
+            <td className="px-3 py-4 align-top text-slate-600 sm:px-4 [overflow-wrap:anywhere]">{candidate.programme || 'Not recorded'}</td>
+            {showSupervisor && <td className="px-3 py-4 align-top text-slate-800 sm:px-4 [overflow-wrap:anywhere]">{candidate.participantName || 'Not recorded'}</td>}
+          </tr>;
+        })}
+      </ExtensionSelectionTable>
+      <TablePagination {...pagination} noun="cases" label="Eligible case pagination" />
+    </div> : <EmptyState compact announce title={candidates.length ? 'No cases match your search.' : 'No eligible cases available.'} />}
+  </section>;
+}
+
 function WindowDateTime({value}:{value:string}) {
   const local=toMalaysiaDateTimeLocalValue(value);
   if(!local) return <span className="card-description">{formatMalaysiaDateTime(value)}</span>;
@@ -120,7 +209,7 @@ export function CalendarPeriodLinkFields({entries,selectedId,onChange}: {
 export function DeadlineExtensionScopeFields({kind,value,onChange,everyoneAllowed}: {
   kind:DeadlineExtensionTarget['kind'];value:'everyone'|'selected';onChange:(value:'everyone'|'selected')=>void;everyoneAllowed:boolean;
 }) {
-  return <label className="form-label block">Apply to<PortalSelect className="form-control form-control-md mt-1" value={value} onChange={event=>onChange(event.target.value as 'everyone'|'selected')}><option value="everyone" disabled={!everyoneAllowed}>Everyone in period scope</option>{kind!=='event'?<option value="selected">Selected cases / tasks</option>:null}</PortalSelect></label>;
+  return <label className="form-label block">Apply to<PortalSelect className="form-control form-control-md mt-1" value={value} onChange={event=>onChange(event.target.value as 'everyone'|'selected')}><option value="everyone" disabled={!everyoneAllowed}>Everyone in period scope</option>{kind!=='event'?<option value="selected">{kind==='appointment'?'Selected cases':'Selected cases / tasks'}</option>:null}</PortalSelect></label>;
 }
 
 interface OperationalPeriodManagementProps {
@@ -187,8 +276,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   const [deadline,setDeadline]=useState('');
   const [reason,setReason]=useState('');
   const [taskSearch,setTaskSearch]=useState('');
-  const [candidates,setCandidates]=useState<OperationalExceptionCandidate[]>([]);
-  const [selectedCandidate,setSelectedCandidate]=useState('');
+  const [candidates,setCandidates]=useState<OperationalExceptionCandidate[]|null>(null);
+  const [selectedCaseKeys,setSelectedCaseKeys]=useState<string[]>([]);
   const [taskIds,setTaskIds]=useState<number[]>([]);
   const [detailLoading,setDetailLoading]=useState(false);
   const [detailError,setDetailError]=useState<string|null>(null);
@@ -265,16 +354,22 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   },[history]);
   useEffect(()=>{void refreshHistory().catch(()=>{});return()=>{detailGeneration.current+=1;};},[refreshHistory]);
 
-  const openExtension=useCallback(async(value:Extension)=>{
+  const openExtension=useCallback((value:Extension)=>{
     initialExtension.current={scope:value.target.kind==='marks'&&value.target.allowEveryone===false?'selected':'everyone',deadline:value.taskId?'':value.target.kind==='event'?value.target.closesAt?.slice(0,10)??'':toMalaysiaDateTimeLocalValue(value.target.closesAt)};
-    ++candidateGeneration.current;setHistory(null);setExtension(value);setScope(initialExtension.current.scope);setDeadline(initialExtension.current.deadline);setReason('');setTaskSearch('');setTaskIds([]);setCandidates([]);setSelectedCandidate('');setDetailError(null);setDetailLoading(false);
-    if(value.target.kind==='appointment'){
-      const version=++candidateGeneration.current;setDetailLoading(true);
-      try{const result=await getOperationalExceptionCandidates(value.target.id);if(version===candidateGeneration.current)setCandidates(result.candidates);}
-      catch(failure){if(version===candidateGeneration.current)setDetailError(errorMessage(failure));}
-      finally{if(version===candidateGeneration.current)setDetailLoading(false);}
-    }
+    ++candidateGeneration.current;setHistory(null);setExtension(value);setScope(initialExtension.current.scope);setDeadline(initialExtension.current.deadline);setReason('');setTaskSearch('');setTaskIds([]);setCandidates(null);setSelectedCaseKeys([]);setDetailError(null);setDetailLoading(false);
   },[]);
+  const loadAppointmentCases=async(id:number)=>{
+    const version=++candidateGeneration.current;setDetailLoading(true);setDetailError(null);
+    try{const result=await getOperationalExceptionCandidates(id);if(version===candidateGeneration.current)setCandidates(result.candidates);}
+    catch(failure){if(version===candidateGeneration.current)setDetailError(errorMessage(failure));}
+    finally{if(version===candidateGeneration.current)setDetailLoading(false);}
+  };
+  const selectExtensionScope=(value:'everyone'|'selected')=>{
+    setScope(value);
+    if(value==='selected'&&extension?.target.kind==='appointment'&&candidates===null&&!detailLoading&&!detailError){
+      void loadAppointmentCases(extension.target.id);
+    }
+  };
   const refreshAll=async()=>{await load();await onTimelineRefresh();};
   const runMutation=async(save:()=>Promise<unknown>,refresh:()=>Promise<unknown>=refreshAll)=>{
     setMutationBusy(true);
@@ -346,6 +441,10 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   const selectedCalendarEvent=linkableEntries.find(entry=>String(entry.id)===timelineEntryId);
   const editingLinkedEvents=editingPeriod?entries.filter(entry=>entry.operationalPeriodId===editingPeriod.id):[];
   const extensionPeriod=extension?.target.kind==='appointment'?data?.periods.find(period=>period.id===extension.target.id):undefined;
+  const selectedKeySet = new Set(selectedCaseKeys);
+  const selectedCases = candidates?.filter(candidate => selectedKeySet.has(appointmentCaseKey(candidate))) ?? [];
+  const appointmentExtension=extension?.target.kind==='appointment';
+  const appointmentCasePeriodId=scope==='selected'&&extension?.target.kind==='appointment'?extension.target.id:undefined;
   const extensionLinkedEvents=extension?entries.filter(entry=>extension.target.kind==='appointment'?entry.operationalPeriodId===extension.target.id:extension.target.kind==='marks'?entry.marksPeriodId===extension.target.id:false):[];
   const extensionEnforced=!!extensionPeriod&&!!data?.enforcement[extensionPeriod.activity];
   const managedAppointment=managed?.kind==='appointment'?data?.periods.find(period=>period.id===managed.id):null;
@@ -381,10 +480,10 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
       {action?.kind==='enforcement'&&action.enabled?<div className="space-y-6"><ProgrammeCoverageReview coverage={coverage}/><label className="flex cursor-pointer items-start gap-3 rounded-lg bg-slate-50 p-4 text-xs font-normal leading-6 text-slate-700"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={actionConfirmed} onChange={event=>setActionConfirmed(event.target.checked)}/><span className="min-w-0">I have reviewed programme coverage, opening and closing times, including programmes that will be blocked.</span></label></div>:null}
       {action?.kind==='publish'?<p className="card-description">{formatMalaysiaDateTime(action.period.opensAt)} to {formatMalaysiaDateTime(action.period.closesAt)}<br/>{action.period.programmeScope==='ALL'?'All programmes':action.period.programmes.join(', ')}</p>:<label className="form-label block">Reason<textarea className="form-control form-control-md mt-1" rows={3} required value={actionReason} onChange={event=>setActionReason(event.target.value)}/></label>}
     </DecisionDialog>
-    <DecisionDialog isOpen={!!extension} size={extension?.target.kind==='marks'&&!extension.taskId?'extra-wide':'default'} decisionKey={extension?`${extension.target.kind}:${extension.target.id}:${extension.taskId??''}`:undefined} title={extension?.taskId?'Grant individual extra time':'Extend deadline'} context={extension?.name} message={extension?.target.kind==='marks'?null:'Use a common deadline for everyone or grant extra time to selected eligible cases. Enter exact Malaysia time and a reason.'} confirmLabel={extension?.taskId?'Grant extra time':'Save extension'} successMessage={extension?.taskId?'Individual extra time granted.':'Deadline extension saved.'} standaloneGuard dirty={!!reason.trim()||scope!==initialExtension.current.scope||deadline!==initialExtension.current.deadline||scope==='selected'&&(!!selectedCandidate||taskIds.length>0)} busy={mutationBusy} canConfirm={!!deadline&&!!reason.trim()&&(extension?.taskId?recordReady&&!!individualTask:scope==='everyone'||(extension?.target.kind==='appointment'?!!selectedCandidate&&!detailLoading&&!detailError:taskIds.length>0))} onConfirm={async()=>{
+    <DecisionDialog isOpen={!!extension} size={appointmentExtension||(extension?.target.kind==='marks'&&!extension.taskId)?'extra-wide':'default'} fixedHeight={appointmentExtension} decisionKey={extension?`${extension.target.kind}:${extension.target.id}:${extension.taskId??''}`:undefined} title={extension?.taskId?'Grant individual extra time':'Extend deadline'} context={extension?.name} message={extension?.target.kind==='marks'?null:'Use a common deadline for everyone or grant extra time to selected eligible cases. Enter exact Malaysia time and a reason.'} confirmLabel={extension?.taskId?'Grant extra time':'Save extension'} successMessage={extension?.taskId?'Individual extra time granted.':'Deadline extension saved.'} standaloneGuard dirty={!!reason.trim()||scope!==initialExtension.current.scope||deadline!==initialExtension.current.deadline||scope==='selected'&&(selectedCases.length>0||taskIds.length>0)} busy={mutationBusy} canConfirm={!!deadline&&!!reason.trim()&&(extension?.taskId?recordReady&&!!individualTask:scope==='everyone'||(extension?.target.kind==='appointment'?selectedCases.length>0&&!detailLoading&&!detailError:taskIds.length>0))} onConfirm={async()=>{
       if(!extension||extension.taskId&&(!recordReady||!individualTask))return false;
       const selectedTaskIds=extension.taskId?[extension.taskId]:taskIds;
-      return runMutation(()=>submitDeadlineExtension(extension.target,extension.taskId?'selected':scope,deadline,reason,{taskIds:selectedTaskIds,candidate:candidates.find((_,index)=>String(index)===selectedCandidate)}),async()=>{await load();await onTimelineRefresh();});
+      return runMutation(()=>submitDeadlineExtension(extension.target,extension.taskId?'selected':scope,deadline,reason,{taskIds:selectedTaskIds,cases:selectedCases}),async()=>{await load();await onTimelineRefresh();});
     }} onReload={refreshAll} onClose={()=>{candidateGeneration.current+=1;setExtension(null);}}>
       <p className="card-description">Current deadline: {extension?.target.kind==='event'&&extension.target.closesAt?`${formatMalaysiaDate(extension.target.closesAt)} (complete Malaysia day)`:formatMalaysiaDateTime(individualTask?.effectiveDueAt??extension?.target.closesAt)}</p>
       {extensionPeriod?<div className="flex flex-wrap items-center gap-2"><WindowScheduleStatus {...extensionPeriod}/><span className="card-description">{extensionEnforced?'Dates enforced':'Dates unrestricted'}</span></div>:null}
@@ -394,7 +493,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
             <div><dt className="card-description">Evaluator</dt><dd className="card-value">{individualTask.panelMember} · {individualTask.evaluatorRoleLabel??individualTask.evaluatorRole}</dd></div>
           </dl>
         : <AlertMessage type="warning" title="Task eligibility changed" message="This task is no longer available for a late submission decision. Return to its Marks record and review its current status."/>
-        : <DeadlineExtensionScopeFields kind={extension?.target.kind??'event'} value={scope} onChange={setScope} everyoneAllowed={extension?.target.kind==='marks'?extension.target.allowEveryone!==false:calendarEditable}/>}
+        : <DeadlineExtensionScopeFields kind={extension?.target.kind??'event'} value={scope} onChange={selectExtensionScope} everyoneAllowed={extension?.target.kind==='marks'?extension.target.allowEveryone!==false:calendarEditable}/>}
       <section aria-label="Extension impact" className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5">
         <Info className="mt-0.5 size-4 shrink-0 text-blue-700" aria-hidden="true"/>
         <div className="min-w-0 space-y-1">
@@ -402,31 +501,28 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
           {scope==='everyone'&&(extensionLinkedEvents.length||calendarStatus!=='ready')?<p className="card-description text-blue-800">{extensionLinkedEvents.length?`Linked calendar events: ${extensionLinkedEvents.map(entry=>entry.title||entry.detail).join(', ')}. These displayed dates will update too.`:'Any linked calendar events will follow the new common deadline.'}</p>:null}
         </div>
       </section>
-      {scope==='selected'&&extension?.target.kind==='appointment'?<div className="space-y-2">{detailLoading?<p role="status">Loading eligible cases…</p>:detailError?<AlertMessage type="error" title="Couldn’t load this information" message={detailError}/>:<label className="form-label block">Student and participant<PortalSelect className="form-control form-control-md mt-1" value={selectedCandidate} onChange={event=>setSelectedCandidate(event.target.value)}><option value="">Select eligible case</option>{candidates.map((candidate,index)=><option key={`${candidate.studentId}:${candidate.participantId}`} value={index}>{candidate.studentName} · {candidate.matricNo??candidate.studentId}{candidate.participantName?` · ${candidate.participantName}`:''}</option>)}</PortalSelect></label>}{!detailLoading&&!detailError&&!candidates.length?<p>No eligible cases available.</p>:null}</div>:null}
+      {appointmentCasePeriodId!==undefined && (detailError
+        ? <ErrorState compact title="Couldn’t load eligible cases" message={detailError} onRetry={()=>void loadAppointmentCases(appointmentCasePeriodId)} />
+        : detailLoading||candidates===null ? <LoadingState message="Loading eligible cases…" />
+        : <AppointmentExtensionCases candidates={candidates} selected={selectedCaseKeys} onSelect={setSelectedCaseKeys}
+            showSupervisor={extensionPeriod?.activity==='PANEL_RECOMMENDATION'} />)}
       {scope==='selected'&&extension?.target.kind==='marks'&&!extension.taskId?<section aria-label="Eligible unfinished evaluation tasks" className="min-w-0 space-y-3">
         <label className="form-label block">Search tasks<input type="search" value={taskSearch} onChange={event=>setTaskSearch(event.target.value)} placeholder="Student name, ID or evaluator" className="form-control form-control-md mt-2 w-full"/></label>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs font-semibold text-slate-700" role="status">Eligible tasks · {filteredEligibleTasks.length} · {taskIds.length} selected</p>
-          <div className="flex flex-wrap gap-2">
-            <PortalButton type="button" size="sm" disabled={!filteredEligibleTasks.length||allFilteredTasksSelected} onClick={()=>setTaskIds(current=>Array.from(new Set([...current,...filteredEligibleTasks.map(task=>task.taskId!)])))}>Select all matching ({filteredEligibleTasks.length})</PortalButton>
-            {taskIds.length?<PortalButton type="button" size="sm" onClick={()=>setTaskIds([])}>Clear selection</PortalButton>:null}
-          </div>
-        </div>
+        <ExtensionSelectionControls noun="tasks" matching={filteredEligibleTasks.length} selected={taskIds.length}
+          allMatchingSelected={allFilteredTasksSelected}
+          onSelectMatching={()=>setTaskIds(current=>Array.from(new Set([...current,...filteredEligibleTasks.map(task=>task.taskId!)])))}
+          onClear={()=>setTaskIds([])} />
         {!filteredEligibleTasks.length ? <EmptyState compact announce
           title={eligibleTasks.length ? 'No tasks match your search.' : 'No eligible unfinished tasks.'}
           description={eligibleTasks.length ? 'Try another student name, ID or evaluator.' : undefined} /> :
         <div className="overflow-hidden rounded-lg border border-slate-200">
-          <table className="w-full table-fixed text-left text-xs">
-            <colgroup><col className="w-[38%]"/><col className="w-[31%]"/><col className="w-[31%]"/></colgroup>
-            <thead className="bg-slate-50 text-slate-600"><tr><th scope="col" className="px-3 py-3 font-semibold sm:px-4">Student</th><th scope="col" className="px-3 py-3 font-semibold sm:px-4">Evaluator / role</th><th scope="col" className="px-3 py-3 font-semibold sm:px-4">Effective deadline (MYT)</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">
+          <ExtensionSelectionTable columns={[{label:'Student',widthClass:'w-[38%]'},{label:'Evaluator / role',widthClass:'w-[31%]'},{label:'Effective deadline (MYT)',widthClass:'w-[31%]'}]}>
               {visibleEligibleTasks.map(task=><tr key={task.taskId} className={taskIds.includes(task.taskId!)?'bg-blue-50/60':'bg-white'}>
                 <td className="px-3 py-4 align-top sm:px-4"><label className="flex cursor-pointer items-start gap-2"><input type="checkbox" aria-label={`Select ${task.studentName}, ${task.studentId}`} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-navy" checked={taskIds.includes(task.taskId!)} onChange={event=>setTaskIds(values=>event.target.checked?[...values,task.taskId!]:values.filter(value=>value!==task.taskId))}/><span className="min-w-0 [overflow-wrap:anywhere]"><span className="block font-semibold text-slate-900">{task.studentName}</span><span className="mt-1 block text-slate-500">{task.studentId}</span></span></label></td>
                 <td className="px-3 py-4 align-top sm:px-4"><span className="block [overflow-wrap:anywhere] text-slate-800">{task.panelMember}</span><span className="mt-1 block [overflow-wrap:anywhere] text-slate-500">{task.evaluatorRoleLabel??task.evaluatorRole}</span></td>
                 <td className="px-3 py-4 align-top sm:px-4 [overflow-wrap:anywhere] text-slate-600">{formatMalaysiaDateTimeCompact(task.effectiveDueAt??task.dueAt)}</td>
               </tr>)}
-            </tbody>
-          </table>
+          </ExtensionSelectionTable>
           <TablePagination {...taskPagination} noun="tasks" label="Eligible task pagination" />
         </div>}
       </section>:null}

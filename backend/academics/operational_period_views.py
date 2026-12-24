@@ -1,4 +1,5 @@
 """Office operational configuration and privacy-scoped intake availability APIs."""
+from collections.abc import Mapping
 from functools import wraps
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError
@@ -18,6 +19,8 @@ from . import operational_periods as service
 
 class StrictSerializer(serializers.Serializer):
     def to_internal_value(self, data):
+        if not isinstance(data, Mapping):
+            return super().to_internal_value(data)
         unknown = set(data) - set(self.fields)
         if unknown:
             raise serializers.ValidationError({key:'Unknown field.' for key in unknown})
@@ -63,6 +66,23 @@ class ExceptionWrite(StrictSerializer):
     deadline = serializers.DateTimeField()
     reason = serializers.CharField()
     expectedRevision = serializers.IntegerField(min_value=1,required=False)
+
+
+class ExceptionCase(StrictSerializer):
+    studentId = serializers.IntegerField(min_value=1)
+    participantId = serializers.IntegerField(min_value=1)
+
+
+class ExceptionBatchWrite(StrictSerializer):
+    cases = ExceptionCase(many=True, allow_empty=False)
+    deadline = serializers.DateTimeField()
+    reason = serializers.CharField()
+    expectedRevision = serializers.IntegerField(min_value=1,required=False)
+
+    def validate_cases(self, cases):
+        if len({(case['studentId'], case['participantId']) for case in cases}) != len(cases):
+            raise serializers.ValidationError('Select each case only once.')
+        return cases
 
 
 class EnforcementWrite(StrictSerializer):
@@ -164,6 +184,12 @@ def exceptions(request,pk):
     period = get_object_or_404(period_query(),pk=pk)
     if request.method=='GET':
         return Response({'exceptions':[service.exception_payload(e) for e in period.exceptions.select_related('student','participant','created_by','period__academic_semester')]})
+    if 'cases' in request.data:
+        data = validated(ExceptionBatchWrite,request.data)
+        granted = service.grant_exceptions(actor=request.user, period=period,
+            cases=[(case['studentId'], case['participantId']) for case in data['cases']],
+            deadline=data['deadline'], reason=data['reason'], expected_revision=data.get('expectedRevision'))
+        return Response({'exceptions':[service.exception_payload(e) for e in granted]},status=201)
     data = validated(ExceptionWrite,request.data)
     exception = service.grant_exception(actor=request.user,period=period,
         student=get_object_or_404(Student.objects.select_related('user'),pk=data['studentId']),

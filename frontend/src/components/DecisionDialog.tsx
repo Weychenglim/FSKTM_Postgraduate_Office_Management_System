@@ -11,6 +11,7 @@ import {createDecisionSubmission, decisionFailure, savedDecisionFeedback, type D
 export interface DecisionDialogProps {
   isOpen: boolean;
   size?: 'default' | 'wide' | 'extra-wide';
+  fixedHeight?: boolean;
   decisionKey?: string | number;
   title: string;
   context?: React.ReactNode;
@@ -36,7 +37,7 @@ export interface DecisionDialogProps {
 }
 
 /** Keep this host mounted after closure so the single outcome toast stays visible. */
-export function DecisionDialog({isOpen, size='default', decisionKey, title, context, message, children, confirmLabel,
+export function DecisionDialog({isOpen, size='default', fixedHeight=false, decisionKey, title, context, message, children, confirmLabel,
   cancelLabel='Cancel', kind='review', tone='info', canConfirm=true, busy=false, dirty=false, recoveryDirty=dirty, standaloneGuard=false,
   successMessage, onClose, onComplete, onDiscard, onConfirm, onReload}: DecisionDialogProps) {
   const titleId = useModalTitle();
@@ -116,8 +117,8 @@ export function DecisionDialog({isOpen, size='default', decisionKey, title, cont
     {standaloneGuard && <DraftNavigationGuard dirty={isOpen && dirty} busy={isOpen && pending} onDiscard={onDiscard ?? onClose}/>}
     <PortalToast message={notice?.message ?? null} tone={notice?.tone} retryRefresh={notice?.retryRefresh}
       durationMs={notice?.tone === 'success' ? 4000 : undefined} onClose={() => setNotice(null)}/>
-    <PortalModal isOpen={isOpen} onClose={requestClose} busy={pending} labelledBy={titleId} describedBy={hasMessage?messageId:undefined} className={`${size==='extra-wide'?'max-w-4xl':size==='wide'?'max-w-3xl':'max-w-lg'} overscroll-contain p-6 md:p-8`}>
-      <form onSubmit={event => {event.preventDefault(); void confirm();}} className={size==='extra-wide'?'space-y-8':'space-y-6'}>
+    <PortalModal isOpen={isOpen} onClose={requestClose} busy={pending} labelledBy={titleId} describedBy={hasMessage?messageId:undefined} className={`${size==='extra-wide'?'max-w-4xl':size==='wide'?'max-w-3xl':'max-w-lg'} ${fixedHeight?'h-[min(50rem,90dvh)]':''} overscroll-contain p-6 md:p-8`}>
+      <form onSubmit={event => {event.preventDefault(); void confirm();}} className={fixedHeight?'flex min-h-full flex-col gap-8':size==='extra-wide'?'space-y-8':'space-y-6'}>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
             <p className="text-xs font-bold text-slate-700">{kind==='review' ? 'Review decision' : 'Confirm your action'}</p>
@@ -137,7 +138,7 @@ export function DecisionDialog({isOpen, size='default', decisionKey, title, cont
         {replace ? <div role="alert" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
           <p className="text-xs font-normal leading-relaxed text-amber-900">Replace the information entered in this dialog after loading the latest record?</p>
           <div className="flex flex-wrap justify-end gap-3"><PortalButton type="button" autoFocus onClick={() => setReplace(false)}>Keep editing</PortalButton><PortalButton type="button" onClick={() => void reload()}>Replace and review</PortalButton></div>
-        </div> : <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        </div> : <div className={`flex flex-col-reverse gap-3 sm:flex-row sm:justify-end ${fixedHeight?'mt-auto':''}`}>
           <PortalButton type="button" disabled={pending} onClick={requestClose}>{cancelLabel}</PortalButton>
           {blocked ? onReload ? <PortalButton type="button" isLoading={saving} disabled={busy} onClick={() => {if(recoveryDirty)setReplace(true);else void reload();}}>Review latest record</PortalButton> : null
             : <PortalButton type="submit" variant={tone==='danger' ? 'dangerSolid' : 'primary'} isLoading={pending} disabled={!canConfirm || pending}>{confirmLabel}</PortalButton>}

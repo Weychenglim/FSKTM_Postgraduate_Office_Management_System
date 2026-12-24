@@ -247,6 +247,8 @@ History uses shared pagination for Supervisor applications, Panel recommendation
 
 Office can review common deadline extensions and individual extra-time grants from a compact Extensions card on submission/evaluation window details. A full-page view supports student/evaluator search, programme/status filters, pagination and expandable grant details. Current and historical grants remain traceable; submission status is distinct from grant status. Active individual grants may be revoked with a reason and confirmation. Existing extension eligibility, scope and deadline rules remain unchanged.
 
+For extra time on Supervisor application and Panel recommendation windows, Office can select one or more eligible cases from a searchable, paginated table. Match the Marks extension controls with row checkboxes, a selected count, Select all matching across pages and Clear selection. Retain checked cases when the search or page changes. Show student name, matric number and programme, plus the submitting supervisor for Panel recommendations. Apply one deadline and reason to the selection in a single save, with a separate grant and history entry per case. Use the same dialog dimensions for common and selected-case extensions.
+
 The Extensions summary presents the latest and previous common deadlines, the number of deadline changes and individual grant counts in responsive rows. Each populated row opens its corresponding history or grant register; large individual grant registers remain searchable and paginated.
 
 Extension details identify the window, semester and coverage, and show each deadline change with its dates, scope, reason and audit information.
