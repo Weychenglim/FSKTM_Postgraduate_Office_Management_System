@@ -2656,3 +2656,12 @@ The root `RouterProvider` disables router-managed React transitions so the authe
 The Student Record derives links from the dossier's student, application, appointment and evaluation identifiers. Office Supervisor requests use the exact request lookup. Office Panel records use the appointment or recommendation detail route. Office Marks opens the exact mark record, while lecturers use their assigned task route. The dossier marks evaluations available through the staff member's existing detail or submitted-history API. The destination continues to enforce its own access rules.
 
 Supervisor, Panel and Marks detail pages accept the Student Record as a return target through the existing router state and history-index handling. Overview and Documents keep their existing links and actions.
+
+
+## Operational semester selector and historical reads
+
+The three Office workspaces use the authorised semester list and shared helpers in `academicSemesters.ts` for status, eligibility, deterministic order and exact URL resolution. The selector renders grouped PortalSelect options and a PortalModal history picker with session filtering and fixed 10-row client-side pagination. The selected archived candidate is rejected and a valid explicitly selected past Draft can still open its existing workspace. Workspace-specific URL conventions retain unrelated context. Period task and window parameters clear when changing semesters. Semester-specific reads use request generations and selected IDs so a late response cannot populate another context.
+
+Office Calendar reads accessible Closed and Expired calendars and their audit history through the existing scoped endpoints. Historical reads do not issue publication review tokens. Ordinary calendar, capacity and appointment-window writes validate effective status under the existing semester locks. Marks setup also checks the Malaysia-local Draft end date, locks the semester for creation and checks both source and destination for draft edits. Marks completion-window permission and audit paths remain independent of setup and period-wide writes.
+
+The shared SelectMenu styles group headings as shaded dividers and indents grouped rows. The headings remain presentation elements while the combobox focuses selectable options.

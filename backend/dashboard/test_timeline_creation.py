@@ -92,6 +92,30 @@ class TimelineCreationContractTests(APITestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(SemesterTimeline.objects.exists())
 
+    def test_expired_and_closed_calendars_are_reviewable_only_by_office(self):
+        semester = self.academic_semester
+        self.client.force_authenticate(self.admin)
+        created = self.client.post("/api/dashboard/timeline/entries/",
+                                   self.payload(semester.pk), format="json")
+        self.assertEqual(created.status_code, 201, created.data)
+        read_url = f"/api/dashboard/timeline/active/?semesterId={semester.pk}"
+        AcademicSemester.objects.filter(pk=semester.pk).update(
+            ends_on=timezone.localdate() - timezone.timedelta(days=1)
+        )
+        for lifecycle in ("ACTIVE", "CLOSED"):
+            with self.subTest(lifecycle=lifecycle):
+                AcademicSemester.objects.filter(pk=semester.pk).update(lifecycle_status=lifecycle)
+                review = self.client.get(read_url)
+                self.assertEqual(review.status_code, 200)
+                self.assertEqual(review.data["semesterId"], semester.pk)
+                self.assertEqual(review.data["levels"][0]["entries"][0]["id"], created.data["id"])
+                self.assertNotIn("publication", review.data)
+                self.assertEqual(self.client.delete(
+                    f"/api/dashboard/timeline/entries/{created.data['id']}/"
+                ).status_code, 409)
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.get(read_url).status_code, 403)
+
     def test_semester_closed_since_initial_read_cannot_initialize_a_calendar(self):
         self.client.force_authenticate(self.admin)
         stale = self.academic_semester

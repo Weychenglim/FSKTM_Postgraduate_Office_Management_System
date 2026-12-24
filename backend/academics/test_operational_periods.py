@@ -48,6 +48,16 @@ class OperationalPeriodTests(TestCase):
     def test_disabled_enforcement_preserves_existing_intake(self):
         self.assertTrue(self.availability()['canSubmit'])
 
+    def test_expired_semester_preserves_windows_but_rejects_new_intake_configuration(self):
+        period = self.create_period()
+        AcademicSemester.objects.filter(pk=self.semester.pk).update(
+            ends_on=timezone.localdate() - timedelta(days=1)
+        )
+        response = self.client.get(BASE, {'semesterId': self.semester.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row['id'] for row in response.data['periods']], [period['id']])
+        self.assertEqual(self.client.post(BASE, self.data(), format='json').status_code, 400)
+
     def grant(self, period, deadline):
         return self.client.post(f'{BASE}{period["id"]}/exceptions/', {
             'studentId': self.user.pk, 'participantId': self.user.pk,

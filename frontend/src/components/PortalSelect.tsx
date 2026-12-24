@@ -8,14 +8,15 @@ function textContent(children: React.ReactNode): string {
     ? textContent(child.props.children) : String(child)).join('');
 }
 
-function menuOptions(children: React.ReactNode, groupDisabled = false): SelectMenuOption[] {
+function menuOptions(children: React.ReactNode, groupDisabled = false, group?: string): SelectMenuOption[] {
   return Children.toArray(children).flatMap(child => {
-    if (!isValidElement<React.OptionHTMLAttributes<HTMLOptionElement> & { children?: React.ReactNode }>(child)) return [];
-    if (child.type === Fragment || child.type === 'optgroup') return menuOptions(child.props.children, groupDisabled || !!child.props.disabled);
+    if (!isValidElement<React.OptionHTMLAttributes<HTMLOptionElement> & { children?: React.ReactNode; 'data-description'?: string }>(child)) return [];
+    if (child.type === Fragment) return menuOptions(child.props.children, groupDisabled, group);
+    if (child.type === 'optgroup') return menuOptions(child.props.children, groupDisabled || !!child.props.disabled, child.props.label ?? group);
     if (child.type !== 'option') return [];
     if (child.props.hidden) return [];
     const label = textContent(child.props.children);
-    return [{ value: String(child.props.value ?? label), label, disabled: groupDisabled || child.props.disabled }];
+    return [{ value: String(child.props.value ?? label), label, group, description: child.props['data-description'], disabled: groupDisabled || child.props.disabled }];
   });
 }
 
@@ -60,6 +61,7 @@ export function PortalSelect({ children, className = '', id, value, defaultValue
       controlRef={trigger}
       value={selectedValue}
       options={options}
+      showSelectedDescription={false}
       disabled={disabled}
       title={title}
       size={className.includes('form-control-sm') ? 'sm' : 'md'}

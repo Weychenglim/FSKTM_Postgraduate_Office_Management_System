@@ -436,6 +436,13 @@ def _validate_publication_coverage(period):
         raise ValidationError(f'Evaluation "{other.name}" already reserves this {period.assessment} evaluator coverage in the same semester. Use the existing period or select disjoint programmes or roles.')
 
 
+def _can_set_up_evaluation_period(semester):
+    return semester.is_active or (
+        semester.lifecycle_status == AcademicSemester.Lifecycle.DRAFT
+        and semester.ends_on >= timezone.localdate()
+    )
+
+
 @transaction.atomic
 def create_evaluation_period(
     *,
@@ -453,12 +460,10 @@ def create_evaluation_period(
     _assert_office_admin(actor)
     if opens_at and closes_at and opens_at >= closes_at:
         raise ValidationError("Opening timestamp must be before closing timestamp.")
-    if academic_semester.lifecycle_status not in {
-        AcademicSemester.Lifecycle.DRAFT,
-        AcademicSemester.Lifecycle.ACTIVE,
-    }:
+    academic_semester = AcademicSemester.objects.select_for_update().filter(pk=academic_semester.pk).first()
+    if academic_semester is None or not _can_set_up_evaluation_period(academic_semester):
         raise MarksStateConflict(
-            "Evaluation periods can only be prepared for Draft or Active semesters."
+            "Evaluation periods can only be prepared for eligible Draft or Active semesters."
         )
     rubric = Rubric.objects.select_for_update().get(pk=rubric.pk)
     if rubric.is_archived or not rubric.is_active:
@@ -520,6 +525,9 @@ def update_evaluation_period(*, period, actor, values, reason=""):
         raise MarksStateConflict("The evaluation period changed semesters. Reload and retry.")
     before = _period_snapshot(period)
     if period.lifecycle_status == EvaluationPeriod.Lifecycle.DRAFT:
+        source_semester = locked_semesters.get(source_semester_id)
+        if source_semester is not None and not _can_set_up_evaluation_period(source_semester):
+            raise MarksStateConflict("This semester is unavailable for evaluation setup.")
         if (
             "academic_semester" in values
             and getattr(values["academic_semester"], "pk", None) != period.academic_semester_id
@@ -551,12 +559,9 @@ def update_evaluation_period(*, period, actor, values, reason=""):
             raise MarksStateConflict(
                 "Select a Draft or Active academic semester."
             )
-        if period.academic_semester.lifecycle_status not in {
-            AcademicSemester.Lifecycle.DRAFT,
-            AcademicSemester.Lifecycle.ACTIVE,
-        }:
+        if not _can_set_up_evaluation_period(locked_semesters[period.academic_semester_id]):
             raise MarksStateConflict(
-                "Evaluation periods can only use Draft or Active semesters."
+                "Evaluation periods can only use eligible Draft or Active semesters."
             )
         period.semester = period.academic_semester.label
         _validate_period_dates(
@@ -577,6 +582,11 @@ def update_evaluation_period(*, period, actor, values, reason=""):
         _validate_assessment(period)
         action = "UPDATE"
     elif period.lifecycle_status == EvaluationPeriod.Lifecycle.PUBLISHED:
+        semester = locked_semesters.get(source_semester_id)
+        if semester is not None and semester.effective_status not in {
+            AcademicSemester.Lifecycle.DRAFT, AcademicSemester.Lifecycle.ACTIVE,
+        }:
+            raise MarksStateConflict("Expired, closed or archived semesters cannot receive a period-wide deadline extension.")
         if set(values) != {"closes_at"}:
             raise MarksStateConflict(
                 "Published periods only permit a closing-time extension."

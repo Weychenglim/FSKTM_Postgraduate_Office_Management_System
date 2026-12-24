@@ -6058,3 +6058,27 @@ The coordinator approves a supervisor or panel appointment, but could not see th
 In the tab a coordinator sees the appointed lecturer's name under each letter name, and the search finds it. Their empty tab says only No appointment letters yet. On a student's page in File Management the label reads Appointment letters instead of Your appointment letters. File Management options now return `isCoordinator`.
 
 Five new letter tests cover programme scope, waiting and revoked letters, acting periods and a programme change, and the October test now lets the coordinator open the letter. Five of the six fail without the change. The letters, documents, appointments, accounts, dashboard and announcements suites passed (1851 tests), and all 259 frontend test files passed with a clean type check. On a copy of the dev database the browser showed Dr. Azman 5 Data Science letters with their lecturers, opened Nadia's letter and saved its PDF. Dr. Chua saw only the 3 Artificial Intelligence letters and could not open Nadia's. Dr. Nor Azlina saw an empty tab, and Dr. Lim, a lecturer with no letters and Nadia saw what they saw before. SIT case ACC-11 was added to the File Management cases and passed on the v2 baseline.
+
+
+## Operational semester selection and history
+
+Implemented the compact Office dropdown, session-filtered history picker, shared effective-status defaults, exact semester routes and read-only historical workspace access. Existing historical records, administrative lifecycle actions and individual Marks recovery remain available with their existing permissions. Marks setup now checks effective eligibility on both the form and backend. Verification is recorded below after the focused regression runs.
+
+### Verification and files
+
+The focused backend regression passed 185 tests. A follow-up run passed 49 tests covering expired capacity access, appointment windows and individual Marks recovery. Thirteen focused frontend tests passed. Calendar, Lecturer capacity and Periods & deadlines browser suites passed. The Periods suite ran 34 scenarios at each of 1440, 768, 390 and 320 pixels. The history fixture included 31 past semesters and covered filtering, pagination, deep links, Back and Forward, focus restoration, expired and empty contexts, and closed-semester Marks recovery. The initial combined browser run had one 320-pixel capacity publication dialog timeout. The full isolated capacity rerun passed. TypeScript, production build and diff checks passed. The production build still reports the existing large ExcelJS chunk. Browser verification used isolated fixture data.
+
+New source and tests: `OfficeSemesterHistoryDialog.tsx` and `academicSemesterSelection.test.ts`. Screenshots are in `outputs/semester-selection` and can be refreshed by setting `SEMESTER_SCREENSHOT_DIR` when running the Periods workspace browser suite.
+
+- Office pages and shared controls updated: `OfficeAcademicSemesterSelect.tsx`, `OfficePeriodsManagement.tsx`, `OperationalPeriodManagement.tsx`, `OfficeCapacityWorkspace.tsx`, `TimelineManagement.tsx`, `MarkEntryPeriodConfig.tsx`, `PortalSelect.tsx`, `SelectMenu.tsx` and `RequestWorkspacePrimitives.tsx`.
+- Shared helpers updated: `officePeriodHelpers.ts`, `academicSemesters.ts`, `malaysiaDateTime.ts` and `operationalPeriodAccess.ts`.
+- Backend updated: `academics/capacity_services.py`, `academics/operational_periods.py`, `academics/operational_period_views.py`, `dashboard/views.py`, `dashboard/calendar_publication.py`, `dashboard/timeline_import.py`, `dashboard/timeline_extensions.py` and `marks/services.py`.
+- Regression coverage updated: `academics/test_capacity_workspace.py`, `academics/test_operational_periods.py`, `dashboard/test_timeline_creation.py`, `marks/test_period_targeting.py`, `calendarDrafts.fixture.tsx`, `capacityWorkspace.fixture.tsx`, `periodsWorkspace.fixture.tsx` and `periodsWorkspace.browser.test.mjs`.
+
+The final Marks deadline, deadline API and period targeting run passed 22 tests after the write guard was reviewed. The final Periods browser rerun, TypeScript check and production build also passed.
+
+The operational semester dropdown now uses shaded uppercase group headings and indented choices. All 34 Periods workspace scenarios passed at 1440, 768, 390 and 320 pixels. The refreshed mobile screenshot confirms the heading and choice hierarchy.
+
+### Local PostgreSQL integration smoke test
+
+Periods & deadlines, Calendar and Lecturer capacity passed read-only browser checks against Django with mocks disabled. All three defaulted to Semester I 2027/2028 (Draft), switched to Semester I 2026/2027 (Expired) and back through the dropdown, retained the expired selection on reload, displayed historical notices and rejected an unknown semester ID. The database contained only those two semesters. Active, Closed, Archived, multi-semester history and write operations were outside this live check.

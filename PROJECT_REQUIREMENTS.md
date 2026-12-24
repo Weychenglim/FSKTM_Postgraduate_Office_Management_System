@@ -2555,3 +2555,16 @@ When a sidebar or in-page link opens a workspace that is still loading, the port
 ## Student Record links to exact records (7 December 2026)
 
 From Student Registry, authorised staff can open a student's supervisory team and history, an individual Supervisor or Panel record, or the selected evaluation directly. When opened through the Student Record, those detail pages return to the same student and tab.
+
+
+## Operational semester selection and history
+
+Periods & deadlines, Calendar and Lecturer capacity show the effective Active semester, all Draft semesters whose end date has not passed in Malaysia, and the single most recent Expired or Closed semester. Drafts are ordered by nearest start, including drafts already in progress. Previous semesters are ranked by end date, start date and ID. Special semesters follow the same rules. With no explicit semester, the default follows that order of groups and then shows an empty state. An explicit unavailable semester keeps its address and shows recovery choices.
+
+View past semesters includes all accessible Expired and Closed semesters when there is additional history. It groups by academic session, filters by session and displays up to 10 records per page. Selection preserves the workspace and updates its semester URL. The main dropdown temporarily shows the selected older semester. Return to current semester appears when a historical semester is selected and an effective Active semester exists.
+
+Historical Calendar and lecturer capacity records are available for review. Historical periods remain accessible and Office can grant, review or revoke eligible individual Marks completion windows using existing recovery rules. New appointment-window operations, ordinary calendar and capacity changes, and period-wide Marks deadline extensions are blocked for Expired and Closed semesters. Marks evaluation setup offers eligible Draft and effective Active semesters and keeps historical evaluation records accessible. Other modules retain their existing semester policies. Academic Semesters retains its authorised Draft and archived records and lifecycle actions.
+
+Office can still formally close or archive existing appointment windows for an Expired semester where the existing transition rules allow it. These actions retain their reasons and audit history.
+
+Use uppercase section headings on lightly shaded bands in the operational semester dropdown. Indent the selectable semester rows under their headings so the groups are easy to distinguish at a glance.

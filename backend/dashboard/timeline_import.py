@@ -158,7 +158,7 @@ def parse_choices(raw):
 @transaction.atomic
 def create_preview(upload, semester, actor, mode='ADD', choices=None):
     semester = type(semester).objects.select_for_update().get(pk=semester.pk)
-    if semester.lifecycle_status not in {"DRAFT", "ACTIVE"}:
+    if semester.effective_status not in {"DRAFT", "ACTIVE"}:
         raise ValidationError("Timeline changes require a Draft or Active academic semester.")
     state = fingerprint(semester, lock=True)
     rows, warnings, conflicts, available, carried = prepare_rows(upload, semester, mode, choices)

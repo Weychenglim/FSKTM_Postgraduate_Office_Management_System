@@ -26,6 +26,16 @@ const fillSchedule=async(opens:string,closes:string)=>{
 const scenario=async(name:string,work:()=>Promise<void>)=>{try{await work();results.push({name});}catch(error){results.push({name,error:String(error)});}};
 const semester={id:9,label:'Semester I 2026/2027',code:'2026-S1',startsOn:'2026-09-01',endsOn:'2027-02-28',lifecycleStatus:'ACTIVE',effectiveStatus:'ACTIVE',isActive:true};
 const semesters=[semester,{...semester,id:8,label:'Semester II 2025/2026',code:'2025-S2',lifecycleStatus:'CLOSED',effectiveStatus:'CLOSED',isActive:false},{...semester,id:10,label:'Semester II 2026/2027',code:'2026-S2',lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT',isActive:false}];
+const pastSemesters = Array.from({length:30},(_, index) => {
+ const year = 2024 - Math.floor(index / 3);
+ const term = ['SEMESTER_II','SEMESTER_I','SPECIAL'][index % 3];
+ const name = ['Semester II','Semester I','Special Semester'][index % 3];
+ const month = [8,5,2][index % 3];
+ const day = String(month).padStart(2,'0');
+ return {...semester,id:100+index,academicSession:`${year}/${year+1}`,term,label:`${name} ${year}/${year+1}`,
+  startsOn:`${year}-${day}-01`,endsOn:`${year}-${day}-28`,lifecycleStatus:'CLOSED',effectiveStatus:'CLOSED',isActive:false};
+});
+let academicRows = semesters;
 const base:OperationalPeriod={id:1,semesterId:9,activity:'SUPERVISOR_APPLICATION',name:'Main Supervisor intake',programmeScope:'SELECTED',programmes:[PROGRAMME_OPTIONS[0]],opensAt:'2026-10-01T00:00:00Z',closesAt:'2026-10-20T09:00:00Z',lifecycleStatus:'PUBLISHED',effectiveStatus:'ENDED',revision:1,history:[]};
 const marksBase={id:4,assessment:'P1',name:'Semester evaluation',semesterId:9,semesterCode:'2026-S1',semester:semester.label,rubricId:1,rubricName:'Standard rubric',programmeScope:'ALL',programmes:[],evaluatorRoles:['SUPERVISOR','PANEL'],opensAt:'2026-10-01T00:00:00Z',closesAt:'2026-10-20T09:00:00Z',isOpen:true,lifecycleStatus:'PUBLISHED',effectiveStatus:'OPEN',taskTotals:{total:2,submitted:0,draft:0,pending:2},auditEvents:[]};
 const entry:SemesterTimelineEntry={id:12,level:'P1',step:1,title:'Existing calendar event',detail:'A semester milestone',action:'Student',deadlineStart:'2026-10-01',deadlineEnd:'2026-10-20',targetRoles:['STUDENT'],status:'Upcoming',displayOrder:1,weekLabel:''};
@@ -47,7 +57,7 @@ window.fetch=async(inputValue,init)=>{
   const marksWrite=path.match(/^\/api\/marks\/periods\/(\d+)\/$/);if(marksWrite){if(holdMarksWrite)await new Promise<void>(resolve=>{releaseMarksWrite=resolve;});marksPeriods=marksPeriods.map(row=>row.id===Number(marksWrite[1])?{...row,...body}:row);return Response.json(marksPeriods.find(row=>row.id===Number(marksWrite[1])));}
   throw new Error(`Unexpected write ${path}`);
  }
- if(path==='/api/academics/semesters/')return Response.json(semesters);
+ if(path==='/api/academics/semesters/')return Response.json(academicRows);
  if(path==='/api/academics/operational-periods/')return periodFailure?Response.json({error:'Synthetic period read failed'},{status:503}):Response.json({periods:periods.filter(row=>row.semesterId===Number(url.searchParams.get('semesterId'))),enforcement});
  if(path.includes('/exception-candidates/')){
   candidateReads++;
@@ -82,7 +92,71 @@ const mount=async(path='/dashboard/periods?semester=9',options:{empty?:boolean;m
  root=createRoot(document.getElementById('root')!);router=createMemoryRouter([{path:'/dashboard/periods',element:<OfficeDashboardLayout enabled><OfficePeriodsManagement onBack={()=>{}} onManageSemesters={()=>{}}/></OfficeDashboardLayout>},{path:'/marks/config',element:<MarksContext/>}],{initialEntries:[path]});root.render(<RouterProvider router={router}/>);await until(()=>document.querySelector('h1'));await until(()=>!text().includes('Loading submission windows')&&!text().includes('Loading academic semesters')&&!text().includes('Loading evaluation periods'));
 };
 const preview=new URL(parent.location.href).searchParams.get('preview');
-if(!preview){
+const semesterControl = () => document.getElementById('period-academic-semester')!;
+const currentSemester = () => document.querySelector<HTMLSelectElement>('[aria-label="Academic semester selection"] select')?.value;
+const loadHistoryFixture = () => {
+ academicRows=[semesters[0],{...semesters[1],academicSession:'2025/2026',term:'SEMESTER_II',startsOn:'2026-03-01',endsOn:'2026-08-01'},
+  {...semesters[2],startsOn:'2027-03-01',endsOn:'2027-08-01'},
+  {...semesters[2],id:11,label:'Special Semester 2027/2028',startsOn:'2027-09-01',endsOn:'2027-10-01'},...pastSemesters];
+};
+if(preview==='semester-dropdown'||preview==='semester-history'){
+ loadHistoryFixture();
+ await mount('/dashboard/periods');
+ if(preview==='semester-dropdown')semesterControl().click();
+ else await click('View past semesters');
+}else if(!preview){
+await scenario('semester history stays compact, filters, paginates and restores routes and focus',async()=>{
+ loadHistoryFixture();
+ try {
+  await mount('/dashboard/periods');
+  await until(()=>currentSemester()==='9');
+  semesterControl().focus();
+  semesterControl().dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+  await until(()=>document.querySelectorAll('[role="option"]').length===4);
+  check(document.querySelector('[role="listbox"]')?.textContent?.includes('Upcoming'),'Missing option groups');
+  semesterControl().dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  const historyButton=buttons().find(node=>node.textContent==='View past semesters')!;
+  historyButton.focus();await click('View past semesters');
+  const historyDialog=()=>document.querySelector<HTMLDialogElement>('dialog[open]')!;
+  await until(()=>historyDialog()?.textContent?.includes('Showing 1–10 of 31'));
+  check(historyDialog().scrollWidth<=historyDialog().clientWidth+1,'History dialog overflows horizontally');
+  await click('Next');await until(()=>historyDialog()?.textContent?.includes('Showing 11–20 of 31'));
+  const filter=historyDialog().querySelector<HTMLSelectElement>('select')!;
+  filter.value='2024/2025';filter.dispatchEvent(new Event('change',{bubbles:true}));
+  await until(()=>historyDialog()?.textContent?.includes('Showing 1–3 of 3'));
+  check(!historyDialog().querySelector('button:disabled'),'Unneeded pagination buttons remain');
+  const first=historyDialog().querySelector<HTMLButtonElement>('li button')!;
+  first.focus(); first.click();
+  await until(()=>currentSemester()==='100');
+  check(text().includes('This semester is closed.'),'Missing Closed notice');
+  check(router!.state.location.search.includes('semester=100'),'History selection missing from address');
+  await click('Return to current semester');await until(()=>currentSemester()==='9');
+  await router!.navigate(-1);await until(()=>currentSemester()==='100');
+  await router!.navigate(1);await until(()=>currentSemester()==='9');
+  await mount('/dashboard/periods?semester=101');await until(()=>currentSemester()==='101');
+  semesterControl().click();await until(()=>document.querySelectorAll('[role="option"]').length===5);
+  check(!document.querySelector('[role="listbox"]')?.textContent?.includes('Semester II 2024/2025'),'Visited semester leaked into the picker');
+  semesterControl().dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  const restore=buttons().find(node=>node.textContent==='View past semesters')!;
+  restore.focus();await click('View past semesters');
+  historyDialog().dispatchEvent(new Event('cancel',{cancelable:true}));
+  await until(()=>!historyDialog()&&document.activeElement===restore);
+  check(currentSemester()==='101','Cancelling changed the semester');
+ } finally {academicRows=semesters;}
+});
+await scenario('expired and empty semester contexts use safe defaults and notices',async()=>{
+ const old={...pastSemesters[0],id:15,lifecycleStatus:'ACTIVE',effectiveStatus:'EXPIRED'};
+ try {
+  academicRows=[old,semesters[2]];
+  await mount('/dashboard/periods');await until(()=>currentSemester()==='10');
+  await mount('/dashboard/periods?semester=15');await until(()=>text().includes('This semester has ended.'));
+  check(!buttons().some(button=>button.textContent==='Return to current semester'),'Expired semester was treated as current');
+  check((document.getElementById('add-submission-window') as HTMLButtonElement).disabled,'Expired semester can create a window');
+  academicRows=[];
+  await mount('/dashboard/periods');await until(()=>text().includes('No operational semesters'));
+  check((semesterControl() as HTMLButtonElement).disabled,'Empty dropdown remains enabled');
+ } finally {academicRows=semesters;}
+});
 await scenario('overview replaces tabs and explains actual submission rules',async()=>{
  await mount();await until(()=>document.querySelector('[aria-label="Submission activity overview"]'));
  check(!document.querySelector('[role="tablist"]'),'Button tabs remain');check(document.querySelectorAll('[aria-label="Submission activity overview"] tbody tr').length===3,'Need all three activities');
@@ -308,7 +382,7 @@ await scenario('pending window save continues requested route after commit',asyn
  await mount('/dashboard/periods?semester=9',{empty:true});await click('Add submission window');input(document.querySelector<HTMLInputElement>('dialog #submission-window-name')!,'Pending intake');await fillSchedule('2026-10-01T08:00','2026-10-20T17:00');holdWindowWrite=true;await click('Create draft');await until(()=>releaseWindowWrite);void router!.navigate('/marks/config?semester=9');await until(()=>text().includes('Saving changes')||text().includes('Saving submission window'));releaseWindowWrite!();releaseWindowWrite=null;await until(()=>router!.state.location.pathname==='/marks/config');check(periods.length===1,'Pending route lost committed window');
 });
 
-window.parent.postMessage({type:'periods-workspace-results',results},location.origin);
+window.parent.postMessage({type:'periods-workspace-results',width:innerWidth,results},location.origin);
 } else {
  await mount();
  if(preview==='extension-register'){

@@ -57,8 +57,8 @@ def _semester_lock(semester):
 
 
 def _editable_semester(semester):
-    if semester.lifecycle_status in ('CLOSED', 'ARCHIVED'):
-        raise ValidationError('Closed or archived semesters cannot accept appointment-period changes.')
+    if semester.effective_status not in ('DRAFT', 'ACTIVE'):
+        raise ValidationError('Expired, closed or archived semesters cannot accept appointment-period changes.')
 
 
 def _revision(period, expected):
@@ -150,7 +150,8 @@ def create_period(*, actor, semester, values, timeline_entry_id=None):
 def mutate_period(*, actor, period, action, values=None, reason='', expected_revision=None):
     require_office(actor)
     semester = _semester_lock(period.academic_semester)
-    _editable_semester(semester)
+    if not (semester.effective_status == 'EXPIRED' and action in ('CLOSE', 'ARCHIVE')):
+        _editable_semester(semester)
     period = OperationalPeriod.objects.select_for_update().get(pk=period.pk)
     _revision(period, expected_revision)
     before = period_payload(period)

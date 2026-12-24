@@ -87,7 +87,7 @@ window.fetch=async(inputValue,init)=>{
   }
   throw new Error(`Unexpected read ${path}`);
 };
-const mount=async()=>{root?.unmount();router?.dispose();document.getElementById('root')!.innerHTML='';root=createRoot(document.getElementById('root')!);router=createMemoryRouter([{path:'/dashboard/lecturer-capacity',element:<OfficeDashboardLayout enabled><LecturerCapacityManagement onBack={()=>{}}/></OfficeDashboardLayout>},{path:'/elsewhere',element:<p>Other workspace</p>}],{initialEntries:['/elsewhere','/dashboard/lecturer-capacity']});root.render(<RouterProvider router={router}/>);await until(()=>document.querySelector('h1'));await until(()=>!text().includes('Loading Lecturer capacity'));};
+const mount=async()=>{root?.unmount();router?.dispose();document.getElementById('root')!.innerHTML='';root=createRoot(document.getElementById('root')!);router=createMemoryRouter([{path:'/dashboard/lecturer-capacity',element:<OfficeDashboardLayout enabled><LecturerCapacityManagement onBack={()=>{}}/></OfficeDashboardLayout>},{path:'/elsewhere',element:<p>Other workspace</p>}],{initialEntries:['/elsewhere',`/dashboard/lecturer-capacity${location.search}`]});root.render(<RouterProvider router={router}/>);await until(()=>document.querySelector('h1'));await until(()=>!text().includes('Loading Lecturer capacity'));};
 
 const preview = new URL(parent.location.href).searchParams.get('preview');
 if (!preview) {

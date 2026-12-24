@@ -1,5 +1,9 @@
 const MALAYSIA_OFFSET_MS = 8 * 60 * 60 * 1000;
 
+export function malaysiaCalendarDay(now = new Date()): string {
+  return new Date(now.getTime() + MALAYSIA_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 /** Interpret datetime-local input as Malaysia wall time, never device time. */
 export function malaysiaDeadline(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) || value.startsWith('0000-')) {

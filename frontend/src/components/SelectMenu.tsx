@@ -18,6 +18,7 @@ import {
 export interface SelectMenuOption<T extends string = string> {
   value: T;
   label: string;
+  group?: string;
   /** A second, quieter line under the label, e.g. "Master · Coursework". */
   description?: string;
   /** Shown before the label, e.g. a coloured dot or icon. */
@@ -177,7 +178,7 @@ export const SelectMenu = <T extends string>({
   useEffect(() => {
     if (!open || active < 0) return;
     const list = listRef.current;
-    const item = list?.children.item(active) as HTMLElement | null;
+    const item = document.getElementById(optionId(active));
     if (!list || !item) return;
     if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
     else if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) {
@@ -489,16 +490,25 @@ export const SelectMenu = <T extends string>({
             {options.map((option, index) => {
               const isSelected = index === selectedIndex;
               const isActive = index === active;
+              const groupStart = index > 0 && options[index - 1].group === option.group
+                ? options.findIndex(item => item.group === option.group) : index;
               return (
+                <React.Fragment key={option.value || `option-${index}`}>
+                {option.group && groupStart === index && (
+                  <li id={`${listId}-group-${index}`} role="presentation"
+                    className="mb-0.5 mt-1 border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-bold uppercase leading-4 tracking-wider text-slate-600 first:mt-0">
+                    {option.group}
+                  </li>
+                )}
                 <li
-                  key={option.value || `option-${index}`}
                   id={optionId(index)}
                   role="option"
+                  aria-describedby={option.group ? `${listId}-group-${groupStart}` : undefined}
                   aria-selected={isSelected}
                   aria-disabled={option.disabled || undefined}
                   onMouseMove={() => !option.disabled && index !== active && setActive(index)}
                   onClick={() => choose(index)}
-                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 select-none transition-colors ${
+                  className={`flex items-center gap-2.5 rounded-lg py-2.5 select-none transition-colors ${option.group ? 'pl-5 pr-3' : 'px-3'} ${
                     option.disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'
                   } ${isActive ? 'bg-slate-100' : isSelected ? 'bg-blue-50/70' : ''}`}
                 >
@@ -511,14 +521,16 @@ export const SelectMenu = <T extends string>({
                     >
                       {option.label}
                     </span>
-                    {option.description && (
+                    {option.description && !option.group && (
                       <span className="block text-[11px] font-normal leading-relaxed text-slate-500 mt-0.5">
                         {option.description}
                       </span>
                     )}
                   </span>
+                  {option.group && option.description && <span className="shrink-0 text-[11px] text-slate-500">{option.description}</span>}
                   {isSelected && <Check aria-hidden="true" className="w-4 h-4 shrink-0 text-indigo-600" />}
                 </li>
+                </React.Fragment>
               );
             })}
           </motion.ul>,

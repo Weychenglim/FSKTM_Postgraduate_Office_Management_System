@@ -210,7 +210,7 @@ def exception_candidates(request,pk):
     from appointments.models import StudentResearchProfile
     period = get_object_or_404(period_query(),pk=pk)
     candidates = []
-    if period.lifecycle_status != 'PUBLISHED' or period.academic_semester.lifecycle_status in ('CLOSED','ARCHIVED'):
+    if period.lifecycle_status != 'PUBLISHED' or period.academic_semester.effective_status not in ('DRAFT','ACTIVE'):
         return Response({'candidates':candidates})
     for student in Student.objects.select_related('user').filter(status=Student.Status.ACTIVE,user__is_active=True).order_by('matric_no'):
         if not service.applies(period,student):

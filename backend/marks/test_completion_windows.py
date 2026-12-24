@@ -125,7 +125,9 @@ class CompletionWindowTests(APITestCase):
         self.assertTrue(issue['currentState']['canGrantCompletionWindow'])
         self.assertEqual(issue['currentState']['periodId'], self.period_obj.pk)
         attention = self.client.get('/api/dashboard/attention/', {'category': 'evaluations'}).data['results']
-        self.assertTrue(next(row for row in attention if row['recordId'] == str(self.task.pk))['needsLateSubmissionDecision'])
+        self.assertFalse(any(row['recordId'] == str(self.task.pk) for row in attention))
+        findings = self.client.get('/api/dashboard/attention/', {'category': 'reconciliation'}).data['results']
+        self.assertTrue(any(row['recordId'] == issue['issueId'] for row in findings))
         record = self.client.get(record_url).data
         self.assertEqual(record['period']['deadlineState'], 'OVERDUE')
         self.assertTrue(record['needsLateSubmissionDecision'])

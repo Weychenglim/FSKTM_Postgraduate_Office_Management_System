@@ -1,11 +1,14 @@
 import {AlertMessage} from './AlertMessage';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {Link, useLocation, useSearchParams} from 'react-router';
+import {APP_ROUTES} from '../constants/routes';
+import {canEditOperationalSemester, isHistoricalSemester, resolveOperationalSemester} from '../utils/academicSemesters';
 import { ChevronDown, Eye, Gauge, History, Save, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { cloneSemesterCapacityPlan, createSemesterCapacityPlan, discardSemesterCapacityPlan, getSemesterCapacityPlans, getWorkingCapacityPlans, publishSemesterCapacityPlan, updateLecturerCapacityEntry, updateLecturerCapacityEntriesBulk } from '../services/lecturerCapacityApi';
 import { getAcademicSemesters as readSemesters } from '../services/academicSemestersApi';
 import { getCapacityWorkspace, type CapacityWorkspace, type CapacityWorkspaceLecturer } from '../services/capacityWorkspaceApi';
 import type { AcademicSemester, CapacityRole, SemesterCapacityPlan } from '../types';
-import { canMutateSemesterCapacity, capacityConflictMessage, capacityStateLabel, validateCapacityDraftEntry } from '../utils/lecturerCapacity';
+import { capacityConflictMessage, capacityStateLabel, validateCapacityDraftEntry } from '../utils/lecturerCapacity';
 import { capacityRowIssues, capacityWorkspaceRows, capacityComparisonRows, capacityHasRole, committedCapacityLoad } from '../utils/capacityWorkspace';
 import { findEligiblePriorCapacitySource, publishedOperationalPolicy, readCompleteCapacityHistory } from './officeCapacityManagement';
 import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
@@ -97,18 +100,24 @@ export function OfficeCapacityWorkspace({ onBack, backLabel = 'Back to Dashboard
 }
 
 function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => void; backLabel: string }) {
-  const [semesters, setSemesters] = useState<AcademicSemester[]>([]), [semesterId, setSemesterId] = useState<number | null>(null);
+  const {state: routeState} = useLocation();
+  const [params, setParams] = useSearchParams();
+  const [semesters, setSemesters] = useState<AcademicSemester[]>([]);
+  const [loadedSemesterId, setLoadedSemesterId] = useState<number | null>(null);
+  const semester = resolveOperationalSemester(semesters, params.toString());
+  const semesterId = semester?.id ?? null;
+  const requestedView = params.get('view');
+  const requestedLecturer = params.get('lecturer') ?? '';
   const [plans, setPlans] = useState<SemesterCapacityPlan[]>([]), [workspace, setWorkspace] = useState<CapacityWorkspace | null>(null);
   const [revision, setRevision] = useState(0);
   const [activityVersion, setActivityVersion] = useState<number | undefined>();
   const [availabilityLecturer, setAvailabilityLecturer] = useState<{id:number;name:string} | null>(null);
-  const [requestedView] = useState(() => new URLSearchParams(window.location.search).get('view'));
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null), [view, setView] = useState<View>(
     requestedView === 'availability' || requestedView === 'history' ? requestedView : 'overview',
   );
   const [drawer, setDrawer] = useState<Drawer>(null), [entry, setEntry] = useState<CapacityWorkspaceLecturer | null>(null);
   const [selectedLecturers, setSelectedLecturers] = useState<number[]>([]);
-  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('lecturer') ?? '');
+  const [search, setSearch] = useState(requestedLecturer);
   const [role, setRole] = useState<'ALL' | CapacityRole>('ALL'), [needsSetup, setNeedsSetup] = useState(false);
   const [page, setPage] = useState(1), [size, setSize] = useState(10);
   const [supervisorLimit, setSupervisorLimit] = useState(''), [panelLimit, setPanelLimit] = useState('');
@@ -123,14 +132,19 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
   const [pendingPreparationClose, setPendingPreparationClose] = useState(false);
   const feedback = useDecisionFeedback();
   const generation = useRef(0), copyGeneration = useRef(0), writing = useRef(false);
-  const semesterGeneration = useRef(0), selectedSemesterId = useRef(semesterId);
+  const semesterGeneration = useRef(0);
+  const selectedSemesterId = useRef(semesterId);
   selectedSemesterId.current = semesterId;
-  const availableSemesters = semesters.filter(row => row.lifecycleStatus !== 'ARCHIVED');
-  const semester = semesters.find(row => row.id === semesterId) ?? null;
+  const scope = useRef(params.toString());
+  scope.current = params.toString();
+  const contextLoading = semesterId !== null && loadedSemesterId !== semesterId;
+  const requestedSemester = params.get('semester');
+  const unavailable = requestedSemester !== null && !semester;
+  const archived = semesters.some(row => String(row.id) === requestedSemester && row.lifecycleStatus === 'ARCHIVED');
   const published = publishedOperationalPolicy(plans), selected = plans.find(row => row.id === selectedPlanId) ?? null;
   const editing = view === 'editor' && selected?.lifecycleStatus === 'DRAFT';
   const inspecting = view === 'editor' || view === 'version';
-  const mutable = !!semester && canMutateSemesterCapacity(semester.lifecycleStatus);
+  const mutable = canEditOperationalSemester(semester);
   const drafts = plans.filter(row => row.lifecycleStatus === 'DRAFT');
   const rows = useMemo(() => capacityWorkspaceRows(workspace?.lecturers ?? [], inspecting ? selected : null), [workspace, selected, inspecting]);
   const visible = useMemo(() => rows.filter(row => (!search.trim() || `${row.lecturerName} ${row.staffNo}`.toLowerCase().includes(search.trim().toLowerCase())) && (role === 'ALL' || capacityHasRole(row,role,inspecting)) && (!needsSetup || capacityRowIssues(row, selected).length > 0)), [rows, search, role, needsSetup, selected, inspecting]);
@@ -160,10 +174,10 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
       const [nextPlans, nextRoster] = await Promise.all([
         readCompleteCapacityHistory(query => getWorkingCapacityPlans(id, query)), getCapacityWorkspace(id),
       ]);
-      if (token !== generation.current) return;
+      if (token !== generation.current || id !== selectedSemesterId.current) return;
       setPlans(current => [...nextPlans, ...current.filter(plan => plan.semesterId === id && !nextPlans.some(next => next.id === plan.id) && !['DRAFT', 'PUBLISHED'].includes(plan.lifecycleStatus))]); setWorkspace(nextRoster); setRevision(value => value + 1); setReady(true); setCommittedRefreshFailed(false); return true;
     } catch (reason) { if (token === generation.current) setError(capacityConflictMessage(reason)); return false; }
-    finally { if (token === generation.current) setLoading(false); }
+    finally { if (token === generation.current && id === selectedSemesterId.current) {setLoadedSemesterId(id); setLoading(false);} }
   }, []);
   const loadSemesters = useCallback(async () => {
     const token = ++semesterGeneration.current;
@@ -173,24 +187,30 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
       const next = await readSemesters(true);
       if (token !== semesterGeneration.current) return;
       setSemesters(next);
-      const available = next.filter(row => row.lifecycleStatus !== 'ARCHIVED');
-      const current = selectedSemesterId.current;
-      const requested = current === null ? new URLSearchParams(window.location.search).get('semester') : String(current);
-      if (requested && !available.some(row => String(row.id) === requested)) {
-        generation.current++; setSemesterId(null); setSelectedPlanId(null); setPlans([]); setWorkspace(null);
-        setError(next.some(row => String(row.id) === requested && row.lifecycleStatus === 'ARCHIVED')
-          ? 'This semester has been archived. Choose an available semester.'
-          : 'The requested semester is unavailable. Choose an available semester.');
-        setLoading(false); return null;
-      }
-      const id = requested ? Number(requested) : available.find(row => row.lifecycleStatus === 'ACTIVE')?.id ?? available.find(row => row.lifecycleStatus === 'DRAFT')?.id ?? available[0]?.id ?? null;
-      setSemesterId(id);
+      const id = resolveOperationalSemester(next, scope.current)?.id ?? null;
       if (id === null) setLoading(false);
       return id;
     } catch (reason) { if (token === semesterGeneration.current) {setError(capacityConflictMessage(reason)); setLoading(false);} }
   }, []);
   useEffect(() => { void loadSemesters(); return () => {semesterGeneration.current++;}; }, [loadSemesters]);
-  useEffect(() => { if (semesterId !== null) void load(semesterId); return () => { generation.current++; copyGeneration.current++; }; }, [load, semesterId]);
+  useEffect(() => {
+    if (semesterId === null || params.has('semester')) return;
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.set('semester', String(semesterId));
+      return next;
+    }, {replace: true, preventScrollReset: true, state: routeState});
+  }, [params, routeState, semesterId, setParams]);
+  useLayoutEffect(() => {
+    setSelectedPlanId(null); setAvailabilityLecturer(null); setActivityVersion(undefined);
+    setNeedsSetup(false); setDraftsOnly(false); setSearch(requestedLecturer);
+    setView(requestedView === 'availability' || requestedView === 'history' ? requestedView : 'overview');
+  }, [semesterId, requestedView, requestedLecturer]);
+  useEffect(() => {
+    if (semesterId !== null) void load(semesterId);
+    else setLoadedSemesterId(null);
+    return () => { generation.current++; copyGeneration.current++; };
+  }, [load, semesterId]);
   useReturnToFocusReload(() => { void loadSemesters().then(id => {if (id != null && id === semesterId) void load(id);}); }, !loading && !saving && drawer === null && discardPlan === null && (view === 'overview' || inspecting));
   useEffect(() => { setPage(1); }, [search, role, needsSetup, semesterId]);
   const close = () => { copyGeneration.current++; setDrawer(null); setDrawerError(null); setEntry(null); setPublishReason(''); setPublishConfirmed(false); setBulkDirty(false); };
@@ -296,10 +316,19 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
     <DraftNavigationGuard dirty={workspaceDirty} busy={workspaceBusy} onDiscard={() => {close(); setDiscardPlan(null); setDiscardReason('');}}/>
     {committedRefreshFailed && <AlertMessage type="warning" title="Draft created; refresh needed" message="The draft was saved, but current limits could not be loaded. Reload before another action." actions={semesterId !== null ? <PortalButton onClick={() => void load(semesterId)}>Reload limits</PortalButton> : undefined}/>}
     <PageHeader title={view === 'history' ? 'Capacity versions' : view === 'availability' ? 'Lecturer availability' : view === 'activity' ? 'Capacity activity log' : 'Lecturer capacity'} subtitle={view === 'overview' ? 'Review workload and manage semester limits.' : undefined} backLabel={view === 'overview' ? backLabel : 'Back to Lecturer capacity'} onBack={view === 'overview' ? onBack : () => { changeView('overview'); setNeedsSetup(false); }} />
-    <OfficeAcademicSemesterSelect id="capacity-academic-semester" dateId="capacity-semester-dates" semesters={availableSemesters} selectedId={semesterId}
-      disabled={loading || saving || drawer !== null || discardPlan !== null}
-      onChange={id => {setReady(false);setSemesterId(id);setAvailabilityLecturer(null);changeView('overview');setSelectedPlanId(null);}}/>
-    {loading ? <LoadingState message="Loading Lecturer capacity…" /> : error ? <ErrorState compact title="Couldn’t load lecturer capacity" message={error} onRetry={() => semesterId === null ? void loadSemesters() : void load(semesterId)} /> : !semester ? <EmptyState title="No academic semesters" description="Create a semester before preparing capacity limits." /> : workspace && <>
+    <OfficeAcademicSemesterSelect id="capacity-academic-semester" dateId="capacity-semester-dates" semesters={semesters} selectedId={semesterId}
+      disabled={saving || drawer !== null || discardPlan !== null}
+      onChange={id => setParams(current => {
+        const next = new URLSearchParams(current);
+        next.set('semester', String(id));
+        next.delete('view'); next.delete('lecturer');
+        return next;
+      }, {preventScrollReset: true, state: routeState})}/>
+    {semester && isHistoricalSemester(semester) && <AlertMessage type="info" message="You are viewing lecturer capacity for a past semester."/>}
+    {loading || contextLoading ? <LoadingState message="Loading Lecturer capacity…" /> : error ? <ErrorState compact title="Couldn’t load lecturer capacity" message={error} onRetry={() => semesterId === null ? void loadSemesters() : void load(semesterId)} /> : !semester ? <AlertMessage type="warning"
+      title={unavailable ? 'Semester unavailable' : 'No operational semesters'}
+      message={unavailable ? archived ? 'This semester has been archived. Choose an available semester.' : 'The requested semester is unavailable. Choose an available semester.' : 'There are no eligible semesters to display.'}
+      actions={<Link className="font-semibold underline" to={APP_ROUTES.dashboardSemesters}>Academic semesters</Link>}/> : workspace && <>
       {view === 'overview' ? <CapacityPolicySummary published={published} drafts={drafts} mutable={mutable} disabled={!ready || saving}
         onVersions={(onlyDrafts = false) => {setDraftsOnly(onlyDrafts);changeView('history');}} onContinue={plan => openPlan(plan, 'editor')} onPrepare={openPreparation}>
         {published && published.readinessErrors.length > 0 && <details className="capacity-policy-issues"><summary>Current policy needs attention · {published.readinessErrors.length} issues<span className="capacity-issues-hint">View details</span></summary><div className="capacity-policy-issue-details"><p>Some required lecturer limits are missing or no longer match their roles. Prepare a draft to review them.</p><ul className="list-disc pl-5 mt-3 space-y-2">{published.readinessErrors.map(message => <li key={message}>{message}</li>)}</ul></div></details>}

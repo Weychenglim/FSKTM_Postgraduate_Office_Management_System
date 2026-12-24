@@ -12,7 +12,7 @@ import {Link} from 'react-router';
 import {APP_ROUTES} from '../constants/routes';
 import type {EvaluationPeriodOption, EvaluationPreviewTask} from '../types/marks';
 import type {SemesterTimelineEntry} from '../types/timeline';
-import type {AcademicSemesterLifecycle} from '../types/academicSemester';
+import type {AcademicSemesterEffectiveStatus,AcademicSemesterLifecycle} from '../types/academicSemester';
 import type {OperationalActivity, OperationalExceptionCandidate, OperationalPeriod, OperationalPeriodsResponse,OperationalHistoryEvent} from '../types/operationalPeriods';
 import {createOperationalPeriod,updateOperationalPeriod,transitionOperationalPeriod,getOperationalPeriods,publishOperationalPeriod,setOperationalEnforcement,getOperationalExceptionCandidates,revokeOperationalException} from '../services/operationalPeriodsApi';
 import {getEvaluationPeriod,getEvaluationPeriods,getEvaluationPreviewTasks,getMarksProgrammeOptions} from '../services/marksApi';
@@ -213,7 +213,7 @@ export function DeadlineExtensionScopeFields({kind,value,onChange,everyoneAllowe
 }
 
 interface OperationalPeriodManagementProps {
-  semesterId:number; semesterLifecycle:AcademicSemesterLifecycle; entries:SemesterTimelineEntry[]; onTimelineRefresh:()=>Promise<unknown>|void; onInteractionChange?:(busy:boolean)=>void;manageLinkedWindow?:boolean;periodAnchor?:string;calendarStatus?:PeriodCalendarStatus;semesterLabel?:string;completionTaskId?:number;
+  semesterId:number; semesterLifecycle:AcademicSemesterLifecycle; semesterStatus?:AcademicSemesterEffectiveStatus; entries:SemesterTimelineEntry[]; onTimelineRefresh:()=>Promise<unknown>|void; onInteractionChange?:(busy:boolean)=>void;manageLinkedWindow?:boolean;periodAnchor?:string;calendarStatus?:PeriodCalendarStatus;semesterLabel?:string;completionTaskId?:number;
   completionReturn?:{backLabel:string;onBack:()=>void};
 }
 
@@ -221,8 +221,9 @@ export function OperationalPeriodManagement(props:OperationalPeriodManagementPro
   return <DecisionFeedbackProvider scopeKey={`operational-periods:${props.semesterId}`}><OperationalPeriodManagementContent {...props}/></DecisionFeedbackProvider>;
 }
 
-function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entries,onTimelineRefresh,onInteractionChange,manageLinkedWindow,periodAnchor,calendarStatus='ready',semesterLabel,completionTaskId,completionReturn}:OperationalPeriodManagementProps) {
-  const calendarEditable=canEditTimelineSemester(semesterLifecycle);
+function OperationalPeriodManagementContent({semesterId,semesterLifecycle,semesterStatus=semesterLifecycle,entries,onTimelineRefresh,onInteractionChange,manageLinkedWindow,periodAnchor,calendarStatus='ready',semesterLabel,completionTaskId,completionReturn}:OperationalPeriodManagementProps) {
+  const calendarEditable=canEditTimelineSemester(semesterStatus);
+  const canFinalizeAppointmentWindow=canEditTimelineSemester(semesterLifecycle);
   const [data,setData]=useState<OperationalPeriodsResponse|null>(null);
   const [marks,setMarks]=useState<EvaluationPeriodOption[]>([]);
   const [tasks,setTasks]=useState<EvaluationPreviewTask[]>([]);
@@ -393,7 +394,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   });
   const confirmAction=async()=>{
     if(!action)return false;
-    if(!calendarEditable&&action.kind!=='revoke-marks'&&action.kind!=='revoke-appointment')throw new Error('Appointment period changes require a Draft or Active semester.');
+    const finalizingWindow=canFinalizeAppointmentWindow&&(action.kind==='close'||action.kind==='archive');
+    if(!calendarEditable&&!finalizingWindow&&action.kind!=='revoke-marks'&&action.kind!=='revoke-appointment')throw new Error('Appointment period changes require a Draft or Active semester.');
     if(action.kind!=='publish'&&!actionReason.trim())throw new Error('A reason is required.');
     if(action.kind==='enforcement'&&action.enabled&&!actionConfirmed)throw new Error('Confirm the programme coverage and submission rules first.');
     return runMutation(async()=>{
@@ -540,7 +542,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
    {loading?<PortalCard><p role="status" className="card-description">Loading submission windows…</p></PortalCard>:error?<AlertMessage type="error" title="Couldn’t load submission windows" message={error} actions={<PortalButton onClick={()=>void load().catch(()=>{})}>Retry periods</PortalButton>}/>:data?<>
     <PeriodActivityOverview data={data} marks={marks} selected={activeTab} busy={interacting} onSelect={selectActivity}/>
     <PortalCard id="operational-periods" className="period-workspace space-y-5">
-     {!calendarEditable?<p role="status" className="rounded-lg bg-slate-50 p-3 card-description">This semester is closed. Appointment windows and calendar events are read only. Eligible unfinished Marks tasks can receive completion windows.</p>:null}
+     {semesterStatus==='EXPIRED'?<AlertMessage type="info" title="Semester ended" message="This semester has ended. New operational workflows are unavailable. You can review existing records and manage eligible individual Marks extensions."/>:
+      semesterStatus==='CLOSED'?<AlertMessage type="info" title="Semester closed" message="This semester is closed. Historical records are available for review. Eligible individual Marks tasks can still be granted extra time."/>:null}
      {activeTab!=='MARKS'?<section id={`period-panel-${activeTab}`} tabIndex={-1} aria-label={activityName(activeTab)} className="space-y-5 outline-none">
       <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="section-heading">{activityName(activeTab)}</h2><p className="card-description mt-1">{activeTab==='SUPERVISOR_APPLICATION'?'When students may submit new Supervisor applications.':'When Supervisors may submit new Panel recommendations.'}</p></div><PortalButton id="add-submission-window" variant="primary" size="sm" disabled={interacting||!calendarEditable} onClick={()=>openPeriodForm(null)}>Add submission window</PortalButton></div>
       <div className="period-rules"><div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><h3 className="card-value">Submission rules</h3><StatusBadge tone={data.enforcement[activeTab]?'success':'warning'}>{data.enforcement[activeTab]?'Dates enforced':'Dates not enforced'}</StatusBadge></div><p className="card-description">{data.enforcement[activeTab]?'New submissions require an open window or approved extra time.':!data.periods.some(period=>period.activity===activeTab&&period.lifecycleStatus==='PUBLISHED')?'Dates are unrestricted. Publish a window to enable date restrictions.':'Dates are unrestricted until you enable date restrictions.'}</p></div><PortalButton size="sm" disabled={interacting||!calendarEditable||(!data.enforcement[activeTab]&&!data.periods.some(period=>period.activity===activeTab&&period.lifecycleStatus==='PUBLISHED'))} onClick={()=>openAction({kind:'enforcement',activity:activeTab,enabled:!data.enforcement[activeTab]})}>{data.enforcement[activeTab]?'Turn off date restrictions':'Review and enable'}</PortalButton></div>
@@ -576,8 +579,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
        <p className="card-description">Malaysia time (UTC+08:00)</p>
       </div>
       <dl className="grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)]"><dt className="text-xs leading-6 text-slate-500">Programmes</dt><dd className="text-sm leading-6 text-slate-900">{managedWindow.programmeScope==='ALL'?'All programmes':managedWindow.programmes.join(', ')}</dd></dl>
-      {managedAppointment?.lifecycleStatus==='PUBLISHED'?<p className="card-description">{!data?.enforcement[managedAppointment.activity]?'Date restrictions are off. Eligible users can still submit outside these dates.':managedAppointment.effectiveStatus==='ENDED'?'Submissions through this window require approved extra time.':'Date restrictions apply to new submissions.'}</p>:null}
-      {recordReady&&managedMarks?.lifecycleStatus==='CLOSED'&&!canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks)?<p className="card-description">No unfinished tasks are eligible for individual extra time.</p>:null}
+      {calendarEditable&&managedAppointment?.lifecycleStatus==='PUBLISHED'?<p className="card-description">{!data?.enforcement[managedAppointment.activity]?'Date restrictions are off. Eligible users can still submit outside these dates.':managedAppointment.effectiveStatus==='ENDED'?'Submissions through this window require approved extra time.':'Date restrictions apply to new submissions.'}</p>:null}
+      {recordReady&&managedMarks&&['CLOSED','PUBLISHED'].includes(managedMarks.lifecycleStatus)&&(managedMarks.lifecycleStatus==='CLOSED'||!calendarEditable)&&!canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks,!calendarEditable)?<p className="card-description">No unfinished tasks are eligible for individual extra time.</p>:null}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5">{managedAppointment?.lifecycleStatus==='DRAFT'?<><PortalButton size="sm" disabled={!calendarEditable||mutationBusy} onClick={()=>openPeriodForm(managedAppointment)}>Edit draft</PortalButton><PortalButton size="sm" variant="primary" disabled={!calendarEditable||mutationBusy} onClick={()=>openAction({kind:'publish',period:managedAppointment})}>Review and publish</PortalButton></>:null}
        {managedAppointment?.lifecycleStatus==='PUBLISHED'?<PortalButton size="sm" icon={CalendarClock} disabled={!calendarEditable||mutationBusy} onClick={()=>void openExtension({name:managedAppointment.name,target:{kind:'appointment',id:managedAppointment.id,revision:managedAppointment.revision,closesAt:managedAppointment.closesAt}})}>Extend deadline</PortalButton>:null}
        {managedMarks?<div className="flex w-full flex-wrap justify-end gap-3">
@@ -585,9 +588,9 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
         {scopedGrantTaskId ? scopedGrantTask
           ? <PortalButton size="sm" icon={CalendarClock} disabled={mutationBusy} onClick={()=>void openIndividualGrant(managedMarks,scopedGrantTaskId)}>Grant individual extra time</PortalButton>
           : <p className="card-description">{linkedTask?.canSubmit?'The evaluator can now submit this task.':'This task is no longer available for a late submission decision. Return to its Marks record to review its current status.'}</p>
-          : canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks)?<PortalButton size="sm" icon={CalendarClock} disabled={mutationBusy} onClick={()=>void openExtension({name:managedMarks.name,target:{kind:'marks',id:managedMarks.id,closesAt:managedMarks.closesAt,allowEveryone:defaultMarksExtensionScope(managedMarks.lifecycleStatus,semesterLifecycle)==='everyone'}})}>{managedMarks.lifecycleStatus==='CLOSED'?'Grant individual extra time':'Extend deadline'}</PortalButton>:null}
+          : canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks,!calendarEditable)?<PortalButton size="sm" icon={CalendarClock} disabled={mutationBusy} onClick={()=>void openExtension({name:managedMarks.name,target:{kind:'marks',id:managedMarks.id,closesAt:managedMarks.closesAt,allowEveryone:defaultMarksExtensionScope(managedMarks.lifecycleStatus,semesterStatus)==='everyone'}})}>{managedMarks.lifecycleStatus==='CLOSED'||!calendarEditable?'Grant individual extra time':'Extend deadline'}</PortalButton>:null}
        </div>:null}
-      {managedAppointment?.lifecycleStatus==='PUBLISHED'?<PortalButton size="sm" icon={CalendarX} variant="dangerSolid" disabled={mutationBusy||!calendarEditable} onClick={()=>openAction({kind:'close',period:managedAppointment})}>{appointmentClosureLabel(managedAppointment)}</PortalButton>:managedAppointment&&['DRAFT','CLOSED'].includes(managedAppointment.lifecycleStatus)?<PortalButton size="sm" variant="dangerSolid" disabled={mutationBusy||!calendarEditable} onClick={()=>openAction({kind:'archive',period:managedAppointment})}>Archive window</PortalButton>:null}</div>
+      {managedAppointment?.lifecycleStatus==='PUBLISHED'?<PortalButton size="sm" icon={CalendarX} variant="dangerSolid" disabled={mutationBusy||!canFinalizeAppointmentWindow} onClick={()=>openAction({kind:'close',period:managedAppointment})}>{appointmentClosureLabel(managedAppointment)}</PortalButton>:managedAppointment&&['DRAFT','CLOSED'].includes(managedAppointment.lifecycleStatus)?<PortalButton size="sm" variant="dangerSolid" disabled={mutationBusy||!canFinalizeAppointmentWindow} onClick={()=>openAction({kind:'archive',period:managedAppointment})}>Archive window</PortalButton>:null}</div>
      </PortalCard></div>
      <PeriodExtensions key={`${managed.kind}:${managed.id}`} kind={managed.kind} periodId={managed.id} periodName={managedWindow.name} semesterLabel={semesterLabel} coverage={managedWindow.programmeScope==='ALL'?'All programmes':managedWindow.programmes.join(', ')} events={managedAppointment?.history??(managedMarks?.auditEvents??[]).map(event=>({...event,before:event.beforeValues,after:event.afterValues}))} expanded={extensionsOpen} onOpen={()=>{extensionOrigin.current={top:window.scrollY,focused:document.activeElement as HTMLElement|null};setExtensionsOpen(true);}} refreshing={loading} onChanged={refreshAll}/>
      <div hidden={extensionsOpen} className="space-y-5"><PortalCard>      <PeriodCalendarConnection key={`${managed.kind}:${managed.id}`} semesterId={semesterId} kind={managed.kind} periodId={managed.id} name={managedWindow.name} opensAt={managedWindow.opensAt} closesAt={managedWindow.closesAt} entries={entries} status={calendarStatus} editable={recordReady&&calendarEditable&&managedWindow.lifecycleStatus!=='ARCHIVED'} onRefresh={onTimelineRefresh} onInteractionChange={setCalendarBusy}/></PortalCard><PortalCard>
