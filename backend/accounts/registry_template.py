@@ -1,8 +1,8 @@
 """The Excel template for the Student Registry bulk import (UC04).
 
 The office can import its own spreadsheet as it is; the template is for when a
-list has to be typed. Student ID and Phone are text columns, so Excel keeps
-their leading zeros, and Programme is a dropdown of the approved programmes.
+list has to be typed. Student ID, Phone, NRIC and Passport number are text
+columns, so Excel keeps their leading zeros, and Programme is a dropdown of the approved programmes.
 """
 
 import io
@@ -17,7 +17,7 @@ from .registry_import import IMPORT_HEADERS, MAX_IMPORT_ROWS, student_email_doma
 
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 TEMPLATE_FILE_NAME = "student-registry-template.xlsx"
-TEXT_COLUMNS = ("student_id", "phone")
+TEXT_COLUMNS = ("student_id", "phone", "nric", "passport_number")
 WIDTHS = {
     "student_id": 16,
     "full_name": 32,
@@ -26,6 +26,9 @@ WIDTHS = {
     "phone": 16,
     "intake": 24,
     "current_semester": 30,
+    "nric": 18,
+    "passport_number": 18,
+    "address": 48,
 }
 
 
@@ -45,6 +48,9 @@ def _guide_rows():
         ("phone", "Optional.", "012-3456789"),
         ("intake", "Optional.", "2026/2027 Semester I"),
         ("current_semester", "Optional.", "Semester I, 2026/2027 Session"),
+        ("nric", "Optional. 12 digits. Fill in the NRIC or the passport number, not both.", "990101-14-5678"),
+        ("passport_number", "Optional. For students without an NRIC.", "A12345678"),
+        ("address", "Optional.", "12 Jalan Universiti, 50603 Kuala Lumpur"),
     ]
 
 

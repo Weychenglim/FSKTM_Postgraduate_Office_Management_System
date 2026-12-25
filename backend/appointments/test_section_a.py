@@ -94,6 +94,62 @@ class SupervisorSectionATests(APITestCase):
             self.assertEqual(self.student_user.phone, "0123456789")
             self.assertEqual(self.registry.address, "Synthetic address")
 
+    def test_a_student_switches_identity_and_the_next_application_uses_it(self):
+        url = "/api/appointments/supervisor/application-contact/"
+        self.authenticate(self.student_user)
+        first = self.submit(self.section())
+        self.assertEqual(first.status_code, 201, first.data)
+        captured = self.exact(first.data["id"]).data["sectionA"]["studentParticulars"]
+        self.assertEqual((captured["identityType"], captured["identityNumber"]), ("NRIC", "991122334455"))
+
+        response = self.client.patch(url, {"identityType": "PASSPORT", "identityNumber": " a1234 5678 "}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        particulars = response.data["studentParticulars"]
+        self.assertEqual((particulars["identityType"], particulars["identityNumber"]), ("PASSPORT", "A12345678"))
+        self.assertEqual(particulars["address"], "Synthetic address")
+        self.registry.refresh_from_db()
+        self.assertEqual((self.registry.ic_number, self.registry.passport_number), ("", "A12345678"))
+        self.assertEqual(self.registry.current_semester, "Registry semester must not be used")
+        self.assertEqual(self.exact(first.data["id"]).data["sectionA"]["studentParticulars"], captured)
+
+        response = self.client.patch(url, {"identityType": "NRIC", "identityNumber": "990101145678"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.registry.refresh_from_db()
+        self.assertEqual((self.registry.ic_number, self.registry.passport_number), ("990101-14-5678", ""))
+
+        response = self.client.patch(url, {"identityType": "", "identityNumber": ""}, format="json")
+        self.assertEqual(response.data["studentParticulars"]["identityType"], "")
+        self.registry.refresh_from_db()
+        self.assertEqual((self.registry.ic_number, self.registry.passport_number), ("", ""))
+
+    def test_bad_identity_details_save_nothing(self):
+        self.authenticate(self.student_user)
+        for payload, field in [
+            ({"identityType": "NRIC", "identityNumber": "12345"}, "identityNumber"),
+            ({"identityType": "NRIC", "identityNumber": "A12345678"}, "identityNumber"),
+            ({"identityType": "NRIC", "identityNumber": ""}, "identityNumber"),
+            ({"identityType": "PASSPORT", "identityNumber": "A1!"}, "identityNumber"),
+            ({"identityType": "OTHER", "identityNumber": "A1234567"}, "identityType"),
+            ({"identityType": "", "identityNumber": "A1234567"}, "identityType"),
+            ({"identityNumber": "A1234567"}, "identityType"),
+            ({"identityType": "PASSPORT"}, "identityNumber"),
+            ({"identityType": ""}, "identityType"),
+            ({"identityNumber": ""}, "identityType"),
+            ({"identityType": None, "identityNumber": "A1234567"}, "identityType"),
+        ]:
+            with self.subTest(payload=payload):
+                response = self.client.patch(
+                    "/api/appointments/supervisor/application-contact/",
+                    {"phone": "0199999999", "address": "Must not save", **payload}, format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+                self.assertIn(field, response.data)
+                self.student_user.refresh_from_db()
+                self.registry.refresh_from_db()
+                self.assertEqual(self.student_user.phone, "0123456789")
+                self.assertEqual((self.registry.ic_number, self.registry.passport_number), ("991122334455", ""))
+                self.assertEqual(self.registry.address, "Synthetic address")
+
     def test_contact_edits_create_only_own_missing_registry_and_preserve_identity(self):
         self.registry.delete()
         self.authenticate(self.student_user)

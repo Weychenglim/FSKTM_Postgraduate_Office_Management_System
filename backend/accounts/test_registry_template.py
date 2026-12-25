@@ -46,6 +46,7 @@ class ImportTemplateTests(APITestCase):
         self.assertEqual([cell.value for cell in students[1]], IMPORT_HEADERS)
         self.assertEqual(students.freeze_panes, "A2")
         self.assertEqual((students["A2"].number_format, students["E1001"].number_format), ("@", "@"))
+        self.assertEqual((students["H2"].number_format, students["I2"].number_format), ("@", "@"))
         self.assertEqual(book["Programmes"].sheet_state, "hidden")
 
     def test_the_programme_column_is_a_dropdown_of_the_approved_programmes(self):

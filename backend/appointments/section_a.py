@@ -5,6 +5,7 @@ import json
 from django.utils import timezone
 from rest_framework import serializers
 
+from accounts.identity import identity_of
 from accounts.models import StudentRegistry, User
 
 from .models import SupervisorDocumentRequirement
@@ -25,13 +26,12 @@ def student_particulars(student, semester):
     # Query fresh authoritative values; the authenticated request user may be cached.
     user = User.objects.get(pk=student.user_id)
     registry = StudentRegistry.objects.filter(student_id=student.pk).first()
-    ic_number = registry.ic_number if registry else ""
-    passport_number = registry.passport_number if registry else ""
+    identity_type, identity_number = identity_of(registry)
     return {
         "name": user.full_name or "", "studentId": student.matric_no or "",
         "programme": student.programme or "", "semester": semester.label if semester else "",
-        "identityNumber": ic_number or passport_number,
-        "identityType": "NRIC" if ic_number else "PASSPORT" if passport_number else "",
+        "identityNumber": identity_number,
+        "identityType": identity_type,
         "email": user.email or "", "phone": user.phone or "",
         "address": registry.address if registry else "",
     }

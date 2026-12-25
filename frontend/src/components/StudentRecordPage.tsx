@@ -14,6 +14,7 @@ import { PROGRAMME_OPTIONS } from '../constants/programmes';
 import { historyTime } from '../utils/documentDisplay';
 import { canonicalSemester, displaySemester, semesterChoices } from '../utils/registrySemesters';
 import { shownStatus } from '../utils/registryStatus';
+import { IDENTITY_OPTIONS, identityChanged, identityNumberLabel, switchIdentityType, type StudentIdentity } from '../utils/studentIdentity';
 import { programmeName } from '../utils/staffAccounts';
 import { projectStageLabel } from './AttentionProjectStage';
 import type { FeedbackTone } from './DecisionFeedback';
@@ -57,7 +58,12 @@ const panelNames = (dossier: StudentProgressDossier | null) => {
   return pending.length ? `${pending.join(', ')} (pending approval)` : null;
 };
 
-type Draft = { name: string; email: string; phone: string; programme: string; programmeReason: string; intakeDate: string; expectedCompletion: string };
+type Draft = StudentIdentity & { address: string; name: string; email: string; phone: string; programme: string; programmeReason: string; intakeDate: string; expectedCompletion: string };
+
+const identityOf = (student: StudentRecord): StudentIdentity => ({
+  identityType: student.identityType ?? '',
+  identityNumber: student.identityNumber ?? '',
+});
 
 const draftOf = (student: StudentRecord): Draft => ({
   name: student.name,
@@ -67,6 +73,8 @@ const draftOf = (student: StudentRecord): Draft => ({
   programmeReason: '',
   intakeDate: canonicalSemester(student.intakeDate),
   expectedCompletion: canonicalSemester(student.expectedCompletion ?? ''),
+  ...identityOf(student),
+  address: student.address ?? '',
 });
 
 const changed = (draft: Draft, student: StudentRecord) =>
@@ -75,7 +83,9 @@ const changed = (draft: Draft, student: StudentRecord) =>
   || draft.phone.trim() !== student.phone
   || draft.programme !== student.programme
   || draft.intakeDate !== canonicalSemester(student.intakeDate)
-  || draft.expectedCompletion !== canonicalSemester(student.expectedCompletion ?? '');
+  || draft.expectedCompletion !== canonicalSemester(student.expectedCompletion ?? '')
+  || identityChanged(draft, identityOf(student))
+  || draft.address.trim() !== (student.address ?? '');
 
 const Fact: React.FC<{ label: string; empty?: string; wide?: boolean; children: React.ReactNode }> = ({ label, empty = 'Not given', wide = false, children }) => (
   <div className={wide ? 'sm:col-span-2' : undefined}>
@@ -130,6 +140,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
   const [sendingLink, setSendingLink] = useState(false);
   const status = shownStatus(student);
   const office = !readOnly;
+  const detailsPending = student.expectedCompletionEstimate === undefined;
 
   useEffect(() => {
     let live = true;
@@ -181,7 +192,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
     </p>
   ) : <p className="app-card p-5 text-[13px] font-semibold text-slate-500">Loading...</p>;
 
-  // A record opened from the list lacks Expected completion, which only the full record carries.
+  // A record opened from the list lacks Expected completion, identity and address, which only the full record carries.
   useEffect(() => {
     const matric = student.id;
     if (student.expectedCompletionEstimate !== undefined) return undefined;
@@ -190,10 +201,10 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
       .then((row) => {
         if (!live || !row) return;
         setStudent((current) => (current?.id === matric
-          ? { ...current, expectedCompletion: row.expectedCompletion ?? '', expectedCompletionEstimate: row.expectedCompletionEstimate ?? '' }
+          ? { ...current, expectedCompletion: row.expectedCompletion ?? '', expectedCompletionEstimate: row.expectedCompletionEstimate ?? '', identityType: row.identityType, identityNumber: row.identityNumber, address: row.address }
           : current));
       })
-      .catch(() => live && notify('Expected completion could not be loaded. Open the record again.', 'danger'));
+      .catch(() => live && notify('Some details could not be loaded. Open the record again.', 'danger'));
     return () => {
       live = false;
     };
@@ -244,6 +255,11 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
     }
     if (draft.intakeDate !== canonicalSemester(student.intakeDate)) changes.intakeDate = draft.intakeDate;
     if (draft.expectedCompletion !== canonicalSemester(student.expectedCompletion ?? '')) changes.expectedCompletion = draft.expectedCompletion;
+    if (identityChanged(draft, identityOf(student))) {
+      changes.identityType = draft.identityType;
+      changes.identityNumber = draft.identityNumber.trim();
+    }
+    if (draft.address.trim() !== (student.address ?? '')) changes.address = draft.address.trim();
     if (Object.keys(changes).length === 0) {
       setProblem('Nothing has changed yet.');
       return;
@@ -266,7 +282,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
       );
     } catch (err) {
       const fields = fieldErrors(err);
-      setProblem(fields.name ?? fields.email ?? fields.phone ?? fields.programmeReason ?? fields.intakeDate ?? fields.expectedCompletion ?? (err instanceof Error ? err.message : 'Could not save the details.'));
+      setProblem(fields.name ?? fields.email ?? fields.phone ?? fields.identityType ?? fields.identityNumber ?? fields.address ?? fields.programmeReason ?? fields.intakeDate ?? fields.expectedCompletion ?? (err instanceof Error ? err.message : 'Could not save the details.'));
     } finally {
       setSaving(false);
     }
@@ -393,6 +409,8 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
                     {showPanel && <Fact label="Panel" empty="Not assigned">{pending ? <Pending /> : panelNames(dossier)}</Fact>}
                     <Fact label="Phone">{student.phone}</Fact>
                     <Fact label="Email"><span className="break-all">{student.email}</span></Fact>
+                    {office && <Fact label={identityNumberLabel(student.identityType ?? '')} empty="Not recorded" wide>{detailsPending ? <Pending /> : student.identityNumber}</Fact>}
+                    {office && <Fact label="Address" empty="Not recorded" wide>{detailsPending ? <Pending /> : student.address && <span className="whitespace-pre-wrap">{student.address}</span>}</Fact>}
                   </dl>
                 </section>
                 {showProjectStages && <StudentProjectStageCard key={`stage:${student.id}`} matric={student.id} />}
@@ -486,6 +504,24 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
               <label className={`${field} sm:col-span-2`}>
                 Email (used to sign in)
                 <input type="email" className="form-control form-control-md" value={draft.email} disabled={saving} maxLength={254} onChange={(e) => edit({ email: e.target.value })} />
+              </label>
+              <label className={field}>
+                Identity type
+                <SelectMenu
+                  aria-label="Identity type"
+                  value={draft.identityType}
+                  options={IDENTITY_OPTIONS}
+                  onChange={(type) => edit(switchIdentityType(type, identityOf(student)))}
+                  disabled={saving}
+                />
+              </label>
+              <label className={field}>
+                {identityNumberLabel(draft.identityType)}
+                <input type="text" autoComplete="off" className="form-control form-control-md" value={draft.identityNumber} disabled={saving || !draft.identityType} maxLength={32} onChange={(e) => edit({ identityNumber: e.target.value })} />
+              </label>
+              <label className={`${field} sm:col-span-2`}>
+                Address
+                <textarea autoComplete="off" className="form-control form-control-md resize-none" value={draft.address} disabled={saving} rows={2} maxLength={2000} onChange={(e) => edit({ address: e.target.value })} />
               </label>
               <label className={`${field} sm:col-span-2`}>
                 Programme
