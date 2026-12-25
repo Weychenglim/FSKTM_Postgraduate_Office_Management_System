@@ -152,6 +152,9 @@ const fields: ImportField[] = [
   { key: 'phone', label: 'Phone', required: false },
   { key: 'intake', label: 'Intake', required: false },
   { key: 'current_semester', label: 'Current semester', required: false },
+  { key: 'nric', label: 'NRIC', required: false },
+  { key: 'passport_number', label: 'Passport number', required: false },
+  { key: 'address', label: 'Address', required: false },
 ];
 const mapping: ImportMapping = {
   student_id: 1,
@@ -161,6 +164,9 @@ const mapping: ImportMapping = {
   phone: null,
   intake: null,
   current_semester: null,
+  nric: null,
+  passport_number: null,
+  address: null,
 };
 assert.deepEqual(mappingProblems(mapping, fields), []);
 assert.deepEqual(mappingProblems({ ...mapping, email: null, programme: null }, fields), [

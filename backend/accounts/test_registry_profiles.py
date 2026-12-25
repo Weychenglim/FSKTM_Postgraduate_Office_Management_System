@@ -25,6 +25,9 @@ CONFIRMED = {
     "phone": None,
     "intake": None,
     "current_semester": None,
+    "nric": None,
+    "passport_number": None,
+    "address": None,
 }
 
 
@@ -120,6 +123,14 @@ class LayoutProfileTests(APITestCase):
         response = self.inspect(extract(("WQD300501", "Stale Profile", "stale.profile@example.test")))
         self.assertIsNone(response.data["profileAppliedAt"])
         self.assertEqual(response.data["mapping"]["phone"], 5)
+
+    def test_matches_saved_before_a_field_existed_still_suggest_its_column(self):
+        header = f"{HEADER},No. KP,Alamat"
+        old = {key: CONFIRMED[key] for key in list(CONFIRMED)[:7]}
+        RegistryImportProfile.objects.create(signature=layout_signature(header.split(",")), mapping=old)
+        response = self.inspect([header, f"1,WQD300601,Old Layout,old.layout@example.test,{DS},,990101-14-5678,Rumah"])
+        self.assertTrue(response.data["profileAppliedAt"])
+        self.assertEqual(response.data["mapping"], {**CONFIRMED, "nric": 6, "address": 7})
 
     def test_saved_matches_can_be_set_aside_for_one_file(self):
         self.save_layout()

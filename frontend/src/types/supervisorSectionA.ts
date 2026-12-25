@@ -1,10 +1,12 @@
+import type { StudentIdentityType } from './student';
+
 export interface SupervisorStudentParticularsData {
   name: string;
   studentId: string;
   programme: string;
   semester: string;
   identityNumber: string;
-  identityType: 'NRIC' | 'PASSPORT' | '';
+  identityType: StudentIdentityType;
   email: string;
   phone: string;
   address: string;

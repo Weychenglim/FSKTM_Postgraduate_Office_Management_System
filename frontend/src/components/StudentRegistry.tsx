@@ -62,6 +62,7 @@ import {
   ImportPreviewResponse,
   ImportPreviewRow,
   ImportProgrammeValue,
+  StudentIdentityType,
   StudentRecord,
 } from '../types';
 import {
@@ -86,6 +87,7 @@ const NO_SUPERVISOR = '__none__';
 import { PROGRAMME_OPTIONS, normaliseProgramme } from '../constants/programmes';
 import { CSV_HEADERS, reviewedFileName, rowsToCsv } from '../utils/csvImport';
 import { downloadCsv } from '../utils/csvExport';
+import { IDENTITY_OPTIONS, identityNumberLabel } from '../utils/studentIdentity';
 import {
   IMPORT_REPORT_COLUMNS,
   IMPORT_ROW_FILTERS,
@@ -101,6 +103,19 @@ import {
   withSuggestedProgrammes,
 } from '../utils/registryImport';
 
+const EMPTY_REGISTRATION = {
+  name: '',
+  id: '',
+  email: '',
+  phone: '',
+  identityType: '' as StudentIdentityType,
+  identityNumber: '',
+  address: '',
+  programme: '',
+  intakeBatch: '',
+  semester: '',
+};
+
 const IMPORT_COLUMN_RULES: Record<typeof CSV_HEADERS[number], { rule: string; required: boolean }> = {
   student_id: { rule: 'Student ID (matric number), unique', required: true },
   full_name: { rule: "Student's full name", required: true },
@@ -109,6 +124,9 @@ const IMPORT_COLUMN_RULES: Record<typeof CSV_HEADERS[number], { rule: string; re
   phone: { rule: 'Contact number', required: false },
   intake: { rule: 'e.g. 2026/2027 Semester I', required: false },
   current_semester: { rule: 'e.g. Semester I, 2026/2027 Session', required: false },
+  nric: { rule: '12 digits. Fill in the NRIC or the passport number, not both', required: false },
+  passport_number: { rule: 'For students without an NRIC', required: false },
+  address: { rule: 'Home or mailing address', required: false },
 };
 
 // ==================== COMPONENT PATTERNS TYPES ====================
@@ -255,15 +273,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   const [itemsPerPage, setItemsPerPage] = useListState('StudentRegistry', 'itemsPerPage', WORKSPACE_PAGE_SIZE);
 
   // Single Student Registration Manual fields with updated layout fields from mockup
-  const [manualFormData, setManualFormData] = useState({
-    name: '',
-    id: '',
-    email: '',
-    phone: '',
-    programme: '',
-    intakeBatch: '',
-    semester: ''
-  });
+  const [manualFormData, setManualFormData] = useState(EMPTY_REGISTRATION);
 
   // Bulk CSV Import Session States
   const [dragActive, setDragActive] = useState(false);
@@ -317,7 +327,10 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     programme: '',
     email: '',
     id: '',
-    phone: ''
+    phone: '',
+    nric: '',
+    passportNumber: '',
+    address: ''
   });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -380,6 +393,9 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
         semester: manualFormData.semester.trim(),
         intakeDate: manualFormData.intakeBatch,
         academicStatus: 'Active',
+        identityType: manualFormData.identityType,
+        identityNumber: manualFormData.identityNumber.trim(),
+        address: manualFormData.address.trim(),
       });
       invitationSent = created.invitationSent;
     } catch (err) {
@@ -400,15 +416,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     }
 
     // Reset manualFormData
-    setManualFormData({
-      name: '',
-      id: '',
-      email: '',
-      phone: '',
-      programme: '',
-      intakeBatch: '',
-      semester: ''
-    });
+    setManualFormData(EMPTY_REGISTRATION);
   };
 
   // CSV Drag and Drop helper actions
@@ -650,7 +658,10 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
       programme: item.programme,
       email: item.email,
       id: item.id,
-      phone: item.phone
+      phone: item.phone,
+      nric: item.nric ?? '',
+      passportNumber: item.passportNumber ?? '',
+      address: item.address ?? ''
     });
   };
 
@@ -673,6 +684,9 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
             programme,
             email,
             phone: editRowFields.phone.trim(),
+            nric: editRowFields.nric.trim(),
+            passportNumber: editRowFields.passportNumber.trim(),
+            address: editRowFields.address.trim(),
             // What the office's choices filled in keeps following those
             // choices, unless it was typed over here.
             idInFile: id === rec.id ? rec.idInFile : undefined,
@@ -1170,6 +1184,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
           dirty={
             !!manualFormData.name || !!manualFormData.id || !!manualFormData.email || !!manualFormData.phone
             || !!manualFormData.programme || !!manualFormData.intakeBatch || !!manualFormData.semester
+            || !!manualFormData.identityType || !!manualFormData.address
             || uploadedFile !== null
           }
           busy={isProcessingCsv || saving}
@@ -1455,6 +1470,50 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                           value={manualFormData.phone}
                           onChange={(e) => setManualFormData({ ...manualFormData, phone: e.target.value })}
                           className="form-control form-control-md"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div className="flex flex-col text-left">
+                          <span className="form-label block">Identity type</span>
+                          <SelectMenu
+                            id="identity-type"
+                            aria-label="Identity type"
+                            value={manualFormData.identityType}
+                            options={IDENTITY_OPTIONS}
+                            onChange={(identityType) => setManualFormData({ ...manualFormData, identityType, identityNumber: '' })}
+                          />
+                        </div>
+                        <div className="flex flex-col text-left">
+                          <label htmlFor="identity-number" className="form-label block">
+                            {identityNumberLabel(manualFormData.identityType)}
+                          </label>
+                          <input
+                            id="identity-number"
+                            type="text"
+                            autoComplete="off"
+                            maxLength={32}
+                            required={!!manualFormData.identityType}
+                            disabled={!manualFormData.identityType}
+                            value={manualFormData.identityNumber}
+                            onChange={(e) => setManualFormData({ ...manualFormData, identityNumber: e.target.value })}
+                            className="form-control form-control-md"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col text-left">
+                        <label htmlFor="student-address" className="form-label block">
+                          Address
+                        </label>
+                        <textarea
+                          id="student-address"
+                          autoComplete="off"
+                          rows={3}
+                          maxLength={2000}
+                          value={manualFormData.address}
+                          onChange={(e) => setManualFormData({ ...manualFormData, address: e.target.value })}
+                          className="form-control form-control-md resize-none"
                         />
                       </div>
                     </div>
@@ -1750,6 +1809,30 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                                           value={editRowFields.phone}
                                           onChange={(e) => setEditRowFields({ ...editRowFields, phone: e.target.value })}
                                           className="w-40 bg-white border border-slate-300 rounded px-1.5 py-1 text-[10.5px] outline-none text-slate-800"
+                                        />
+                                        <input
+                                          type="text"
+                                          aria-label="NRIC"
+                                          placeholder="NRIC (optional)"
+                                          value={editRowFields.nric}
+                                          onChange={(e) => setEditRowFields({ ...editRowFields, nric: e.target.value })}
+                                          className="w-40 bg-white border border-slate-300 rounded px-1.5 py-1 text-[10.5px] outline-none text-slate-800"
+                                        />
+                                        <input
+                                          type="text"
+                                          aria-label="Passport number"
+                                          placeholder="Passport (optional)"
+                                          value={editRowFields.passportNumber}
+                                          onChange={(e) => setEditRowFields({ ...editRowFields, passportNumber: e.target.value })}
+                                          className="w-40 bg-white border border-slate-300 rounded px-1.5 py-1 text-[10.5px] outline-none text-slate-800"
+                                        />
+                                        <textarea
+                                          aria-label="Address"
+                                          placeholder="Address (optional)"
+                                          rows={2}
+                                          value={editRowFields.address}
+                                          onChange={(e) => setEditRowFields({ ...editRowFields, address: e.target.value })}
+                                          className="w-40 resize-none bg-white border border-slate-300 rounded px-1.5 py-1 text-[10.5px] outline-none text-slate-800"
                                         />
                                       </div>
                                     </td>

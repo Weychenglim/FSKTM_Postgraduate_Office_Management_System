@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { SupervisorCourseResult, SupervisorStudentParticularsData, SupervisorTitleOrigin } from '../types/supervisorSectionA';
+import { identityTypeLabel } from '../utils/studentIdentity';
 import { appointmentDetailTypography as typography } from './AppointmentPrimitives';
 import { PortalButton } from './PortalPrimitives';
 import { serializeProjectCourseCodes, validateProjectCourseCodes } from '../utils/projectCourseCodes';
@@ -27,7 +28,7 @@ export function SupervisorStudentParticulars({ particulars, correctionGuidance =
   const fieldTypography = review ? supervisorReviewTypography : typography;
   const fields = [
     ['Name', particulars.name], ['Student ID', particulars.studentId], ['Programme', particulars.programme],
-    ['Application semester/session', particulars.semester], ['Identity type', particulars.identityType],
+    ['Application semester/session', particulars.semester], ['Identity type', identityTypeLabel(particulars.identityType)],
     ['NRIC/passport number', particulars.identityNumber], ['Email', particulars.email],
     ['Phone', particulars.phone], ['Address', particulars.address],
   ];
@@ -36,7 +37,7 @@ export function SupervisorStudentParticulars({ particulars, correctionGuidance =
       <dt className={fieldTypography.label}>{label}</dt>
       <dd className={`${fieldTypography.body} mt-1 whitespace-pre-wrap ${review ? '[overflow-wrap:anywhere]' : 'break-words'}`}>{value?.trim() || 'Not recorded'}</dd>
     </div>)}</dl>
-    {correctionGuidance ? <p className="text-xs text-slate-500">Academic or identity details incorrect? Contact the Postgraduate Office.</p> : null}
+    {correctionGuidance ? <p className="text-xs text-slate-500">Name, email or academic details incorrect? Contact the Postgraduate Office.</p> : null}
   </div>;
 }
 

@@ -16,6 +16,8 @@ export type StudentDisplayStatus = 'Not started' | 'Active' | 'On semester leave
 // Derived from User.is_active by the registry serializer.
 export type StudentAccountStatus = 'Verified' | 'Suspended';
 
+export type StudentIdentityType = 'NRIC' | 'PASSPORT' | '';
+
 export interface StudentRecord {
   id: string; // e.g. "WGA210045"
   hasResearchProfile?: boolean;
@@ -38,6 +40,10 @@ export interface StudentRecord {
   /** Set by the office; the estimate comes from the programme minimum. */
   expectedCompletion?: string;
   expectedCompletionEstimate?: string;
+  /** Sent to the office only, with the full record. */
+  identityType?: StudentIdentityType;
+  identityNumber?: string;
+  address?: string;
   activated?: boolean;
   lastLogin?: string | null;
 }
@@ -80,6 +86,9 @@ export interface ImportPreviewRow {
   phone: string;
   intake?: string;
   semester?: string;
+  nric?: string;
+  passportNumber?: string;
+  address?: string;
   status: ImportRowStatus;
   issue: string;
   result?: 'created' | 'skipped' | 'failed';
@@ -159,7 +168,10 @@ export type ImportFieldKey =
   | 'email'
   | 'phone'
   | 'intake'
-  | 'current_semester';
+  | 'current_semester'
+  | 'nric'
+  | 'passport_number'
+  | 'address';
 
 export interface ImportField {
   key: ImportFieldKey;

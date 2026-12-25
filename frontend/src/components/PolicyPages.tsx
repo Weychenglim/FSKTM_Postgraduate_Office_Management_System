@@ -27,6 +27,7 @@ const PRIVACY: Section[] = [
     heading: 'Data the portal keeps',
     points: [
       'Account details: your name, university email address, phone number, role and account status. Your password is stored only in a protected, one-way form.',
+      'Identity and address: your NRIC or passport number and your address, for your supervisor application.',
       'Student records: matric number, programme, intake, semesters, academic status, project stage and graduation details.',
       'Research and supervision: supervisor applications, research titles and abstracts, supervisor and panel appointments, and changes to your research.',
       'Evaluation: marks and comments entered by your evaluators.',
@@ -52,6 +53,7 @@ const PRIVACY: Section[] = [
       'Students see their own records.',
       'Lecturers and Programme Coordinators see the records of students in the programmes they are linked to, and of the students they supervise or evaluate.',
       'Postgraduate Office staff see all records, as they run the office.',
+      'Your identity number and address are seen only by the Postgraduate Office, and by the lecturers and coordinators who review your supervisor application.',
       'The technical administrator has access to the system for maintenance only.',
     ],
     after: 'The portal does not sell your data or share it for marketing.',

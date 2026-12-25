@@ -1,3 +1,12 @@
+## Student NRIC, passport and address (25 December 2026)
+
+- Students enter their identity type, number and address in Edit contact details on the Supervisor application. The open form updates at once and the declaration must be accepted again.
+- Office Staff enter or correct the same details when registering a student and in the student record. Coordinators and lecturers do not receive them from the Registry, and they are not in the list or its export.
+- An NRIC needs 12 digits and is saved as 990101-14-5678. A passport number is 5 to 20 letters and digits. Saving one clears the other. Submitted applications keep the details they were sent with.
+- The import and its template have optional NRIC, Passport number and Address columns. Rows with both numbers, or one that is not valid, need fixing first. Students already registered are still skipped, so their details never change. The import history never holds the numbers. Older seven-column templates still work. In a file without column names, an NRIC column is no longer suggested as the phone.
+- The Privacy Policy now lists these details and who sees them.
+- Passed 2,833 backend tests (2 skipped), 265 frontend test files, 67 browser test files, TypeScript, and a browser check on a copy of the database for the office, a coordinator, a lecturer and a student. No schema change.
+
 ## Dashboard action lists (23 December 2026)
 
 - Added five-row previews, grouped counts and a paginated full list for Lecturers, Programme Coordinators and Students. Added staff filters, assessment context and direct nomination and lecturer evaluation links. Office can expand its four-group preview.
