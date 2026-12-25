@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from academics.services import current_effective_semester
 from .student_eligibility import student_is_workflow_eligible
+from accounts.identity import IDENTITY_TYPES, MAX_ADDRESS_LENGTH, check_identity, personal_columns
 from accounts.models import User, StudentRegistry
 from accounts.validators import validate_phone
 
@@ -16,15 +17,20 @@ from .section_a import DECLARATION_TEXT, proposal_requirement, student_particula
 
 class ApplicationContactSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=32, allow_blank=True, required=False, validators=[validate_phone])
-    address = serializers.CharField(max_length=2000, allow_blank=True, required=False)
+    address = serializers.CharField(max_length=MAX_ADDRESS_LENGTH, allow_blank=True, required=False)
+    identityType = serializers.ChoiceField(choices=IDENTITY_TYPES, allow_blank=True, required=False)
+    identityNumber = serializers.CharField(max_length=32, allow_blank=True, required=False)
 
     def to_internal_value(self, data):
-        if not isinstance(data, dict) or set(data) - {"phone", "address"}:
-            raise serializers.ValidationError({"detail": "Only phone and address can be changed here."})
+        if not isinstance(data, dict) or set(data) - set(self.fields):
+            raise serializers.ValidationError({"detail": "Only phone, address and identity details can be changed here."})
         for key, value in data.items():
             if not isinstance(value, str):
                 raise serializers.ValidationError({key: "Enter text."})
         return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        return check_identity(attrs)
 
 
 @never_cache
@@ -47,10 +53,9 @@ def application_contact_view(request):
         if "phone" in serializer.validated_data:
             user.phone = serializer.validated_data["phone"]
             user.save(update_fields=["phone"])
-        if "address" in serializer.validated_data:
-            registry, _ = StudentRegistry.objects.get_or_create(student=student)
-            registry.address = serializer.validated_data["address"]
-            registry.save(update_fields=["address", "updated_at"])
+        columns = personal_columns(serializer.validated_data)
+        if columns:
+            StudentRegistry.objects.update_or_create(student=student, defaults=columns)
         particulars = student_particulars(student, current_effective_semester())
     return Response({"studentParticulars": particulars})
 

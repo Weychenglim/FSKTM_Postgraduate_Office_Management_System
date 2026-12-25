@@ -19,6 +19,7 @@ from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Prefetch, Q
 from django.http import HttpResponse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.exceptions import PermissionDenied
@@ -34,6 +35,7 @@ from appointments.models import (
 from .account_emails import activation_email, email_changed_email
 from .authorization import coordinator_scope_q
 from .db_errors import NOT_SAVED, is_duplicate
+from .identity import IDENTITY_TYPES, MAX_ADDRESS_LENGTH, NRIC, PASSPORT, check_identity, identity_of, personal_columns
 from .models import Lecturer, OfficeStaff, RegistryImportBatch, Student, StudentRegistry
 from .participant_lifecycle import GRADUATION_PAGE_ONLY, ParticipantLifecycleConflict, transition_student
 from .programme_correction import ProgrammeCorrectionConflict, correct_programme
@@ -243,6 +245,9 @@ class StudentRecordCreateSerializer(serializers.Serializer):
     academicStatus = serializers.ChoiceField(
         choices=Student.Status.choices, required=False, default=Student.Status.ACTIVE
     )
+    identityType = serializers.ChoiceField(choices=IDENTITY_TYPES, allow_blank=True, required=False)
+    identityNumber = serializers.CharField(max_length=32, allow_blank=True, required=False)
+    address = serializers.CharField(max_length=MAX_ADDRESS_LENGTH, allow_blank=True, required=False)
     sendInvite = serializers.BooleanField(required=False, default=True)
 
     def validate_semester(self, value):
@@ -287,6 +292,9 @@ class StudentRecordCreateSerializer(serializers.Serializer):
             )
         return value
 
+    def validate(self, attrs):
+        return check_identity(attrs)
+
 
 class StudentRecordUpdateSerializer(serializers.Serializer):
     """Fields Office Staff may correct from the Registry screen."""
@@ -311,6 +319,9 @@ class StudentRecordUpdateSerializer(serializers.Serializer):
     semester = serializers.CharField(max_length=64, allow_blank=True, required=False)
     intakeDate = serializers.CharField(max_length=32, allow_blank=True, required=False)
     expectedCompletion = serializers.CharField(max_length=64, allow_blank=True, required=False)
+    identityType = serializers.ChoiceField(choices=IDENTITY_TYPES, allow_blank=True, required=False)
+    identityNumber = serializers.CharField(max_length=32, allow_blank=True, required=False)
+    address = serializers.CharField(max_length=MAX_ADDRESS_LENGTH, allow_blank=True, required=False)
 
     def validate_semester(self, value):
         return _readable_semester(value)
@@ -344,7 +355,7 @@ class StudentRecordUpdateSerializer(serializers.Serializer):
     def validate(self, attrs):
         if "exitReason" in attrs and attrs.get("academicStatus") != Student.Status.TERMINATED:
             raise serializers.ValidationError({"exitReason": ["Only a terminated student has this."]})
-        return attrs
+        return check_identity(attrs)
 
 
 @api_view(["GET", "POST"])
@@ -455,9 +466,9 @@ def _register_student(data):
             status=data.get("academicStatus", Student.Status.ACTIVE),
             intake_semester=data.get("intakeDate", ""),
         )
-        semester = data.get("semester", "")
-        if semester:
-            StudentRegistry.objects.create(student=student, current_semester=semester)
+        details = {"current_semester": data.get("semester", ""), **personal_columns(data)}
+        if any(details.values()):
+            StudentRegistry.objects.create(student=student, **details)
         seed_student(student)
     return student
 
@@ -499,6 +510,7 @@ def _first_error(errors):
 
 def _import_row(row):
     """Create one Ready row. Returns ``(result, student)``; student is None on failure."""
+    identity_type = NRIC if row["nric"] else PASSPORT if row["passportNumber"] else ""
     serializer = StudentRecordCreateSerializer(
         data={
             "id": row["id"],
@@ -508,6 +520,9 @@ def _import_row(row):
             "phone": row["phone"],
             "intakeDate": row.get("intake", ""),
             "semester": row.get("semester", ""),
+            "identityType": identity_type,
+            "identityNumber": row["nric"] or row["passportNumber"],
+            "address": row["address"],
         }
     )
     if not serializer.is_valid():
@@ -865,18 +880,29 @@ def _find_student(matric_no, queryset=None):
     return matches[0], None
 
 
-def _record_detail(student):
+def _record_detail(student, viewer):
     """The record plus Expected completion: the office's own entry, and the
-    semester the programme minimum points to when there is none."""
+    semester the programme minimum points to when there is none. Identity and
+    address are for the office only."""
     registry = _registry_or_none(student)
     expected = expected_completion(progress_of(student))
+    private = {}
+    if viewer.role == User.Role.OFFICE_ADMIN:
+        identity_type, identity_number = identity_of(registry)
+        private = {
+            "identityType": identity_type,
+            "identityNumber": identity_number,
+            "address": registry.address if registry else "",
+        }
     return {
         **to_record(student),
+        **private,
         "expectedCompletion": registry.expected_completion if registry else "",
         "expectedCompletionEstimate": stored_label(expected.label) if expected else "",
     }
 
 
+@never_cache
 @api_view(["GET", "PATCH"])
 @permission_classes([IsAuthenticated])
 def student_record_detail_view(request, matric_no):
@@ -885,7 +911,7 @@ def student_record_detail_view(request, matric_no):
         student, error = _find_readable_student(request, matric_no)
         if error:
             return error
-        return Response(_record_detail(student))
+        return Response(_record_detail(student, request.user))
 
     _require_office_admin(request)
     student, error = _find_student(matric_no)
@@ -1025,11 +1051,14 @@ def student_record_detail_view(request, matric_no):
             registry, _ = StudentRegistry.objects.get_or_create(student=student)
             registry.expected_completion = data["expectedCompletion"]
             registry.save(update_fields=["expected_completion", "updated_at"])
+        columns = personal_columns(data)
+        if columns:
+            StudentRegistry.objects.update_or_create(student=student, defaults=columns)
         if first_intake:
             seed_student(student, actor=request.user)
 
     student.refresh_from_db()
-    payload = _record_detail(student)
+    payload = _record_detail(student, request.user)
     if email_change:
         # As for staff: only someone who has signed in used the old address,
         # so only they are told; an unactivated account needs a new link.

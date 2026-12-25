@@ -27,6 +27,9 @@ MAPPING = {
     "phone": 4,
     "intake": None,
     "current_semester": None,
+    "nric": None,
+    "passport_number": None,
+    "address": None,
 }
 CHOICES = {"Master of Cyber Security": CS}
 

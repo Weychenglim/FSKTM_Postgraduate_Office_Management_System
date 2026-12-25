@@ -14,7 +14,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .models import RegistryImportProfile
-from .registry_columns import FIELD_KEYS, normalise_header
+from .registry_columns import FIELD_KEYS, normalise_header, suggest_mapping
 
 _TOKEN_SALT = "accounts.registry_import_layout"
 # Long enough for an office session; the token only names a layout.
@@ -22,6 +22,7 @@ _TOKEN_MAX_AGE = timedelta(days=1)
 # Our own template is matched by its names, so it is never remembered.
 _TEMPLATE_LAYOUTS = (
     [normalise_header(key) for key in FIELD_KEYS],
+    [normalise_header(key) for key in FIELD_KEYS[:7]],
     [normalise_header(key) for key in FIELD_KEYS[:5]],
 )
 
@@ -64,6 +65,11 @@ def saved_mapping(header, width):
     fits = all(isinstance(index, int) and not isinstance(index, bool) and 0 <= index < width for index in used)
     if not fits or len(set(used)) != len(used):
         return None, None
+    # Matches saved before a field existed say nothing about it.
+    suggested = suggest_mapping(header)
+    for key in FIELD_KEYS:
+        if key not in profile.mapping and suggested[key] not in used:
+            mapping[key] = suggested[key]
     return mapping, profile.updated_at
 
 

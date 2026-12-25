@@ -38,6 +38,9 @@ EXPECTED_MAPPING = {
     "phone": 6,
     "intake": None,
     "current_semester": None,
+    "nric": None,
+    "passport_number": None,
+    "address": None,
 }
 
 
@@ -167,7 +170,8 @@ class ImportLayoutTests(APITestCase):
         inspected = self.inspect(text_file(body)).data
         self.assertEqual(
             inspected["mapping"],
-            {"student_id": 3, "full_name": 2, "programme": 1, "email": 0, "phone": 4, "intake": None, "current_semester": None},
+            {"student_id": 3, "full_name": 2, "programme": 1, "email": 0, "phone": 4, "intake": None, "current_semester": None,
+             "nric": None, "passport_number": None, "address": None},
         )
         self.assertTrue(inspected["layoutRecognised"])
         row = self.preview(text_file(body), {}).data["rows"][0]
@@ -248,8 +252,12 @@ class ColumnNameTests(SimpleTestCase):
         self.assertEqual(field_for_header("current_semester"), "current_semester")
 
     def test_identity_document_columns_never_match_the_student_id(self):
-        for name in ("ID", "No.", "No. KP", "IC", "Passport", "No. KP/Pasport"):
+        for name in ("ID", "No.", "No. KP/Pasport"):
             self.assertIsNone(field_for_header(name), name)
+        for name in ("No. KP", "IC", "NRIC"):
+            self.assertEqual(field_for_header(name), "nric", name)
+        for name in ("Passport", "No. Pasport"):
+            self.assertEqual(field_for_header(name), "passport_number", name)
 
     def test_each_known_name_belongs_to_one_field(self):
         seen = {}

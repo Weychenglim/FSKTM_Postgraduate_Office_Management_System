@@ -20,12 +20,16 @@ FIELDS = [
     ("phone", "Phone", False),
     ("intake", "Intake", False),
     ("current_semester", "Current semester", False),
+    ("nric", "NRIC", False),
+    ("passport_number", "Passport number", False),
+    ("address", "Address", False),
 ]
 FIELD_KEYS = [key for key, _, _ in FIELDS]
 FIELD_LABELS = {key: label for key, label, _ in FIELDS}
 
-# Normalised forms. "id", "no", "ic", "kp" and "passport" are deliberately
-# absent: such columns usually hold IC or passport numbers.
+# Normalised forms. "id" and "no" are deliberately absent: such columns can
+# hold a running number, a Student ID or an identity number. So are names that
+# mix two documents, such as "No. KP/Pasport".
 KNOWN_NAMES = {
     "student_id": {
         "student id", "studentid", "student no", "student number", "matric", "matric no",
@@ -55,6 +59,19 @@ KNOWN_NAMES = {
         "kemasukan", "semester kemasukan",
     },
     "current_semester": {"current semester", "semester", "semester semasa", "current sem"},
+    "nric": {
+        "nric", "nric no", "nric number", "ic", "ic no", "ic number", "no ic", "mykad", "mykad no",
+        "mykad number", "no mykad", "kp", "no kp", "no k p", "nombor kp", "kad pengenalan",
+        "no kad pengenalan", "nombor kad pengenalan", "identity card no", "identity card number",
+    },
+    "passport_number": {
+        "passport", "passport no", "passport number", "no passport", "pasport", "no pasport",
+        "nombor pasport",
+    },
+    "address": {
+        "address", "home address", "correspondence address", "mailing address", "permanent address",
+        "alamat", "alamat rumah", "alamat tetap", "alamat surat menyurat",
+    },
 }
 
 _NOT_WORD = re.compile(r"[^0-9a-z]+")

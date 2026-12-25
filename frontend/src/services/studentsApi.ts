@@ -13,6 +13,7 @@ import {
   ImportInspectResponse,
   ImportOptions,
   ImportPreviewResponse,
+  StudentIdentityType,
   StudentRecord,
 } from '../types';
 import { MOCK_STUDENTS } from '../mocks/students';
@@ -48,6 +49,9 @@ export interface StudentRecordUpdate {
   semester?: string;
   intakeDate?: string;
   expectedCompletion?: string;
+  identityType?: StudentIdentityType;
+  identityNumber?: string;
+  address?: string;
 }
 
 export async function getStudents(search?: string): Promise<StudentRecord[]> {
@@ -101,6 +105,9 @@ export interface StudentRecordCreate {
   semester?: string;
   intakeDate?: string;
   academicStatus?: StudentRecord['academicStatus'];
+  identityType?: StudentIdentityType;
+  identityNumber?: string;
+  address?: string;
   /** Email the activation link now (the backend's default) or leave it for later. */
   sendInvite?: boolean;
 }
@@ -176,7 +183,7 @@ export async function commitStudentImport(
   );
 }
 
-/** The Excel template for typing a list: Programme is a dropdown, and Student ID and Phone keep leading zeros. */
+/** The Excel template for typing a list: Programme is a dropdown, and Student ID, Phone, NRIC and Passport number keep leading zeros. */
 export async function downloadImportTemplate(): Promise<Blob> {
   return requestBlob('/registry/students/import/template/');
 }

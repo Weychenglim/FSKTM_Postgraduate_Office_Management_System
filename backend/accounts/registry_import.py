@@ -27,6 +27,7 @@ from django.core.validators import validate_email
 from django.db.models.functions import Lower
 from openpyxl import load_workbook
 
+from .identity import MAX_ADDRESS_LENGTH, NRIC, PASSPORT, identity_problem
 from .models import Lecturer, OfficeStaff, Student
 from .programmes import normalise_programme
 from .registry_columns import (
@@ -43,8 +44,11 @@ from .semesters import read as read_semester
 from .registry_programmes import parse_programme_map, programme_key, similar_programme
 from .validators import matric_problem, phone_problem
 
-IMPORT_HEADERS = ["student_id", "full_name", "programme", "email", "phone", "intake", "current_semester"]
-# The original template had only these; files without the last two still import.
+IMPORT_HEADERS = [
+    "student_id", "full_name", "programme", "email", "phone", "intake", "current_semester",
+    "nric", "passport_number", "address",
+]
+# The original template had only these; files without the rest still import.
 REQUIRED_TEMPLATE_HEADERS = IMPORT_HEADERS[:5]
 ALLOWED_EXTENSIONS = {".csv", ".xlsx"}
 NOT_A_WORKBOOK = "That file is not a valid XLSX workbook."
@@ -76,10 +80,14 @@ VALUE_FIELDS = ("email", "programme", "phone", "student_id", "full_name")
 _EMAIL_SHAPE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # A MyKad number (990101-14-5678) is never a Student ID.
 _MYKAD_SHAPE = re.compile(r"^\d{6}-?\d{2}-?\d{4}$")
+_MYKAD_GROUPS = re.compile(r"^\(?\d{6}\)?[\s-]+\d{2}[\s-]+\d{4}$")
+_PHONE_MARKS = re.compile(r"[\s()-]+")
 # Settings the office can give for every row: option name -> field it fills.
 DEFAULT_FIELDS = {"programme": "programme", "intake": "intake", "semester": "current_semester"}
 # Keep the part of a Student ID before "/": 23004955/1 becomes 23004955.
 STUDENT_ID_RULE = "studentId"
+# What spreadsheets write in an identity or address cell that does not apply.
+NOT_GIVEN = {"-", "--", "n/a", "na", "nil", "none", "tiada"}
 UTF8_MULTIBYTE = re.compile(rb"[\xc2-\xf4][\x80-\xbf]+")
 
 
@@ -296,6 +304,17 @@ def _header(lines, options):
     return index, lines[index][0], lines[index][1]
 
 
+def _looks_like_nric(value):
+    """Whether a value is an NRIC, not a phone number. Unless it is grouped
+    like an NRIC, it must open with a birth date; 6011 opens a mobile number."""
+    if _MYKAD_GROUPS.match(value):
+        return True
+    digits = _PHONE_MARKS.sub("", value)
+    if not _MYKAD_SHAPE.match(digits) or digits.startswith("6011"):
+        return False
+    return 1 <= int(digits[2:4]) <= 12 and 1 <= int(digits[4:6]) <= 31
+
+
 def _looks_like(field, value):
     """Whether one value has the shape of the field, for rows without names."""
     if field == "email":
@@ -304,6 +323,8 @@ def _looks_like(field, value):
         return bool(normalise_programme(value) or similar_programme(value))
     if field == "phone":
         digits = sum(character.isdigit() for character in value)
+        if _looks_like_nric(value):
+            return False
         return phone_problem(value) is None and 9 <= digits <= 15 and value.lstrip("+(").startswith(("0", "6"))
     if field == "student_id":
         # Five characters at least, so a running number (Bil) is not one.
@@ -406,6 +427,9 @@ def _complete_cells(cells, options):
     """Apply what the office chose: settings for every row, then the Student
     ID rule, then the email from the Student ID, in that order, so a filled
     email uses the corrected ID."""
+    for field in ("nric", "passport_number", "address"):
+        if cells[field].casefold() in NOT_GIVEN:
+            cells[field] = ""
     _apply_defaults(cells, options.get("defaults") or {})
     if options.get("idRule") == STUDENT_ID_RULE and "/" in cells["student_id"]:
         cells["student_id_in_file"] = cells["student_id"]
@@ -692,6 +716,20 @@ def _field_problem(matric, name, phone, intake="", semester=""):
     return None
 
 
+def _personal_problem(nric, passport_number, address):
+    """The first problem in a row's identity and address. The issue is kept on
+    the import's record, so it never repeats the number."""
+    if nric and passport_number:
+        return "NRIC and passport number are both filled in. Keep only one"
+    if nric and identity_problem(NRIC, nric):
+        return "nric must have 12 digits. Excel can drop a 0 at the start"
+    if passport_number and identity_problem(PASSPORT, passport_number):
+        return "passport_number must be 5 to 20 letters and digits"
+    if len(address) > MAX_ADDRESS_LENGTH:
+        return f"address is longer than {MAX_ADDRESS_LENGTH} characters"
+    return None
+
+
 def _email_problem(email):
     if len(email) > MAX_EMAIL_LENGTH:
         return f"email is longer than {MAX_EMAIL_LENGTH} characters"
@@ -791,6 +829,8 @@ def validate_import_rows(rows, programme_map=None):
             _field_problem(matric, name, cells["phone"], intake, semester) if matric and name else None
         )
         email_problem = _email_problem(email) if email else None
+        nric, passport_number, address = (cells.get(field, "") for field in ("nric", "passport_number", "address"))
+        personal_problem = _personal_problem(nric, passport_number, address)
         # A student who is already registered is skipped whatever else the row
         # says, so that is reported before problems the office would otherwise
         # be asked to fix for nothing (an extract re-uploaded for late
@@ -831,6 +871,9 @@ def validate_import_rows(rows, programme_map=None):
             status = "Already Registered"
             issue = "this email already has an account"
             existing_user, matched_by = registered_emails[email.lower()], "email"
+        elif personal_problem:
+            status = "Invalid Field"
+            issue = personal_problem
         elif not cells["programme"]:
             status = "Missing Field"
             issue = "programme is required"
@@ -847,6 +890,9 @@ def validate_import_rows(rows, programme_map=None):
             "phone": cells["phone"],
             "intake": intake,
             "semester": semester,
+            "nric": nric,
+            "passportNumber": passport_number,
+            "address": address,
             "status": status,
             "issue": issue,
         }
