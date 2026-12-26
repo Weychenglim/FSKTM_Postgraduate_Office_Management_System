@@ -32,11 +32,11 @@ test('Marks overview navigation, truthful states and responsive page hierarchy',
   });
   try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    const pages = (process.env.MARKS_PAGES || 'overview-empty,overview-active,overview-error,monitoring,periods-empty,periods,periods-published,periods-archived,periods-archived-only,periods-context,periods-new,rubrics-empty,rubrics-create,rubrics,rubrics-locked,assignment-empty,assignment-closed,assignment,records,records-empty,records-error,records-legacy,records-paged,records-monitoring-empty,lecturer,lecturer-empty,lecturer-error,lecturer-mixed,lecturer-panel-only,history,history-empty,history-retained,history-error,entry,entry-readonly,entry-draft-only,submitted,office-detail,office-overdue-draft,office-extra-time-draft,completion').split(',');
+    const pages = (process.env.MARKS_PAGES || 'overview-empty,overview-active,overview-error,monitoring,periods-empty,periods,periods-published,periods-archived,periods-archived-only,periods-context,periods-new,rubrics-list,rubrics-empty,rubrics-create,rubrics,rubrics-locked,assignment-empty,assignment-closed,assignment,records,records-empty,records-error,records-legacy,records-paged,records-monitoring-empty,lecturer,lecturer-empty,lecturer-error,lecturer-mixed,lecturer-panel-only,history,history-empty,history-retained,history-error,entry,entry-excess,entry-negative,entry-readonly,entry-draft-only,submitted,office-detail,office-overdue-draft,office-extra-time-draft,completion').split(',');
     if (!process.env.MARKS_PAGES) pages.splice(pages.indexOf('assignment') + 1, 0, 'assignment-scheduled', 'assignment-no-tasks');
     const failures = [];
     await withMarksBrowser(executable, join(directory, 'profile'), async readResult => {
-      for (const page of pages) for (const width of [1440, 390, 320]) {
+      for (const page of pages) for (const width of ['records-paged', 'rubrics-list', 'entry', 'entry-excess', 'entry-negative'].includes(page) ? [1440, 768, 390, 320] : [1440, 390, 320]) {
         const result = await readResult({
           url: `http://127.0.0.1:${server.address().port}/?page=${page}&width=${width}`,
           selector: '#checks',

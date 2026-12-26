@@ -1,3 +1,11 @@
+## Marks UI follow-up (26 December 2026)
+
+RubricFamilyList reflows the same table rows below 850 px of available container width. MarkEntryDetail uses the existing full set of component errors to distinguish out-of-range scores from blank required fields. The total, action buttons and save guard use the same range check across all pages. The review link navigates to the first invalid component.
+
+## Marks pagination regression coverage (26 December 2026)
+
+The Marks visual suite includes a 768 px paginated records case. It checks both controls against the centred summary using the available grid width and the shared TablePagination component's 32 rem container breakpoint. This covers tablet layouts where the controls fit side by side despite a viewport narrower than 800 px.
+
 ## Dashboard action lists (23 December 2026)
 
 The authenticated `/api/dashboard/tasks/` endpoint retains the 20-row default for calls without filters. `dashboard/action_pages.py` validates page, pageSize (1–50), group, search, category, state and sort. It processes the existing role-scoped feed in memory before slicing. Counts include search, category and deadline filters across groups. Pagination bounds response size but still builds the complete authorised feed per request.

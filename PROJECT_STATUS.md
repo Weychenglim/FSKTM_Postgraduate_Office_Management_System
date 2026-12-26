@@ -1,3 +1,13 @@
+## Marks UI retest (26 December 2026)
+
+Resolved both usability observations below. Manage rubric is visible in stacked rows on narrow screens. Out-of-range scores immediately hide the total and block both writes until corrected. The production build, TypeScript, 28 Chrome visual cases, lecturer routes, rubric drafts and contextual feedback passed. The feedback runner initially returned before completion and passed on its own. Screenshots and results are in `outputs/marks-ui-retest/index.html`. This follow-up used frontend fixtures without changing backend data.
+
+## Marks QA (26 December 2026)
+
+All 316 Django Marks tests, nine Chrome suites and 29 checks in the disposable live workflow passed. The build and TypeScript checks passed. The live workflow created a rubric through the UI, generated four tasks without duplicates, confirmed totals of 85 and 60, and preserved both audit entries through correction, reopening and resubmission. Period creation, publication, generation and final resubmission used real APIs. Additional UI fixtures exercised error states.
+
+All 43 layout scenarios passed at 320, 390, 768 and 1440 px after correcting a viewport assumption in the pagination test. No application behaviour changed. Two usability observations remain. Manage rubric requires horizontal scrolling on a phone, and the editor can display a total above 100 before rejecting an excessive component mark on save. Local evidence is in `outputs/marks-qa/index.html`.
+
 ## Academic semester dropdown (26 December 2026)
 
 Updated 29 additional dropdown instances across 22 components, including semester-based intake and completion fields. Existing callers still determine eligibility and defaults. The 17 focused checks and mounted suites for lecturer availability, appointment history, Marks overview, Project Stages and timeline/workflow feedback passed. Availability now checks the visible menu and the native upcoming label. The appointment history runner succeeded in Chrome after the initial browser exited without results.

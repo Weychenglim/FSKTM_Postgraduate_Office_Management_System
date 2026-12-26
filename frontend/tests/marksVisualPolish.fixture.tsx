@@ -306,13 +306,28 @@ try {
       assert(button('Submit marks')?.getAttribute('aria-describedby') === `marks-submit-help-${task.id}` && document.body.textContent?.includes('You can still save a draft'), 'blocked submission has one associated contextual explanation');
     } else {
       assert(!!button('Save draft') && !!button('Submit marks'), 'editable entry retains draft and submit actions');
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(mark, '64.5');
-      mark.dispatchEvent(new Event('input', { bubbles: true })); await pause();
+      const score = async (value: string) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(mark, value);
+        mark.dispatchEvent(new Event('input', { bubbles: true })); await pause();
+      };
+      for (const value of ['101', '-1']) {
+        await score(value);
+        assert(mark.getAttribute('aria-invalid') === 'true' && document.getElementById(mark.getAttribute('aria-describedby')!)?.textContent?.includes('between 0 and 100'), 'invalid score immediately identifies its range');
+        assert(total?.textContent?.startsWith('—') && button('Save draft')?.disabled && button('Submit marks')?.disabled, 'invalid score hides the total and blocks both writes');
+      }
+      await score('');
+      assert(!button('Save draft')?.disabled && !mark.hasAttribute('aria-invalid'), 'incomplete drafts can still be saved');
+      for (const value of ['0', '100', '64.5']) {
+        await score(value);
+        assert(!mark.hasAttribute('aria-invalid') && !button('Save draft')?.disabled && !button('Submit marks')?.disabled, 'valid scores restore both actions');
+      }
       assert(total.textContent?.includes('64.50'), 'score edits still update the calculated total');
       button('Submit marks')!.click(); await until(() => !!document.querySelector('dialog[open]'));
       assert(document.querySelector('dialog[open]')?.textContent?.includes('Submitted marks lock immediately'), 'submission consequences remain in confirmation');
       button('Review again')!.click(); await pause();
       assert(mark.value === '64.5', 'cancelling submission retains entered scores');
+      if (page === 'entry-excess') await score('101');
+      if (page === 'entry-negative') await score('-1');
     }
   }
   if (page === 'history-error') {
@@ -429,13 +444,18 @@ try {
       roleButton(selected).click(); await pause();
     }
   }
-  if (page === 'rubrics' || page === 'rubrics-locked') {
+  if (page === 'rubrics' || page === 'rubrics-locked' || page === 'rubrics-list') {
     const familyRegion = document.querySelector<HTMLElement>('[role="region"][aria-label="Rubric families"]');
     const familyTable = familyRegion?.querySelector('table');
     assert(familyTable?.querySelector('caption')?.textContent?.trim() === 'Rubric families', 'the rubric family table has an accessible name');
     assert([...familyTable!.querySelectorAll('thead th')].every(node => node.getAttribute('scope') === 'col'), 'rubric family columns identify their scope');
     familyRegion!.focus();
     assert(document.activeElement === familyRegion && familyRegion!.tabIndex === 0, 'the rubric family table is keyboard-scrollable');
+    const action = button('Manage rubric')!.getBoundingClientRect();
+    const region = familyRegion!.getBoundingClientRect();
+    assert(action.width > 0 && action.left >= region.left && action.right <= region.right && familyRegion!.scrollWidth <= familyRegion!.clientWidth + 1, 'Manage rubric is visible without scrolling sideways');
+  }
+  if (page === 'rubrics' || page === 'rubrics-locked') {
     button('Manage rubric')!.click();
     await until(() => !!document.querySelector('[aria-label="Assessment components"]'));
     const historyRegion = document.querySelector<HTMLElement>('[role="region"][aria-label="Rubric version history"]')!;
@@ -632,9 +652,14 @@ try {
       const summaryBox = summary.getBoundingClientRect();
       assert(Math.abs((footerBox.left + footerBox.right) / 2 - (summaryBox.left + summaryBox.right) / 2) < 2, 'footer summary stays centred');
       assert(navigation.getBoundingClientRect().right <= footerBox.right, 'footer navigation fits its container');
-      assert(window.innerWidth >= 800
-        ? navigation.getBoundingClientRect().left > summaryBox.right
-        : navigation.getBoundingClientRect().top >= summaryBox.bottom, 'pagination reflows within the table card');
+      // TablePagination uses the footer's @lg container query (32rem).
+      const gridWidth = summary.parentElement!.getBoundingClientRect().width;
+      const rowLayout = gridWidth >= 32 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const sizeBox = footer.querySelector('label')!.getBoundingClientRect();
+      const navBox = navigation.getBoundingClientRect();
+      assert(rowLayout
+        ? sizeBox.right < summaryBox.left && navBox.left > summaryBox.right
+        : sizeBox.bottom <= summaryBox.top && navBox.top >= summaryBox.bottom, 'pagination reflows within the table card');
       const rowsPerPage = footer.querySelector<HTMLSelectElement>('select[aria-label="Rows per page"]')!;
       assert([...rowsPerPage.options].map(option => option.value).join(',') === '10,25,50', 'page size offers 10, 25 and 50 rows');
       const choosePageSize = async (size: string) => {

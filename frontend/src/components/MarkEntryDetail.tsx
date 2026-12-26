@@ -93,7 +93,7 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
     submissionAttempt.current = null;
   } : undefined;
   const save = async (submit: boolean, reviewed?: EvaluationTask) => {
-    if (savingRef.current || draftConflict || submitted || task.canEdit !== true || (submit && task.canSubmit !== true)) return false;
+    if (savingRef.current || draftConflict || invalidScore || submitted || task.canEdit !== true || (submit && task.canSubmit !== true)) return false;
     savingRef.current = true;
     setSaving(true);
     setSaveFeedback(null);
@@ -136,6 +136,8 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
     }
     return [];
   });
+  // A draft can be incomplete, but every entered score must be in range.
+  const invalidScore = errors.find(error => values[error.componentId]?.mark !== '');
   const total = components.reduce(
     (sum, component) => sum + Number(values[component.id]?.mark || 0),
     0,
@@ -158,14 +160,17 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
     })),
   });
 
+  const focusScore = (first: typeof errors[number]) => {
+    const index = components.findIndex(component => component.id === first.componentId);
+    componentPagination.onPage(Math.floor(index / componentPagination.pageSize) + 1);
+    focusFeedback({message: first.message, fields: {mark: first.message}}, {mark: markInputId(first.componentId)}, saveFeedbackId);
+  };
+
   const requestSubmission = () => {
     setSaveFeedback(null);
     setShowValidation(true);
     if (errors.length) {
-      const first = errors[0];
-      const index = components.findIndex(component => component.id === first.componentId);
-      componentPagination.onPage(Math.floor(index / componentPagination.pageSize) + 1);
-      focusFeedback({message: first.message, fields: {mark: first.message}}, {mark: markInputId(first.componentId)}, saveFeedbackId);
+      focusScore(errors[0]);
     } else if (!isReadOnly && !draftConflict && task.canSubmit === true) {
       setReviewedTask(buildTask('SUBMITTED'));
       setConfirmOpen(true);
@@ -217,7 +222,8 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
             <div className="divide-y divide-slate-100">
               {visibleComponents.map((component, index) => {
                 const inputId = markInputId(component.id);
-                const message = showValidation ? errors.find(error => error.componentId === component.id)?.message : undefined;
+                const message = showValidation || values[component.id]?.mark !== ''
+                  ? errors.find(error => error.componentId === component.id)?.message : undefined;
                 return (
                   <div
                     key={component.id}
@@ -259,7 +265,7 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
                             className="form-control block text-right tabular-nums text-slate-900"
                           />
                         </label>
-                        {message ? <p id={`${inputId}-error`} className="mt-2 card-description text-rose-700">{message}</p> : null}
+                        {message ? <p role="alert" id={`${inputId}-error`} className="mt-2 card-description text-rose-700">{message}</p> : null}
                       </div>
                     </div>
                     <div>
@@ -303,13 +309,16 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
             <div>
               <p className="text-sm font-semibold text-slate-600">Calculated total</p>
               <p className="mt-2 text-[28px] font-extrabold tracking-tight tabular-nums text-brand-navy">
-                {total.toFixed(2)}
+                {invalidScore ? '—' : total.toFixed(2)}
                 <span className="ml-1 text-base font-medium text-slate-500"> / {maximum.toFixed(2)}</span>
               </p>
             </div>
 
             {!isReadOnly ? (
               <div className="space-y-4">
+                {invalidScore ? <button type="button" className="text-left text-sm font-semibold text-rose-700 underline underline-offset-4" onClick={() => focusScore(invalidScore)}>
+                  Review the highlighted mark to calculate the total.
+                </button> : null}
                 {saveFeedback ? <div id={saveFeedbackId} tabIndex={-1}>
                   <AlertMessage type={draftConflict ? 'warning' : 'error'} message={saveFeedback.message} />
                 </div> : null}
@@ -328,7 +337,7 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
                 <PortalButton
                   icon={Save}
                   variant="secondary"
-                  disabled={draftConflict}
+                  disabled={draftConflict || !!invalidScore}
                   onClick={() => void save(false)}
                 >
                   Save draft
@@ -336,7 +345,7 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
                 <PortalButton
                   icon={CheckCircle2}
                   variant="primary"
-                  disabled={task.canSubmit !== true || draftConflict}
+                  disabled={task.canSubmit !== true || draftConflict || !!invalidScore}
                   aria-describedby={task.canSubmit !== true ? `marks-submit-help-${task.id}` : undefined}
                   onClick={requestSubmission}
                 >
