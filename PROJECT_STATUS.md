@@ -1,3 +1,13 @@
+## Panel Appointments UI follow-up (27 December 2026)
+
+Fixed the overlapping Panel request heading and split rejection badge. TypeScript, the production build and both Chrome suites passed across 118 scenario runs. The frontend fixture gallery at `outputs/panel-ui-retest/index.html` includes 20 screenshots at 320, 390, 768 and 1440 px.
+
+## Panel Appointments QA (27 December 2026)
+
+All 148 targeted Django tests, 63 frontend tests and six Chrome suites passed. Two additional browser workflows using disposable databases verified rejection, resubmission, cancellation, acceptance, approval and completion. The concurrency test confirmed that two simultaneous acceptances by one panel member reserve only one remaining place. The gallery at `outputs/panel-qa/index.html` contains 547 UI captures and 28 rendered test log pages.
+
+The initial audit found two phone layout issues, resolved above. The review count can push the Requests and History switch over the heading at 390 px. At 320 px the rejection badge can split Coordinator across lines. A supplementary 768 px Supervisor comparison expected one filter column. A separate check confirmed the implemented two-column tablet layout. No application code or eligibility rules changed.
+
 ## Marks UI retest (26 December 2026)
 
 Resolved both usability observations below. Manage rubric is visible in stacked rows on narrow screens. Out-of-range scores immediately hide the total and block both writes until corrected. The production build, TypeScript, 28 Chrome visual cases, lecturer routes, rubric drafts and contextual feedback passed. The feedback runner initially returned before completion and passed on its own. Screenshots and results are in `outputs/marks-ui-retest/index.html`. This follow-up used frontend fixtures without changing backend data.

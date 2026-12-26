@@ -1,3 +1,7 @@
+## Panel Appointments UI follow-up (27 December 2026)
+
+Panel request headings must remain readable alongside the review count. Phone history cards must keep the word Coordinator intact in rejection outcomes.
+
 ## Marks UI follow-up (26 December 2026)
 
 Office users can reach Manage rubric without horizontal scrolling on narrow screens. Lecturers see range errors as they type. An out-of-range component hides the calculated total and prevents saving or submitting until corrected. Blank required scores still allow draft saves and must be completed before submission.

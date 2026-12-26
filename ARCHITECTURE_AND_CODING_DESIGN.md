@@ -1,3 +1,7 @@
+## Panel Appointments UI follow-up (27 December 2026)
+
+PanelBrowse uses a min-content heading basis so the view switch can wrap. CoordinatorDataTable and WorkspaceRecordTable give Outcome cells both grid columns below the sm breakpoint. Chrome fixtures check title clearance and word wrapping using text range geometry.
+
 ## Marks UI follow-up (26 December 2026)
 
 RubricFamilyList reflows the same table rows below 850 px of available container width. MarkEntryDetail uses the existing full set of component errors to distinguish out-of-range scores from blank required fields. The total, action buttons and save guard use the same range check across all pages. The review link navigates to the first invalid component.
