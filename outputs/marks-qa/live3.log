@@ -1,0 +1,41 @@
+Creating test database for alias 'default'...
+
+.
+----------------------------------------------------------------------
+Ran 1 test in 51.158s
+
+OK
+Destroying test database for alias 'default'...
+
+Found 1 test(s).
+System check identified no issues (0 silenced).
+Live 1440 45
+PASS Office creates a ready rubric through real APIs
+PASS Office publishes an open evaluation period
+PASS Official appointments generate four distinct role assignments
+PASS Repeated generation does not duplicate assignments
+PASS One lecturer receives only their Supervisor and Panel tasks
+PASS Unsubmitted tasks do not appear in history
+PASS Supervisee workspace excludes panel students
+PASS First UI draft persists its real scores
+PASS A stale tab preserves its input and cannot overwrite newer saved marks
+PASS Explicit conflict recovery loads the latest saved draft
+PASS A second save persists edited scores and feedback instead of legacy values
+PASS Reopening a draft restores its saved component scores
+PASS An interrupted response does not undo the real committed submission
+PASS Successful submission locks the actual editor
+PASS Panel workspace excludes supervisees
+PASS Panel submission appears in the selected history responsibility
+PASS History opens the submitted Panel scores read-only
+PASS Supervisor history retains the revised submitted total
+PASS Real history API contains both own submissions with read-only rights
+PASS Backend rejects edits to submitted marks
+PASS Office results agree with both submitted lecturer totals and roles
+PASS Office detail retains revised comments and component feedback
+PASS Office record workspace renders both real submitted results
+PASS Non-admin Office sees correction and reopening controls with explicit Marks permission
+PASS Whitespace reason cannot authorize an Office correction
+PASS Non-admin Office correction persists with a visible audit and preserves submitted scores
+PASS Non-admin Office reopening preserves marks, records its audit and removes submitted-only controls
+PASS Assigned Lecturer regains draft authority after audited Office reopening
+PASS Lecturer resubmission retains both Office audits and the preserved total
