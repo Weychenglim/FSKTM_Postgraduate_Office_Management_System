@@ -1,0 +1,138 @@
+TAP version 13
+# PASS 1280px office: lecturer counts and student search lead to the exact appointment and back
+# PASS 1280px office: Current/Past filter retains lecturer-first browsing, reset and exact historical details
+# PASS 1280px office: request filters stay visible and sorting/history retain query semantics
+# PASS 1280px office: Supervisor retains its switch, relationship counts and student drilldown
+# PASS 1280px coordinator: lecturer counts and student search lead to the exact appointment and back
+# PASS 1280px coordinator: Current/Past filter retains lecturer-first browsing, reset and exact historical details
+# PASS 1280px coordinator: request filters stay visible and sorting/history retain query semantics
+# PASS 1280px coordinator: Supervisor retains its switch, relationship counts and student drilldown
+# PASS 1280px Office pagination, Excel scope and literal strings cover all matching assignments
+# PASS 1280px Coordinator scope, unavailable lecturer and browser return remain safe
+# PASS 1280px lecturer-only sorting becomes a valid student sort in the drilldown
+# PASS 1280px programme and start-date controls filter the mounted lecturer view
+# PASS 1280px failed reload shows an error and retry restores the assignments view
+# PASS 1280px student: shared card always clears all fields while preserving view and page size
+# PASS 1280px lecturer: shared card always clears all fields while preserving view and page size
+# PASS 1280px roster: shared card always clears all fields while preserving view and page size
+# PASS 1280px office: Panel Requests and History match Supervisor layout and review scope
+# PASS 1280px coordinator: Panel Requests and History match Supervisor layout and review scope
+# PASS 1280px office: Panel request detail returns to filtered History on the same page
+# PASS 1280px coordinator: Panel request detail returns to filtered History on the same page
+# PASS 1280px lecturer: Panel request detail returns to filtered History on the same page
+# PASS 1280px lecturer requests/history preserve summary and filter positions
+# PASS 1280px panel requests/history preserve summary and filter positions
+# PASS 1280px supervisees: dedicated nomination records retain history, filters and exact return navigation
+# PASS 1280px student Panel details keep contact fields and the nomination action on a distinct page
+# PASS 390px office: lecturer counts and student search lead to the exact appointment and back
+# PASS 390px office: Current/Past filter retains lecturer-first browsing, reset and exact historical details
+# PASS 390px office: request filters stay visible and sorting/history retain query semantics
+# PASS 390px office: Supervisor retains its switch, relationship counts and student drilldown
+# PASS 390px coordinator: lecturer counts and student search lead to the exact appointment and back
+# PASS 390px coordinator: Current/Past filter retains lecturer-first browsing, reset and exact historical details
+# PASS 390px coordinator: request filters stay visible and sorting/history retain query semantics
+# PASS 390px coordinator: Supervisor retains its switch, relationship counts and student drilldown
+# PASS 390px Office pagination, Excel scope and literal strings cover all matching assignments
+# PASS 390px Coordinator scope, unavailable lecturer and browser return remain safe
+# PASS 390px lecturer-only sorting becomes a valid student sort in the drilldown
+# PASS 390px programme and start-date controls filter the mounted lecturer view
+# PASS 390px failed reload shows an error and retry restores the assignments view
+# PASS 390px student: shared card always clears all fields while preserving view and page size
+# PASS 390px lecturer: shared card always clears all fields while preserving view and page size
+# PASS 390px roster: shared card always clears all fields while preserving view and page size
+# PASS 390px office: Panel Requests and History match Supervisor layout and review scope
+# PASS 390px coordinator: Panel Requests and History match Supervisor layout and review scope
+# PASS 390px office: Panel request detail returns to filtered History on the same page
+# PASS 390px coordinator: Panel request detail returns to filtered History on the same page
+# PASS 390px lecturer: Panel request detail returns to filtered History on the same page
+# PASS 390px lecturer requests/history preserve summary and filter positions
+# PASS 390px panel requests/history preserve summary and filter positions
+# PASS 390px supervisees: dedicated nomination records retain history, filters and exact return navigation
+# PASS 390px student Panel details keep contact fields and the nomination action on a distinct page
+# Subtest: staff Panel assignment browsing and return context
+ok 1 - staff Panel assignment browsing and return context
+  ---
+  duration_ms: 13699.7608
+  ...
+# PASS 1440px Keyboard picker skips unavailable candidates and Enter selects without submitting
+# PASS 1440px Search, option semantics, Escape and removal keep focus and selection predictable
+# PASS 1440px Replacement submission requires both reasons and submits the exact trimmed candidate payload
+# PASS 1440px Busy and refreshed unavailable candidates cannot submit or change the selected member
+# PASS 1440px Supervisor and unavailable capacity states preserve eligibility guards
+# PASS 1440px Operational closure blocks submission and server errors retain the draft
+# PASS 1440px Keep editing retains a replacement draft and discard reopens the same student empty
+# PASS 1440px Successful submission disposes the completed draft before the same student reopens
+# PASS 1440px Failed submission retains candidate notes and replacement reason for retry
+# PASS 1440px Student identity changes dispose drafts while refreshed details retain them
+# PASS 1440px Replacement appointment identity and new nomination mode never share a draft
+# PASS 1440px Routed replacement new nomination and student switches reset only fields and retain the open page
+# PASS 1440px Routed discard closes its history entry and reopens the same student with a clean draft
+# PASS 1440px Routed successful submission retires its history entry before a clean reopen
+# PASS 1440px Routed failed submission keeps the editable draft and navigation protection
+# PASS 1440px Shared request lists filter instantly, retain views and open the exact named record
+# PASS 1440px Long student and research content remain available with responsive form sections
+# PASS 1024px Keyboard picker skips unavailable candidates and Enter selects without submitting
+# PASS 1024px Search, option semantics, Escape and removal keep focus and selection predictable
+# PASS 1024px Replacement submission requires both reasons and submits the exact trimmed candidate payload
+# PASS 1024px Busy and refreshed unavailable candidates cannot submit or change the selected member
+# PASS 1024px Supervisor and unavailable capacity states preserve eligibility guards
+# PASS 1024px Operational closure blocks submission and server errors retain the draft
+# PASS 1024px Keep editing retains a replacement draft and discard reopens the same student empty
+# PASS 1024px Successful submission disposes the completed draft before the same student reopens
+# PASS 1024px Failed submission retains candidate notes and replacement reason for retry
+# PASS 1024px Student identity changes dispose drafts while refreshed details retain them
+# PASS 1024px Replacement appointment identity and new nomination mode never share a draft
+# PASS 1024px Routed replacement new nomination and student switches reset only fields and retain the open page
+# PASS 1024px Routed discard closes its history entry and reopens the same student with a clean draft
+# PASS 1024px Routed successful submission retires its history entry before a clean reopen
+# PASS 1024px Routed failed submission keeps the editable draft and navigation protection
+# PASS 1024px Shared request lists filter instantly, retain views and open the exact named record
+# PASS 1024px Long student and research content remain available with responsive form sections
+# PASS 390px Keyboard picker skips unavailable candidates and Enter selects without submitting
+# PASS 390px Search, option semantics, Escape and removal keep focus and selection predictable
+# PASS 390px Replacement submission requires both reasons and submits the exact trimmed candidate payload
+# PASS 390px Busy and refreshed unavailable candidates cannot submit or change the selected member
+# PASS 390px Supervisor and unavailable capacity states preserve eligibility guards
+# PASS 390px Operational closure blocks submission and server errors retain the draft
+# PASS 390px Keep editing retains a replacement draft and discard reopens the same student empty
+# PASS 390px Successful submission disposes the completed draft before the same student reopens
+# PASS 390px Failed submission retains candidate notes and replacement reason for retry
+# PASS 390px Student identity changes dispose drafts while refreshed details retain them
+# PASS 390px Replacement appointment identity and new nomination mode never share a draft
+# PASS 390px Routed replacement new nomination and student switches reset only fields and retain the open page
+# PASS 390px Routed discard closes its history entry and reopens the same student with a clean draft
+# PASS 390px Routed successful submission retires its history entry before a clean reopen
+# PASS 390px Routed failed submission keeps the editable draft and navigation protection
+# PASS 390px Shared request lists filter instantly, retain views and open the exact named record
+# PASS 390px Long student and research content remain available with responsive form sections
+# PASS 320px Keyboard picker skips unavailable candidates and Enter selects without submitting
+# PASS 320px Search, option semantics, Escape and removal keep focus and selection predictable
+# PASS 320px Replacement submission requires both reasons and submits the exact trimmed candidate payload
+# PASS 320px Busy and refreshed unavailable candidates cannot submit or change the selected member
+# PASS 320px Supervisor and unavailable capacity states preserve eligibility guards
+# PASS 320px Operational closure blocks submission and server errors retain the draft
+# PASS 320px Keep editing retains a replacement draft and discard reopens the same student empty
+# PASS 320px Successful submission disposes the completed draft before the same student reopens
+# PASS 320px Failed submission retains candidate notes and replacement reason for retry
+# PASS 320px Student identity changes dispose drafts while refreshed details retain them
+# PASS 320px Replacement appointment identity and new nomination mode never share a draft
+# PASS 320px Routed replacement new nomination and student switches reset only fields and retain the open page
+# PASS 320px Routed discard closes its history entry and reopens the same student with a clean draft
+# PASS 320px Routed successful submission retires its history entry before a clean reopen
+# PASS 320px Routed failed submission keeps the editable draft and navigation protection
+# PASS 320px Shared request lists filter instantly, retain views and open the exact named record
+# PASS 320px Long student and research content remain available with responsive form sections
+# Subtest: Panel nomination
+ok 2 - Panel nomination
+  ---
+  duration_ms: 11440.9402
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 27115.1068

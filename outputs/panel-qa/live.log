@@ -1,0 +1,40 @@
+Creating test database for alias 'default'...
+
+Found 1 test(s).
+System check identified no issues (0 silenced).
+Disposable panel server ready
+001.png student Before any nomination
+002.png supervisor Nomination requires a candidate and notes
+003.png supervisor Candidate search and available capacity
+004.png supervisor Completed recommendation
+201 /api/appointments/panel/recommendations/
+005.png supervisor Recommendation submitted
+006.png panel Review pending nomination
+007.png panel Rejection blocked without a reason
+008.png panel Confirm reject request
+200 /api/appointments/panel/recommendations/1/panel-reject/
+009.png panel Rejected with a reason
+010.png supervisor Nomination requires a candidate and notes
+011.png supervisor Candidate search and available capacity
+012.png supervisor Completed recommendation
+201 /api/appointments/panel/recommendations/
+013.png supervisor Recommendation submitted
+014.png panel Review pending nomination
+015.png panel Confirm accept request
+200 /api/appointments/panel/recommendations/2/panel-accept/
+016.png panel Accepted and awaiting coordinator decision
+017.png student Before coordinator approval
+018.png coordinator Review pending nomination
+019.png coordinator Confirm approve request
+200 /api/appointments/panel/recommendations/2/coordinator-approve/
+020.png coordinator Appointment approved
+021.png student Confirmed panel member
+022.png panel Approved student in panel assignments
+023.png office_admin Office assignment list
+Verified exactly one approved recommendation and one active appointment
+.
+----------------------------------------------------------------------
+Ran 1 test in 52.936s
+
+OK
+Destroying test database for alias 'default'...

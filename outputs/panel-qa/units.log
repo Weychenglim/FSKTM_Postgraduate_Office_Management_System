@@ -1,0 +1,339 @@
+TAP version 13
+# Subtest: current Panel contacts and search follow the replacement while requests keep the nominator
+ok 1 - current Panel contacts and search follow the replacement while requests keep the nominator
+  ---
+  duration_ms: 245.279
+  ...
+# Subtest: Assignments prioritise appointed member and current research with compact lifecycle beside content
+ok 2 - Assignments prioritise appointed member and current research with compact lifecycle beside content
+  ---
+  duration_ms: 17.2408
+  ...
+# Subtest: Compact lifecycle preserves terminal outcome, actor and exact actions without duplicate identities
+ok 3 - Compact lifecycle preserves terminal outcome, actor and exact actions without duplicate identities
+  ---
+  duration_ms: 4.4267
+  ...
+# Subtest: Supervisee details keep the appointed member and proposed replacement in separate regions
+ok 4 - Supervisee details keep the appointed member and proposed replacement in separate regions
+  ---
+  duration_ms: 6.8631
+  ...
+# Subtest: Coordinator assignment presentation cannot become a request review
+ok 5 - Coordinator assignment presentation cannot become a request review
+  ---
+  duration_ms: 9.0035
+  ...
+# Subtest: Office appointment detail and export use the current contact while the request retains its nominator
+ok 6 - Office appointment detail and export use the current contact while the request retains its nominator
+  ---
+  duration_ms: 56.4026
+  ...
+# Subtest: Office explicit appointment view differs from its unchanged recommendation route
+ok 7 - Office explicit appointment view differs from its unchanged recommendation route
+  ---
+  duration_ms: 66.7406
+  ...
+# Subtest: Missing lifecycle stays honest while preserving available nomination evidence
+ok 8 - Missing lifecycle stays honest while preserving available nomination evidence
+  ---
+  duration_ms: 28.2797
+  ...
+# Subtest: An active Office overview does not claim absence of requests its payload cannot enumerate
+ok 9 - An active Office overview does not claim absence of requests its payload cannot enumerate
+  ---
+  duration_ms: 23.1894
+  ...
+# Subtest: Panel assignment academic team separates primary and supporting supervisors consistently
+ok 10 - Panel assignment academic team separates primary and supporting supervisors consistently
+  ---
+  duration_ms: 85.4672
+  ...
+# Panel recommendation starts without an implicit candidate selection
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelCandidateSelection.test.tsx
+ok 2 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelCandidateSelection.test.tsx
+  ---
+  duration_ms: 5197.6876
+  ...
+# Subtest: full panel capacity blocks acceptance while keeping rejection available
+ok 12 - full panel capacity blocks acceptance while keeping rejection available
+  ---
+  duration_ms: 84.3616
+  ...
+# Subtest: one remaining panel place is prominent in workload summary
+ok 13 - one remaining panel place is prominent in workload summary
+  ---
+  duration_ms: 7.266
+  ...
+# Subtest: capacity closure is neutral, permits a new nomination and never claims panel rejection
+ok 14 - capacity closure is neutral, permits a new nomination and never claims panel rejection
+  ---
+  duration_ms: 1.6081
+  ...
+# Subtest: available and pending panel request sidebars omit dense capacity counts
+ok 15 - available and pending panel request sidebars omit dense capacity counts
+  ---
+  duration_ms: 40.8778
+  ...
+# Subtest: every Panel context retains explicit history controls and visible common filters
+ok 16 - every Panel context retains explicit history controls and visible common filters
+  ---
+  duration_ms: 150.8838
+  ...
+# Subtest: Lecturer request filters match Supervisor while distinguishing Panel replacement from nomination
+ok 17 - Lecturer request filters match Supervisor while distinguishing Panel replacement from nomination
+  ---
+  duration_ms: 23.0898
+  ...
+# Subtest: assignment history shows ending date and outcome while active assignments stay out
+ok 18 - assignment history shows ending date and outcome while active assignments stay out
+  ---
+  duration_ms: 37.3652
+  ...
+# Subtest: past assignments sort and filter by ending date, including the Malaysia date boundary
+ok 19 - past assignments sort and filter by ending date, including the Malaysia date boundary
+  ---
+  duration_ms: 2.8349
+  ...
+# Subtest: final Panel request history has one outcome table without a waiting column
+ok 20 - final Panel request history has one outcome table without a waiting column
+  ---
+  duration_ms: 15.9264
+  ...
+# Subtest: Panel requests keep reviewable rows first within the default waiting sort
+ok 21 - Panel requests keep reviewable rows first within the default waiting sort
+  ---
+  duration_ms: 29.3769
+  ...
+# Subtest: staff History uses recorded outcomes and Malaysia dates for the date filter
+ok 22 - staff History uses recorded outcomes and Malaysia dates for the date filter
+  ---
+  duration_ms: 23.2552
+  ...
+# Subtest: Panel landing metrics use active plus reserved capacity and incoming review counts
+ok 23 - Panel landing metrics use active plus reserved capacity and incoming review counts
+  ---
+  duration_ms: 43.7629
+  ...
+# Subtest: missing capacity configuration is explicit rather than a zero-seat capacity bar
+ok 24 - missing capacity configuration is explicit rather than a zero-seat capacity bar
+  ---
+  duration_ms: 6.3238
+  ...
+# Subtest: temporary unavailability includes its recorded end date
+ok 25 - temporary unavailability includes its recorded end date
+  ---
+  duration_ms: 51.0609
+  ...
+# Shared Panel record hierarchy, metadata, audit and separate lifecycle passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelRecordDetails.test.tsx
+ok 6 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelRecordDetails.test.tsx
+  ---
+  duration_ms: 3528.2643
+  ...
+# Subtest: Panel requests separate overview, nomination, current research and review in reading order
+ok 27 - Panel requests separate overview, nomination, current research and review in reading order
+  ---
+  duration_ms: 113.2388
+  ...
+# Subtest: Replacement context and terminal decision reasons remain distinct and visible
+ok 28 - Replacement context and terminal decision reasons remain distinct and visible
+  ---
+  duration_ms: 39.4965
+  ...
+# Subtest: Panel reviewers share decision styling while preserving role, capability and busy gates
+ok 29 - Panel reviewers share decision styling while preserving role, capability and busy gates
+  ---
+  duration_ms: 248.9889
+  ...
+# Panel review starts with neutral choices and respects read-only and busy state
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelReviewDecision.test.tsx
+ok 8 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelReviewDecision.test.tsx
+  ---
+  duration_ms: 4079.573
+  ...
+# Subtest: workload tool opens one independent record page with capacity navigation
+ok 31 - workload tool opens one independent record page with capacity navigation
+  ---
+  duration_ms: 94.5543
+  ...
+# Subtest: workload facts distinguish active and reserved seats and retain missing configuration
+ok 32 - workload facts distinguish active and reserved seats and retain missing configuration
+  ---
+  duration_ms: 54.6418
+  ...
+# Subtest: workload browse filters authoritative states and clamps retained pagination
+ok 33 - workload browse filters authoritative states and clamps retained pagination
+  ---
+  duration_ms: 4.5852
+  ...
+# Subtest: nomination facts use common detail typography without fictional submitted progress
+ok 34 - nomination facts use common detail typography without fictional submitted progress
+  ---
+  duration_ms: 29.6571
+  ...
+# Subtest: roster searches appointed Panel identities and filters needs independently from replacement requests
+ok 35 - roster searches appointed Panel identities and filters needs independently from replacement requests
+  ---
+  duration_ms: 6.4284
+  ...
+# Subtest: roster shows the current Panel alongside a pending nomination without auto-opening a student
+ok 36 - roster shows the current Panel alongside a pending nomination without auto-opening a student
+  ---
+  duration_ms: 68.7876
+  ...
+# Subtest: student detail separates the appointed member from a pending replacement and prevents another nomination
+ok 37 - student detail separates the appointed member from a pending replacement and prevents another nomination
+  ---
+  duration_ms: 66.6753
+  ...
+# Subtest: unappointed and missing-name records are displayed honestly with permission-aware actions
+ok 38 - unappointed and missing-name records are displayed honestly with permission-aware actions
+  ---
+  duration_ms: 34.0506
+  ...
+# Subtest: student detail omits completed nomination history while preserving current actions
+ok 39 - student detail omits completed nomination history while preserving current actions
+  ---
+  duration_ms: 10.6794
+  ...
+# Panel workload snapshot authoritative capacity rendering passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelWorkloadSnapshotRow.test.tsx
+ok 11 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelWorkloadSnapshotRow.test.tsx
+  ---
+  duration_ms: 5986.1745
+  ...
+# Panel role landing/navigation, request partition and shared browse rendering passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelWorkspace.test.tsx
+ok 12 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\PanelWorkspace.test.tsx
+  ---
+  duration_ms: 5030.4146
+  ...
+# Subtest: A confirmed Panel without a primary keeps the member and directs the student to supervision
+ok 42 - A confirmed Panel without a primary keeps the member and directs the student to supervision
+  ---
+  duration_ms: 113.7745
+  ...
+# Subtest: Current project stage sits beside Programme in both Panel states
+ok 43 - Current project stage sits beside Programme in both Panel states
+  ---
+  duration_ms: 38.0162
+  ...
+# Subtest: Student overview separates current identity, confirmed member and saved research
+ok 44 - Student overview separates current identity, confirmed member and saved research
+  ---
+  duration_ms: 18.5444
+  ...
+# Subtest: pending supervisor stays proposed and private Panel fields never become a current member
+ok 45 - pending supervisor stays proposed and private Panel fields never become a current member
+  ---
+  duration_ms: 8.2201
+  ...
+# Subtest: faculty processing is generic and renders no accidental internal nomination properties
+ok 46 - faculty processing is generic and renders no accidental internal nomination properties
+  ---
+  duration_ms: 19.51
+  ...
+# Subtest: absent confirmed data is honest and a mismatched readiness never releases member fields
+ok 47 - absent confirmed data is honest and a mismatched readiness never releases member fields
+  ---
+  duration_ms: 17.3974
+  ...
+# Subtest: FAQ remains available without an unmatched manual refresh button
+ok 48 - FAQ remains available without an unmatched manual refresh button
+  ---
+  duration_ms: 17.92
+  ...
+# Panel summary follows confirmed, pending, replacement and unavailable states
+# Pending Panel nomination occupies the member section without contradictory empty states
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\SupervisionPanelSummary.test.tsx
+ok 14 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\components\\SupervisionPanelSummary.test.tsx
+  ---
+  duration_ms: 4411.2501
+  ...
+# Panel submission optional-reason and replacement contract tests passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\services\\panelRecommendationSubmission.test.ts
+ok 15 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\services\\panelRecommendationSubmission.test.ts
+  ---
+  duration_ms: 1182.6736
+  ...
+# panelAppointmentRecords tests passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelAppointmentRecords.test.ts
+ok 16 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelAppointmentRecords.test.ts
+  ---
+  duration_ms: 750.03
+  ...
+# Subtest: assignment lifecycles exclude requests and deduplicate immutable appointment identities
+ok 52 - assignment lifecycles exclude requests and deduplicate immutable appointment identities
+  ---
+  duration_ms: 57.9494
+  ...
+# Subtest: same-name lecturers stay separate and student counts differ from historical assignment counts
+ok 53 - same-name lecturers stay separate and student counts differ from historical assignment counts
+  ---
+  duration_ms: 1.8035
+  ...
+# Subtest: search, programme, lecturer identity and appointment dates filter before grouping
+ok 54 - search, programme, lecturer identity and appointment dates filter before grouping
+  ---
+  duration_ms: 0.8674
+  ...
+# Subtest: missing lecturer identifiers cannot merge unrelated people with matching names
+ok 55 - missing lecturer identifiers cannot merge unrelated people with matching names
+  ---
+  duration_ms: 0.5047
+  ...
+# Panel factual progress, uncertainty and staff DTO normalization passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelPresentation.test.ts
+ok 18 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelPresentation.test.ts
+  ---
+  duration_ms: 879.1701
+  ...
+# Distinct Panel history attempts and duplicate record copies passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelRecommendationHistory.test.ts
+ok 19 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelRecommendationHistory.test.ts
+  ---
+  duration_ms: 658.4593
+  ...
+# panelRecommendationRecords tests passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelRecommendationRecords.test.ts
+ok 20 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelRecommendationRecords.test.ts
+  ---
+  duration_ms: 659.5846
+  ...
+# panelRecommendationWorkflow tests passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelRecommendationWorkflow.test.ts
+ok 21 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelRecommendationWorkflow.test.ts
+  ---
+  duration_ms: 749.4346
+  ...
+# Subtest: incoming review history follows authenticated history membership, while outgoing stays ongoing
+ok 60 - incoming review history follows authenticated history membership, while outgoing stays ongoing
+  ---
+  duration_ms: 6.5248
+  ...
+# Subtest: explicit incoming History route overrides remembered Requests and shows accepted requests read-only
+ok 61 - explicit incoming History route overrides remembered Requests and shows accepted requests read-only
+  ---
+  duration_ms: 139.981
+  ...
+# Subtest: cancelled incoming History shows the outcome for nominations and replacements
+ok 62 - cancelled incoming History shows the outcome for nominations and replacements
+  ---
+  duration_ms: 18.2064
+  ...
+# panelWorkloadRecords tests passed
+# Subtest: C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelWorkloadRecords.test.ts
+ok 23 - C:\\Users\\User\\Documents\\FKSTM_Postgraduate_Management_System\\frontend\\src\\utils\\panelWorkloadRecords.test.ts
+  ---
+  duration_ms: 1067.1337
+  ...
+1..63
+# tests 63
+# suites 0
+# pass 63
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 38750.9374
