@@ -347,7 +347,7 @@ export const FileRepository: React.FC = () => {
                 )}
                 <label className="form-label">
                   Semester
-                  <PortalSelect className="form-control form-control-sm mt-1" value={filters.semester} onChange={event => update({ semester: event.target.value })}>
+                  <PortalSelect semesterMenu className="form-control form-control-sm mt-1" value={filters.semester} onChange={event => update({ semester: event.target.value })}>
                     <option value="">All semesters</option>
                     {(options?.semesters ?? []).map(semester => <option key={semester.id} value={String(semester.id)}>{semester.label}</option>)}
                     <option value="none">Not linked to a semester</option>
@@ -356,7 +356,7 @@ export const FileRepository: React.FC = () => {
                 {!filters.student && (
                   <label className="form-label">
                     Intake
-                    <PortalSelect className="form-control form-control-sm mt-1" value={filters.intake} onChange={event => update({ intake: event.target.value })}>
+                    <PortalSelect semesterMenu className="form-control form-control-sm mt-1" value={filters.intake} onChange={event => update({ intake: event.target.value })}>
                       <option value="">All intakes</option>
                       {(options?.intakes ?? []).map(intake => <option key={intake} value={intake}>{displaySemester(intake)}</option>)}
                     </PortalSelect>

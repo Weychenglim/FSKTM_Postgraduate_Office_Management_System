@@ -100,7 +100,7 @@ export const ProjectStages: React.FC = () => {
     return page(
       <div className="space-y-3">
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-[14px] font-semibold text-amber-900">There is no active semester.</p>
-        {semesterOptions.length > 0 && <SelectMenu variant="filter" prefix="Semester" aria-label="Semester" value="" placeholder="Choose" options={semesterOptions} onChange={switchSemester} />}
+        {semesterOptions.length > 0 && <SelectMenu semesterMenu variant="filter" prefix="Semester" aria-label="Semester" value="" placeholder="Choose" options={semesterOptions} onChange={switchSemester} />}
       </div>,
     );
   }
@@ -112,7 +112,7 @@ export const ProjectStages: React.FC = () => {
   return page(
     <div className="space-y-5">
       <div className="flex justify-end">
-        <SelectMenu variant="filter" prefix="Semester" aria-label="Semester" value={String(data.semester.id)} options={semesterOptions} disabled={busy} onChange={switchSemester} />
+        <SelectMenu semesterMenu variant="filter" prefix="Semester" aria-label="Semester" value={String(data.semester.id)} options={semesterOptions} disabled={busy} onChange={switchSemester} />
       </div>
 
       {leftOut.length > 0 && (

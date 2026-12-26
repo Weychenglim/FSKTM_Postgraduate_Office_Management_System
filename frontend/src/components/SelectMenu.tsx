@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
+import { semesterMenuOptions } from '../utils/semesterMenu';
 import { THIN_SCROLLBAR } from '../utils/scrollbar';
 import {
   firstEnabledIndex,
@@ -19,6 +20,7 @@ export interface SelectMenuOption<T extends string = string> {
   value: T;
   label: string;
   group?: string;
+  semesterStatus?: string;
   /** A second, quieter line under the label, e.g. "Master · Coursework". */
   description?: string;
   /** Shown before the label, e.g. a coloured dot or icon. */
@@ -32,6 +34,7 @@ interface SelectMenuProps<T extends string> {
   id?: string;
   value: T | '';
   options: SelectMenuOption<T>[];
+  semesterMenu?: boolean;
   onChange: (value: T) => void;
   placeholder?: string;
   /** Opt-in search inside the popup; other selectors retain select-only behaviour. */
@@ -78,7 +81,8 @@ const FILTER_MAX_WIDTH = 420;
 export const SelectMenu = <T extends string>({
   id,
   value,
-  options: allOptions,
+  options: suppliedOptions,
+  semesterMenu = false,
   onChange,
   placeholder = 'Select an option',
   searchPlaceholder,
@@ -118,6 +122,7 @@ export const SelectMenu = <T extends string>({
   const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
   const [openUp, setOpenUp] = useState(false);
 
+  const allOptions = semesterMenu ? semesterMenuOptions(suppliedOptions) : suppliedOptions;
   const matchingOptions = searchPlaceholder && query.trim()
     ? allOptions.filter(option => !option.value || `${option.label} ${option.description ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()))
     : allOptions;
@@ -490,13 +495,14 @@ export const SelectMenu = <T extends string>({
             {options.map((option, index) => {
               const isSelected = index === selectedIndex;
               const isActive = index === active;
+              const grouped = semesterMenu || !!option.group;
               const groupStart = index > 0 && options[index - 1].group === option.group
                 ? options.findIndex(item => item.group === option.group) : index;
               return (
                 <React.Fragment key={option.value || `option-${index}`}>
                 {option.group && groupStart === index && (
                   <li id={`${listId}-group-${index}`} role="presentation"
-                    className="mb-0.5 mt-1 border-b border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-bold uppercase leading-4 tracking-wider text-slate-600 first:mt-0">
+                    className="mt-1 flex items-center gap-2.5 px-2.5 py-1 text-[11px] font-semibold leading-4 text-slate-600 first:mt-0 after:h-px after:flex-1 after:bg-slate-200">
                     {option.group}
                   </li>
                 )}
@@ -508,10 +514,13 @@ export const SelectMenu = <T extends string>({
                   aria-disabled={option.disabled || undefined}
                   onMouseMove={() => !option.disabled && index !== active && setActive(index)}
                   onClick={() => choose(index)}
-                  className={`flex items-center gap-2.5 rounded-lg py-2.5 select-none transition-colors ${option.group ? 'pl-5 pr-3' : 'px-3'} ${
+                  className={`flex items-center rounded-lg py-2.5 select-none transition-colors ${grouped ? 'min-h-10 gap-1.5 px-2' : 'gap-2.5 px-3'} ${
                     option.disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'
-                  } ${isActive ? 'bg-slate-100' : isSelected ? 'bg-blue-50/70' : ''}`}
+                  } ${isActive ? (grouped && isSelected ? 'bg-blue-50' : 'bg-slate-100') : isSelected ? 'bg-blue-50/70' : ''}`}
                 >
+                  {grouped && <span aria-hidden="true" className="w-4 shrink-0">
+                    {isSelected && <Check className="size-4 text-blue-700" />}
+                  </span>}
                   {option.leading}
                   <span className="min-w-0 flex-1">
                     <span
@@ -527,8 +536,8 @@ export const SelectMenu = <T extends string>({
                       </span>
                     )}
                   </span>
-                  {option.group && option.description && <span className="shrink-0 text-[11px] text-slate-500">{option.description}</span>}
-                  {isSelected && <Check aria-hidden="true" className="w-4 h-4 shrink-0 text-indigo-600" />}
+                  {option.group && option.description && <span className="shrink-0 text-[11px] text-slate-600">{option.description}</span>}
+                  {!grouped && isSelected && <Check aria-hidden="true" className="w-4 h-4 shrink-0 text-indigo-600" />}
                 </li>
                 </React.Fragment>
               );

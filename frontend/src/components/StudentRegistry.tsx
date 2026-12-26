@@ -980,7 +980,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                     }}
                   />
 
-                  <SelectMenu
+                  <SelectMenu semesterMenu
                     variant="filter"
                     prefix="Intake"
                     aria-label="Filter by intake"
@@ -992,7 +992,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                     }}
                   />
 
-                  <SelectMenu
+                  <SelectMenu semesterMenu
                     variant="filter"
                     prefix="Semester"
                     aria-label="Filter by semester"
@@ -1548,7 +1548,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                           <span id="intake-batch-label" className="form-label block">
                             Intake
                           </span>
-                          <SelectMenu
+                          <SelectMenu semesterMenu
                             id="intake-batch"
                             aria-labelledby="intake-batch-label"
                             placeholder="Choose an intake"
@@ -1563,7 +1563,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                           <span id="current-semester-label" className="form-label block">
                             Current Semester
                           </span>
-                          <SelectMenu
+                          <SelectMenu semesterMenu
                             id="current-semester"
                             aria-labelledby="current-semester-label"
                             placeholder="Choose a semester"

@@ -267,7 +267,7 @@ export const LecturerMarksEntry: React.FC<LecturerMarksEntryProps> = () => {
                 </span>
               </label>
               <label className="form-label min-w-0">Semester
-                <PortalSelect aria-label="Semester" value={selectedSemester} onChange={event => setSelectedSemester(event.target.value)} className="form-control form-control-sm mt-1">
+                <PortalSelect semesterMenu aria-label="Semester" value={selectedSemester} onChange={event => setSelectedSemester(event.target.value)} className="form-control form-control-sm mt-1">
                   <option>All Semesters</option>
                   {semesterOptions.map(semester => <option key={semester} value={semester}>{semester}</option>)}
                 </PortalSelect>

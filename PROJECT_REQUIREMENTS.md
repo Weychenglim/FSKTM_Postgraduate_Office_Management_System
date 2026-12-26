@@ -2567,7 +2567,13 @@ Historical Calendar and lecturer capacity records are available for review. Hist
 
 Office can still formally close or archive existing appointment windows for an Expired semester where the existing transition rules allow it. These actions retain their reasons and audit history.
 
-Use uppercase section headings on lightly shaded bands in the operational semester dropdown. Indent the selectable semester rows under their headings so the groups are easy to distinguish at a glance.
+In the operational semester dropdown, show Current, Upcoming and Previous in sentence case on white with a thin line beside each heading. Keep semester names and lifecycle statuses aligned across rows, with a checkmark beside the selected semester.
+
+Marks Entry → Evaluation period setup uses the same dropdown design. Show only nonempty Current and Upcoming groups for eligible Active and Draft semesters. Preserve the existing date cutoff, locked semester context and historical record display.
+
+The Marks & Evaluation Management overview uses the grouped dropdown while keeping all existing semester choices, including archived semesters and labels available only from evaluation periods. Preserve the default semester, date range and selected semester scope for summaries and record links.
+
+Apply the same visual treatment to semester and semester-based intake dropdowns across reports, lecturer availability, appointments, Marks, files and registry workflows. Keep each screen’s allowed values, default, disabled choices and shortcuts. Use academic session headings when only names are available. Show Drafts in reports when the dates needed to determine upcoming eligibility are unavailable. Independent term and lifecycle filters keep their existing design.
 
 ## Empty states in the five owned modules
 

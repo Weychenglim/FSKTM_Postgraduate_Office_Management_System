@@ -12,7 +12,7 @@ import type { ClosureApproval } from '../types/marks';
  */
 
 import { WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
-import {canSetUpEvaluationPeriod, effectiveSemesterStatus} from '../utils/academicSemesters';
+import {canSetUpEvaluationPeriod, effectiveSemesterStatus, formatSemesterLifecycle} from '../utils/academicSemesters';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {flushSync} from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -147,6 +147,11 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
   const [rubrics, setRubrics] = useState<RubricVersion[]>([]);
   const [semesterRows, setSemesters] = useState<AcademicSemester[]>([]);
   const semesters = semesterRows.filter(canSetUpEvaluationPeriod);
+  const semesterGroups = [
+    {label: 'Current', rows: semesters.filter(row => effectiveSemesterStatus(row) === 'ACTIVE')},
+    {label: 'Upcoming', rows: semesters.filter(row => effectiveSemesterStatus(row) !== 'ACTIVE')
+      .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.id - b.id)},
+  ];
   const [selected, setSelected] = useState<EvaluationPeriodOption | null>(null);
   const [form, setForm] = useState<PeriodForm>(EMPTY_FORM);
   const [newBaseline,setNewBaseline]=useState<PeriodForm>(EMPTY_FORM);
@@ -760,10 +765,15 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
                 >
                   <option value="" disabled hidden={!!form.semesterId}>Select a semester</option>
                   {selected && form.semesterId && !semesters.some(row => String(row.id) === form.semesterId) ? <option value={form.semesterId}>{selectedPeriodSemester?.label ?? selected.semester}</option> : null}
-                  {semesters.map((semester) => (
-                    <option key={semester.id} value={semester.id}>
-                      {semester.label}
-                    </option>
+                  {semesterGroups.map(({label, rows}) => rows.length > 0 && (
+                    <optgroup key={label} label={label}>
+                      {rows.map(semester => (
+                        <option key={semester.id} value={semester.id}
+                          data-description={formatSemesterLifecycle(effectiveSemesterStatus(semester))}>
+                          {semester.label}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </PortalSelect>
                 {fieldError('semesterId')}

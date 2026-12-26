@@ -46,7 +46,7 @@ export const FilterCard: React.FC<FilterCardProps> = ({
             Semester
           </label>
           <div className="relative">
-            <PortalSelect
+            <PortalSelect semesterMenu
               value={semester}
               onChange={(e) => setSemester(e.target.value)}
               className="form-control form-control-md appearance-none pr-10 cursor-pointer"

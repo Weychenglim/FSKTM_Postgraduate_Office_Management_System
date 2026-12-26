@@ -151,7 +151,7 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps & { route?: ReturnTy
         <WorkspaceFilterCard onReset={resetFilters} fieldsClassName={`grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2 ${office ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
           <label className="form-label min-w-0">
             <span className="block mb-1">Academic semester</span>
-            <PortalSelect
+            <PortalSelect semesterMenu
               value={filters.semester ?? 'active'}
               onChange={(event) => updateFilters({ semester: event.target.value })}
               className="form-control form-control-sm"
@@ -160,7 +160,7 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps & { route?: ReturnTy
               <option value="all">All semesters</option>
               <option value="unassigned">Legacy / Unassigned</option>
               {report?.filters.availableSemesters.map((semester) => (
-                <option key={semester.semesterCode} value={semester.semesterCode}>
+                <option key={semester.semesterCode} value={semester.semesterCode} data-semester-status={semester.effectiveStatus ?? semester.lifecycleStatus}>
                   {semester.semester}
                 </option>
               ))}

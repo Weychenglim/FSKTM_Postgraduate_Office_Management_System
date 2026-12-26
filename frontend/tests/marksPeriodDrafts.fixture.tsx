@@ -25,7 +25,7 @@ window.fetch=async(url,options={})=>{
  const path=new URL(String(url),location.origin).pathname,method=(options as RequestInit).method??'GET';
  if(method==='GET'&&path.endsWith('/marks/periods/'))return respond(rows.filter(row=>new URL(String(url),location.origin).searchParams.has('includeArchived')||row.lifecycleStatus!=='ARCHIVED'));
  if(method==='GET'&&path.endsWith('/marks/rubrics/'))return respond([rubric]);
- if(method==='GET'&&path.endsWith('/academics/semesters/'))return respond([semester]);
+ if(method==='GET'&&path.endsWith('/academics/semesters/'))return respond(semesterRows);
  if(method==='GET'&&path.endsWith('/marks/programme-options/'))return respond(['Computer Science']);
  if(method==='GET'&&path.endsWith('/recipient-preview/'))return respond({periodId:1,generatedAt:'2026-10-31T12:00:00+08:00',totals:{students:recipientCount,supervisor:recipientCount,panel:0,total:recipientCount,existing:0,new:recipientCount},missingAppointments:{supervisor:0,panel:0},recipients:Array.from({length:recipientCount},(_,index)=>({matricNo:`TEST-${index}`,studentName:`Student ${index}`,programme:'Computer Science',evaluatorId:1,evaluatorName:'Supervisor',evaluatorRole:'SUPERVISOR',taskStatus:'NEW'}))});
  if(method==='GET'&&path.endsWith('/closure-preview/'))return respond({previewToken:'preview-one',periodId:1,periods:[{periodId:1,name:'First',submitted:0,notStarted:0,draft:0,paused:0,activeWindows:0,unfinished:0}],totals:{submitted:0,notStarted:0,draft:0,paused:0,activeWindows:0,unfinished:0},requiresAcknowledgement:ackRequired});
@@ -44,6 +44,29 @@ let router:ReturnType<typeof createMemoryRouter>;
 function PeriodRoute(){const location=useLocation();return <MarkEntryPeriodConfig contextSearch={location.search} onBack={()=>void router.navigate('/marks')} onManageSemesters={()=>void router.navigate('/semesters')}/>;}
 const mount=async(path='/marks/config',published=false,effectiveStatus='OPEN')=>{root?.unmount();rows=[{...makePeriod(1,'First',published?'PUBLISHED':'DRAFT'),effectiveStatus:published?effectiveStatus:'DRAFT'},makePeriod(2,'Second'),makePeriod(3,'Closed','CLOSED')];writes=[];failWrite=0;failRead=false;holdWrite=false;ackRequired=published;recipientCount=0;root=createRoot(document.getElementById('root')!);router=createMemoryRouter([{path:'/marks/config',element:<PeriodRoute/>},{path:'/marks',element:<div>Marks destination</div>},{path:'/semesters',element:<div>Semesters destination</div>}],{initialEntries:[path]});root.render(<RouterProvider router={router}/>);await until(()=>document.querySelector('[aria-label="Configured evaluation periods"]')||document.getElementById('marks-period-name'));};
 const scenario=async(name:string,run:()=>Promise<void>)=>{try{await run();results.push({name});}catch(error){results.push({name,error:String(error)});}};
+let semesterRows = [semester];
+await scenario('semester groups only offer eligible evaluation semesters', async()=>{
+  const draft = {...semester,id:2,label:'Future semester',lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT',isEffectiveActive:false,startsOn:'2099-01-01',endsOn:'2099-06-30'};
+  semesterRows = [draft, semester,
+    {...draft,id:3,label:'Past draft',startsOn:'2000-01-01',endsOn:'2000-06-30'},
+    {...semester,id:4,label:'Expired semester',effectiveStatus:'EXPIRED',isEffectiveActive:false},
+    {...draft,id:5,label:'Archived semester',lifecycleStatus:'ARCHIVED',effectiveStatus:'ARCHIVED'},
+    {...draft,id:6,label:'Closed semester',lifecycleStatus:'CLOSED',effectiveStatus:'CLOSED'}];
+  try {
+    await mount();
+    await click('New period');
+    const trigger = document.getElementById('marks-period-semesterId')!;
+    trigger.click();
+    await until(()=>document.querySelector('[role="listbox"]'));
+    const options = [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')];
+    const group = (row:HTMLElement)=>document.getElementById(row.getAttribute('aria-describedby')!)?.textContent;
+    check(options.length===2,'Unexpected semester eligibility');
+    check(group(options[0])==='Current' && options[0].textContent===semester.label+'Active' && options[0].ariaSelected==='true','Active semester should be selected');
+    check(group(options[1])==='Upcoming' && options[1].textContent===draft.label+'Draft','Missing upcoming draft');
+    options[1].click();
+    await until(()=>trigger.textContent===draft.label);
+  } finally { semesterRows = [semester]; }
+});
 
 await scenario('initialized new draft and reverted edits leave quietly',async()=>{await mount();await click('New period');check(!!document.getElementById('marks-period-semesterId')&&!!document.getElementById('marks-period-rubricId'),'Default controls missing');await click('Back to Mark Entry Periods');check(!!document.querySelector('[aria-label="Configured evaluation periods"]'),'Seeded draft prompted');await click('New period');input('marks-period-name','Draft');input('marks-period-name','');void router.navigate('/marks');await until(()=>document.body.innerText.includes('Marks destination'));});
 await scenario('dirty local return requires consent and editor omits duplicate actions',async()=>{await mount();await click('New period');input('marks-period-name','Local draft');await click('Back to Mark Entry Periods');check(!!document.querySelector('dialog[open]'),'Missing discard review');await click('Stay on this page');check(field('marks-period-name')==='Local draft','Keep erased form');await click('Back to Mark Entry Periods');await click('Discard changes');await until(()=>!!document.querySelector('[aria-label="Configured evaluation periods"]')&&!document.querySelector('dialog[open]'));await click('New period');check(!button('New period')&&!button('Back to period list'),'Editor retains duplicate navigation buttons');});

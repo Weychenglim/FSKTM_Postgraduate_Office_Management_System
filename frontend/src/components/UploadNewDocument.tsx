@@ -399,7 +399,7 @@ export const UploadNewDocument: React.FC<UploadNewDocumentProps> = ({
                 {moreOpen && (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Semester">
-                      <SelectMenu<string>
+                      <SelectMenu<string> semesterMenu
                         aria-label="Semester"
                         className="h-12"
                         value={semester}

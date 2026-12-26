@@ -1,3 +1,15 @@
+## Academic semester dropdown (26 December 2026)
+
+Updated 29 additional dropdown instances across 22 components, including semester-based intake and completion fields. Existing callers still determine eligibility and defaults. The 17 focused checks and mounted suites for lecturer availability, appointment history, Marks overview, Project Stages and timeline/workflow feedback passed. Availability now checks the visible menu and the native upcoming label. The appointment history runner succeeded in Chrome after the initial browser exited without results.
+
+The Marks & Evaluation Management overview now uses the grouped semester dropdown and retains archived and period-only choices. All 21 mounted overview checks passed across 1440, 390 and 320 px, including selecting a previous semester through the visible menu and loading its monitoring records.
+
+Marks Entry → Evaluation period setup now uses the same grouped menu for eligible Active and Draft semesters. The default selection, context locks and eligibility rules are unchanged. TypeScript, three semester selection tests and 88 mounted Marks draft checks across 1440, 768, 390 and 320 px passed.
+
+Periods & deadlines, Calendar and Lecturer capacity now use sentence-case group headings with fine lines on white. The selected semester has a leading checkmark and a light blue highlight. Lifecycle statuses stay right-aligned. Marks Entry eligibility and semester navigation are unchanged.
+
+TypeScript and four focused semester checks passed. All 136 Periods browser scenarios passed across 1440, 768, 390 and 320 px. Desktop and mobile previews are in `outputs/semester-refined`.
+
 ## Student NRIC, passport and address (25 December 2026)
 
 - Students enter their identity type, number and address in Edit contact details on the Supervisor application. The open form updates at once and the declaration must be accepted again.

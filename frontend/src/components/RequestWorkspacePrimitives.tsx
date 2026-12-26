@@ -165,7 +165,7 @@ export function RequestFilters({ search, onSearch, type, onType, status = '', on
   semester?: string; semesters?: string[]; onSemester?: (value: string) => void; from?: string; onFrom?: (value: string) => void;
   onReset?: () => void; searchLabel?: string; searchPlaceholder?: string; children?: React.ReactNode; workspaceGrid?: boolean;
 }) {
-  const semesterField = onSemester ? <label className="form-label">Semester<PortalSelect className="form-control form-control-sm mt-1" value={semester} onChange={event => onSemester(event.target.value)}><option value="">All semesters</option>{semesters.map(value => <option key={value}>{value}</option>)}</PortalSelect></label> : null;
+  const semesterField = onSemester ? <label className="form-label">Semester<PortalSelect semesterMenu className="form-control form-control-sm mt-1" value={semester} onChange={event => onSemester(event.target.value)}><option value="">All semesters</option>{semesters.map(value => <option key={value}>{value}</option>)}</PortalSelect></label> : null;
   return <WorkspaceFilterCard fieldsClassName={workspaceGrid ? undefined : 'flex flex-wrap items-end gap-3'} onReset={onReset ?? (()=>{onSearch('');onType?.('all');onStatus?.('');onSemester?.('');onFrom?.('');})}>
     <label className={workspaceGrid ? 'form-label min-w-0' : 'form-label min-w-48 flex-1'}>{searchLabel}<input className="form-control form-control-sm mt-1" type="search" value={search} placeholder={searchPlaceholder} onChange={event => onSearch(event.target.value)} /></label>
     {children}

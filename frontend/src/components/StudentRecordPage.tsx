@@ -541,7 +541,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
               </label>
               <label className={field}>
                 Intake
-                <SelectMenu
+                <SelectMenu semesterMenu
                   aria-label="Intake"
                   placeholder="Not recorded"
                   value={draft.intakeDate}
@@ -552,7 +552,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
               </label>
               <label className={field}>
                 Expected completion
-                <SelectMenu
+                <SelectMenu semesterMenu
                   aria-label="Expected completion"
                   placeholder="Estimated"
                   value={draft.expectedCompletion}

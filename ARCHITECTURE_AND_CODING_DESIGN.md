@@ -2668,4 +2668,10 @@ The three Office workspaces use the authorised semester list and shared helpers 
 
 Office Calendar reads accessible Closed and Expired calendars and their audit history through the existing scoped endpoints. Historical reads do not issue publication review tokens. Ordinary calendar, capacity and appointment-window writes validate effective status under the existing semester locks. Marks setup also checks the Malaysia-local Draft end date, locks the semester for creation and checks both source and destination for draft edits. Marks completion-window permission and audit paths remain independent of setup and period-wide writes.
 
-The shared SelectMenu styles group headings as shaded dividers and indents grouped rows. The headings remain presentation elements while the combobox focuses selectable options.
+SelectMenu draws a trailing rule beside each group heading. Grouped options reserve a leading checkmark column and align descriptions on the right. Headings remain presentation elements referenced by aria-describedby, and the combobox focuses selectable options. Ungrouped options retain their trailing checkmark.
+
+MarkEntryPeriodConfig groups the results of canSetUpEvaluationPeriod using PortalSelect optgroups and effective status descriptions. Only the displayed Upcoming group is sorted by start date, preserving the existing default selection order and save validation.
+
+MarksOverview keeps its deduplicated list of semester labels for selection and API requests. PortalSelect groups effective Active semesters under Current, planning drafts under Upcoming in chronological order and remaining registry entries under Previous. Labels found only in evaluation periods appear under Other semesters without an inferred status.
+
+PortalSelect and SelectMenu accept an opt-in semesterMenu prop. The semesterMenuOptions helper groups only the supplied popup options and keeps the original values, disabled flags and native select intact. Explicit groups take priority over lifecycle metadata, followed by year pairs in labels and a Semesters fallback. Report shortcuts precede the choices. File and intake options with value `none` stay last. Availability supplies its own Upcoming group and keeps the upcoming suffix in the closed field. Existing optgroup-based menus share the same row and heading styles.

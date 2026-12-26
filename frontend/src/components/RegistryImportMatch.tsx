@@ -288,7 +288,7 @@ export const RegistryImportMatch: React.FC<RegistryImportMatchProps> = ({
           </div>
           <div className="flex flex-col">
             <span className="form-label">Intake</span>
-            <SelectMenu
+            <SelectMenu semesterMenu
               size="sm"
               aria-label="Intake for every row"
               value={defaults.intake ?? FROM_FILE}
@@ -299,7 +299,7 @@ export const RegistryImportMatch: React.FC<RegistryImportMatchProps> = ({
           </div>
           <div className="flex flex-col">
             <span className="form-label">Current semester</span>
-            <SelectMenu
+            <SelectMenu semesterMenu
               size="sm"
               aria-label="Current semester for every row"
               value={defaults.semester ?? FROM_FILE}
