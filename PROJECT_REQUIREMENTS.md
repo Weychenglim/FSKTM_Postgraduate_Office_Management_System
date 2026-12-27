@@ -1,3 +1,7 @@
+## Dashboard follow-up (27 December 2026)
+
+Dashboard milestones must be readable without horizontal scrolling on phones. Lecturer selection must support keyboard navigation, dismissal and focus return.
+
 ## Panel Appointments UI follow-up (27 December 2026)
 
 Panel request headings must remain readable alongside the review count. Phone history cards must keep the word Coordinator intact in rejection outcomes.

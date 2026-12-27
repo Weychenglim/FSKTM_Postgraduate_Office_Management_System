@@ -380,7 +380,14 @@ await scenario('draft editor groups selection with editing and puts publication 
   await click('Select lecturers');await until(()=>document.querySelector('[role="menu"]'));const menu=document.querySelector<HTMLElement>('[role="menu"]')!;
   check(menu.getBoundingClientRect().left>=0&&menu.getBoundingClientRect().right<=innerWidth+1,'Selection menu overflows');
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await until(()=>!document.querySelector('[role="menu"]'));check(document.activeElement?.getAttribute('aria-label')==='Select lecturers','Escape lost selection trigger focus');
-  await click('Select lecturers');document.querySelector<HTMLElement>('[role="menuitem"]')!.focus();await click('Select this page (10)');await until(()=>text().includes('10 lecturers selected'));check(document.activeElement?.getAttribute('aria-label')==='Select lecturers','Selection action lost keyboard focus');
+  await click('Select lecturers');
+  const options=document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:enabled');
+  check(document.activeElement===options[0],'Selection menu did not focus the first enabled option');
+  options[0].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}));
+  check(document.activeElement===options[options.length-1],'ArrowUp did not skip disabled options');
+  options[options.length-1].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+  check(document.activeElement===options[0],'ArrowDown did not wrap to the first option');
+  await click('Select this page (10)');await until(()=>text().includes('10 lecturers selected'));check(document.activeElement?.getAttribute('aria-label')==='Select lecturers','Selection action lost keyboard focus');
   await click('Select lecturers');await click('Select all 27 matching');await until(()=>text().includes('27 lecturers selected'));
   await click('Select lecturers');await click('Clear selection');await until(()=>!document.querySelector('.capacity-selection-count'));
   await openBulk();check(document.querySelector('dialog[open]')?.textContent?.includes('All matching lecturers (27)'),'Bulk scope lost after clearing selection');await click('Cancel');

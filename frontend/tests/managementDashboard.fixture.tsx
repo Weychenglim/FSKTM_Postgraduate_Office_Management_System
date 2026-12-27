@@ -1,4 +1,5 @@
 import React from 'react';
+import {MemoryRouter} from 'react-router';
 import {createRoot, type Root} from 'react-dom/client';
 import {AcademicSemesterManagement} from '../src/components/AcademicSemesterManagement';
 import {LecturerCapacityManagement} from '../src/components/LecturerCapacityManagement';
@@ -15,6 +16,13 @@ const click=async(label:string)=>{check(button(label),`Missing ${label}`);button
 const setInput=(node:HTMLInputElement,value:string)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(node,value);node.dispatchEvent(new Event('input',{bubbles:true}));};
 const select=(node:HTMLSelectElement,value:string)=>{node.value=value;node.dispatchEvent(new Event('change',{bubbles:true}));};
 const selectWith=(option:string)=>[...container.querySelectorAll<HTMLSelectElement>('select')].find(node=>[...node.options].some(item=>item.value===option))!;
+async function choose(id:string,label:string){
+  await until(()=>document.getElementById(id));
+  document.getElementById(id)!.click();
+  const option=()=>[...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node=>node.textContent?.trim()===label);
+  await until(option);
+  option()!.click();
+}
 const target={id:9,code:'2026-S1',label:'Synthetic active semester',academicSession:'2026/2027',term:'SEMESTER_I',startsOn:'2026-10-01',endsOn:'2027-02-28',lifecycleStatus:'ACTIVE',effectiveStatus:'ACTIVE',isActive:true,activatedAt:null,closedAt:null,archivedAt:null} as AcademicSemester;
 const prior={...target,id:3,code:'2025-S2',label:'Synthetic prior semester',startsOn:'2026-01-01',endsOn:'2026-09-01',lifecycleStatus:'CLOSED',effectiveStatus:'CLOSED',isActive:false} as AcademicSemester;
 const entry={id:1,lecturerId:1,staffNo:'STAFF-01',lecturerName:'Synthetic lecturer',participantLifecycle:'ACTIVE',supervisorLimit:9,panelLimit:4,supervisor:{limit:3,activeLoad:2,reservedLoad:0,state:'AVAILABLE'},panel:{limit:4,activeLoad:1,reservedLoad:1,state:'AVAILABLE'}} as LecturerCapacityEntry;
@@ -82,7 +90,7 @@ await scenario('Supervisor summary filtering pagination and record return agree 
   check(text().includes('Synthetic supervisor 36'),'Second page lost last lecturer');
 });
 await scenario('capacity Published authority stays distinct from selected limits and paginated history retains totals',async()=>{
-  await mount(<LecturerCapacityManagement onBack={()=>{}}/>);
+  await mount(<MemoryRouter initialEntries={['/dashboard/lecturer-capacity']}><LecturerCapacityManagement onBack={()=>{}}/></MemoryRouter>);
   await until(()=>text().includes('Version 109'));
   const policy=()=>container.querySelector('[aria-label="Semester capacity policy"]')?.textContent;
   check(policy()?.includes('Published limitsVersion 109Published'),'Published policy followed selected Draft');
@@ -97,15 +105,18 @@ await scenario('capacity Published authority stays distinct from selected limits
   check(text().includes('137 activities')&&!text().includes('Audit reason 136'),'Activity history totals or page bounds incorrect');
   await click('Next');await until(()=>text().includes('Audit reason 10'));
   await click('Back to Lecturer capacity');await click('View availability');
-  select(selectWith('ENDED'),'ENDED');await until(()=>text().includes('Historical lecturer 0'));
+  await choose('capacity-availability-status','Ended');await until(()=>text().includes('Historical lecturer 0'));
   check(text().includes('Ended'),'Elapsed availability was called Scheduled');
   check(text().includes('117 restrictions'),'Availability history totals incomplete');
   check(!button('Cancel restriction'),'Office availability exposed a lecturer-only mutation');
 });
 await scenario('copy flow previews the single strict prior Published source before any write',async()=>{
-  await mount(<LecturerCapacityManagement onBack={()=>{}}/>);
+  await mount(<MemoryRouter initialEntries={['/dashboard/lecturer-capacity']}><LecturerCapacityManagement onBack={()=>{}}/></MemoryRouter>);
+  await until(()=>text().includes('Version 109'));
   await click('Capacity versions');await click('Start new draft');
-  select(selectWith('previous'),'previous');await until(()=>text().includes('Copies Synthetic prior semester, Version 1'));
+  document.querySelector<HTMLInputElement>('input[name="capacity-preparation-mode"][value="new"]')!.click();
+  await choose('capacity-draft-source','Previous semester');
+  await until(()=>document.body.textContent?.includes('Copies Synthetic prior semester, Version 1'));
   check(text().includes('Synthetic active semester')&&button('Create draft')&&!button('Create draft').disabled,'Copy lacks source/target identity or cannot proceed');
   check(requests.some(url=>url.startsWith('/api/academics/semesters/3/capacity-plans/')),'Eligible source was not read');
 });

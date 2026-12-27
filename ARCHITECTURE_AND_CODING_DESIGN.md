@@ -1,3 +1,7 @@
+## Dashboard follow-up (27 December 2026)
+
+TimelineCalendar uses a container query to replace date-positioned tracks with full-width dated rows below 640 px of available content width. Both presentations use the same event button and details dialog. OverflowMenu opts into initial focus after FloatingMenu placement and handles keyboard traversal of enabled actions.
+
 ## Panel Appointments UI follow-up (27 December 2026)
 
 PanelBrowse uses a min-content heading basis so the view switch can wrap. CoordinatorDataTable and WorkspaceRecordTable give Outcome cells both grid columns below the sm breakpoint. Chrome fixtures check title clearance and word wrapping using text range geometry.

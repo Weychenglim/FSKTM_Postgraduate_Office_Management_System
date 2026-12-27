@@ -1,3 +1,9 @@
+## Dashboard follow-up (27 December 2026)
+
+The initial review passed 231 Django tests and 21 frontend checks. Of 633 browser scenarios, two legacy capacity tests lacked a router and one failed on selection focus. See `outputs/dashboard-qa/index.html` for the initial screenshots and diagnostics.
+
+Fixed mobile calendar visibility and lecturer selection keyboard navigation. Updated the capacity fixtures to exercise current routing and dropdown controls. The affected Chrome suites passed. Live Dashboard checks covered Office, Coordinator, Lecturer and Student at 320, 390, 768 and 1440 px, including service recovery, event details and phase switching.
+
 ## Panel Appointments UI follow-up (27 December 2026)
 
 Fixed the overlapping Panel request heading and split rejection badge. TypeScript, the production build and both Chrome suites passed across 118 scenario runs. The frontend fixture gallery at `outputs/panel-ui-retest/index.html` includes 20 screenshots at 320, 390, 768 and 1440 px.
