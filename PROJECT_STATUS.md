@@ -1,3 +1,7 @@
+## Workflow reconciliation dialog retest (27 December 2026)
+
+Reproduced the disappearing reason by pausing the refresh after the repair committed. Moved form cleanup to dialog completion. Verified that reasons remain visible during refresh for repairs and warning acceptance, and that refresh failure recovery does not repeat a write. All 69 Chrome scenarios, 36 live browser assertions across two Django journeys, TypeScript and the production build passed. Vite reported its existing bundle size warning. See `outputs/workflow-retest/index.html` for 71 UI screenshots including the original failure, plus seven test log pages.
+
 ## Workflow and Approval Tracking QA (27 December 2026)
 
 Passed 147 backend tests, 26 frontend checks, 137 mounted scenarios and 156 assertions in eight live Django browser journeys. Approval progress, filtered workbooks, student record switching, privacy, reconciliation, repair audits and retries were exercised with synthetic data. Three supplemental screenshot checks read transient date filter state. The same conditions passed after rendering settled at all four widths, including blocked invalid exports. Empty workbook downloads are supported.
