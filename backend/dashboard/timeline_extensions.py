@@ -38,7 +38,7 @@ def extend_timeline_entry_view(request, pk):
     entry = SemesterTimelineEntry.objects.select_for_update().select_related('timeline').filter(pk=pk).first()
     if entry is None:
         return Response({'error': 'Timeline event was removed. Reload the timeline.'}, status=404)
-    if not semester or semester.lifecycle_status not in ('DRAFT', 'ACTIVE') or not entry.timeline.is_active:
+    if not semester or semester.effective_status not in ('DRAFT', 'ACTIVE') or not entry.timeline.is_active:
         return Response({'error': 'This timeline is no longer editable.'}, status=409)
     if entry.operational_period_id or entry.marks_period_id:
         return Response({'error': 'Extend the linked period through its shared period controls.'}, status=409)

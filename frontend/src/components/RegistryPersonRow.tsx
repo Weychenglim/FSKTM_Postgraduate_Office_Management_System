@@ -97,7 +97,7 @@ export const PeopleFilters: React.FC<{
         options={[{ value: 'All', label: 'All programmes', triggerLabel: 'All' }, ...programmes.map(value => ({ value, label: shortProgramme(value) || 'No programme' }))]}
         onChange={onProgramme}
       />
-      <SelectMenu
+      <SelectMenu semesterMenu
         variant="filter"
         prefix="Intake"
         aria-label="Filter by intake"

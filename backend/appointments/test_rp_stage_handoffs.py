@@ -190,7 +190,10 @@ class RPStageAppointmentHandoffTests(APITestCase):
             student=self.student, supervisor=self.new_supervisor, approved_by=self.coordinator)
         self.semester = second
         self.assertEqual(self.workload(second), (1, 1))
-        third = self.prepare_next(term='SEMESTER_I', session='2100/2101')
+        # Keep the current plan editable until the next semester starts.
+        rollover = timezone.now() + timezone.timedelta(days=1)
+        third = self.prepare_next(term='SEMESTER_I', session='2100/2101',
+                                  starts_on=timezone.localdate(rollover))
         current_plan = second.capacity_plans.get(lifecycle_status='PUBLISHED')
         future_plan = third.capacity_plans.get(lifecycle_status='PUBLISHED')
         for plan, expected in ((current_plan, 0), (future_plan, 1)):
@@ -221,13 +224,14 @@ class RPStageAppointmentHandoffTests(APITestCase):
                 self.assertEqual(self.workload(third), (1, 1))
 
         # The zero limit is only safe if the projected release really happens.
-        with patch('appointments.rp_rollover.release_completed_rp2_appointments'):
+        with patch('django.utils.timezone.now', return_value=rollover), \
+                patch('appointments.rp_rollover.release_completed_rp2_appointments'):
             with self.assertRaisesRegex(SemesterConflict, 'committed workload'):
                 self.activate_next(third)
         self.assertEqual(self.workload(third), (1, 1))
 
         # Office can activate throughout the semester, even after the planned start.
-        with patch('django.utils.timezone.now', return_value=timezone.now() + timezone.timedelta(days=1)):
+        with patch('django.utils.timezone.now', return_value=rollover + timezone.timedelta(days=1)):
             self.activate_next(third)
         self.assertEqual(self.workload(third), (0, 0))
         for row in (self.supervisor_appointment, self.panel_appointment, supporting):

@@ -8,6 +8,7 @@ const MARGIN = 8;
 interface FloatingMenuProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'style'> {
   anchor: React.RefObject<HTMLElement | null>;
   onClose: () => void;
+  initialFocus?: 'first' | 'last';
   width?: number;
   maxHeight?: number;
   align?: 'left' | 'right';
@@ -18,7 +19,7 @@ interface FloatingMenuProps extends Omit<React.HTMLAttributes<HTMLDivElement>, '
  * over the page, so it never stretches the page or adds a second scrollbar,
  * and opened upwards when there is more room above.
  */
-export const FloatingMenu: React.FC<FloatingMenuProps> = ({ anchor, onClose, width, maxHeight = 416, align = 'left', className = '', children, ...rest }) => {
+export const FloatingMenu: React.FC<FloatingMenuProps> = ({ anchor, onClose, initialFocus, width, maxHeight = 416, align = 'left', className = '', children, ...rest }) => {
   const panel = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<React.CSSProperties>({ visibility: 'hidden' });
   const close = useRef(onClose);
@@ -44,6 +45,13 @@ export const FloatingMenu: React.FC<FloatingMenuProps> = ({ anchor, onClose, wid
   }, [anchor, width, maxHeight, align]);
 
   useLayoutEffect(place);
+
+  // The portal is hidden until its first placement, so focus only once visible.
+  useLayoutEffect(() => {
+    if (!initialFocus || style.visibility === 'hidden') return;
+    const items = panel.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:enabled');
+    if (items?.length) items[initialFocus === 'first' ? 0 : items.length - 1].focus();
+  }, [initialFocus, style.visibility]);
 
   useEffect(() => {
     const update = (event: Event) => {

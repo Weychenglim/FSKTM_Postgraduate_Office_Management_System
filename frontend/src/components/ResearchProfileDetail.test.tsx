@@ -25,6 +25,19 @@ test('All roles read independent overview and current research without input-sty
   }
 });
 
+test('Missing profile copy follows the successful read and selection context', () => {
+  const empty = {...options, profile: null};
+  const student = render('Student', {options: empty});
+  assert.match(student, /<h3[^>]*>No research profile available<\/h3>/);
+  assert.match(student, /recorded for your account/);
+  assert.doesNotMatch(student, /Create research profile|Request research change|Revision history/);
+  for (const role of ['Lecturer', 'Programme Coordinator', 'Office Staff/Admin'] as const) {
+    assert.match(render(role, {options: empty, selectedStudentId: 7}), /recorded for the selected student/);
+    assert.match(render(role, {options: empty}), /No student selected/);
+    assert.match(render(role, {options: {...empty, students: []}}), /No eligible students with research profiles/);
+  }
+});
+
 test('Student profile shows submitted research intent in readable groups below current research', () => {
   const html = render('Student', {options: {...options, profile: {
     ...profile, researchArea: 'Human-computer interaction', submittedIntent: {

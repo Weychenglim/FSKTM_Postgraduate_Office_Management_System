@@ -363,6 +363,8 @@ def _reconciliation_actions(user, *, include_programme=False):
             recordType="RECONCILIATION_ISSUE",
             recordId=issue.issue_id,
             **({'programme': issue.programme or 'Faculty-wide'} if include_programme else {}),
+            **({'completionReviewTaskId': issue.record_id}
+               if include_programme and issue.current_state.get('closedWithUnfinishedWork') else {}),
         )
         for issue in detect_reconciliation_issues()
         if issue.severity == "BLOCKING"

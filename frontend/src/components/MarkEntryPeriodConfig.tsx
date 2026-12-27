@@ -12,6 +12,7 @@ import type { ClosureApproval } from '../types/marks';
  */
 
 import { WORKSPACE_PAGE_SIZE } from './RequestWorkspacePrimitives';
+import {canSetUpEvaluationPeriod, effectiveSemesterStatus, formatSemesterLifecycle} from '../utils/academicSemesters';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {flushSync} from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -144,7 +145,13 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
   const contextRequest=useRef(0);
   const [periods, setPeriods] = useState<EvaluationPeriodOption[]>([]);
   const [rubrics, setRubrics] = useState<RubricVersion[]>([]);
-  const [semesters, setSemesters] = useState<AcademicSemester[]>([]);
+  const [semesterRows, setSemesters] = useState<AcademicSemester[]>([]);
+  const semesters = semesterRows.filter(canSetUpEvaluationPeriod);
+  const semesterGroups = [
+    {label: 'Current', rows: semesters.filter(row => effectiveSemesterStatus(row) === 'ACTIVE')},
+    {label: 'Upcoming', rows: semesters.filter(row => effectiveSemesterStatus(row) !== 'ACTIVE')
+      .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.id - b.id)},
+  ];
   const [selected, setSelected] = useState<EvaluationPeriodOption | null>(null);
   const [form, setForm] = useState<PeriodForm>(EMPTY_FORM);
   const [newBaseline,setNewBaseline]=useState<PeriodForm>(EMPTY_FORM);
@@ -223,17 +230,15 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
       invalidatePreview();
       setPeriods(periodRows.filter(row => (!context.semesterId || row.semesterId === context.semesterId) && (includeArchived || row.lifecycleStatus !== 'ARCHIVED')));
       setRubrics(rubricRows);
-      const editableSemesters = semesterRows.filter((semester) => (
-        semester.lifecycleStatus === 'DRAFT' || semester.lifecycleStatus === 'ACTIVE'
-      ));
-      setSemesters(editableSemesters);
+      const editableSemesters = semesterRows.filter(canSetUpEvaluationPeriod);
+      setSemesters(semesterRows);
       setForm((current) => (
         context.semesterId?(current.semesterId===String(context.semesterId)?current:{...EMPTY_FORM,semesterId:String(context.semesterId)}):current.semesterId
           ? current
           : {
               ...current,
               semesterId: String(
-                editableSemesters.find((semester) => semester.effectiveStatus === 'ACTIVE')?.id
+                editableSemesters.find((semester) => effectiveSemesterStatus(semester) === 'ACTIVE')?.id
                 ?? editableSemesters[0]?.id
                 ?? '',
               ),
@@ -286,7 +291,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
     const initial={
       ...EMPTY_FORM,
       semesterId: String(
-        context.semesterId??semesters.find((semester) => semester.effectiveStatus === 'ACTIVE')?.id
+        context.semesterId??semesters.find((semester) => effectiveSemesterStatus(semester) === 'ACTIVE')?.id
         ?? semesters[0]?.id
         ?? '',
       ),
@@ -386,7 +391,8 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
 
   const savePeriod = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (pendingWrite.current || saving || selecting || loading || contextBlocked || savedReadBlocked || conflictBlocked || (selected && selected.lifecycleStatus !== 'DRAFT')) return;
+    if (pendingWrite.current || saving || selecting || loading || contextBlocked || savedReadBlocked || conflictBlocked || !draftEditable) return;
+    if (!canSetUpEvaluationPeriod(formSemester)) {report({message:'Choose an eligible Draft or Active semester.',fields:{semesterId:'Select an eligible academic semester.'}});return;}
     const requestedScope=contextSearch;
     if (!form.assessment) {report({message:'Choose Research Project 1 or Research Project 2 before saving.',fields:{assessment:'Select an assessment explicitly.'}});return;}
     if (!rolesCompatible) {report({message:'Choose a configured rubric and compatible evaluator roles.',fields:{evaluatorRoles:'The selected rubric must permit every selected role.'}});return;}
@@ -494,7 +500,11 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
     }
   };
 
-  const draftEditable = (!selected || selected.lifecycleStatus === 'DRAFT')&&(!contextSemester||['DRAFT','ACTIVE'].includes(contextSemester.lifecycleStatus));
+  const selectedPeriodSemester = semesterRows.find(row => row.id === selected?.semesterId);
+  const formSemester = semesterRows.find(row => String(row.id) === form.semesterId);
+  const draftEditable = (selected ? selected.lifecycleStatus === 'DRAFT' &&
+    (selected.semesterId == null ? semesters.length > 0 : canSetUpEvaluationPeriod(selectedPeriodSemester)) : semesters.length > 0)
+    && (!contextSemester || canSetUpEvaluationPeriod(contextSemester));
   const published = selected?.lifecycleStatus === 'PUBLISHED';
   const closed = selected?.lifecycleStatus === 'CLOSED';
   const closureOpen = !!published && closureContext?.periodId === selected?.id && closureContext?.search === contextSearch;
@@ -507,7 +517,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
   const assignedRubric = selected?.rubric && String(selected.rubric.id)===form.rubricId ? selected.rubric : rubrics.find(rubric=>String(rubric.id)===form.rubricId);
   const allowedRoles = assignedRubric?.allowedEvaluatorRoles ?? [];
   const rolesCompatible = allowedRoles.length > 0 && form.evaluatorRoles.length > 0 && form.evaluatorRoles.every(role=>allowedRoles.includes(role));
-  const canPublish = !!form.assessment && rolesCompatible && !saving && !selecting && !previewLoading && !conflictBlocked && !savedReadBlocked && canPublishPeriodPreview(selected, formSnapshot, savedFormSnapshot, preview);
+  const canPublish = draftEditable && !!selectedPeriodSemester && effectiveSemesterStatus(selectedPeriodSemester) === 'ACTIVE' && !!form.assessment && rolesCompatible && !saving && !selecting && !previewLoading && !conflictBlocked && !savedReadBlocked && canPublishPeriodPreview(selected, formSnapshot, savedFormSnapshot, preview);
   const selectableProgrammes = [...new Set([...programmeOptions, ...form.programmes])].sort();
 
   const loadRecipientPreview = async () => {
@@ -543,7 +553,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
   }, [editorOpen, selected, formSnapshot, hasUnsavedChanges, saving, selecting, loading, includeArchived]);
 
   const emptyList = !editorOpen && !loading && !error && !contextBlocked && periods.length === 0;
-  const newPeriodDisabled = saving || loading || contextBlocked || savedReadBlocked || conflictBlocked || !!contextSemester && !['DRAFT', 'ACTIVE'].includes(contextSemester.lifecycleStatus);
+  const newPeriodDisabled = saving || loading || contextBlocked || savedReadBlocked || conflictBlocked || (contextSemester ? !canSetUpEvaluationPeriod(contextSemester) : !semesters.length);
 
   const leaveTo=(action:()=>void)=>{
     if(pendingWrite.current||saving||selecting)return;
@@ -642,7 +652,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
             <div><dt className="text-xs text-slate-500">Programmes</dt><dd className="mt-1 text-slate-800">{selected?.programmeScope === 'SELECTED' ? selected.programmes?.join(', ') : 'All programmes'}</dd></div>
             <div><dt className="text-xs text-slate-500">Evaluators</dt><dd className="mt-1 text-slate-800">{(selected?.evaluatorRoles || ['SUPERVISOR', 'PANEL']).map(role => role === 'SUPERVISOR' ? 'Supervisor' : 'Panel').join(' and ')}</dd></div>
           </dl>
-          {preview?.totals.total === 0 ? <p>No recipients matched this preview. Publishing may create no tasks now; later eligible appointments may add tasks automatically.</p> : <p className="text-sm font-semibold text-slate-900">{preview?.totals.total ?? 0} {(preview?.totals.total ?? 0) === 1 ? 'task' : 'tasks'} for {preview?.totals.students ?? 0} {(preview?.totals.students ?? 0) === 1 ? 'student' : 'students'}</p>}
+          {preview?.totals.total === 0 ? <EmptyState compact title="No recipients matched this preview." description="Publishing may create no tasks now. Later eligible appointments may add tasks automatically." /> : <p className="text-sm font-semibold text-slate-900">{preview?.totals.total ?? 0} {(preview?.totals.total ?? 0) === 1 ? 'task' : 'tasks'} for {preview?.totals.students ?? 0} {(preview?.totals.students ?? 0) === 1 ? 'student' : 'students'}</p>}
           <div className="space-y-1 text-xs text-slate-500"><p>Estimate as of {preview?.generatedAt ? displayDateTime(preview.generatedAt) : 'the last available preview'}.</p><p>Recipients may change before publication.</p></div>
         </div> : <>Archive {selected?.name} for {selected?.semester}? Reason: {reason}</>}
         confirmLabel={finalReview === 'publish' ? 'Publish period' : 'Archive period'}
@@ -709,7 +719,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
             <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
               <div ref={editorHeading} tabIndex={-1}>
                 <MarksHeading icon={CalendarClock}>{selected ? 'Period configuration' : 'New draft period'}</MarksHeading>
-                {selected && !draftEditable ? <p className="card-description mt-1">Published periods lock their dates, recipients and rubric. Manage extensions in Periods &amp; deadlines.</p> : null}
+                {selected && !draftEditable ? <p className="card-description mt-1">{selected.lifecycleStatus === 'DRAFT' ? 'This semester is unavailable for evaluation setup. The saved draft is available for review.' : 'Published periods lock their dates, recipients and rubric. Manage extensions in Periods & deadlines.'}</p> : null}
               </div>
               <div className="flex flex-wrap items-center gap-3">
               {selected ? (
@@ -754,11 +764,16 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
                   className="form-control form-control-md mt-2 w-full disabled:bg-slate-100"
                 >
                   <option value="" disabled hidden={!!form.semesterId}>Select a semester</option>
-                  {contextSemester&&!semesters.some(row=>row.id===contextSemester.id)?<option value={contextSemester.id}>{contextSemester.label}</option>:null}
-                  {semesters.map((semester) => (
-                    <option key={semester.id} value={semester.id}>
-                      {semester.label}
-                    </option>
+                  {selected && form.semesterId && !semesters.some(row => String(row.id) === form.semesterId) ? <option value={form.semesterId}>{selectedPeriodSemester?.label ?? selected.semester}</option> : null}
+                  {semesterGroups.map(({label, rows}) => rows.length > 0 && (
+                    <optgroup key={label} label={label}>
+                      {rows.map(semester => (
+                        <option key={semester.id} value={semester.id}
+                          data-description={formatSemesterLifecycle(effectiveSemesterStatus(semester))}>
+                          {semester.label}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </PortalSelect>
                 {fieldError('semesterId')}

@@ -12,7 +12,7 @@ import { useListState } from './ListState';
 import { PageHeader, PortalButton, PortalCard } from './PortalPrimitives';
 import { PortalSelect } from './PortalSelect';
 import { WorkspaceFilterCard } from './RequestWorkspacePrimitives';
-import { ErrorState, LoadingState } from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
 
 const recordCountFormat = new Intl.NumberFormat('en-MY');
 
@@ -151,7 +151,7 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps & { route?: ReturnTy
         <WorkspaceFilterCard onReset={resetFilters} fieldsClassName={`grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2 ${office ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
           <label className="form-label min-w-0">
             <span className="block mb-1">Academic semester</span>
-            <PortalSelect
+            <PortalSelect semesterMenu
               value={filters.semester ?? 'active'}
               onChange={(event) => updateFilters({ semester: event.target.value })}
               className="form-control form-control-sm"
@@ -160,7 +160,7 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps & { route?: ReturnTy
               <option value="all">All semesters</option>
               <option value="unassigned">Legacy / Unassigned</option>
               {report?.filters.availableSemesters.map((semester) => (
-                <option key={semester.semesterCode} value={semester.semesterCode}>
+                <option key={semester.semesterCode} value={semester.semesterCode} data-semester-status={semester.effectiveStatus ?? semester.lifecycleStatus}>
                   {semester.semester}
                 </option>
               ))}
@@ -246,10 +246,7 @@ const WorkflowReportsContent: React.FC<WorkflowReportsProps & { route?: ReturnTy
 
               <div className="min-w-0 border-t border-slate-200 pt-4 md:border-l md:border-t-0 md:pl-7 md:pt-0">
                 {matchingCount === 0 ? (
-                  <div role="status">
-                    <h3 className="card-value">No matching records</h3>
-                    <p className="card-description mt-1">Change the filters to find records.</p>
-                  </div>
+                  <EmptyState compact announce title="No matching records" description="Change the filters to find records." />
                 ) : matchingSheets.length > 0 && (
                   <table aria-label="Records by workbook sheet" className="w-full text-sm">
                     <thead className="border-b border-slate-200 text-slate-600">

@@ -29,7 +29,7 @@ window.fetch=async(input,init={})=>{
  const url=new URL(String(input),location.origin);
  const path=url.pathname;
  if(path.endsWith('/academics/semesters/'))return Response.json([semester, {...semester,id:3,code:'2026-2027-S2',label:'Semester II 2026/2027',term:'SEMESTER_II',lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT'}]);
- if(path.endsWith('/timeline/active/'))return readFail&&writes?Response.json({error:'Refresh unavailable.'},{status:500}):Response.json(timeline);
+ if(path.endsWith('/timeline/active/'))return readFail&&writes?Response.json({error:'Refresh unavailable.'},{status:500}):Response.json({...timeline,semesterId:Number(url.searchParams.get('semesterId'))});
  if(path.endsWith('/timeline/audit-logs/'))return Response.json({logs:[],total:0});
  if(path.endsWith('/upload/preview/')){
   const body=init.body as FormData, mode=body.get('mode');
@@ -64,7 +64,7 @@ async function mount(nested=false,browser=false, path='/?semester=2'){root?.unmo
  const content=<SessionExitProvider scopeKey="fixture">{exit=><><button onClick={()=>exit(()=>{signouts++;})}>Sign out</button>{nested?<RecordPage title="Calendar parent" backLabel="Back" onBack={()=>{}}>{calendar}</RecordPage>:calendar}</>}</SessionExitProvider>;
  const routes=[{path:'/',element:content},{path:'/other',element:<p>Destination</p>}];
  if(browser){history.replaceState(null,'','/other');router=createBrowserRouter(routes);await router.navigate(path);}else router=createMemoryRouter(routes,{initialEntries:['/other',path],initialIndex:1});
- root=createRoot(document.getElementById('root')!);root.render(<React.StrictMode><RouterProvider router={router}/></React.StrictMode>);await until(()=>path.includes('view=history') ? document.querySelector<HTMLSelectElement>('[aria-label="Semester context"] select')?.value : button('Add events')&&!button('Add events')!.disabled);
+ root=createRoot(document.getElementById('root')!);root.render(<React.StrictMode><RouterProvider router={router}/></React.StrictMode>);await until(()=>path.includes('semester=99') ? document.body.textContent?.includes('Semester unavailable') : path.includes('view=history') ? document.querySelector<HTMLSelectElement>('[aria-label="Semester context"] select')?.value : button('Add events')&&!button('Add events')!.disabled);
 }
 async function open(){await click('Add events');await until(()=>document.querySelector(title));}
 async function fill(){await change(title,'Keep calendar draft');await pickDate('add-timeline-start','2026-10-21');await pickDate('add-timeline-end','2026-10-22');await pause();}
@@ -96,9 +96,10 @@ await scenario('Calendar links restore the semester and view, including Back', a
  await router!.navigate(-1);await pause();
  check(view()==='History', 'Back did not restore History: '+query());
  await mount(false,false,'/?semester=99&view=unsupported');
- await until(()=>view()==='Calendar');
- check(document.querySelector<HTMLSelectElement>('[aria-label="Semester context"] select')?.value==='2','Invalid link did not use the active semester');
- check(query().get('semester')==='2','Default semester is missing from copied link');
+ check(document.querySelector<HTMLSelectElement>('[aria-label="Semester context"] select')?.value==='','Invalid link selected another semester');
+ check(query().get('semester')==='99','Explicit unavailable semester was replaced');
+ await mount(false,false,'/');
+ check(new URLSearchParams(router!.state.location.search).get('semester')==='2','Default semester is missing from copied link');
 });
 await scenario('Add is default; one replacement confirmation covers warnings and resets per file',async()=>{
  await mount();await open();await file();check(document.querySelector<HTMLSelectElement>('select[aria-label="Import action"]')?.value==='ADD','Import default is destructive');await replacement();await click('Preview import');await until(()=>button('Import 1 event'));

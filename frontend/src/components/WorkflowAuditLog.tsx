@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, History } from 'lucide-react';
 import { SupervisorWorkflowEvent } from '../types';
+import { EmptyState } from './StateViews';
 
 interface WorkflowAuditLogProps {
   events?: SupervisorWorkflowEvent[];
@@ -11,7 +12,7 @@ const humanize = (value: string) =>
 
 export const WorkflowAuditLog: React.FC<WorkflowAuditLogProps> = ({ events = [] }) => {
   const [expanded, setExpanded] = useState(false);
-  if (events.length === 0) return null;
+  if (events.length === 0) return <EmptyState compact icon={History} title="No audit history recorded." />;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white">

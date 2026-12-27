@@ -8,7 +8,7 @@ import { useListState } from './ListState';
 import { RecordPage } from './RecordPage';
 import { useRecordDraft } from './RecordDraft';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronDown, FilePenLine, History } from 'lucide-react';
+import { BookOpen, ChevronDown, FilePenLine, FileText, History } from 'lucide-react';
 import { ApiError } from '../services/apiClient';
 import { cancelResearchAmendment, correctResearchProfile, decideResearchAmendment, getNextResearchAmendment, loadResearchAmendmentWorkspace, submitResearchAmendment } from '../services/researchAmendmentsApi';
 import type { AmendmentInput, ResearchAmendment, ResearchAmendmentOptions, ResearchRevision, ResearchPageQuery, ResearchPagination, ResearchNextTarget } from '../services/researchAmendmentsApi';
@@ -142,9 +142,10 @@ export function StudentResearchProfileCard({options,hasPending,onNavigateToProfi
   </section>;
 }
 
-export function ResearchAmendmentRouteContent({ routeView, routeRequestId, role, options, rows, revisions, busy, onAction, onNavigateToRequest, onNavigateToProfile, onNavigateToNew, requestForm, requestView = 'requests', requestSearch = '', requestPage = 1, requestPageSize, onRequestPage, onRequestPageSize, pagination, researchFilters }: ResearchNavigationProps & {
+export function ResearchAmendmentRouteContent({ routeView, routeRequestId, role, selectedStudentId, options, rows, revisions, busy, onAction, onNavigateToRequest, onNavigateToProfile, onNavigateToNew, requestForm, requestView = 'requests', requestSearch = '', requestPage = 1, requestPageSize, onRequestPage, onRequestPageSize, pagination, researchFilters }: ResearchNavigationProps & {
   role?: UserRole;
   options: ResearchAmendmentOptions;
+  selectedStudentId?: number;
   rows: ResearchAmendment[];
   revisions: ResearchRevision[];
   busy: boolean;
@@ -167,7 +168,11 @@ export function ResearchAmendmentRouteContent({ routeView, routeRequestId, role,
     return <p className="card-description">{studentView && rows.some(row => row.status.startsWith('PENDING')) ? 'You have a request awaiting a decision. You can submit another after it is resolved.' : 'You cannot request a research change at this time.'}</p>;
   }
   if (routeView === 'profile') {
-    if(!options.profile)return <p className="card-description">{(lecturerView||role==='Office Staff/Admin') && options.students.length ? 'Select a student to view their current research profile and saved revisions.' : 'No current research profile is available.'}</p>;
+    if (!options.profile) {
+      if (studentView) return <EmptyState icon={FileText} title="No research profile available" description="There is no current research profile recorded for your account." />;
+      if (selectedStudentId) return <EmptyState icon={FileText} title="No research profile available" description="There is no current research profile recorded for the selected student." />;
+      return <EmptyState icon={FileText} title={options.students.length ? 'No student selected' : 'No eligible students with research profiles'} />;
+    }
     const canNavigate=!!onNavigateToNew;
     const actions=canNavigate && role==='Office Staff/Admin' && options.canCorrect ? <>
       {options.canCorrect ? <PortalButton size="sm" variant="primary" icon={FilePenLine} disabled={busy} onClick={()=>onNavigateToNew('CORRECTION')}>Correct research text</PortalButton> : null}
@@ -392,7 +397,18 @@ export function ResearchAmendments({ onChanged, onCreationSaved, role, refreshVe
     try { const data = await loadResearchAmendmentWorkspace({coordinator:coordinatorView,office:role==='Office Staff/Admin', student:studentView, lecturer:lecturerView, routeView:routedView, requestId:routeRequestId, studentId:requestStudentId, pageQuery:JSON.parse(pageQuery)}); if (token === version.current && currentScope.current === scope) { setOptions(data.options); setRows(data.requests); setRevisions(data.revisions); setPagination(data.pagination); setLoadedScope(scope);
       if (creationSession.current.generation === session) setCreation(current => current?.session === session ? current : {session, options: data.options, revision: (current?.revision ?? 0) + 1});
     } else if (strict) throw new Error('The research record changed while it was loading. Review the current record again.'); }
-    catch (failure) { if (token === version.current && currentScope.current === scope) { setLoadedScope(scope); setError(failure instanceof Error ? failure.message : 'Research changes could not be loaded.'); } if (strict) throw failure; }
+    catch (failure) {
+      if (token === version.current && currentScope.current === scope) {
+        setLoadedScope(scope);
+        // A selected-profile 404 covers both missing and out-of-scope records.
+        const unavailableProfile = routedView === 'profile' && requestStudentId !== undefined
+          && failure instanceof ApiError && failure.status === 404;
+        setError(unavailableProfile
+          ? 'The selected research profile is unavailable or outside your authorised scope.'
+          : failure instanceof Error ? failure.message : 'Research changes could not be loaded.');
+      }
+      if (strict) throw failure;
+    }
     finally { if (token === version.current) setLoading(false); }
   }, [requestStudentId, scope, coordinatorView, studentView, lecturerView, role, routedView, routeRequestId, pageQuery, session]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -528,9 +544,9 @@ export function ResearchAmendments({ onChanged, onCreationSaved, role, refreshVe
       {!staffPaged && lecturerList && onRequestSearch ? <RequestFilters onReset={onRequestReset ?? (()=>{onRequestSearch('');setStudentId(undefined);onRequestPage?.(1);setEdit(null);})} search={requestSearch} onSearch={onRequestSearch}>{studentSelector}</RequestFilters> : studentSelector ? <div className="flex flex-wrap items-end gap-3">{studentSelector}</div> : null}
       {!routedView ? studentView ? creationOptions?.canSubmitResearch ? <details><summary className="card-value cursor-pointer text-blue-600">Request a research change</summary><div className="mt-3">{requestForm}</div></details> : rows.some(row => row.status.startsWith('PENDING')) ? <p className="card-description rounded-lg bg-slate-50 p-3">You have a request awaiting a decision. You can submit another after it is resolved.</p> : null : (options.canCorrect || options.canSubmitResearch) ? <PortalButton disabled={busy} onClick={() => { setCreationEpoch(value => value + 1); setLocalNew(true); }}>Request research change</PortalButton> : null : null}
       {coordinatorView && routedView === 'detail' && nextQueue && onNavigateToNextRequest ? <ResearchNextRequestControl nextId={nextRequest.scope === nextScope ? nextRequest.target?.id ?? null : null} loading={nextRequest.loading} disabled={pageLoading || busy || !!edit} error={nextRequest.scope === nextScope ? nextRequest.error : null} onNext={() => { if (!busy && !edit && !pageLoading && nextRequest.scope === nextScope && !nextRequest.loading && nextRequest.target) onNavigateToNextRequest(String(nextRequest.target.id),nextRequest.target.page); }} /> : null}
-      {routedView ? <ResearchAmendmentRouteContent routeView={routedView} routeRequestId={routeRequestId} role={role} options={routedView === 'new' && creationOptions ? creationOptions : options} rows={rows} revisions={revisions} busy={busy} onAction={selectAction} requestForm={requestForm} onNavigateToRequest={onNavigateToRequest} onNavigateToProfile={onNavigateToProfile} onNavigateToNew={onNavigateToNew} requestView={requestView} requestSearch={requestSearch} requestPage={requestPage} requestPageSize={requestPageSize} onRequestPage={onRequestPage} onRequestPageSize={onRequestPageSize} pagination={pagination} researchFilters={researchFilters} /> : <>
+      {routedView ? <ResearchAmendmentRouteContent routeView={routedView} routeRequestId={routeRequestId} role={role} selectedStudentId={requestStudentId} options={routedView === 'new' && creationOptions ? creationOptions : options} rows={rows} revisions={revisions} busy={busy} onAction={selectAction} requestForm={requestForm} onNavigateToRequest={onNavigateToRequest} onNavigateToProfile={onNavigateToProfile} onNavigateToNew={onNavigateToNew} requestView={requestView} requestSearch={requestSearch} requestPage={requestPage} requestPageSize={requestPageSize} onRequestPage={onRequestPage} onRequestPageSize={onRequestPageSize} pagination={pagination} researchFilters={researchFilters} /> : <>
         {compactView ? rows.map(row => <ResearchAmendmentCard key={row.id} row={row} studentView={studentView} lecturerView={lecturerView} busy={busy} onAction={selectAction} />) : <WorkspaceRecordTable label="Research change request records" rows={rows.map(row => researchWorkspaceRecord(row, busy, () => setLocalDetail(row.id)))} />}
-        {!rows.length ? <EmptyState title="No research amendment or transfer requests to display." /> : null}
+        {!rows.length ? <EmptyState announce title="No research amendment or transfer requests to display." /> : null}
         {revisions.length ? <details><summary className="card-value cursor-pointer">{compactView ? 'Research profile history' : 'Research revision history'} ({revisions.length})</summary>{studentView ? <p className="card-description mt-2">Saved research profiles, including your initial record and approved changes.</p> : null}<div className="mt-3 space-y-3">{revisions.map(revision => <ResearchRevisionCard key={revision.id} revision={revision} studentView={studentView} lecturerView={lecturerView} />)}</div></details> : null}
       </>}
     </> : null}

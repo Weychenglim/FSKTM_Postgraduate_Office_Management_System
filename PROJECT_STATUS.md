@@ -1,3 +1,57 @@
+## Workflow reconciliation dialog retest (27 December 2026)
+
+Reproduced the disappearing reason by pausing the refresh after the repair committed. Moved form cleanup to dialog completion. Verified that reasons remain visible during refresh for repairs and warning acceptance, and that refresh failure recovery does not repeat a write. All 69 Chrome scenarios, 36 live browser assertions across two Django journeys, TypeScript and the production build passed. Vite reported its existing bundle size warning. See `outputs/workflow-retest/index.html` for 71 UI screenshots including the original failure, plus seven test log pages.
+
+## Workflow and Approval Tracking QA (27 December 2026)
+
+Passed 147 backend tests, 26 frontend checks, 137 mounted scenarios and 156 assertions in eight live Django browser journeys. Approval progress, filtered workbooks, student record switching, privacy, reconciliation, repair audits and retries were exercised with synthetic data. Three supplemental screenshot checks read transient date filter state. The same conditions passed after rendering settled at all four widths, including blocked invalid exports. Empty workbook downloads are supported.
+
+The audited repair dialog briefly clears its displayed reason after a successful write while the list refreshes. The audit retains the correct reason. See `outputs/workflow-qa/index.html` for 454 UI screenshots and 29 test log pages. No Workflow application changes were made.
+
+## Supervisor Appointments follow-up (27 December 2026)
+
+The initial review passed 132 frontend checks, 454 mounted scenarios and 206 live assertions. One of 407 backend tests expired a semester prematurely. See `outputs/supervisor-qa/index.html` for the initial review.
+
+Fixed narrow request headings and corrected the RP2 fixture dates without changing eligibility or rollover rules. All 407 backend checks passed sequentially. Across Dashboard and Supervisor, TypeScript, the production build and 441 scenarios in eight Chrome suites passed. The build reported a bundle size warning. Both Supervisor suites passed again with title checks. See `outputs/combined-retest/index.html` for 224 UI screenshots and 49 test log pages.
+
+## Dashboard follow-up (27 December 2026)
+
+The initial review passed 231 Django tests and 21 frontend checks. Of 633 browser scenarios, two legacy capacity tests lacked a router and one failed on selection focus. See `outputs/dashboard-qa/index.html` for the initial screenshots and diagnostics.
+
+Fixed mobile calendar visibility and lecturer selection keyboard navigation. Updated the capacity fixtures to exercise current routing and dropdown controls. The affected Chrome suites passed. Live Dashboard checks covered Office, Coordinator, Lecturer and Student at 320, 390, 768 and 1440 px, including service recovery, event details and phase switching.
+
+## Panel Appointments UI follow-up (27 December 2026)
+
+Fixed the overlapping Panel request heading and split rejection badge. TypeScript, the production build and both Chrome suites passed across 118 scenario runs. The frontend fixture gallery at `outputs/panel-ui-retest/index.html` includes 20 screenshots at 320, 390, 768 and 1440 px.
+
+## Panel Appointments QA (27 December 2026)
+
+All 148 targeted Django tests, 63 frontend tests and six Chrome suites passed. Two additional browser workflows using disposable databases verified rejection, resubmission, cancellation, acceptance, approval and completion. The concurrency test confirmed that two simultaneous acceptances by one panel member reserve only one remaining place. The gallery at `outputs/panel-qa/index.html` contains 547 UI captures and 28 rendered test log pages.
+
+The initial audit found two phone layout issues, resolved above. The review count can push the Requests and History switch over the heading at 390 px. At 320 px the rejection badge can split Coordinator across lines. A supplementary 768 px Supervisor comparison expected one filter column. A separate check confirmed the implemented two-column tablet layout. No application code or eligibility rules changed.
+
+## Marks UI retest (26 December 2026)
+
+Resolved both usability observations below. Manage rubric is visible in stacked rows on narrow screens. Out-of-range scores immediately hide the total and block both writes until corrected. The production build, TypeScript, 28 Chrome visual cases, lecturer routes, rubric drafts and contextual feedback passed. The feedback runner initially returned before completion and passed on its own. Screenshots and results are in `outputs/marks-ui-retest/index.html`. This follow-up used frontend fixtures without changing backend data.
+
+## Marks QA (26 December 2026)
+
+All 316 Django Marks tests, nine Chrome suites and 29 checks in the disposable live workflow passed. The build and TypeScript checks passed. The live workflow created a rubric through the UI, generated four tasks without duplicates, confirmed totals of 85 and 60, and preserved both audit entries through correction, reopening and resubmission. Period creation, publication, generation and final resubmission used real APIs. Additional UI fixtures exercised error states.
+
+All 43 layout scenarios passed at 320, 390, 768 and 1440 px after correcting a viewport assumption in the pagination test. No application behaviour changed. Two usability observations remain. Manage rubric requires horizontal scrolling on a phone, and the editor can display a total above 100 before rejecting an excessive component mark on save. Local evidence is in `outputs/marks-qa/index.html`.
+
+## Academic semester dropdown (26 December 2026)
+
+Updated 29 additional dropdown instances across 22 components, including semester-based intake and completion fields. Existing callers still determine eligibility and defaults. The 17 focused checks and mounted suites for lecturer availability, appointment history, Marks overview, Project Stages and timeline/workflow feedback passed. Availability now checks the visible menu and the native upcoming label. The appointment history runner succeeded in Chrome after the initial browser exited without results.
+
+The Marks & Evaluation Management overview now uses the grouped semester dropdown and retains archived and period-only choices. All 21 mounted overview checks passed across 1440, 390 and 320 px, including selecting a previous semester through the visible menu and loading its monitoring records.
+
+Marks Entry → Evaluation period setup now uses the same grouped menu for eligible Active and Draft semesters. The default selection, context locks and eligibility rules are unchanged. TypeScript, three semester selection tests and 88 mounted Marks draft checks across 1440, 768, 390 and 320 px passed.
+
+Periods & deadlines, Calendar and Lecturer capacity now use sentence-case group headings with fine lines on white. The selected semester has a leading checkmark and a light blue highlight. Lifecycle statuses stay right-aligned. Marks Entry eligibility and semester navigation are unchanged.
+
+TypeScript and four focused semester checks passed. All 136 Periods browser scenarios passed across 1440, 768, 390 and 320 px. Desktop and mobile previews are in `outputs/semester-refined`.
+
 ## Student NRIC, passport and address (25 December 2026)
 
 - Students enter their identity type, number and address in Edit contact details on the Supervisor application. The open form updates at once and the declaration must be accepted again.
@@ -6,6 +60,25 @@
 - The import and its template have optional NRIC, Passport number and Address columns. Rows with both numbers, or one that is not valid, need fixing first. Students already registered are still skipped, so their details never change. The import history never holds the numbers. Older seven-column templates still work. In a file without column names, an NRIC column is no longer suggested as the phone.
 - The Privacy Policy now lists these details and who sees them.
 - Passed 2,833 backend tests (2 skipped), 265 frontend test files, 67 browser test files, TypeScript, and a browser check on a copy of the database for the office, a coordinator, a lecturer and a student. No schema change.
+- After merging main into the portal branch, passed 78 focused Django tests, TypeScript, four frontend test files and 33 appointment browser scenarios across desktop and mobile widths. A read-only check against local UAT data confirmed Registry and Supervisor Section A returned matching identity fields for the same student.
+
+## Appointment deadline case picker (24 December 2026)
+
+- Supervisor application and Panel recommendation extension dialogs use the Marks selection pattern with checkboxes, Select all matching, Clear selection and a count that persists across searches and pages.
+- Office saves the selected appointment cases in one transaction. Each case receives its own grant and audit record, and a failed validation rolls back the batch.
+- Kept the same dialog dimensions across both extension scopes for Supervisor applications and Panel recommendations. Browser checks compared the rendered width and height at four viewport widths.
+- Passed 42 Django tests, TypeScript checking, three focused frontend tests and 128 browser scenario checks across four widths. Coverage includes both appointment batches, rollback on an ineligible case and selection across pages with 80 fixture candidates. The restarted local backend returned HTTP 200 directly and through the portal proxy.
+
+## Office Needs attention links and marks reminders (24 December 2026)
+
+- Linked reconciliation rows to their exact issue previews and consolidated matching late-submission reminders into the closed-period issue.
+- Passed 38 Django tests, 19 frontend tests, TypeScript checking and 69 browser scenario checks across three widths. The browser test opened both reported issue types by ID beyond the first page.
+
+## Semester History styling (24 December 2026)
+
+- Matched the audit entries to the white pagination footer and aligned their horizontal spacing.
+- Kept one footer for the audit event list, including single-page results, and removed pagination from expanded field changes.
+- TypeScript checking passed. The semester browser suite passed all 45 scenario checks across desktop and mobile widths.
 
 ## Dashboard action lists (23 December 2026)
 
@@ -6049,3 +6122,79 @@ The coordinator approves a supervisor or panel appointment, but could not see th
 In the tab a coordinator sees the appointed lecturer's name under each letter name, and the search finds it. Their empty tab says only No appointment letters yet. On a student's page in File Management the label reads Appointment letters instead of Your appointment letters. File Management options now return `isCoordinator`.
 
 Five new letter tests cover programme scope, waiting and revoked letters, acting periods and a programme change, and the October test now lets the coordinator open the letter. Five of the six fail without the change. The letters, documents, appointments, accounts, dashboard and announcements suites passed (1851 tests), and all 259 frontend test files passed with a clean type check. On a copy of the dev database the browser showed Dr. Azman 5 Data Science letters with their lecturers, opened Nadia's letter and saved its PDF. Dr. Chua saw only the 3 Artificial Intelligence letters and could not open Nadia's. Dr. Nor Azlina saw an empty tab, and Dr. Lim, a lecturer with no letters and Nadia saw what they saw before. SIT case ACC-11 was added to the File Management cases and passed on the v2 baseline.
+
+
+## Operational semester selection and history
+
+Implemented the compact Office dropdown, session-filtered history picker, shared effective-status defaults, exact semester routes and read-only historical workspace access. Existing historical records, administrative lifecycle actions and individual Marks recovery remain available with their existing permissions. Marks setup now checks effective eligibility on both the form and backend. Verification is recorded below after the focused regression runs.
+
+### Verification and files
+
+The focused backend regression passed 185 tests. A follow-up run passed 49 tests covering expired capacity access, appointment windows and individual Marks recovery. Thirteen focused frontend tests passed. Calendar, Lecturer capacity and Periods & deadlines browser suites passed. The Periods suite ran 34 scenarios at each of 1440, 768, 390 and 320 pixels. The history fixture included 31 past semesters and covered filtering, pagination, deep links, Back and Forward, focus restoration, expired and empty contexts, and closed-semester Marks recovery. The initial combined browser run had one 320-pixel capacity publication dialog timeout. The full isolated capacity rerun passed. TypeScript, production build and diff checks passed. The production build still reports the existing large ExcelJS chunk. Browser verification used isolated fixture data.
+
+New source and tests: `OfficeSemesterHistoryDialog.tsx` and `academicSemesterSelection.test.ts`. Screenshots are in `outputs/semester-selection` and can be refreshed by setting `SEMESTER_SCREENSHOT_DIR` when running the Periods workspace browser suite.
+
+- Office pages and shared controls updated: `OfficeAcademicSemesterSelect.tsx`, `OfficePeriodsManagement.tsx`, `OperationalPeriodManagement.tsx`, `OfficeCapacityWorkspace.tsx`, `TimelineManagement.tsx`, `MarkEntryPeriodConfig.tsx`, `PortalSelect.tsx`, `SelectMenu.tsx` and `RequestWorkspacePrimitives.tsx`.
+- Shared helpers updated: `officePeriodHelpers.ts`, `academicSemesters.ts`, `malaysiaDateTime.ts` and `operationalPeriodAccess.ts`.
+- Backend updated: `academics/capacity_services.py`, `academics/operational_periods.py`, `academics/operational_period_views.py`, `dashboard/views.py`, `dashboard/calendar_publication.py`, `dashboard/timeline_import.py`, `dashboard/timeline_extensions.py` and `marks/services.py`.
+- Regression coverage updated: `academics/test_capacity_workspace.py`, `academics/test_operational_periods.py`, `dashboard/test_timeline_creation.py`, `marks/test_period_targeting.py`, `calendarDrafts.fixture.tsx`, `capacityWorkspace.fixture.tsx`, `periodsWorkspace.fixture.tsx` and `periodsWorkspace.browser.test.mjs`.
+
+The final Marks deadline, deadline API and period targeting run passed 22 tests after the write guard was reviewed. The final Periods browser rerun, TypeScript check and production build also passed.
+
+The operational semester dropdown now uses shaded uppercase group headings and indented choices. All 34 Periods workspace scenarios passed at 1440, 768, 390 and 320 pixels. The refreshed mobile screenshot confirms the heading and choice hierarchy.
+
+### Local PostgreSQL integration smoke test
+
+Periods & deadlines, Calendar and Lecturer capacity passed read-only browser checks against Django with mocks disabled. All three defaulted to Semester I 2027/2028 (Draft), switched to Semester I 2026/2027 (Expired) and back through the dropdown, retained the expired selection on reload, displayed historical notices and rejected an unknown semester ID. The database contained only those two semesters. Active, Closed, Archived, multi-semester history and write operations were outside this live check.
+
+## Five-module empty-state consistency audit
+
+Reviewed 111 distinct production components across Dashboard and Timeline, Supervisor Appointments, Panel Appointments, Marks, and Workflow and Approval Tracking. Identified and standardised 16 empty-state branches. Two use standard spacing and 14 use compact spacing. Findings count rendering branches, so the three supporting-supervisor sections count separately. Shared design primitives, global CSS, backend code and teammate-owned functionality received no changes in this audit.
+
+| Module | Page/component | Previous design | Final design | Status |
+| --- | --- | --- | --- | --- |
+| Dashboard and Timeline | Past semesters dialog | Plain status paragraph | Compact empty state with status announcement and no selection prompt for an empty list | Updated to compact EmptyState |
+| Dashboard and Timeline | Calendar event list by project stage | Custom icon and centered text | Compact empty state with status announcement | Updated to compact EmptyState |
+| Dashboard and Timeline | Semester list and activity, calendar management and history, periods, lecturer capacity and availability, import and closure tables | Shared empty views | Existing views | Already compliant |
+| Dashboard and Timeline | Dashboard home attention and summary widgets, unavailable semester and closure warnings | Widget-specific status or dedicated alerts | Existing feedback | Intentional exception |
+| Supervisor Appointments | Research profile page | Plain paragraph with an unusable selection prompt for some staff | Full-page empty state with account or selected-student copy | Updated to standard EmptyState |
+| Supervisor Appointments | Embedded research changes list | Shared empty view without a status announcement | Standard empty state with status announcement | Updated to standard EmptyState |
+| Supervisor Appointments | Research summary, current research plan, ongoing request in the Office student overview, supporting supervisors in three team sections | Plain section text | Compact empty states in existing sections | Updated to compact EmptyState |
+| Supervisor Appointments | Staff profile directory, research revision history, current and past appointment lists, request queues, Office attention and workload lists | Shared empty views | Existing views and role-specific navigation | Already compliant |
+| Supervisor Appointments | Coordinator unavailable detail, dormant empty approval fallback, supervisor replacement eligibility and nominee search | Access or form feedback and a legacy branch hidden by the detail guard | Existing feedback | Intentional exception |
+| Panel Appointments | Assignment detail and attention overview | Plain text for supporting supervisors, missing lifecycle and no pending request | Compact empty states inside the existing detail sections | Updated to compact EmptyState |
+| Panel Appointments | Requests, recommendations, assignments, histories and supervisee lists | Shared empty views | Existing views | Already compliant |
+| Panel Appointments | Individual primary-supervisor status, not-submitted recommendation status and lecturer pickers | Field values, record context or autocomplete feedback | Existing feedback | Intentional exception |
+| Marks | Publish review with zero recipients | Plain outcome paragraph and publication guidance | Compact empty state retaining the guidance | Updated to compact EmptyState |
+| Marks | Evaluation setup and history, task assignment, marks records and monitoring, individual completion windows and recipient preview | Shared empty views | Existing views | Already compliant |
+| Marks | Eligibility restrictions, zero counts and recorded fields | Business-rule guidance, counters or field placeholders | Existing feedback | Intentional exception |
+| Workflow and Approval Tracking | Workflow Reports export results | Custom status block for zero results | Compact announced empty state inside export results | Updated to compact EmptyState |
+| Workflow and Approval Tracking | Audit log in the lecturer supervisor-request detail | No feedback for an empty audit list | Compact empty state | Updated to compact EmptyState |
+| Workflow and Approval Tracking | Reconciliation results and student workflow records | Shared empty views | Existing views | Already compliant |
+| Workflow and Approval Tracking | Optional record audit disclosures and evidence field values | Disclosures omitted when there are no recorded events, inline field values | Existing context for populated records | Intentional exception |
+| Ownership boundary | Registry student semester dialogs, appointment letters and supporting documents, document requirements, other teammate features | Local designs | Excluded by feature ownership | Outside ownership scope — unchanged |
+
+### Component inventory
+
+- **Dashboard and Timeline** (32). `AdministrationDashboard`, `CoordinatorDashboard`, `LecturerDashboard`, `StudentDashboard`, `DashboardTimeline`, `DashboardSemesterSummary`, `TimelineNextActions`, `SemesterTimeline`, `TimelineCalendar`, `TimelineManagement`, `OfficeCalendarPreview`, `UploadTimelineDrawer`, `TimelineLinkReview`, `TimelineEventPicker`, `AcademicSemesterManagement`, `SemesterActivationSection`, `ClosureReview`, `OfficeAcademicSemesterSelect`, `OfficeSemesterHistoryDialog`, `OfficePeriodsManagement`, `OperationalPeriodManagement`, `PeriodActivityOverview`, `PeriodCalendarConnection`, `PeriodExtensions`, `OfficeCapacityWorkspace`, `CapacityCollectionPage`, `CapacityLecturerDialog`, `CapacityBulkDialog`, `CapacityPreparationForm`, `CapacityPolicySummary`, `LecturerAvailabilityPage`, `OfficeAttentionPage`.
+- **Supervisor Appointments** (34). `SupervisorWorkspaceNavigation`, `SupervisorAppointmentManagement`, `StudentSupervisorAppointment`, `StudentSupervisorApplications`, `SupervisorAppointmentApplicationPage`, `LecturerSupervisorAppointments`, `LecturerAppointmentRequests`, `LecturerSuperviseesWorkspace`, `LecturerSupervisionHistory`, `ActiveSuperviseesTable`, `ActiveSuperviseeDetail`, `CoordinatorSupervisorWorkspace`, `CoordinatorSupervisorApprovals`, `OfficeSupervisorWorkspace`, `OfficeSupervisorAttention`, `OfficeSupervisorStudentOverview`, `OfficeSupervisorTools`, `OfficeSupervisorReplacementForm`, `SupervisorWorkloadMonitoring`, `AppointmentAttentionOverview`, `SupervisorRequestDetail`, `SupervisorRequestHistory`, `SupervisorAppointmentRecordCard`, `SupervisoryTeamManagement`, `SupervisionDetailLayout`, `StudentResearchProfileSection`, `SupervisorResearchIntent`, `ResearchAmendments`, `ResearchProfileDetail`, `ResearchProfileDirectory`, `StaffResearchWorkspace`, `LecturerResearchWorkspace`, `ResearchChangeRequestDetail`, `StudentResearchChangeForm`.
+- **Panel Appointments** (21). `PanelWorkspaceNavigation`, `PanelAppointmentManagement`, `PanelBrowse`, `PanelAppointmentDetail`, `LecturerPanelAppointments`, `StudentPanelAppointment`, `PanelAssignmentsWorkspace`, `PanelAssignmentDetail`, `PanelAssignmentDetails`, `PanelRecordDetails`, `PanelDetailLayout`, `PanelRecommendationRecordsTable`, `SubmittedRecommendationsPage`, `RecommendationDetailsDrawer`, `RecommendPanelMemberDrawer`, `PanelSuperviseesWorkspace`, `PanelSuperviseeRoster`, `PanelWorkloadMonitoring`, `OfficePanelTools`, `OfficePanelAttention`, `PanelWorkflowTimeline`.
+- **Marks** (17). `MarkEntryDetail`, `LecturerMarksEntry`, `MarksEntryHistory`, `MarkEntryPeriodConfig`, `MarkEntryPeriodList`, `EvaluationTaskAssignment`, `MarksCompletionWindows`, `MarksOverview`, `MarkEntryRecords`, `MarkEntryRecordDetail`, `MarkEntryRecipientPreview`, `MarkRecordsByLecturer`, `MarkSubmissionMonitoring`, `StudentMarksTab`, `SubmittedMarkDetail`, `SubmittedMarksActions`, `RubricsManagementView`.
+- **Workflow and Approval Tracking** (7). `WorkflowReports`, `WorkflowReconciliationCentre`, `ReconciliationEvidence`, `WorkflowAuditLog`, `ApprovalProcess`, `StudentSupervisionTab`, `RequestDetailPrimitives`.
+
+### Files changed by this audit
+
+- Frontend components. `AppointmentAttentionOverview.tsx`, `MarkEntryPeriodConfig.tsx`, `OfficeSemesterHistoryDialog.tsx`, `PanelAssignmentDetails.tsx`, `ResearchAmendments.tsx`, `ResearchProfileDetail.tsx`, `SupervisionDetailLayout.tsx`, `SupervisoryTeamManagement.tsx`, `TimelineCalendar.tsx`, `WorkflowAuditLog.tsx` and `WorkflowReports.tsx`.
+- Frontend regression coverage. `ResearchAmendments.test.tsx`, `ResearchProfileDetail.test.tsx`, `periodsWorkspace.browser.test.mjs`, `periodsWorkspace.fixture.tsx`, `researchProfileDirectory.fixture.tsx`, `researchProfileHistory.browser.test.mjs`, `researchProfileHistory.fixture.tsx`, `panelAssignmentDetail.browser.test.mjs`, `panelAssignmentDetail.fixture.tsx`, `supervisionDetail.browser.test.mjs`, `marksPeriodDrafts.browser.test.mjs`, `marksPeriodDrafts.fixture.tsx`, `timelineWorkflowFeedback.browser.test.mjs` and `timelineWorkflowFeedback.fixture.tsx`.
+- Project documentation. `PROJECT_REQUIREMENTS.md`, `ARCHITECTURE_AND_CODING_DESIGN.md` and `PROJECT_STATUS.md`.
+- Representative Research profile screenshots. `outputs/empty-state-audit/before` and `outputs/empty-state-audit/after` include captures at 1440, 768, 390 and 320 pixels.
+
+### Verification
+
+The 298 selected frontend tests, TypeScript check, production build and diff check passed. The build reported the existing ExcelJS chunk-size warning. All 13 selected browser suites passed across the combined and follow-up runs. Research profile and history passed 40 cases at 1440, 768, 390 and 320 pixels, and Periods & deadlines passed 136 cases at the same widths plus its preview checks. The Panel detail, Supervision detail, Marks period review, and Timeline and Workflow results suites also ran at those four widths. The appointment-history runner initially exited before returning fixture results. Its Chrome rerun passed, and the focused reruns cleared the initial concurrent browser timeouts.
+
+Read-only UAT API checks against the existing local sandbox returned HTTP 200 for the student profile and history reads, including one saved profile with history and two accounts with no profile. The Office directory returned six rows before filtering and zero for an unmatched search. The semester and Marks-period collections returned three and four rows respectively. No academic records were written. Browser fixtures cover the scoped 404 because the service gives the same response for a missing or inaccessible selected profile.
+
+### Student My Profile typography
+
+The profile card uses bold dark labels, regular slate values and a regular-weight settings note. Shared styles are unchanged. My Profile tests passed. An isolated Chrome check with the portal stylesheet confirmed 700/400 weights and long email wrapping at 1440, 390 and 320 px.

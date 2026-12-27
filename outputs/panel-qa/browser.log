@@ -1,0 +1,293 @@
+TAP version 13
+# PASS 1440px Lecturer assignment presents appointment surfaces and exact student/Marks navigation
+# PASS 1440px Lecturer exact assignment read retries safely and supplies academic-team contacts
+# PASS 1440px Coordinator appointment presentation preserves read-only and lifecycle capabilities
+# PASS 1440px Office lifecycle confirmation keeps reason/outcome guards and exact appointment endpoint
+# PASS 1440px Ended appointment retains exact dates/outcome/actor and omits ending controls
+# PASS 1440px Approval evidence stays in the source request and creation-only appointments have no history card
+# PASS 1440px Supervisor pending replacement is distinct from current member and opens exact nomination
+# PASS 1440px Supervisor unappointed and missing member states retain nomination capabilities
+# PASS 1440px Office attention overview links exact current appointment or pending request
+# PASS 1440px Long current research and historical reasons wrap fully
+# PASS 1440px Missing lifecycle and unchanged recommendation presentation remain honest
+# PASS 1440px Actual Office request history opens an approved nomination rather than its appointment
+# PASS 1440px Lecturer and Coordinator can trace the approved source without gaining decisions
+# PASS 1440px Marking shortcuts match the exact student, role and task state
+# PASS 1440px Marks destination opens only the exact role/student task and retains access to all tasks
+# PASS 1440px Multiple evaluations open a filtered list rather than selecting an arbitrary period
+# PASS 768px Lecturer assignment presents appointment surfaces and exact student/Marks navigation
+# PASS 768px Lecturer exact assignment read retries safely and supplies academic-team contacts
+# PASS 768px Coordinator appointment presentation preserves read-only and lifecycle capabilities
+# PASS 768px Office lifecycle confirmation keeps reason/outcome guards and exact appointment endpoint
+# PASS 768px Ended appointment retains exact dates/outcome/actor and omits ending controls
+# PASS 768px Approval evidence stays in the source request and creation-only appointments have no history card
+# PASS 768px Supervisor pending replacement is distinct from current member and opens exact nomination
+# PASS 768px Supervisor unappointed and missing member states retain nomination capabilities
+# PASS 768px Office attention overview links exact current appointment or pending request
+# PASS 768px Long current research and historical reasons wrap fully
+# PASS 768px Missing lifecycle and unchanged recommendation presentation remain honest
+# PASS 768px Actual Office request history opens an approved nomination rather than its appointment
+# PASS 768px Lecturer and Coordinator can trace the approved source without gaining decisions
+# PASS 768px Marking shortcuts match the exact student, role and task state
+# PASS 768px Marks destination opens only the exact role/student task and retains access to all tasks
+# PASS 768px Multiple evaluations open a filtered list rather than selecting an arbitrary period
+# PASS 390px Lecturer assignment presents appointment surfaces and exact student/Marks navigation
+# PASS 390px Lecturer exact assignment read retries safely and supplies academic-team contacts
+# PASS 390px Coordinator appointment presentation preserves read-only and lifecycle capabilities
+# PASS 390px Office lifecycle confirmation keeps reason/outcome guards and exact appointment endpoint
+# PASS 390px Ended appointment retains exact dates/outcome/actor and omits ending controls
+# PASS 390px Approval evidence stays in the source request and creation-only appointments have no history card
+# PASS 390px Supervisor pending replacement is distinct from current member and opens exact nomination
+# PASS 390px Supervisor unappointed and missing member states retain nomination capabilities
+# PASS 390px Office attention overview links exact current appointment or pending request
+# PASS 390px Long current research and historical reasons wrap fully
+# PASS 390px Missing lifecycle and unchanged recommendation presentation remain honest
+# PASS 390px Actual Office request history opens an approved nomination rather than its appointment
+# PASS 390px Lecturer and Coordinator can trace the approved source without gaining decisions
+# PASS 390px Marking shortcuts match the exact student, role and task state
+# PASS 390px Marks destination opens only the exact role/student task and retains access to all tasks
+# PASS 390px Multiple evaluations open a filtered list rather than selecting an arbitrary period
+# PASS 320px Lecturer assignment presents appointment surfaces and exact student/Marks navigation
+# PASS 320px Lecturer exact assignment read retries safely and supplies academic-team contacts
+# PASS 320px Coordinator appointment presentation preserves read-only and lifecycle capabilities
+# PASS 320px Office lifecycle confirmation keeps reason/outcome guards and exact appointment endpoint
+# PASS 320px Ended appointment retains exact dates/outcome/actor and omits ending controls
+# PASS 320px Approval evidence stays in the source request and creation-only appointments have no history card
+# PASS 320px Supervisor pending replacement is distinct from current member and opens exact nomination
+# PASS 320px Supervisor unappointed and missing member states retain nomination capabilities
+# PASS 320px Office attention overview links exact current appointment or pending request
+# PASS 320px Long current research and historical reasons wrap fully
+# PASS 320px Missing lifecycle and unchanged recommendation presentation remain honest
+# PASS 320px Actual Office request history opens an approved nomination rather than its appointment
+# PASS 320px Lecturer and Coordinator can trace the approved source without gaining decisions
+# PASS 320px Marking shortcuts match the exact student, role and task state
+# PASS 320px Marks destination opens only the exact role/student task and retains access to all tasks
+# PASS 320px Multiple evaluations open a filtered list rather than selecting an arbitrary period
+# Subtest: Panel appointment details
+ok 1 - Panel appointment details
+  ---
+  duration_ms: 23075.7599
+  ...
+# PASS 1280px office: lecturer counts and student search lead to the exact appointment and back
+# PASS 1280px office: Current/Past filter retains lecturer-first browsing, reset and exact historical details
+# PASS 1280px office: request filters stay visible and sorting/history retain query semantics
+# PASS 1280px office: Supervisor retains its switch, relationship counts and student drilldown
+# PASS 1280px coordinator: lecturer counts and student search lead to the exact appointment and back
+# PASS 1280px coordinator: Current/Past filter retains lecturer-first browsing, reset and exact historical details
+# PASS 1280px coordinator: request filters stay visible and sorting/history retain query semantics
+# PASS 1280px coordinator: Supervisor retains its switch, relationship counts and student drilldown
+# PASS 1280px Office pagination, Excel scope and literal strings cover all matching assignments
+# PASS 1280px Coordinator scope, unavailable lecturer and browser return remain safe
+# PASS 1280px lecturer-only sorting becomes a valid student sort in the drilldown
+# PASS 1280px programme and start-date controls filter the mounted lecturer view
+# PASS 1280px failed reload shows an error and retry restores the assignments view
+# PASS 1280px student: shared card always clears all fields while preserving view and page size
+# PASS 1280px lecturer: shared card always clears all fields while preserving view and page size
+# PASS 1280px roster: shared card always clears all fields while preserving view and page size
+# PASS 1280px office: Panel Requests and History match Supervisor layout and review scope
+# PASS 1280px coordinator: Panel Requests and History match Supervisor layout and review scope
+# PASS 1280px office: Panel request detail returns to filtered History on the same page
+# PASS 1280px coordinator: Panel request detail returns to filtered History on the same page
+# PASS 1280px lecturer: Panel request detail returns to filtered History on the same page
+# PASS 1280px lecturer requests/history preserve summary and filter positions
+# PASS 1280px panel requests/history preserve summary and filter positions
+# PASS 1280px supervisees: dedicated nomination records retain history, filters and exact return navigation
+# PASS 1280px student Panel details keep contact fields and the nomination action on a distinct page
+# PASS 390px office: lecturer counts and student search lead to the exact appointment and back
+# PASS 390px office: Current/Past filter retains lecturer-first browsing, reset and exact historical details
+# PASS 390px office: request filters stay visible and sorting/history retain query semantics
+# PASS 390px office: Supervisor retains its switch, relationship counts and student drilldown
+# PASS 390px coordinator: lecturer counts and student search lead to the exact appointment and back
+# PASS 390px coordinator: Current/Past filter retains lecturer-first browsing, reset and exact historical details
+# PASS 390px coordinator: request filters stay visible and sorting/history retain query semantics
+# PASS 390px coordinator: Supervisor retains its switch, relationship counts and student drilldown
+# PASS 390px Office pagination, Excel scope and literal strings cover all matching assignments
+# PASS 390px Coordinator scope, unavailable lecturer and browser return remain safe
+# PASS 390px lecturer-only sorting becomes a valid student sort in the drilldown
+# PASS 390px programme and start-date controls filter the mounted lecturer view
+# PASS 390px failed reload shows an error and retry restores the assignments view
+# PASS 390px student: shared card always clears all fields while preserving view and page size
+# PASS 390px lecturer: shared card always clears all fields while preserving view and page size
+# PASS 390px roster: shared card always clears all fields while preserving view and page size
+# PASS 390px office: Panel Requests and History match Supervisor layout and review scope
+# PASS 390px coordinator: Panel Requests and History match Supervisor layout and review scope
+# PASS 390px office: Panel request detail returns to filtered History on the same page
+# PASS 390px coordinator: Panel request detail returns to filtered History on the same page
+# PASS 390px lecturer: Panel request detail returns to filtered History on the same page
+# PASS 390px lecturer requests/history preserve summary and filter positions
+# PASS 390px panel requests/history preserve summary and filter positions
+# PASS 390px supervisees: dedicated nomination records retain history, filters and exact return navigation
+# PASS 390px student Panel details keep contact fields and the nomination action on a distinct page
+# Subtest: staff Panel assignment browsing and return context
+ok 2 - staff Panel assignment browsing and return context
+  ---
+  duration_ms: 37177.0391
+  ...
+# PASS 1440px last-place warning appears before acceptance and acceptance occurs only on confirmation
+# PASS 1440px full request policy blocks acceptance and keeps rejection usable
+# PASS 1440px missing policy fails closed without invented available places
+# PASS 1440px temporary unavailability blocks only acceptance
+# PASS 1440px Coordinator can convert own reservation at full capacity
+# PASS 1440px capacity closure is shown as a System outcome without decision buttons
+# PASS 1440px last-place dialog fits viewport while the request keeps capacity counts out of the sidebar
+# PASS 1440px workload card highlights the last remaining place
+# PASS 390px last-place warning appears before acceptance and acceptance occurs only on confirmation
+# PASS 390px full request policy blocks acceptance and keeps rejection usable
+# PASS 390px missing policy fails closed without invented available places
+# PASS 390px temporary unavailability blocks only acceptance
+# PASS 390px Coordinator can convert own reservation at full capacity
+# PASS 390px capacity closure is shown as a System outcome without decision buttons
+# PASS 390px last-place dialog fits viewport while the request keeps capacity counts out of the sidebar
+# PASS 390px workload card highlights the last remaining place
+# Subtest: Panel capacity acceptance and alerts
+ok 3 - Panel capacity acceptance and alerts
+  ---
+  duration_ms: 13486.5592
+  ...
+# PASS 1440px Keyboard picker skips unavailable candidates and Enter selects without submitting
+# PASS 1440px Search, option semantics, Escape and removal keep focus and selection predictable
+# PASS 1440px Replacement submission requires both reasons and submits the exact trimmed candidate payload
+# PASS 1440px Busy and refreshed unavailable candidates cannot submit or change the selected member
+# PASS 1440px Supervisor and unavailable capacity states preserve eligibility guards
+# PASS 1440px Operational closure blocks submission and server errors retain the draft
+# PASS 1440px Keep editing retains a replacement draft and discard reopens the same student empty
+# PASS 1440px Successful submission disposes the completed draft before the same student reopens
+# PASS 1440px Failed submission retains candidate notes and replacement reason for retry
+# PASS 1440px Student identity changes dispose drafts while refreshed details retain them
+# PASS 1440px Replacement appointment identity and new nomination mode never share a draft
+# PASS 1440px Routed replacement new nomination and student switches reset only fields and retain the open page
+# PASS 1440px Routed discard closes its history entry and reopens the same student with a clean draft
+# PASS 1440px Routed successful submission retires its history entry before a clean reopen
+# PASS 1440px Routed failed submission keeps the editable draft and navigation protection
+# PASS 1440px Shared request lists filter instantly, retain views and open the exact named record
+# PASS 1440px Long student and research content remain available with responsive form sections
+# PASS 1024px Keyboard picker skips unavailable candidates and Enter selects without submitting
+# PASS 1024px Search, option semantics, Escape and removal keep focus and selection predictable
+# PASS 1024px Replacement submission requires both reasons and submits the exact trimmed candidate payload
+# PASS 1024px Busy and refreshed unavailable candidates cannot submit or change the selected member
+# PASS 1024px Supervisor and unavailable capacity states preserve eligibility guards
+# PASS 1024px Operational closure blocks submission and server errors retain the draft
+# PASS 1024px Keep editing retains a replacement draft and discard reopens the same student empty
+# PASS 1024px Successful submission disposes the completed draft before the same student reopens
+# PASS 1024px Failed submission retains candidate notes and replacement reason for retry
+# PASS 1024px Student identity changes dispose drafts while refreshed details retain them
+# PASS 1024px Replacement appointment identity and new nomination mode never share a draft
+# PASS 1024px Routed replacement new nomination and student switches reset only fields and retain the open page
+# PASS 1024px Routed discard closes its history entry and reopens the same student with a clean draft
+# PASS 1024px Routed successful submission retires its history entry before a clean reopen
+# PASS 1024px Routed failed submission keeps the editable draft and navigation protection
+# PASS 1024px Shared request lists filter instantly, retain views and open the exact named record
+# PASS 1024px Long student and research content remain available with responsive form sections
+# PASS 390px Keyboard picker skips unavailable candidates and Enter selects without submitting
+# PASS 390px Search, option semantics, Escape and removal keep focus and selection predictable
+# PASS 390px Replacement submission requires both reasons and submits the exact trimmed candidate payload
+# PASS 390px Busy and refreshed unavailable candidates cannot submit or change the selected member
+# PASS 390px Supervisor and unavailable capacity states preserve eligibility guards
+# PASS 390px Operational closure blocks submission and server errors retain the draft
+# PASS 390px Keep editing retains a replacement draft and discard reopens the same student empty
+# PASS 390px Successful submission disposes the completed draft before the same student reopens
+# PASS 390px Failed submission retains candidate notes and replacement reason for retry
+# PASS 390px Student identity changes dispose drafts while refreshed details retain them
+# PASS 390px Replacement appointment identity and new nomination mode never share a draft
+# PASS 390px Routed replacement new nomination and student switches reset only fields and retain the open page
+# PASS 390px Routed discard closes its history entry and reopens the same student with a clean draft
+# PASS 390px Routed successful submission retires its history entry before a clean reopen
+# PASS 390px Routed failed submission keeps the editable draft and navigation protection
+# PASS 390px Shared request lists filter instantly, retain views and open the exact named record
+# PASS 390px Long student and research content remain available with responsive form sections
+# Subtest: Panel nomination
+ok 4 - Panel nomination
+  ---
+  duration_ms: 16992.8371
+  ...
+# PASS 1440px Reviewer and Coordinator use the same detail layout and stage-specific controls
+# PASS 1440px Research summary opens the authorised student profile and retains the exact Panel source
+# PASS 1440px Review confirmation and rejection retain exact targets and required reasons
+# PASS 1440px Read-only and ineligible records omit decisions; busy controls cannot fire
+# PASS 1440px Replacement distinguishes the active member and terminal historical member
+# PASS 1440px Terminal reasons remain visible without duplicate audit history
+# PASS 1440px Office host shares the presentation and existing student navigation
+# PASS 1440px Supervisor cancellation remains reasoned and keeps its exact recommendation
+# PASS 1440px Legacy, missing and long content remain honest and wrap fully
+# PASS 1440px Office and Coordinator keep approved appointment records below review in the same sidebar
+# PASS 1024px Reviewer and Coordinator use the same detail layout and stage-specific controls
+# PASS 1024px Research summary opens the authorised student profile and retains the exact Panel source
+# PASS 1024px Review confirmation and rejection retain exact targets and required reasons
+# PASS 1024px Read-only and ineligible records omit decisions; busy controls cannot fire
+# PASS 1024px Replacement distinguishes the active member and terminal historical member
+# PASS 1024px Terminal reasons remain visible without duplicate audit history
+# PASS 1024px Office host shares the presentation and existing student navigation
+# PASS 1024px Supervisor cancellation remains reasoned and keeps its exact recommendation
+# PASS 1024px Legacy, missing and long content remain honest and wrap fully
+# PASS 1024px Office and Coordinator keep approved appointment records below review in the same sidebar
+# PASS 390px Reviewer and Coordinator use the same detail layout and stage-specific controls
+# PASS 390px Research summary opens the authorised student profile and retains the exact Panel source
+# PASS 390px Review confirmation and rejection retain exact targets and required reasons
+# PASS 390px Read-only and ineligible records omit decisions; busy controls cannot fire
+# PASS 390px Replacement distinguishes the active member and terminal historical member
+# PASS 390px Terminal reasons remain visible without duplicate audit history
+# PASS 390px Office host shares the presentation and existing student navigation
+# PASS 390px Supervisor cancellation remains reasoned and keeps its exact recommendation
+# PASS 390px Legacy, missing and long content remain honest and wrap fully
+# PASS 390px Office and Coordinator keep approved appointment records below review in the same sidebar
+# Subtest: Panel recommendation request details
+ok 5 - Panel recommendation request details
+  ---
+  duration_ms: 21099.7811
+  ...
+# PASS 1440px Confirmed student sees useful context, member and full research without internal staff number
+# PASS 1440px All pending states preserve private Panel details and provide relevant next steps
+# PASS 1440px Supervisor prerequisite links navigate to the existing student workspace
+# PASS 1440px FAQ remains available without the removed approved-nomination button
+# PASS 1440px Missing confirmed fields and absent profile stay honest
+# PASS 1440px Long names, addresses and research wrap without truncation
+# PASS 1440px Service failure clears the overview and retry restores current data
+# PASS 1440px Return to focus reloads and replaces a former confirmed member with fresh processing data
+# PASS 1440px Approved application traces the active appointment despite a newer replacement and older approval
+# PASS 1440px A missing or ended original application does not produce a misleading approved link
+# PASS 1440px Pending supervisor application opens directly without duplicate guidance
+# PASS 1440px Supervisor and Panel overviews share reading order, heading scale and guidance placement
+# PASS 1440px Panel opens its own approved nomination and returns to the unchanged overview
+# PASS 1440px A foreign nomination reference cannot display the current approved record and retains a back action
+# PASS 1024px Confirmed student sees useful context, member and full research without internal staff number
+# PASS 1024px All pending states preserve private Panel details and provide relevant next steps
+# PASS 1024px Supervisor prerequisite links navigate to the existing student workspace
+# PASS 1024px FAQ remains available without the removed approved-nomination button
+# PASS 1024px Missing confirmed fields and absent profile stay honest
+# PASS 1024px Long names, addresses and research wrap without truncation
+# PASS 1024px Service failure clears the overview and retry restores current data
+# PASS 1024px Return to focus reloads and replaces a former confirmed member with fresh processing data
+# PASS 1024px Approved application traces the active appointment despite a newer replacement and older approval
+# PASS 1024px A missing or ended original application does not produce a misleading approved link
+# PASS 1024px Pending supervisor application opens directly without duplicate guidance
+# PASS 1024px Supervisor and Panel overviews share reading order, heading scale and guidance placement
+# PASS 1024px Panel opens its own approved nomination and returns to the unchanged overview
+# PASS 1024px A foreign nomination reference cannot display the current approved record and retains a back action
+# PASS 390px Confirmed student sees useful context, member and full research without internal staff number
+# PASS 390px All pending states preserve private Panel details and provide relevant next steps
+# PASS 390px Supervisor prerequisite links navigate to the existing student workspace
+# PASS 390px FAQ remains available without the removed approved-nomination button
+# PASS 390px Missing confirmed fields and absent profile stay honest
+# PASS 390px Long names, addresses and research wrap without truncation
+# PASS 390px Service failure clears the overview and retry restores current data
+# PASS 390px Return to focus reloads and replaces a former confirmed member with fresh processing data
+# PASS 390px Approved application traces the active appointment despite a newer replacement and older approval
+# PASS 390px A missing or ended original application does not produce a misleading approved link
+# PASS 390px Pending supervisor application opens directly without duplicate guidance
+# PASS 390px Supervisor and Panel overviews share reading order, heading scale and guidance placement
+# PASS 390px Panel opens its own approved nomination and returns to the unchanged overview
+# PASS 390px A foreign nomination reference cannot display the current approved record and retains a back action
+# Subtest: Student Panel overview
+ok 6 - Student Panel overview
+  ---
+  duration_ms: 20750.5483
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 145604.9051

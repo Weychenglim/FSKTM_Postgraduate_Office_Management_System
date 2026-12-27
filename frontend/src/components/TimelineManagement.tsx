@@ -35,7 +35,8 @@ import { SemesterTimeline } from './SemesterTimeline';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { paginationRange } from '../utils/pagination';
 import {OfficeAcademicSemesterSelect} from './OfficeAcademicSemesterSelect';
-import { canManagePeriodSemester, canEditTimelineSemester } from '../utils/operationalPeriodAccess';
+import {canEditOperationalSemester, effectiveSemesterStatus, isHistoricalSemester, isOperationalSemester, resolveOperationalSemester} from '../utils/academicSemesters';
+import {AlertMessage} from './AlertMessage';
 
 // TimelineEntry now lives in src/types.
 
@@ -163,7 +164,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get('view');
   const view = requestedView === 'entries' || requestedView === 'history' ? requestedView : 'calendar';
-  const requestedSemesterId = Number(searchParams.get('semester'));
+
   const feedback = useDecisionFeedback();
   const [savingEntry, setSavingEntry] = useState(false);
   const [completion, setCompletion] = useState<ReturnType<typeof savedDecisionFeedback> | null>(null);
@@ -172,28 +173,33 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const [publishing, setPublishing] = useState(false);
   const publishingRef = useRef(false);
 
-  const [entries, setEntries] = useState<TimelineEntry[]>([]);
-  const [timeline, setTimeline] = useState<ActiveSemesterTimeline | null>(null);
+  const [loadedEntries, setEntries] = useState<TimelineEntry[]>([]);
+  const [loadedTimeline, setTimeline] = useState<ActiveSemesterTimeline | null>(null);
   const [semesters, setSemesters] = useState<AcademicSemester[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [semestersLoading, setSemestersLoading] = useState(true);
+  const [entriesLoading, setLoading] = useState(false);
+  const [loadedSemesterId, setLoadedSemesterId] = useState<number | null>(null);
   const [semesterError, setSemesterError] = useState<string | null>(null);
   const [entriesError, setEntriesError] = useState<string | null>(null);
   const [entrySaveError, setEntrySaveError] = useState<string | null>(null);
-  const error = semesterError ?? entriesError;
-  const selectedSemester = semesters.find(semester => semester.id === requestedSemesterId)
-    ?? semesters.find(semester => semester.effectiveStatus === 'ACTIVE')
-    ?? semesters[0];
+  const selectedSemester = resolveOperationalSemester(semesters, searchParams.toString());
   const selectedSemesterId = selectedSemester?.id ?? null;
+  const selectedStatus = selectedSemester && effectiveSemesterStatus(selectedSemester);
+  const hasSelectedData = selectedSemesterId !== null && selectedSemesterId === loadedSemesterId;
+  const timeline = hasSelectedData ? loadedTimeline : null;
+  const entries = hasSelectedData ? loadedEntries : [];
+  const error = semesterError ?? (hasSelectedData ? entriesError : null);
+  const loading = semestersLoading || (selectedSemesterId !== null && (!hasSelectedData || entriesLoading));
 
   useEffect(() => {
-    if (selectedSemesterId === null || searchParams.get('semester') === String(selectedSemesterId)) return;
+    if (semestersLoading || semesterError || selectedSemesterId === null || searchParams.has('semester')) return;
     setSearchParams(current => {
       const next = new URLSearchParams(current);
       next.set('semester', String(selectedSemesterId));
       if (view === 'calendar') next.delete('view');
       return next;
     }, { replace: true, preventScrollReset: true, state: {...state, preserveScroll: true} });
-  }, [searchParams, selectedSemesterId, setSearchParams, state, view]);
+  }, [searchParams, selectedSemesterId, setSearchParams, state, view, semestersLoading, semesterError]);
 
   const setView = (nextView: typeof view) => setSearchParams(current => {
     const next = new URLSearchParams(current);
@@ -208,9 +214,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   const loadVersion = useRef(0);
   const semesterLoadVersion = useRef(0);
 
-  const calendarEditable = canEditTimelineSemester(selectedSemester?.lifecycleStatus) && !loading && !error && !publishing && !publishReview;
-  const selectedSemesterLifecycleRef = useRef(selectedSemester?.lifecycleStatus);
-  selectedSemesterLifecycleRef.current = selectedSemester?.lifecycleStatus;
+  const calendarEditable = canEditOperationalSemester(selectedSemester) && !loading && !error && !publishing && !publishReview;
 
   const loadEntries = useCallback((propagateError = false) => {
     const semesterId = selectedSemesterRef.current;
@@ -225,10 +229,12 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
     setEntriesError(null);
     setTimeline(null);
     setEntries([]);
-    const read = canEditTimelineSemester(selectedSemesterLifecycleRef.current) ? getActiveTimeline(semesterId) : Promise.resolve(null);
-    return read
+    return getActiveTimeline(semesterId)
       .then(activeTimeline => {
-        if (version !== loadVersion.current) return;
+        if (version !== loadVersion.current || selectedSemesterRef.current !== semesterId) return;
+        if (activeTimeline.available && activeTimeline.semesterId != null && activeTimeline.semesterId !== semesterId) {
+          throw new Error('The calendar does not belong to the selected semester.');
+        }
         setTimeline(activeTimeline);
         setEntries(activeTimeline?.available
           ? activeTimeline.levels.flatMap((group) => group.entries.map(timelineEntryToLegacy))
@@ -238,26 +244,23 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         if (version === loadVersion.current) setEntriesError(e instanceof Error ? e.message : 'Failed to load calendar events.');
         if (propagateError) throw e;
       })
-      .finally(() => { if (version === loadVersion.current) setLoading(false); });
+      .finally(() => { if (version === loadVersion.current && selectedSemesterRef.current === semesterId) { setLoadedSemesterId(semesterId); setLoading(false); } });
   }, []);
 
   const loadSemesters = useCallback(() => {
     const version = ++semesterLoadVersion.current;
-    setLoading(true);
+    setSemestersLoading(true);
     setSemesterError(null);
     getAcademicSemesters()
       .then((rows) => {
         if (version !== semesterLoadVersion.current) return;
-        const editable = rows.filter((semester) => (
-          canManagePeriodSemester(semester.lifecycleStatus)
-        ));
-        setSemesters(editable);
-        if (editable.length === 0) setLoading(false);
+        setSemesters(rows.filter(isOperationalSemester));
       })
       .catch((loadError) => {
         if (version !== semesterLoadVersion.current) return;
         setSemesterError(loadError instanceof Error ? loadError.message : 'Failed to load academic semesters.');
-        setLoading(false);
+      }).finally(() => {
+        if (version === semesterLoadVersion.current) setSemestersLoading(false);
       });
   }, []);
 
@@ -269,7 +272,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   useEffect(() => {
     if (selectedSemesterId !== null && selectedSemester) loadEntries();
     return () => { loadVersion.current += 1; };
-  }, [loadEntries, selectedSemesterId, selectedSemester?.lifecycleStatus]);
+  }, [loadEntries, selectedSemesterId, selectedStatus]);
 
   const handleRetry = () => {
     if (semesterError || selectedSemesterRef.current === null) loadSemesters();
@@ -400,14 +403,14 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
       <PageHeader
         className="office-tool-heading"
         title="Calendar"
-        titleAside={!loading && !error && <span role="status" className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] leading-4 font-extrabold whitespace-nowrap ${timeline?.publication?.hasUnpublishedChanges ? 'bg-indigo-100/70 text-indigo-800' : timeline?.publication?.publishedAt ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+        titleAside={!!selectedSemester && !isHistoricalSemester(selectedSemester) && !loading && !error && <span role="status" className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] leading-4 font-extrabold whitespace-nowrap ${timeline?.publication?.hasUnpublishedChanges ? 'bg-indigo-100/70 text-indigo-800' : timeline?.publication?.publishedAt ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
           <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${timeline?.publication?.hasUnpublishedChanges ? 'bg-indigo-500' : timeline?.publication?.publishedAt ? 'bg-emerald-500' : 'bg-slate-400'}`}/>
           {timeline?.publication?.hasUnpublishedChanges ? 'UNPUBLISHED' : timeline?.publication?.publishedAt ? 'Published' : timeline?.available ? 'Publication unavailable' : 'No calendar yet'}
         </span>}
         subtitle="Plan and communicate semester events. Submission windows and extra time are managed in Periods & deadlines."
         backLabel={backLabel}
         onBack={onBack}
-        actions={!loading && !error && timeline?.publication?.hasUnpublishedChanges && <section className="md:pt-7" aria-label="Calendar publication">
+        actions={calendarEditable && timeline?.publication?.hasUnpublishedChanges && <section className="md:pt-7" aria-label="Calendar publication">
         <PortalButton variant="primary" size="md" icon={Send} className="min-h-10" isLoading={publishing} disabled={!calendarEditable || !selectedSemester || addDrawerOpen || editDrawerOpen || !!entryToDelete} onClick={() => {
           if (!selectedSemester || !timeline?.publication) return;
           setPublishReview({semesterId: selectedSemester.id, token: timeline.publication.reviewToken, count: entries.length, publishedCount: timeline.publication.publishedCount, label: selectedSemester.label});
@@ -416,12 +419,20 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
       />
 
       <OfficeAcademicSemesterSelect id="timeline-academic-semester" dateId="timeline-semester-dates" semesters={semesters} selectedId={selectedSemesterId}
-        disabled={savingEntry || deletingEntry || addDrawerOpen || editDrawerOpen || !!publishReview || publishing}
+        disabled={savingEntry || deletingEntry || addDrawerOpen || editDrawerOpen || !!entryToDelete || !!publishReview || publishing}
         onChange={id => setSearchParams(current => {
           const next = new URLSearchParams(current);
           next.set('semester', String(id));
           return next;
         }, { preventScrollReset: true, state: {...state, preserveScroll: true} })}/>
+      {!loading && !error && !selectedSemester && <AlertMessage type="warning"
+        title={searchParams.has('semester') ? 'Semester unavailable' : 'No operational semesters'}
+        message={searchParams.has('semester') ? 'The requested semester is unavailable. Choose a semester to continue.' : 'There are no eligible semesters to display.'}
+        actions={<PortalButton onClick={onManageSemesters}>Academic semesters</PortalButton>}/>}
+      {selectedSemester && isHistoricalSemester(selectedSemester) && <AlertMessage type="info"
+        title={selectedStatus === 'EXPIRED' ? 'Semester ended' : 'Semester closed'}
+        message={selectedStatus === 'EXPIRED' ? 'This semester has ended. Its calendar is available for historical review.' : 'This semester is closed. Its calendar is available for review only.'}/>}
+      {(selectedSemester || loading || error) && <>
       <OfficeToolViews<typeof view> appearance="workspace" label="Calendar views" value={view} onChange={setView} options={[{value:'calendar',label:'Calendar',icon:CalendarDays},{value:'entries',label:'Entries',icon:ListChecks},{value:'history',label:'History',icon:History}]}/>
       {view==='calendar' && <SemesterTimeline timeline={timeline} loading={loading} error={error} onRetry={handleRetry} actions={<PortalButton variant="primary" size="sm" icon={Plus} disabled={!calendarEditable} onClick={handleOpenAddModal}>Add events</PortalButton>} />}
       <section hidden={view!=='entries'} id="timeline-records-box" className="timeline-workspace-table rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-5">
@@ -458,10 +469,11 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
       <section hidden={view!=='history'} id="recent-timeline-updates-card" className="timeline-workspace-table rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-5">
         <OfficeToolHeading icon={History}>Recent timeline updates</OfficeToolHeading>
         {loading ? <LoadingState message="Loading audit log…" /> : error ? <ErrorState message={error} onRetry={handleRetry} /> :
-          selectedSemester && canEditTimelineSemester(selectedSemester.lifecycleStatus) ? <TimelineHistory key={selectedSemester.id} semesterId={selectedSemester.id} /> :
+          selectedSemester && view === 'history' ? <TimelineHistory key={selectedSemester.id} semesterId={selectedSemester.id} /> :
           <EmptyState title="No timeline updates yet." />}
       </section>
 
+      </>}
       {selectedSemester && <TimelineAddEventsModal isOpen={addDrawerOpen}
         completion={completion}
         onCompletionRefreshed={() => setCompletion(savedDecisionFeedback('Latest calendar loaded.'))}

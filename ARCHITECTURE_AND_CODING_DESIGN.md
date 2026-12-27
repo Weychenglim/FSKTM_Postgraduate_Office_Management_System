@@ -1,3 +1,27 @@
+## Workflow reconciliation dialog (27 December 2026)
+
+WorkflowReconciliationCentre marks repairs and warning acceptances as committed as soon as the write succeeds. DecisionDialog calls onComplete after the refresh succeeds or fails. That callback closes the dialog and clears the reason and acknowledgement together. Cancelling an ordinary repair confirmation preserves the draft. Browser tests pause the list response to verify the pending state.
+
+## Supervisor Appointments follow-up (27 December 2026)
+
+Compact appointment headings share a min-content flex basis so switches can wrap. The RP2 release test advances a simulated clock after preparing both plans while the current semester is writable.
+
+## Dashboard follow-up (27 December 2026)
+
+TimelineCalendar uses a container query to replace date-positioned tracks with full-width dated rows below 640 px of available content width. Both presentations use the same event button and details dialog. OverflowMenu opts into initial focus after FloatingMenu placement and handles keyboard traversal of enabled actions.
+
+## Panel Appointments UI follow-up (27 December 2026)
+
+PanelBrowse uses a min-content heading basis so the view switch can wrap. CoordinatorDataTable and WorkspaceRecordTable give Outcome cells both grid columns below the sm breakpoint. Chrome fixtures check title clearance and word wrapping using text range geometry.
+
+## Marks UI follow-up (26 December 2026)
+
+RubricFamilyList reflows the same table rows below 850 px of available container width. MarkEntryDetail uses the existing full set of component errors to distinguish out-of-range scores from blank required fields. The total, action buttons and save guard use the same range check across all pages. The review link navigates to the first invalid component.
+
+## Marks pagination regression coverage (26 December 2026)
+
+The Marks visual suite includes a 768 px paginated records case. It checks both controls against the centred summary using the available grid width and the shared TablePagination component's 32 rem container breakpoint. This covers tablet layouts where the controls fit side by side despite a viewport narrower than 800 px.
+
 ## Dashboard action lists (23 December 2026)
 
 The authenticated `/api/dashboard/tasks/` endpoint retains the 20-row default for calls without filters. `dashboard/action_pages.py` validates page, pageSize (1–50), group, search, category, state and sort. It processes the existing role-scoped feed in memory before slicing. Counts include search, category and deadline filters across groups. Pagination bounds response size but still builds the complete authorised feed per request.
@@ -260,6 +284,8 @@ OperationalHistory now sorts a copy of its input by timestamp/id descending and 
 ## Period extension register (9 November 2026)
 
 PeriodExtensions renders a compact summary or full-page details within the existing managed-window RecordPage, preserving local filters on return. It separates common deadline audit changes from personal grant records; native details rows reveal reasons, actors and revoke controls. A read-only Office-only GET /api/marks/periods/{id}/completion-windows/ aggregates historical grants with student/programme/evaluator identity and submission status using related-object loading, avoiding requests per task and excluding scores/comments. Appointment exception payloads additionally expose matricNo, programme and grantedBy. All writes continue through existing audited grant/revoke services; no schema migration or data reset. History retains general period changes without the former task dropdown.
+
+OperationalPeriodManagement loads eligible appointment candidates on entry to the selected-case scope. Both appointment scopes use the same wide DecisionDialog with a viewport-bounded height. Marks and appointment pickers share table and selection controls, with client-side search and pagination. Appointment selection uses student and participant ID pairs. The appointment exceptions endpoint accepts a batch of pairs with one deadline and reason alongside the existing single-case request shape. The grant service locks the semester, window and selected students, rechecks eligibility and writes grants and their audit records in one transaction.
 
 Extension views use a scoped typography scale and responsive summary rows. Each populated row selects the corresponding detail tab before opening the record page; individual grant pages retain the existing ten-record client-side pagination.
 
@@ -860,6 +886,8 @@ An Office-only activation-readiness read and the activation mutation share serve
 
 AcademicSemesterManagement opts into a workspace appearance on shared OfficeToolViews, matching Supervisor workspace navigation classes while preserving the compact default for other consumers. End semester retains the existing close transition and ClosureReview safeguards through PortalButton's danger variant. Local academic-semester-fields styling provides stacked labels, 8px spacing and 14px semibold values for draft/transition inputs and PortalSelect triggers, without changing global controls or APIs.
 
+AcademicSemesterManagement wraps the audit entries and their shared TablePagination in a white, bordered container. Entry padding follows the footer's responsive horizontal spacing. The audit list uses the shared footer for every populated history. SemesterAuditChanges renders the fixed set of changed fields directly.
+
 ## Supervisor application draft controls polish (2026-10-21)
 
 The application reuses its existing PortalToast success tone and four-second dismissal timer for successful saves. Persistent contextual and failure guidance retains the existing draftMessage path. The local sticky toolbar has no card border; its native details popup groups a semantic time element and label in a tinted metadata block, followed by full-width existing PortalButton primary/danger variants with resume/delete icons. Shared primitives, draft state, APIs, concurrency guards and confirmation dialogs remain unchanged. Existing mounted regression coverage checks toast placement/dismissal, timestamp semantics and responsive popup behavior.
@@ -980,6 +1008,8 @@ GET /api/dashboard/attention/ is authenticated and Office-only, accepts q/catego
 The Office-only /dashboard/attention route lazily loads OfficeAttentionPage. It composes PageHeader, OfficeToolSection, PortalSelect, CoordinatorDataTable, WorkspacePagination, PortalButton, StatusBadge and shared state views. URL filters and authenticated ListState retain browse context; generation-checked reads prevent stale responses. AdministrationDashboard uses the same feed for four category summaries and exact totals. Existing workspace return props gain optional labels for attention-origin navigation; defaults and protected branches remain unchanged.
 
 Search updates the field/URL immediately and debounces only the API search by 200ms; pending searches hide obsolete records. Canonical request parameters ignore the all-view sentinel. Office primary requests use request-ID routes, Panel requests use records/recommendation-ID, and evaluations use exact MRK-padded IDs; supporting and research requests retain their existing detail routes. Return targets are validated and preserve the original query/page. Capacity/calendar items are faculty-wide; programme-specific records without a recorded programme are labelled Not recorded.
+
+The Office attention projection matches closed-period reconciliation findings to late-submission reminders by evaluation task ID before counting, filtering and paging. Reconciliation rows pass the issue ID through the existing issue query parameter, which loads a fresh preview independently of the current list page.
 
 ## Monitoring aligned list (2026-10-20)
 
@@ -2629,6 +2659,10 @@ The five modules render the controlled `TablePagination` from `frontend/src/comp
 ## Shared table empty states
 
 The five modules reuse the Documents inbox layout from `frontend/src/components/StateViews.tsx`. The optional compact spacing fits nested previews and record history. Empty filter results can opt into status feedback. Table owners supply copy based on their own view and filters and render the empty state after loading and error handling. Keep controls outside the result branch so users can change or clear filters. Render rows and pagination when results return. Cell placeholders within populated records retain their own meaning.
+
+Use the standard spacing for an empty page and compact spacing for a nested section, preview or dialog. Use status announcements for empty collections and filtered results. Preserve the surrounding heading and existing navigation. Dashboard summary widgets and field values keep their local presentation.
+
+The Research profile route renders the shared empty view after a successful profile read with no record. A student sees account-specific copy. Staff who have selected a student see selection-specific copy if the read returns an empty profile. Staff without a selection use the existing scoped directory, which has its own loading, error, filtered-empty and genuine-empty views. The selected-profile API uses the same 404 for a missing or inaccessible record, so the frontend shows a neutral unavailable message through the error view. Explicit API failures continue through the error view. No shared primitives or API contracts changed for this five-module audit.
 ## Calendar and records query state (7 December 2026)
 
 Calendar reads the selected semester and view from the router search params. Existing semester links default to Calendar. The Calendar view is the default and can omit the view key. Invalid semester IDs use the active or first manageable semester. View and semester changes create history entries.
@@ -2650,3 +2684,18 @@ The root `RouterProvider` disables router-managed React transitions so the authe
 The Student Record derives links from the dossier's student, application, appointment and evaluation identifiers. Office Supervisor requests use the exact request lookup. Office Panel records use the appointment or recommendation detail route. Office Marks opens the exact mark record, while lecturers use their assigned task route. The dossier marks evaluations available through the staff member's existing detail or submitted-history API. The destination continues to enforce its own access rules.
 
 Supervisor, Panel and Marks detail pages accept the Student Record as a return target through the existing router state and history-index handling. Overview and Documents keep their existing links and actions.
+
+
+## Operational semester selector and historical reads
+
+The three Office workspaces use the authorised semester list and shared helpers in `academicSemesters.ts` for status, eligibility, deterministic order and exact URL resolution. The selector renders grouped PortalSelect options and a PortalModal history picker with session filtering and fixed 10-row client-side pagination. The selected archived candidate is rejected and a valid explicitly selected past Draft can still open its existing workspace. Workspace-specific URL conventions retain unrelated context. Period task and window parameters clear when changing semesters. Semester-specific reads use request generations and selected IDs so a late response cannot populate another context.
+
+Office Calendar reads accessible Closed and Expired calendars and their audit history through the existing scoped endpoints. Historical reads do not issue publication review tokens. Ordinary calendar, capacity and appointment-window writes validate effective status under the existing semester locks. Marks setup also checks the Malaysia-local Draft end date, locks the semester for creation and checks both source and destination for draft edits. Marks completion-window permission and audit paths remain independent of setup and period-wide writes.
+
+SelectMenu draws a trailing rule beside each group heading. Grouped options reserve a leading checkmark column and align descriptions on the right. Headings remain presentation elements referenced by aria-describedby, and the combobox focuses selectable options. Ungrouped options retain their trailing checkmark.
+
+MarkEntryPeriodConfig groups the results of canSetUpEvaluationPeriod using PortalSelect optgroups and effective status descriptions. Only the displayed Upcoming group is sorted by start date, preserving the existing default selection order and save validation.
+
+MarksOverview keeps its deduplicated list of semester labels for selection and API requests. PortalSelect groups effective Active semesters under Current, planning drafts under Upcoming in chronological order and remaining registry entries under Previous. Labels found only in evaluation periods appear under Other semesters without an inferred status.
+
+PortalSelect and SelectMenu accept an opt-in semesterMenu prop. The semesterMenuOptions helper groups only the supplied popup options and keeps the original values, disabled flags and native select intact. Explicit groups take priority over lifecycle metadata, followed by year pairs in labels and a Semesters fallback. Report shortcuts precede the choices. File and intake options with value `none` stay last. Availability supplies its own Upcoming group and keeps the upcoming suffix in the closed field. Existing optgroup-based menus share the same row and heading styles.

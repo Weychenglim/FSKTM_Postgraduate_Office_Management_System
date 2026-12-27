@@ -130,6 +130,14 @@ await scenario('Shared request lists filter instantly, retain views and open the
   const row:PanelPresentation={id:71,studentId:'PG071',studentName:'Aina Rahman',programme:'Data Science',semester:'S1',recommendedMember:'Dr Amir',recommendedMemberId:'L071',proposedTopic:'Explainable models',status:'PENDING_COORDINATOR',submittedDate:'20 Oct 2026',waitingDays:3};let opened='';
   await mount(<MemoryRouter><PanelBrowse scope="nomination-polish" title="Appointment requests" records={[row,{...row,id:72,studentName:'Historical Student',status:'REJECTED_BY_COORDINATOR'}]} onOpen={r=>{opened=String(r.id);}}/></MemoryRouter>);
   check(container.querySelector('[data-workspace-filter-card]')&&!button('Apply filters'),'Shared automatic filters changed');await value(container.querySelector<HTMLInputElement>('input[type="search"]')!,'No student');check(!container.querySelector('tbody tr'),'Search not immediate');button('Clear filters')!.click();await pause();const action=container.querySelector<HTMLButtonElement>('button[aria-label="View request for Aina Rahman"]');check(action,'Record action is not named');action!.click();check(opened==='71','Wrong record opened');button('History')!.click();await pause();check(container.textContent?.includes('Historical Student')&&!container.textContent?.includes('Aina Rahman'),'History partition changed');button('Clear filters')!.click();await pause();check(container.querySelector('button[aria-pressed="true"]')?.textContent?.trim()==='History','Clear reset view');geometry();
+  const outcome = [...container.querySelectorAll('td')].find(cell => cell.firstElementChild?.textContent === 'Outcome')!;
+  const text = document.createTreeWalker(outcome, NodeFilter.SHOW_TEXT);
+  while (text.nextNode() && !/coordinator/i.test(text.currentNode.textContent!)) {}
+  const start = text.currentNode.textContent!.search(/coordinator/i);
+  const word = document.createRange();
+  word.setStart(text.currentNode, start);
+  word.setEnd(text.currentNode, start + 'Coordinator'.length);
+  check(word.getClientRects().length === 1, 'Rejection badge splits Coordinator across lines');
 });
 await scenario('Long student and research content remain available with responsive form sections',async()=>{
   await mount(render({student:{...student,studentName:'StudentName'.repeat(25),programme:'Programme'.repeat(30),proposedTopic:'ResearchTitle'.repeat(70),abstract:student.abstract+'\n\n'+'LongResearchTerm'.repeat(180)}}));

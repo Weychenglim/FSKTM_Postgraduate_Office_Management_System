@@ -1,27 +1,33 @@
 import React, { Children, Fragment, isValidElement, useEffect, useId, useRef, useState } from 'react';
 import { SelectMenu, type SelectMenuOption } from './SelectMenu';
 
-type PortalSelectProps = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'multiple' | 'size'>;
+type PortalSelectProps = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'multiple' | 'size'> & { semesterMenu?: boolean };
 
 function textContent(children: React.ReactNode): string {
   return Children.toArray(children).map(child => isValidElement<{ children?: React.ReactNode }>(child)
     ? textContent(child.props.children) : String(child)).join('');
 }
 
-function menuOptions(children: React.ReactNode, groupDisabled = false): SelectMenuOption[] {
+function menuOptions(children: React.ReactNode, groupDisabled = false, group?: string): SelectMenuOption[] {
   return Children.toArray(children).flatMap(child => {
-    if (!isValidElement<React.OptionHTMLAttributes<HTMLOptionElement> & { children?: React.ReactNode }>(child)) return [];
-    if (child.type === Fragment || child.type === 'optgroup') return menuOptions(child.props.children, groupDisabled || !!child.props.disabled);
+    if (!isValidElement<React.OptionHTMLAttributes<HTMLOptionElement> & { children?: React.ReactNode; 'data-description'?: string; 'data-semester-status'?: string }>(child)) return [];
+    if (child.type === Fragment) return menuOptions(child.props.children, groupDisabled, group);
+    if (child.type === 'optgroup') return menuOptions(child.props.children, groupDisabled || !!child.props.disabled, child.props.label ?? group);
     if (child.type !== 'option') return [];
     if (child.props.hidden) return [];
-    const label = textContent(child.props.children);
-    return [{ value: String(child.props.value ?? label), label, disabled: groupDisabled || child.props.disabled }];
+    const text = textContent(child.props.children);
+    return [{
+      value: String(child.props.value ?? text), label: child.props.label ?? text, group,
+      triggerLabel: child.props.label ? text : undefined,
+      semesterStatus: child.props['data-semester-status'], description: child.props['data-description'],
+      disabled: groupDisabled || child.props.disabled,
+    }];
   });
 }
 
 /** Keeps existing native change handlers, browser validation and FormData values,
  * while SelectMenu owns the visible, keyboard-accessible control and popup. */
-export function PortalSelect({ children, className = '', id, value, defaultValue, onChange, onInvalid, disabled, required, title, ...props }: PortalSelectProps) {
+export function PortalSelect({ children, semesterMenu, className = '', id, value, defaultValue, onChange, onInvalid, disabled, required, title, ...props }: PortalSelectProps) {
   const generatedId = useId();
   const controlId = id ?? `select-${generatedId}`;
   const native = useRef<HTMLSelectElement>(null);
@@ -60,6 +66,8 @@ export function PortalSelect({ children, className = '', id, value, defaultValue
       controlRef={trigger}
       value={selectedValue}
       options={options}
+      semesterMenu={semesterMenu}
+      showSelectedDescription={false}
       disabled={disabled}
       title={title}
       size={className.includes('form-control-sm') ? 'sm' : 'md'}

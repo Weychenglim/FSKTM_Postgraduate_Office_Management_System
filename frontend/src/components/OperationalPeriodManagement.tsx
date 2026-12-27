@@ -1,4 +1,4 @@
-import { EmptyState } from './StateViews';
+import { EmptyState, ErrorState, LoadingState } from './StateViews';
 import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { DateField, DateTimeField } from './DateFields';
 import {CalendarClock,CalendarX,Info,Settings2} from 'lucide-react';
@@ -12,7 +12,7 @@ import {Link} from 'react-router';
 import {APP_ROUTES} from '../constants/routes';
 import type {EvaluationPeriodOption, EvaluationPreviewTask} from '../types/marks';
 import type {SemesterTimelineEntry} from '../types/timeline';
-import type {AcademicSemesterLifecycle} from '../types/academicSemester';
+import type {AcademicSemesterEffectiveStatus,AcademicSemesterLifecycle} from '../types/academicSemester';
 import type {OperationalActivity, OperationalExceptionCandidate, OperationalPeriod, OperationalPeriodsResponse,OperationalHistoryEvent} from '../types/operationalPeriods';
 import {createOperationalPeriod,updateOperationalPeriod,transitionOperationalPeriod,getOperationalPeriods,publishOperationalPeriod,setOperationalEnforcement,getOperationalExceptionCandidates,revokeOperationalException} from '../services/operationalPeriodsApi';
 import {getEvaluationPeriod,getEvaluationPeriods,getEvaluationPreviewTasks,getMarksProgrammeOptions} from '../services/marksApi';
@@ -59,6 +59,95 @@ const errorMessage=(failure:unknown)=>failure instanceof Error?failure.message:'
 type Extension={target:DeadlineExtensionTarget;name:string;taskId?:number};
 const canGrantLateSubmission=(task:EvaluationPreviewTask)=>task.status!=='SUBMITTED'&&task.canGrantCompletionWindow&&task.periodEffectiveStatus==='CLOSED'&&!task.canSubmit;
 type Action={kind:'publish'|'close'|'archive';period:OperationalPeriod}|{kind:'enforcement';activity:OperationalActivity;enabled:boolean}|{kind:'revoke-appointment';id:number}|{kind:'revoke-marks';id:number};
+
+const appointmentCaseKey = (candidate: OperationalExceptionCandidate) => `${candidate.studentId}:${candidate.participantId}`;
+
+function ExtensionSelectionControls({ noun, matching, selected, allMatchingSelected, onSelectMatching, onClear }: {
+  noun: string;
+  matching: number;
+  selected: number;
+  allMatchingSelected: boolean;
+  onSelectMatching: () => void;
+  onClear: () => void;
+}) {
+  return <div className="flex flex-wrap items-center justify-between gap-3">
+    <p className="text-xs font-semibold text-slate-700" role="status">Eligible {noun} · {matching} · {selected} selected</p>
+    <div className="flex flex-wrap gap-2">
+      <PortalButton type="button" size="sm" disabled={!matching || allMatchingSelected} onClick={onSelectMatching}>Select all matching ({matching})</PortalButton>
+      {selected > 0 && <PortalButton type="button" size="sm" onClick={onClear}>Clear selection</PortalButton>}
+    </div>
+  </div>;
+}
+
+function ExtensionSelectionTable({ label, columns, children }: {
+  label?: string;
+  columns: { label: string; widthClass: string }[];
+  children: React.ReactNode;
+}) {
+  return <table aria-label={label} className="w-full table-fixed text-left text-xs">
+    <colgroup>{columns.map(column => <col key={column.label} className={column.widthClass} />)}</colgroup>
+    <thead className="bg-slate-50 text-slate-600"><tr>{columns.map(column =>
+      <th key={column.label} scope="col" className="px-3 py-3 font-semibold sm:px-4">{column.label}</th>
+    )}</tr></thead>
+    <tbody className="divide-y divide-slate-100">{children}</tbody>
+  </table>;
+}
+
+function AppointmentExtensionCases({ candidates, selected, onSelect, showSupervisor }: {
+  candidates: OperationalExceptionCandidate[];
+  selected: string[];
+  onSelect: React.Dispatch<React.SetStateAction<string[]>>;
+  showSupervisor: boolean;
+}) {
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLocaleLowerCase();
+  const filtered = candidates.filter(candidate => [candidate.studentName, candidate.matricNo ?? candidate.studentId,
+    candidate.programme, showSupervisor ? candidate.participantName : ''].join(' ').toLocaleLowerCase().includes(query));
+  const { rows, ...pagination } = useTablePage(filtered, query);
+  const selectedKeys = new Set(selected);
+  const matchingKeys = filtered.map(appointmentCaseKey);
+  const columns = [
+    { label: 'Student', widthClass: 'w-[38%]' },
+    { label: 'Programme', widthClass: showSupervisor ? 'w-[31%]' : 'w-[62%]' },
+    ...(showSupervisor ? [{ label: 'Supervisor', widthClass: 'w-[31%]' }] : []),
+  ];
+
+  return <section aria-label="Appointment extension cases" className="space-y-3">
+    <label className="form-label block">Search eligible cases
+      <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+        placeholder={showSupervisor ? 'Student name, matric no., programme or supervisor' : 'Student name, matric no. or programme'}
+        className="form-control form-control-md mt-2 w-full" />
+    </label>
+    <ExtensionSelectionControls noun="cases" matching={matchingKeys.length} selected={selected.length}
+      allMatchingSelected={matchingKeys.every(key => selectedKeys.has(key))}
+      onSelectMatching={() => onSelect(current => [...new Set([...current, ...matchingKeys])])}
+      onClear={() => onSelect([])} />
+    {rows.length ? <div className="overflow-hidden rounded-lg border border-slate-200">
+      <ExtensionSelectionTable label="Eligible appointment cases" columns={columns}>
+        {rows.map(candidate => {
+          const key = appointmentCaseKey(candidate);
+          const matric = candidate.matricNo ?? candidate.studentId;
+          return <tr key={key} className={selectedKeys.has(key) ? 'bg-blue-50/60' : 'bg-white'}>
+            <td className="px-3 py-4 align-top sm:px-4">
+              <label className="flex cursor-pointer items-start gap-2">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand-navy"
+                  aria-label={`Select ${candidate.studentName}, ${matric}${showSupervisor && candidate.participantName ? `, ${candidate.participantName}` : ''}`}
+                  checked={selectedKeys.has(key)} onChange={event => {
+                    const checked = event.target.checked;
+                    onSelect(current => checked ? [...current, key] : current.filter(value => value !== key));
+                  }} />
+                <span className="min-w-0 [overflow-wrap:anywhere]"><span className="block font-semibold text-slate-900">{candidate.studentName}</span><span className="mt-1 block text-slate-500">{matric}</span></span>
+              </label>
+            </td>
+            <td className="px-3 py-4 align-top text-slate-600 sm:px-4 [overflow-wrap:anywhere]">{candidate.programme || 'Not recorded'}</td>
+            {showSupervisor && <td className="px-3 py-4 align-top text-slate-800 sm:px-4 [overflow-wrap:anywhere]">{candidate.participantName || 'Not recorded'}</td>}
+          </tr>;
+        })}
+      </ExtensionSelectionTable>
+      <TablePagination {...pagination} noun="cases" label="Eligible case pagination" />
+    </div> : <EmptyState compact announce title={candidates.length ? 'No cases match your search.' : 'No eligible cases available.'} />}
+  </section>;
+}
 
 function WindowDateTime({value}:{value:string}) {
   const local=toMalaysiaDateTimeLocalValue(value);
@@ -120,11 +209,11 @@ export function CalendarPeriodLinkFields({entries,selectedId,onChange}: {
 export function DeadlineExtensionScopeFields({kind,value,onChange,everyoneAllowed}: {
   kind:DeadlineExtensionTarget['kind'];value:'everyone'|'selected';onChange:(value:'everyone'|'selected')=>void;everyoneAllowed:boolean;
 }) {
-  return <label className="form-label block">Apply to<PortalSelect className="form-control form-control-md mt-1" value={value} onChange={event=>onChange(event.target.value as 'everyone'|'selected')}><option value="everyone" disabled={!everyoneAllowed}>Everyone in period scope</option>{kind!=='event'?<option value="selected">Selected cases / tasks</option>:null}</PortalSelect></label>;
+  return <label className="form-label block">Apply to<PortalSelect className="form-control form-control-md mt-1" value={value} onChange={event=>onChange(event.target.value as 'everyone'|'selected')}><option value="everyone" disabled={!everyoneAllowed}>Everyone in period scope</option>{kind!=='event'?<option value="selected">{kind==='appointment'?'Selected cases':'Selected cases / tasks'}</option>:null}</PortalSelect></label>;
 }
 
 interface OperationalPeriodManagementProps {
-  semesterId:number; semesterLifecycle:AcademicSemesterLifecycle; entries:SemesterTimelineEntry[]; onTimelineRefresh:()=>Promise<unknown>|void; onInteractionChange?:(busy:boolean)=>void;manageLinkedWindow?:boolean;periodAnchor?:string;calendarStatus?:PeriodCalendarStatus;semesterLabel?:string;completionTaskId?:number;
+  semesterId:number; semesterLifecycle:AcademicSemesterLifecycle; semesterStatus?:AcademicSemesterEffectiveStatus; entries:SemesterTimelineEntry[]; onTimelineRefresh:()=>Promise<unknown>|void; onInteractionChange?:(busy:boolean)=>void;manageLinkedWindow?:boolean;periodAnchor?:string;calendarStatus?:PeriodCalendarStatus;semesterLabel?:string;completionTaskId?:number;
   completionReturn?:{backLabel:string;onBack:()=>void};
 }
 
@@ -132,8 +221,9 @@ export function OperationalPeriodManagement(props:OperationalPeriodManagementPro
   return <DecisionFeedbackProvider scopeKey={`operational-periods:${props.semesterId}`}><OperationalPeriodManagementContent {...props}/></DecisionFeedbackProvider>;
 }
 
-function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entries,onTimelineRefresh,onInteractionChange,manageLinkedWindow,periodAnchor,calendarStatus='ready',semesterLabel,completionTaskId,completionReturn}:OperationalPeriodManagementProps) {
-  const calendarEditable=canEditTimelineSemester(semesterLifecycle);
+function OperationalPeriodManagementContent({semesterId,semesterLifecycle,semesterStatus=semesterLifecycle,entries,onTimelineRefresh,onInteractionChange,manageLinkedWindow,periodAnchor,calendarStatus='ready',semesterLabel,completionTaskId,completionReturn}:OperationalPeriodManagementProps) {
+  const calendarEditable=canEditTimelineSemester(semesterStatus);
+  const canFinalizeAppointmentWindow=canEditTimelineSemester(semesterLifecycle);
   const [data,setData]=useState<OperationalPeriodsResponse|null>(null);
   const [marks,setMarks]=useState<EvaluationPeriodOption[]>([]);
   const [tasks,setTasks]=useState<EvaluationPreviewTask[]>([]);
@@ -187,8 +277,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   const [deadline,setDeadline]=useState('');
   const [reason,setReason]=useState('');
   const [taskSearch,setTaskSearch]=useState('');
-  const [candidates,setCandidates]=useState<OperationalExceptionCandidate[]>([]);
-  const [selectedCandidate,setSelectedCandidate]=useState('');
+  const [candidates,setCandidates]=useState<OperationalExceptionCandidate[]|null>(null);
+  const [selectedCaseKeys,setSelectedCaseKeys]=useState<string[]>([]);
   const [taskIds,setTaskIds]=useState<number[]>([]);
   const [detailLoading,setDetailLoading]=useState(false);
   const [detailError,setDetailError]=useState<string|null>(null);
@@ -265,16 +355,22 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   },[history]);
   useEffect(()=>{void refreshHistory().catch(()=>{});return()=>{detailGeneration.current+=1;};},[refreshHistory]);
 
-  const openExtension=useCallback(async(value:Extension)=>{
+  const openExtension=useCallback((value:Extension)=>{
     initialExtension.current={scope:value.target.kind==='marks'&&value.target.allowEveryone===false?'selected':'everyone',deadline:value.taskId?'':value.target.kind==='event'?value.target.closesAt?.slice(0,10)??'':toMalaysiaDateTimeLocalValue(value.target.closesAt)};
-    ++candidateGeneration.current;setHistory(null);setExtension(value);setScope(initialExtension.current.scope);setDeadline(initialExtension.current.deadline);setReason('');setTaskSearch('');setTaskIds([]);setCandidates([]);setSelectedCandidate('');setDetailError(null);setDetailLoading(false);
-    if(value.target.kind==='appointment'){
-      const version=++candidateGeneration.current;setDetailLoading(true);
-      try{const result=await getOperationalExceptionCandidates(value.target.id);if(version===candidateGeneration.current)setCandidates(result.candidates);}
-      catch(failure){if(version===candidateGeneration.current)setDetailError(errorMessage(failure));}
-      finally{if(version===candidateGeneration.current)setDetailLoading(false);}
-    }
+    ++candidateGeneration.current;setHistory(null);setExtension(value);setScope(initialExtension.current.scope);setDeadline(initialExtension.current.deadline);setReason('');setTaskSearch('');setTaskIds([]);setCandidates(null);setSelectedCaseKeys([]);setDetailError(null);setDetailLoading(false);
   },[]);
+  const loadAppointmentCases=async(id:number)=>{
+    const version=++candidateGeneration.current;setDetailLoading(true);setDetailError(null);
+    try{const result=await getOperationalExceptionCandidates(id);if(version===candidateGeneration.current)setCandidates(result.candidates);}
+    catch(failure){if(version===candidateGeneration.current)setDetailError(errorMessage(failure));}
+    finally{if(version===candidateGeneration.current)setDetailLoading(false);}
+  };
+  const selectExtensionScope=(value:'everyone'|'selected')=>{
+    setScope(value);
+    if(value==='selected'&&extension?.target.kind==='appointment'&&candidates===null&&!detailLoading&&!detailError){
+      void loadAppointmentCases(extension.target.id);
+    }
+  };
   const refreshAll=async()=>{await load();await onTimelineRefresh();};
   const runMutation=async(save:()=>Promise<unknown>,refresh:()=>Promise<unknown>=refreshAll)=>{
     setMutationBusy(true);
@@ -298,7 +394,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   });
   const confirmAction=async()=>{
     if(!action)return false;
-    if(!calendarEditable&&action.kind!=='revoke-marks'&&action.kind!=='revoke-appointment')throw new Error('Appointment period changes require a Draft or Active semester.');
+    const finalizingWindow=canFinalizeAppointmentWindow&&(action.kind==='close'||action.kind==='archive');
+    if(!calendarEditable&&!finalizingWindow&&action.kind!=='revoke-marks'&&action.kind!=='revoke-appointment')throw new Error('Appointment period changes require a Draft or Active semester.');
     if(action.kind!=='publish'&&!actionReason.trim())throw new Error('A reason is required.');
     if(action.kind==='enforcement'&&action.enabled&&!actionConfirmed)throw new Error('Confirm the programme coverage and submission rules first.');
     return runMutation(async()=>{
@@ -346,6 +443,10 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
   const selectedCalendarEvent=linkableEntries.find(entry=>String(entry.id)===timelineEntryId);
   const editingLinkedEvents=editingPeriod?entries.filter(entry=>entry.operationalPeriodId===editingPeriod.id):[];
   const extensionPeriod=extension?.target.kind==='appointment'?data?.periods.find(period=>period.id===extension.target.id):undefined;
+  const selectedKeySet = new Set(selectedCaseKeys);
+  const selectedCases = candidates?.filter(candidate => selectedKeySet.has(appointmentCaseKey(candidate))) ?? [];
+  const appointmentExtension=extension?.target.kind==='appointment';
+  const appointmentCasePeriodId=scope==='selected'&&extension?.target.kind==='appointment'?extension.target.id:undefined;
   const extensionLinkedEvents=extension?entries.filter(entry=>extension.target.kind==='appointment'?entry.operationalPeriodId===extension.target.id:extension.target.kind==='marks'?entry.marksPeriodId===extension.target.id:false):[];
   const extensionEnforced=!!extensionPeriod&&!!data?.enforcement[extensionPeriod.activity];
   const managedAppointment=managed?.kind==='appointment'?data?.periods.find(period=>period.id===managed.id):null;
@@ -381,10 +482,10 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
       {action?.kind==='enforcement'&&action.enabled?<div className="space-y-6"><ProgrammeCoverageReview coverage={coverage}/><label className="flex cursor-pointer items-start gap-3 rounded-lg bg-slate-50 p-4 text-xs font-normal leading-6 text-slate-700"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={actionConfirmed} onChange={event=>setActionConfirmed(event.target.checked)}/><span className="min-w-0">I have reviewed programme coverage, opening and closing times, including programmes that will be blocked.</span></label></div>:null}
       {action?.kind==='publish'?<p className="card-description">{formatMalaysiaDateTime(action.period.opensAt)} to {formatMalaysiaDateTime(action.period.closesAt)}<br/>{action.period.programmeScope==='ALL'?'All programmes':action.period.programmes.join(', ')}</p>:<label className="form-label block">Reason<textarea className="form-control form-control-md mt-1" rows={3} required value={actionReason} onChange={event=>setActionReason(event.target.value)}/></label>}
     </DecisionDialog>
-    <DecisionDialog isOpen={!!extension} size={extension?.target.kind==='marks'&&!extension.taskId?'extra-wide':'default'} decisionKey={extension?`${extension.target.kind}:${extension.target.id}:${extension.taskId??''}`:undefined} title={extension?.taskId?'Grant individual extra time':'Extend deadline'} context={extension?.name} message={extension?.target.kind==='marks'?null:'Use a common deadline for everyone or grant extra time to selected eligible cases. Enter exact Malaysia time and a reason.'} confirmLabel={extension?.taskId?'Grant extra time':'Save extension'} successMessage={extension?.taskId?'Individual extra time granted.':'Deadline extension saved.'} standaloneGuard dirty={!!reason.trim()||scope!==initialExtension.current.scope||deadline!==initialExtension.current.deadline||scope==='selected'&&(!!selectedCandidate||taskIds.length>0)} busy={mutationBusy} canConfirm={!!deadline&&!!reason.trim()&&(extension?.taskId?recordReady&&!!individualTask:scope==='everyone'||(extension?.target.kind==='appointment'?!!selectedCandidate&&!detailLoading&&!detailError:taskIds.length>0))} onConfirm={async()=>{
+    <DecisionDialog isOpen={!!extension} size={appointmentExtension||(extension?.target.kind==='marks'&&!extension.taskId)?'extra-wide':'default'} fixedHeight={appointmentExtension} decisionKey={extension?`${extension.target.kind}:${extension.target.id}:${extension.taskId??''}`:undefined} title={extension?.taskId?'Grant individual extra time':'Extend deadline'} context={extension?.name} message={extension?.target.kind==='marks'?null:'Use a common deadline for everyone or grant extra time to selected eligible cases. Enter exact Malaysia time and a reason.'} confirmLabel={extension?.taskId?'Grant extra time':'Save extension'} successMessage={extension?.taskId?'Individual extra time granted.':'Deadline extension saved.'} standaloneGuard dirty={!!reason.trim()||scope!==initialExtension.current.scope||deadline!==initialExtension.current.deadline||scope==='selected'&&(selectedCases.length>0||taskIds.length>0)} busy={mutationBusy} canConfirm={!!deadline&&!!reason.trim()&&(extension?.taskId?recordReady&&!!individualTask:scope==='everyone'||(extension?.target.kind==='appointment'?selectedCases.length>0&&!detailLoading&&!detailError:taskIds.length>0))} onConfirm={async()=>{
       if(!extension||extension.taskId&&(!recordReady||!individualTask))return false;
       const selectedTaskIds=extension.taskId?[extension.taskId]:taskIds;
-      return runMutation(()=>submitDeadlineExtension(extension.target,extension.taskId?'selected':scope,deadline,reason,{taskIds:selectedTaskIds,candidate:candidates.find((_,index)=>String(index)===selectedCandidate)}),async()=>{await load();await onTimelineRefresh();});
+      return runMutation(()=>submitDeadlineExtension(extension.target,extension.taskId?'selected':scope,deadline,reason,{taskIds:selectedTaskIds,cases:selectedCases}),async()=>{await load();await onTimelineRefresh();});
     }} onReload={refreshAll} onClose={()=>{candidateGeneration.current+=1;setExtension(null);}}>
       <p className="card-description">Current deadline: {extension?.target.kind==='event'&&extension.target.closesAt?`${formatMalaysiaDate(extension.target.closesAt)} (complete Malaysia day)`:formatMalaysiaDateTime(individualTask?.effectiveDueAt??extension?.target.closesAt)}</p>
       {extensionPeriod?<div className="flex flex-wrap items-center gap-2"><WindowScheduleStatus {...extensionPeriod}/><span className="card-description">{extensionEnforced?'Dates enforced':'Dates unrestricted'}</span></div>:null}
@@ -394,7 +495,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
             <div><dt className="card-description">Evaluator</dt><dd className="card-value">{individualTask.panelMember} · {individualTask.evaluatorRoleLabel??individualTask.evaluatorRole}</dd></div>
           </dl>
         : <AlertMessage type="warning" title="Task eligibility changed" message="This task is no longer available for a late submission decision. Return to its Marks record and review its current status."/>
-        : <DeadlineExtensionScopeFields kind={extension?.target.kind??'event'} value={scope} onChange={setScope} everyoneAllowed={extension?.target.kind==='marks'?extension.target.allowEveryone!==false:calendarEditable}/>}
+        : <DeadlineExtensionScopeFields kind={extension?.target.kind??'event'} value={scope} onChange={selectExtensionScope} everyoneAllowed={extension?.target.kind==='marks'?extension.target.allowEveryone!==false:calendarEditable}/>}
       <section aria-label="Extension impact" className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5">
         <Info className="mt-0.5 size-4 shrink-0 text-blue-700" aria-hidden="true"/>
         <div className="min-w-0 space-y-1">
@@ -402,31 +503,28 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
           {scope==='everyone'&&(extensionLinkedEvents.length||calendarStatus!=='ready')?<p className="card-description text-blue-800">{extensionLinkedEvents.length?`Linked calendar events: ${extensionLinkedEvents.map(entry=>entry.title||entry.detail).join(', ')}. These displayed dates will update too.`:'Any linked calendar events will follow the new common deadline.'}</p>:null}
         </div>
       </section>
-      {scope==='selected'&&extension?.target.kind==='appointment'?<div className="space-y-2">{detailLoading?<p role="status">Loading eligible cases…</p>:detailError?<AlertMessage type="error" title="Couldn’t load this information" message={detailError}/>:<label className="form-label block">Student and participant<PortalSelect className="form-control form-control-md mt-1" value={selectedCandidate} onChange={event=>setSelectedCandidate(event.target.value)}><option value="">Select eligible case</option>{candidates.map((candidate,index)=><option key={`${candidate.studentId}:${candidate.participantId}`} value={index}>{candidate.studentName} · {candidate.matricNo??candidate.studentId}{candidate.participantName?` · ${candidate.participantName}`:''}</option>)}</PortalSelect></label>}{!detailLoading&&!detailError&&!candidates.length?<p>No eligible cases available.</p>:null}</div>:null}
+      {appointmentCasePeriodId!==undefined && (detailError
+        ? <ErrorState compact title="Couldn’t load eligible cases" message={detailError} onRetry={()=>void loadAppointmentCases(appointmentCasePeriodId)} />
+        : detailLoading||candidates===null ? <LoadingState message="Loading eligible cases…" />
+        : <AppointmentExtensionCases candidates={candidates} selected={selectedCaseKeys} onSelect={setSelectedCaseKeys}
+            showSupervisor={extensionPeriod?.activity==='PANEL_RECOMMENDATION'} />)}
       {scope==='selected'&&extension?.target.kind==='marks'&&!extension.taskId?<section aria-label="Eligible unfinished evaluation tasks" className="min-w-0 space-y-3">
         <label className="form-label block">Search tasks<input type="search" value={taskSearch} onChange={event=>setTaskSearch(event.target.value)} placeholder="Student name, ID or evaluator" className="form-control form-control-md mt-2 w-full"/></label>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs font-semibold text-slate-700" role="status">Eligible tasks · {filteredEligibleTasks.length} · {taskIds.length} selected</p>
-          <div className="flex flex-wrap gap-2">
-            <PortalButton type="button" size="sm" disabled={!filteredEligibleTasks.length||allFilteredTasksSelected} onClick={()=>setTaskIds(current=>Array.from(new Set([...current,...filteredEligibleTasks.map(task=>task.taskId!)])))}>Select all matching ({filteredEligibleTasks.length})</PortalButton>
-            {taskIds.length?<PortalButton type="button" size="sm" onClick={()=>setTaskIds([])}>Clear selection</PortalButton>:null}
-          </div>
-        </div>
+        <ExtensionSelectionControls noun="tasks" matching={filteredEligibleTasks.length} selected={taskIds.length}
+          allMatchingSelected={allFilteredTasksSelected}
+          onSelectMatching={()=>setTaskIds(current=>Array.from(new Set([...current,...filteredEligibleTasks.map(task=>task.taskId!)])))}
+          onClear={()=>setTaskIds([])} />
         {!filteredEligibleTasks.length ? <EmptyState compact announce
           title={eligibleTasks.length ? 'No tasks match your search.' : 'No eligible unfinished tasks.'}
           description={eligibleTasks.length ? 'Try another student name, ID or evaluator.' : undefined} /> :
         <div className="overflow-hidden rounded-lg border border-slate-200">
-          <table className="w-full table-fixed text-left text-xs">
-            <colgroup><col className="w-[38%]"/><col className="w-[31%]"/><col className="w-[31%]"/></colgroup>
-            <thead className="bg-slate-50 text-slate-600"><tr><th scope="col" className="px-3 py-3 font-semibold sm:px-4">Student</th><th scope="col" className="px-3 py-3 font-semibold sm:px-4">Evaluator / role</th><th scope="col" className="px-3 py-3 font-semibold sm:px-4">Effective deadline (MYT)</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">
+          <ExtensionSelectionTable columns={[{label:'Student',widthClass:'w-[38%]'},{label:'Evaluator / role',widthClass:'w-[31%]'},{label:'Effective deadline (MYT)',widthClass:'w-[31%]'}]}>
               {visibleEligibleTasks.map(task=><tr key={task.taskId} className={taskIds.includes(task.taskId!)?'bg-blue-50/60':'bg-white'}>
                 <td className="px-3 py-4 align-top sm:px-4"><label className="flex cursor-pointer items-start gap-2"><input type="checkbox" aria-label={`Select ${task.studentName}, ${task.studentId}`} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-navy" checked={taskIds.includes(task.taskId!)} onChange={event=>setTaskIds(values=>event.target.checked?[...values,task.taskId!]:values.filter(value=>value!==task.taskId))}/><span className="min-w-0 [overflow-wrap:anywhere]"><span className="block font-semibold text-slate-900">{task.studentName}</span><span className="mt-1 block text-slate-500">{task.studentId}</span></span></label></td>
                 <td className="px-3 py-4 align-top sm:px-4"><span className="block [overflow-wrap:anywhere] text-slate-800">{task.panelMember}</span><span className="mt-1 block [overflow-wrap:anywhere] text-slate-500">{task.evaluatorRoleLabel??task.evaluatorRole}</span></td>
                 <td className="px-3 py-4 align-top sm:px-4 [overflow-wrap:anywhere] text-slate-600">{formatMalaysiaDateTimeCompact(task.effectiveDueAt??task.dueAt)}</td>
               </tr>)}
-            </tbody>
-          </table>
+          </ExtensionSelectionTable>
           <TablePagination {...taskPagination} noun="tasks" label="Eligible task pagination" />
         </div>}
       </section>:null}
@@ -444,7 +542,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
    {loading?<PortalCard><p role="status" className="card-description">Loading submission windows…</p></PortalCard>:error?<AlertMessage type="error" title="Couldn’t load submission windows" message={error} actions={<PortalButton onClick={()=>void load().catch(()=>{})}>Retry periods</PortalButton>}/>:data?<>
     <PeriodActivityOverview data={data} marks={marks} selected={activeTab} busy={interacting} onSelect={selectActivity}/>
     <PortalCard id="operational-periods" className="period-workspace space-y-5">
-     {!calendarEditable?<p role="status" className="rounded-lg bg-slate-50 p-3 card-description">This semester is closed. Appointment windows and calendar events are read only. Eligible unfinished Marks tasks can receive completion windows.</p>:null}
+     {semesterStatus==='EXPIRED'?<AlertMessage type="info" title="Semester ended" message="This semester has ended. New operational workflows are unavailable. You can review existing records and manage eligible individual Marks extensions."/>:
+      semesterStatus==='CLOSED'?<AlertMessage type="info" title="Semester closed" message="This semester is closed. Historical records are available for review. Eligible individual Marks tasks can still be granted extra time."/>:null}
      {activeTab!=='MARKS'?<section id={`period-panel-${activeTab}`} tabIndex={-1} aria-label={activityName(activeTab)} className="space-y-5 outline-none">
       <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="section-heading">{activityName(activeTab)}</h2><p className="card-description mt-1">{activeTab==='SUPERVISOR_APPLICATION'?'When students may submit new Supervisor applications.':'When Supervisors may submit new Panel recommendations.'}</p></div><PortalButton id="add-submission-window" variant="primary" size="sm" disabled={interacting||!calendarEditable} onClick={()=>openPeriodForm(null)}>Add submission window</PortalButton></div>
       <div className="period-rules"><div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><h3 className="card-value">Submission rules</h3><StatusBadge tone={data.enforcement[activeTab]?'success':'warning'}>{data.enforcement[activeTab]?'Dates enforced':'Dates not enforced'}</StatusBadge></div><p className="card-description">{data.enforcement[activeTab]?'New submissions require an open window or approved extra time.':!data.periods.some(period=>period.activity===activeTab&&period.lifecycleStatus==='PUBLISHED')?'Dates are unrestricted. Publish a window to enable date restrictions.':'Dates are unrestricted until you enable date restrictions.'}</p></div><PortalButton size="sm" disabled={interacting||!calendarEditable||(!data.enforcement[activeTab]&&!data.periods.some(period=>period.activity===activeTab&&period.lifecycleStatus==='PUBLISHED'))} onClick={()=>openAction({kind:'enforcement',activity:activeTab,enabled:!data.enforcement[activeTab]})}>{data.enforcement[activeTab]?'Turn off date restrictions':'Review and enable'}</PortalButton></div>
@@ -480,8 +579,8 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
        <p className="card-description">Malaysia time (UTC+08:00)</p>
       </div>
       <dl className="grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)]"><dt className="text-xs leading-6 text-slate-500">Programmes</dt><dd className="text-sm leading-6 text-slate-900">{managedWindow.programmeScope==='ALL'?'All programmes':managedWindow.programmes.join(', ')}</dd></dl>
-      {managedAppointment?.lifecycleStatus==='PUBLISHED'?<p className="card-description">{!data?.enforcement[managedAppointment.activity]?'Date restrictions are off. Eligible users can still submit outside these dates.':managedAppointment.effectiveStatus==='ENDED'?'Submissions through this window require approved extra time.':'Date restrictions apply to new submissions.'}</p>:null}
-      {recordReady&&managedMarks?.lifecycleStatus==='CLOSED'&&!canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks)?<p className="card-description">No unfinished tasks are eligible for individual extra time.</p>:null}
+      {calendarEditable&&managedAppointment?.lifecycleStatus==='PUBLISHED'?<p className="card-description">{!data?.enforcement[managedAppointment.activity]?'Date restrictions are off. Eligible users can still submit outside these dates.':managedAppointment.effectiveStatus==='ENDED'?'Submissions through this window require approved extra time.':'Date restrictions apply to new submissions.'}</p>:null}
+      {recordReady&&managedMarks&&['CLOSED','PUBLISHED'].includes(managedMarks.lifecycleStatus)&&(managedMarks.lifecycleStatus==='CLOSED'||!calendarEditable)&&!canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks,!calendarEditable)?<p className="card-description">No unfinished tasks are eligible for individual extra time.</p>:null}
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5">{managedAppointment?.lifecycleStatus==='DRAFT'?<><PortalButton size="sm" disabled={!calendarEditable||mutationBusy} onClick={()=>openPeriodForm(managedAppointment)}>Edit draft</PortalButton><PortalButton size="sm" variant="primary" disabled={!calendarEditable||mutationBusy} onClick={()=>openAction({kind:'publish',period:managedAppointment})}>Review and publish</PortalButton></>:null}
        {managedAppointment?.lifecycleStatus==='PUBLISHED'?<PortalButton size="sm" icon={CalendarClock} disabled={!calendarEditable||mutationBusy} onClick={()=>void openExtension({name:managedAppointment.name,target:{kind:'appointment',id:managedAppointment.id,revision:managedAppointment.revision,closesAt:managedAppointment.closesAt}})}>Extend deadline</PortalButton>:null}
        {managedMarks?<div className="flex w-full flex-wrap justify-end gap-3">
@@ -489,9 +588,9 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,entrie
         {scopedGrantTaskId ? scopedGrantTask
           ? <PortalButton size="sm" icon={CalendarClock} disabled={mutationBusy} onClick={()=>void openIndividualGrant(managedMarks,scopedGrantTaskId)}>Grant individual extra time</PortalButton>
           : <p className="card-description">{linkedTask?.canSubmit?'The evaluator can now submit this task.':'This task is no longer available for a late submission decision. Return to its Marks record to review its current status.'}</p>
-          : canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks)?<PortalButton size="sm" icon={CalendarClock} disabled={mutationBusy} onClick={()=>void openExtension({name:managedMarks.name,target:{kind:'marks',id:managedMarks.id,closesAt:managedMarks.closesAt,allowEveryone:defaultMarksExtensionScope(managedMarks.lifecycleStatus,semesterLifecycle)==='everyone'}})}>{managedMarks.lifecycleStatus==='CLOSED'?'Grant individual extra time':'Extend deadline'}</PortalButton>:null}
+          : canOfferMarksExtension(managedMarks.lifecycleStatus,managedMarks.id,tasks,!calendarEditable)?<PortalButton size="sm" icon={CalendarClock} disabled={mutationBusy} onClick={()=>void openExtension({name:managedMarks.name,target:{kind:'marks',id:managedMarks.id,closesAt:managedMarks.closesAt,allowEveryone:defaultMarksExtensionScope(managedMarks.lifecycleStatus,semesterStatus)==='everyone'}})}>{managedMarks.lifecycleStatus==='CLOSED'||!calendarEditable?'Grant individual extra time':'Extend deadline'}</PortalButton>:null}
        </div>:null}
-      {managedAppointment?.lifecycleStatus==='PUBLISHED'?<PortalButton size="sm" icon={CalendarX} variant="dangerSolid" disabled={mutationBusy||!calendarEditable} onClick={()=>openAction({kind:'close',period:managedAppointment})}>{appointmentClosureLabel(managedAppointment)}</PortalButton>:managedAppointment&&['DRAFT','CLOSED'].includes(managedAppointment.lifecycleStatus)?<PortalButton size="sm" variant="dangerSolid" disabled={mutationBusy||!calendarEditable} onClick={()=>openAction({kind:'archive',period:managedAppointment})}>Archive window</PortalButton>:null}</div>
+      {managedAppointment?.lifecycleStatus==='PUBLISHED'?<PortalButton size="sm" icon={CalendarX} variant="dangerSolid" disabled={mutationBusy||!canFinalizeAppointmentWindow} onClick={()=>openAction({kind:'close',period:managedAppointment})}>{appointmentClosureLabel(managedAppointment)}</PortalButton>:managedAppointment&&['DRAFT','CLOSED'].includes(managedAppointment.lifecycleStatus)?<PortalButton size="sm" variant="dangerSolid" disabled={mutationBusy||!canFinalizeAppointmentWindow} onClick={()=>openAction({kind:'archive',period:managedAppointment})}>Archive window</PortalButton>:null}</div>
      </PortalCard></div>
      <PeriodExtensions key={`${managed.kind}:${managed.id}`} kind={managed.kind} periodId={managed.id} periodName={managedWindow.name} semesterLabel={semesterLabel} coverage={managedWindow.programmeScope==='ALL'?'All programmes':managedWindow.programmes.join(', ')} events={managedAppointment?.history??(managedMarks?.auditEvents??[]).map(event=>({...event,before:event.beforeValues,after:event.afterValues}))} expanded={extensionsOpen} onOpen={()=>{extensionOrigin.current={top:window.scrollY,focused:document.activeElement as HTMLElement|null};setExtensionsOpen(true);}} refreshing={loading} onChanged={refreshAll}/>
      <div hidden={extensionsOpen} className="space-y-5"><PortalCard>      <PeriodCalendarConnection key={`${managed.kind}:${managed.id}`} semesterId={semesterId} kind={managed.kind} periodId={managed.id} name={managedWindow.name} opensAt={managedWindow.opensAt} closesAt={managedWindow.closesAt} entries={entries} status={calendarStatus} editable={recordReady&&calendarEditable&&managedWindow.lifecycleStatus!=='ARCHIVED'} onRefresh={onTimelineRefresh} onInteractionChange={setCalendarBusy}/></PortalCard><PortalCard>

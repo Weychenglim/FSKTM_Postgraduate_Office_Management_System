@@ -57,8 +57,8 @@ const NoRecords: React.FC<{ colSpan: number; text?: string }> = ({ colSpan, text
 
 const ProfileField: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
   <div className="min-w-0">
-    <span className="form-label block">{label}</span>
-    <span className="block text-xs font-bold text-slate-800 break-words">{value || '-'}</span>
+    <span className="mb-1 block text-sm font-bold text-slate-900">{label}</span>
+    <span className="block text-sm font-normal leading-5 text-slate-600 break-words">{value || '-'}</span>
   </div>
 );
 
@@ -180,7 +180,7 @@ export const StudentMyRecords: React.FC<StudentMyRecordsProps> = ({ currentUser,
           <ProfileField label="Research title" value={profile?.research?.title} />
           <ProfileField label="Supervisor" value={profile?.research?.supervisor} />
         </div>
-        <p className="text-[12px] font-semibold text-slate-500">
+        <p className="text-xs font-normal leading-5 text-slate-500">
           Your phone number can be changed in Settings. For any other change, please contact the postgraduate office.
         </p>
       </div>

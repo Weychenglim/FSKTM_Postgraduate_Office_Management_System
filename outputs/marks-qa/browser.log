@@ -1,0 +1,607 @@
+TAP version 13
+# PASS task URL, browser Back and draft guard preserve list filters
+# PASS direct task URL and refresh restore saved draft
+# PASS history has a URL and can open retired submitted tasks
+# PASS unknown or malformed task URL never opens another task
+# PASS legacy appointment shortcut redirects to canonical exact task
+# PASS read failure can retry the exact routed task
+# PASS paged assessment criteria preserve the full draft and reveal off-page validation
+# Subtest: Lecturer task and history routes preserve navigation and draft protection
+ok 1 - Lecturer task and history routes preserve navigation and draft protection
+  ---
+  duration_ms: 12111.9336
+  ...
+# 1440 [
+#   {
+#     name: 'results fit the viewport and open the same record from the active layout'
+#   },
+#   { name: 'downloads records from every filtered page' },
+#   { name: 'status filter and metadata match the selected records' },
+#   { name: 'empty selection disables export' },
+#   { name: 'hides Unclassified when every record has an assessment' },
+#   { name: 'assessment scopes status counts, visible rows and export' },
+#   { name: 'pending download blocks duplicate requests' },
+#   { name: 'download failure is visible and retry succeeds' },
+#   {
+#     name: 'period link populates filters and allows selecting a period without records'
+#   },
+#   {
+#     name: 'all periods shows missing tasks even for lecturers with no records'
+#   },
+#   {
+#     name: 'lecturer detail keeps the linked period and restores lecturer search'
+#   },
+#   {
+#     name: 'lecturer status distinguishes completion, open work and exceptions'
+#   },
+#   {
+#     name: 'programme scopes lecturer counts and detail while follow-up filters lecturer rows'
+#   },
+#   { name: 'twenty task rows paginate with review work first' }
+# ]
+# 820 [
+#   {
+#     name: 'results fit the viewport and open the same record from the active layout'
+#   },
+#   { name: 'downloads records from every filtered page' },
+#   { name: 'status filter and metadata match the selected records' },
+#   { name: 'empty selection disables export' },
+#   { name: 'hides Unclassified when every record has an assessment' },
+#   { name: 'assessment scopes status counts, visible rows and export' },
+#   { name: 'pending download blocks duplicate requests' },
+#   { name: 'download failure is visible and retry succeeds' },
+#   {
+#     name: 'period link populates filters and allows selecting a period without records'
+#   },
+#   {
+#     name: 'all periods shows missing tasks even for lecturers with no records'
+#   },
+#   {
+#     name: 'lecturer detail keeps the linked period and restores lecturer search'
+#   },
+#   {
+#     name: 'lecturer status distinguishes completion, open work and exceptions'
+#   },
+#   {
+#     name: 'programme scopes lecturer counts and detail while follow-up filters lecturer rows'
+#   },
+#   { name: 'twenty task rows paginate with review work first' }
+# ]
+# 390 [
+#   {
+#     name: 'results fit the viewport and open the same record from the active layout'
+#   },
+#   { name: 'downloads records from every filtered page' },
+#   { name: 'status filter and metadata match the selected records' },
+#   { name: 'empty selection disables export' },
+#   { name: 'hides Unclassified when every record has an assessment' },
+#   { name: 'assessment scopes status counts, visible rows and export' },
+#   { name: 'pending download blocks duplicate requests' },
+#   { name: 'download failure is visible and retry succeeds' },
+#   {
+#     name: 'period link populates filters and allows selecting a period without records'
+#   },
+#   {
+#     name: 'all periods shows missing tasks even for lecturers with no records'
+#   },
+#   {
+#     name: 'lecturer detail keeps the linked period and restores lecturer search'
+#   },
+#   {
+#     name: 'lecturer status distinguishes completion, open work and exceptions'
+#   },
+#   {
+#     name: 'programme scopes lecturer counts and detail while follow-up filters lecturer rows'
+#   },
+#   { name: 'twenty task rows paginate with review work first' }
+# ]
+# 320 [
+#   {
+#     name: 'results fit the viewport and open the same record from the active layout'
+#   },
+#   { name: 'downloads records from every filtered page' },
+#   { name: 'status filter and metadata match the selected records' },
+#   { name: 'empty selection disables export' },
+#   { name: 'hides Unclassified when every record has an assessment' },
+#   { name: 'assessment scopes status counts, visible rows and export' },
+#   { name: 'pending download blocks duplicate requests' },
+#   { name: 'download failure is visible and retry succeeds' },
+#   {
+#     name: 'period link populates filters and allows selecting a period without records'
+#   },
+#   {
+#     name: 'all periods shows missing tasks even for lecturers with no records'
+#   },
+#   {
+#     name: 'lecturer detail keeps the linked period and restores lecturer search'
+#   },
+#   {
+#     name: 'lecturer status distinguishes completion, open work and exceptions'
+#   },
+#   {
+#     name: 'programme scopes lecturer counts and detail while follow-up filters lecturer rows'
+#   },
+#   { name: 'twenty task rows paginate with review work first' }
+# ]
+# Subtest: mounted marks export
+ok 2 - mounted marks export
+  ---
+  duration_ms: 13228.4224
+  ...
+# PASS 1440px missing marks stay beside the input and focus the first field without posting
+# PASS 1440px rubric field failure stays in its form with input and focus
+# PASS 1440px component field failure belongs to component form
+# PASS 1440px rubric list failure retries the list
+# PASS 1440px version detail failure preserves form and retries detail
+# PASS 1440px draft failure stays by Save draft and retains evaluator input
+# PASS 1440px review latest record replaces stale scores, feedback and dirty baseline
+# PASS 1440px stale draft retains input and explicitly loads latest before writes resume
+# PASS 1440px uncertain submission retries the same reference and preserves input
+# PASS 1440px changed marks create a new submission reference after a failed attempt
+# PASS 1440px routed lecturer history distinguishes read failure from empty history
+# PASS 1440px completion history failure retries only that history read
+# PASS 1440px saved component plus failed refresh cannot be created twice
+# PASS 1440px marks pages fit narrow viewport
+# PASS 1440px lecturer final review matches submitted score feedback and comments
+# PASS 1440px Office unchanged-total correction shows each delta and protects Cancel
+# PASS 1440px Office edits component feedback in place and reviews a feedback-only correction
+# PASS 1440px Office conflict recovery requires consent and clears stale correction
+# PASS 1440px completion grant reviews exact Supervisor identity and preserves unrelated role
+# PASS 1440px completion revoke protects local reason and reviews exact window
+# PASS 1440px failed history Retry after another grant preserves revocation reason
+# PASS 390px missing marks stay beside the input and focus the first field without posting
+# PASS 390px rubric field failure stays in its form with input and focus
+# PASS 390px component field failure belongs to component form
+# PASS 390px rubric list failure retries the list
+# PASS 390px version detail failure preserves form and retries detail
+# PASS 390px draft failure stays by Save draft and retains evaluator input
+# PASS 390px review latest record replaces stale scores, feedback and dirty baseline
+# PASS 390px stale draft retains input and explicitly loads latest before writes resume
+# PASS 390px uncertain submission retries the same reference and preserves input
+# PASS 390px changed marks create a new submission reference after a failed attempt
+# PASS 390px routed lecturer history distinguishes read failure from empty history
+# PASS 390px completion history failure retries only that history read
+# PASS 390px saved component plus failed refresh cannot be created twice
+# PASS 390px marks pages fit narrow viewport
+# PASS 390px lecturer final review matches submitted score feedback and comments
+# PASS 390px Office unchanged-total correction shows each delta and protects Cancel
+# PASS 390px Office edits component feedback in place and reviews a feedback-only correction
+# PASS 390px Office conflict recovery requires consent and clears stale correction
+# PASS 390px completion grant reviews exact Supervisor identity and preserves unrelated role
+# PASS 390px completion revoke protects local reason and reviews exact window
+# PASS 390px failed history Retry after another grant preserves revocation reason
+# Subtest: Marks contextual feedback
+ok 3 - Marks contextual feedback
+  ---
+  duration_ms: 21536.6057
+  ...
+# PASS final review cancel is quiet and names saved scope
+# PASS fresh scope requires another deliberate review
+# PASS readiness change prevents generation
+# PASS server zero counts produce one truthful no-change result
+# PASS 500 failure stays contextual and retryable
+# PASS 403 requires successful read before fresh review
+# PASS 409 requires successful read before fresh review
+# PASS committed failed refresh offers read-only retry
+# PASS pending write gates duplicates and settles attempted route
+# PASS final review cancel is quiet and names saved scope
+# PASS fresh scope requires another deliberate review
+# PASS readiness change prevents generation
+# PASS server zero counts produce one truthful no-change result
+# PASS 500 failure stays contextual and retryable
+# PASS 403 requires successful read before fresh review
+# PASS 409 requires successful read before fresh review
+# PASS committed failed refresh offers read-only retry
+# PASS pending write gates duplicates and settles attempted route
+# PASS final review cancel is quiet and names saved scope
+# PASS fresh scope requires another deliberate review
+# PASS readiness change prevents generation
+# PASS server zero counts produce one truthful no-change result
+# PASS 500 failure stays contextual and retryable
+# PASS 403 requires successful read before fresh review
+# PASS 409 requires successful read before fresh review
+# PASS committed failed refresh offers read-only retry
+# PASS pending write gates duplicates and settles attempted route
+# Subtest: mounted marks generation regressions
+ok 4 - mounted marks generation regressions
+  ---
+  duration_ms: 9602.7099
+  ...
+# PASS semester totals include simultaneous roles and exclude draft archived and other semesters
+# PASS each open period is checked for missing tasks once
+# PASS period monitoring paginates and closed periods are accessible
+# PASS an older semester loads periods absent from the overview list
+# PASS period link filters records and survives detail return
+# PASS an empty period says No tasks and opens its records
+# PASS overdue metric routes status and semester and clear removes scope
+# PASS semester totals include simultaneous roles and exclude draft archived and other semesters
+# PASS each open period is checked for missing tasks once
+# PASS period monitoring paginates and closed periods are accessible
+# PASS an older semester loads periods absent from the overview list
+# PASS period link filters records and survives detail return
+# PASS an empty period says No tasks and opens its records
+# PASS overdue metric routes status and semester and clear removes scope
+# PASS semester totals include simultaneous roles and exclude draft archived and other semesters
+# PASS each open period is checked for missing tasks once
+# PASS period monitoring paginates and closed periods are accessible
+# PASS an older semester loads periods absent from the overview list
+# PASS period link filters records and survives detail return
+# PASS an empty period says No tasks and opens its records
+# PASS overdue metric routes status and semester and clear removes scope
+# Subtest: mounted marks overview regressions
+ok 5 - mounted marks overview regressions
+  ---
+  duration_ms: 8145.5183
+  ...
+# PASS semester groups only offer eligible evaluation semesters
+# PASS initialized new draft and reverted edits leave quietly
+# PASS dirty local return requires consent and editor omits duplicate actions
+# PASS publish final review preserves zero-recipient scope and cancel
+# PASS archive requires reason and final review
+# PASS conflict preserves draft and blocks stale retry until latest read
+# PASS pending save settles attempted route after commit and read
+# PASS failed refresh reports saved warning and recovery does not repeat write
+# PASS successful archive clears committed reason and hides current row
+# PASS publication refuses changed saved configuration after review
+# PASS failed conflict recovery retains draft and write block
+# PASS expired Marks period offers formal closure and retains signed approval
+# PASS early closure opens on demand and discards only after confirmation
+# PASS pending archive route settles after committed transition
+# PASS failed pending save leaves route protected and draft visible
+# PASS archived committed row stays hidden after failed read recovery
+# PASS successful 409 recovery replaces only consented draft then permits fresh save
+# PASS archive 409 recovery retains required reason rule and avoids stale replay
+# PASS recipient changes after preview remain labeled as an as-of estimate in final review
+# PASS same-route context change closes stale publication review without a write
+# PASS period entrance filters paginates and retains list state after details
+# PASS large recipient preview paginates searches and filters without writes
+# PASS semester groups only offer eligible evaluation semesters
+# PASS initialized new draft and reverted edits leave quietly
+# PASS dirty local return requires consent and editor omits duplicate actions
+# PASS publish final review preserves zero-recipient scope and cancel
+# PASS archive requires reason and final review
+# PASS conflict preserves draft and blocks stale retry until latest read
+# PASS pending save settles attempted route after commit and read
+# PASS failed refresh reports saved warning and recovery does not repeat write
+# PASS successful archive clears committed reason and hides current row
+# PASS publication refuses changed saved configuration after review
+# PASS failed conflict recovery retains draft and write block
+# PASS expired Marks period offers formal closure and retains signed approval
+# PASS early closure opens on demand and discards only after confirmation
+# PASS pending archive route settles after committed transition
+# PASS failed pending save leaves route protected and draft visible
+# PASS archived committed row stays hidden after failed read recovery
+# PASS successful 409 recovery replaces only consented draft then permits fresh save
+# PASS archive 409 recovery retains required reason rule and avoids stale replay
+# PASS recipient changes after preview remain labeled as an as-of estimate in final review
+# PASS same-route context change closes stale publication review without a write
+# PASS period entrance filters paginates and retains list state after details
+# PASS large recipient preview paginates searches and filters without writes
+# PASS semester groups only offer eligible evaluation semesters
+# PASS initialized new draft and reverted edits leave quietly
+# PASS dirty local return requires consent and editor omits duplicate actions
+# PASS publish final review preserves zero-recipient scope and cancel
+# PASS archive requires reason and final review
+# PASS conflict preserves draft and blocks stale retry until latest read
+# PASS pending save settles attempted route after commit and read
+# PASS failed refresh reports saved warning and recovery does not repeat write
+# PASS successful archive clears committed reason and hides current row
+# PASS publication refuses changed saved configuration after review
+# PASS failed conflict recovery retains draft and write block
+# PASS expired Marks period offers formal closure and retains signed approval
+# PASS early closure opens on demand and discards only after confirmation
+# PASS pending archive route settles after committed transition
+# PASS failed pending save leaves route protected and draft visible
+# PASS archived committed row stays hidden after failed read recovery
+# PASS successful 409 recovery replaces only consented draft then permits fresh save
+# PASS archive 409 recovery retains required reason rule and avoids stale replay
+# PASS recipient changes after preview remain labeled as an as-of estimate in final review
+# PASS same-route context change closes stale publication review without a write
+# PASS period entrance filters paginates and retains list state after details
+# PASS large recipient preview paginates searches and filters without writes
+# PASS semester groups only offer eligible evaluation semesters
+# PASS initialized new draft and reverted edits leave quietly
+# PASS dirty local return requires consent and editor omits duplicate actions
+# PASS publish final review preserves zero-recipient scope and cancel
+# PASS archive requires reason and final review
+# PASS conflict preserves draft and blocks stale retry until latest read
+# PASS pending save settles attempted route after commit and read
+# PASS failed refresh reports saved warning and recovery does not repeat write
+# PASS successful archive clears committed reason and hides current row
+# PASS publication refuses changed saved configuration after review
+# PASS failed conflict recovery retains draft and write block
+# PASS expired Marks period offers formal closure and retains signed approval
+# PASS early closure opens on demand and discards only after confirmation
+# PASS pending archive route settles after committed transition
+# PASS failed pending save leaves route protected and draft visible
+# PASS archived committed row stays hidden after failed read recovery
+# PASS successful 409 recovery replaces only consented draft then permits fresh save
+# PASS archive 409 recovery retains required reason rule and avoids stale replay
+# PASS recipient changes after preview remain labeled as an as-of estimate in final review
+# PASS same-route context change closes stale publication review without a write
+# PASS period entrance filters paginates and retains list state after details
+# PASS large recipient preview paginates searches and filters without writes
+# Subtest: mounted marks period draft regressions
+ok 6 - mounted marks period draft regressions
+  ---
+  duration_ms: 40564.1225
+  ...
+# PASS new periods require deliberate assessment and restrict rubric roles
+# PASS publication review identifies assessment rubric programmes and roles
+# PASS unclassified published periods classify only identity with a reason (classification removed)
+# PASS unconfigured rubric blocks publication
+# PASS rubric family creation requires explicit allowed evaluator roles
+# PASS closed historical assessment can be classified once (classification removed)
+# PASS failed classification preserves reason and classification choice (classification removed)
+# PASS assessment-only edits protect draft navigation and discard cleanly
+# PASS new periods require deliberate assessment and restrict rubric roles
+# PASS publication review identifies assessment rubric programmes and roles
+# PASS unclassified published periods classify only identity with a reason (classification removed)
+# PASS unconfigured rubric blocks publication
+# PASS rubric family creation requires explicit allowed evaluator roles
+# PASS closed historical assessment can be classified once (classification removed)
+# PASS failed classification preserves reason and classification choice (classification removed)
+# PASS assessment-only edits protect draft navigation and discard cleanly
+# PASS new periods require deliberate assessment and restrict rubric roles
+# PASS publication review identifies assessment rubric programmes and roles
+# PASS unclassified published periods classify only identity with a reason (classification removed)
+# PASS unconfigured rubric blocks publication
+# PASS rubric family creation requires explicit allowed evaluator roles
+# PASS closed historical assessment can be classified once (classification removed)
+# PASS failed classification preserves reason and classification choice (classification removed)
+# PASS assessment-only edits protect draft navigation and discard cleanly
+# Subtest: mounted marks publication safeguards
+ok 7 - mounted marks publication safeguards
+  ---
+  duration_ms: 34532.2965
+  ...
+# PASS overview-empty 1440px: 28 checks
+# PASS overview-empty 390px: 28 checks
+# PASS overview-empty 320px: 28 checks
+# PASS overview-active 1440px: 22 checks
+# PASS overview-active 390px: 22 checks
+# PASS overview-active 320px: 22 checks
+# PASS overview-error 1440px: 30 checks
+# PASS overview-error 390px: 30 checks
+# PASS overview-error 320px: 30 checks
+# PASS monitoring 1440px: 8 checks
+# PASS monitoring 390px: 8 checks
+# PASS monitoring 320px: 8 checks
+# PASS periods-empty 1440px: 19 checks
+# PASS periods-empty 390px: 19 checks
+# PASS periods-empty 320px: 19 checks
+# PASS periods 1440px: 20 checks
+# PASS periods 390px: 20 checks
+# PASS periods 320px: 20 checks
+# PASS periods-published 1440px: 17 checks
+# PASS periods-published 390px: 17 checks
+# PASS periods-published 320px: 17 checks
+# PASS periods-archived 1440px: 24 checks
+# PASS periods-archived 390px: 24 checks
+# PASS periods-archived 320px: 24 checks
+# PASS periods-archived-only 1440px: 21 checks
+# PASS periods-archived-only 390px: 21 checks
+# PASS periods-archived-only 320px: 21 checks
+# PASS periods-context 1440px: 19 checks
+# PASS periods-context 390px: 19 checks
+# PASS periods-context 320px: 19 checks
+# PASS periods-new 1440px: 17 checks
+# PASS periods-new 390px: 17 checks
+# PASS periods-new 320px: 17 checks
+# PASS rubrics-empty 1440px: 12 checks
+# PASS rubrics-empty 390px: 12 checks
+# PASS rubrics-empty 320px: 12 checks
+# PASS rubrics-create 1440px: 17 checks
+# PASS rubrics-create 390px: 17 checks
+# PASS rubrics-create 320px: 17 checks
+# PASS rubrics 1440px: 23 checks
+# PASS rubrics 390px: 23 checks
+# PASS rubrics 320px: 23 checks
+# PASS rubrics-locked 1440px: 19 checks
+# PASS rubrics-locked 390px: 19 checks
+# PASS rubrics-locked 320px: 19 checks
+# PASS assignment-empty 1440px: 24 checks
+# PASS assignment-empty 390px: 24 checks
+# PASS assignment-empty 320px: 24 checks
+# PASS assignment-closed 1440px: 24 checks
+# PASS assignment-closed 390px: 24 checks
+# PASS assignment-closed 320px: 24 checks
+# PASS assignment 1440px: 31 checks
+# PASS assignment 390px: 31 checks
+# PASS assignment 320px: 31 checks
+# PASS assignment-scheduled 1440px: 23 checks
+# PASS assignment-scheduled 390px: 23 checks
+# PASS assignment-scheduled 320px: 23 checks
+# PASS assignment-no-tasks 1440px: 22 checks
+# PASS assignment-no-tasks 390px: 22 checks
+# PASS assignment-no-tasks 320px: 22 checks
+# PASS records 1440px: 43 checks
+# PASS records 390px: 41 checks
+# PASS records 320px: 41 checks
+# PASS records-empty 1440px: 24 checks
+# PASS records-empty 390px: 23 checks
+# PASS records-empty 320px: 23 checks
+# PASS records-error 1440px: 24 checks
+# PASS records-error 390px: 23 checks
+# PASS records-error 320px: 23 checks
+# PASS records-legacy 1440px: 25 checks
+# PASS records-legacy 390px: 24 checks
+# PASS records-legacy 320px: 24 checks
+# PASS records-paged 1440px: 34 checks
+# PASS records-paged 390px: 33 checks
+# PASS records-paged 320px: 33 checks
+# PASS records-monitoring-empty 1440px: 25 checks
+# PASS records-monitoring-empty 390px: 24 checks
+# PASS records-monitoring-empty 320px: 24 checks
+# PASS lecturer 1440px: 20 checks
+# PASS lecturer 390px: 21 checks
+# PASS lecturer 320px: 21 checks
+# PASS lecturer-empty 1440px: 15 checks
+# PASS lecturer-empty 390px: 15 checks
+# PASS lecturer-empty 320px: 15 checks
+# PASS lecturer-error 1440px: 22 checks
+# PASS lecturer-error 390px: 23 checks
+# PASS lecturer-error 320px: 23 checks
+# PASS lecturer-mixed 1440px: 29 checks
+# PASS lecturer-mixed 390px: 30 checks
+# PASS lecturer-mixed 320px: 30 checks
+# PASS lecturer-panel-only 1440px: 17 checks
+# PASS lecturer-panel-only 390px: 18 checks
+# PASS lecturer-panel-only 320px: 18 checks
+# PASS history 1440px: 17 checks
+# PASS history 390px: 17 checks
+# PASS history 320px: 17 checks
+# PASS history-empty 1440px: 12 checks
+# PASS history-empty 390px: 12 checks
+# PASS history-empty 320px: 12 checks
+# PASS history-retained 1440px: 17 checks
+# PASS history-retained 390px: 18 checks
+# PASS history-retained 320px: 18 checks
+# PASS history-error 1440px: 10 checks
+# PASS history-error 390px: 10 checks
+# PASS history-error 320px: 10 checks
+# PASS entry 1440px: 17 checks
+# PASS entry 390px: 17 checks
+# PASS entry 320px: 17 checks
+# PASS entry-readonly 1440px: 14 checks
+# PASS entry-readonly 390px: 14 checks
+# PASS entry-readonly 320px: 14 checks
+# PASS entry-draft-only 1440px: 15 checks
+# PASS entry-draft-only 390px: 15 checks
+# PASS entry-draft-only 320px: 15 checks
+# PASS submitted 1440px: 10 checks
+# PASS submitted 390px: 10 checks
+# PASS submitted 320px: 10 checks
+# PASS office-detail 1440px: 8 checks
+# PASS office-detail 390px: 8 checks
+# PASS office-detail 320px: 8 checks
+# PASS office-overdue-draft 1440px: 14 checks
+# PASS office-overdue-draft 390px: 14 checks
+# PASS office-overdue-draft 320px: 14 checks
+# PASS office-extra-time-draft 1440px: 12 checks
+# PASS office-extra-time-draft 390px: 12 checks
+# PASS office-extra-time-draft 320px: 12 checks
+# PASS completion 1440px: 8 checks
+# PASS completion 390px: 8 checks
+# PASS completion 320px: 8 checks
+# Subtest: Marks overview navigation, truthful states and responsive page hierarchy
+ok 8 - Marks overview navigation, truthful states and responsive page hierarchy
+  ---
+  duration_ms: 271622.9784
+  ...
+# PASS empty workspace has one header create action and a shared modal
+# PASS family cancel protects input and restores previous version
+# PASS successful family creation selects new rubric and closes modal
+# PASS workspace is read-only with no permanent editors
+# PASS metadata edit modal saves once and updates summary
+# PASS component add uses a modal and writes correct values
+# PASS component edit closes on save and reports one outcome
+# PASS component cancel retains draft until explicit discard
+# PASS metadata cancel and close protect unsaved values
+# PASS new component order is clean and reverted edits cancel quietly
+# PASS version selection updates summary and table
+# PASS failed selection read retains current version and offers retry
+# PASS failed metadata save retains input inside modal
+# PASS failed component save retains input inside modal
+# PASS pending component save blocks close and duplicate writes
+# PASS committed component with failed refresh cannot be resubmitted
+# PASS metadata conflict requires consent and latest read
+# PASS component conflict requires consent and latest read
+# PASS locked rubric offers clone but no editable forms
+# PASS clone conflict blocks retry until latest read
+# PASS new-family conflict retains draft until reviewed list read
+# PASS deactivation has one final review and cancel is quiet
+# PASS deactivation conflict requires successful latest read
+# PASS committed deactivation with failed read reports warning
+# PASS clean and reverted metadata do not warn on unload
+# PASS route exit protects component draft until explicit discard
+# PASS empty assessment has one add action and no bare table headings
+# PASS family entrance separates navigation from version editing
+# PASS archive confirms once, blocks editing, and can restore
+# PASS failed archive preserves family and offers retry
+# PASS family table search and pagination keep one row per family
+# PASS archived families stay out of default list but remain reachable
+# PASS usage identifies the exact period and semester for selected version
+# PASS unlocked version can create a revision after confirmation
+# PASS empty workspace has one header create action and a shared modal
+# PASS family cancel protects input and restores previous version
+# PASS successful family creation selects new rubric and closes modal
+# PASS workspace is read-only with no permanent editors
+# PASS metadata edit modal saves once and updates summary
+# PASS component add uses a modal and writes correct values
+# PASS component edit closes on save and reports one outcome
+# PASS component cancel retains draft until explicit discard
+# PASS metadata cancel and close protect unsaved values
+# PASS new component order is clean and reverted edits cancel quietly
+# PASS version selection updates summary and table
+# PASS failed selection read retains current version and offers retry
+# PASS failed metadata save retains input inside modal
+# PASS failed component save retains input inside modal
+# PASS pending component save blocks close and duplicate writes
+# PASS committed component with failed refresh cannot be resubmitted
+# PASS metadata conflict requires consent and latest read
+# PASS component conflict requires consent and latest read
+# PASS locked rubric offers clone but no editable forms
+# PASS clone conflict blocks retry until latest read
+# PASS new-family conflict retains draft until reviewed list read
+# PASS deactivation has one final review and cancel is quiet
+# PASS deactivation conflict requires successful latest read
+# PASS committed deactivation with failed read reports warning
+# PASS clean and reverted metadata do not warn on unload
+# PASS route exit protects component draft until explicit discard
+# PASS empty assessment has one add action and no bare table headings
+# PASS family entrance separates navigation from version editing
+# PASS archive confirms once, blocks editing, and can restore
+# PASS failed archive preserves family and offers retry
+# PASS family table search and pagination keep one row per family
+# PASS archived families stay out of default list but remain reachable
+# PASS usage identifies the exact period and semester for selected version
+# PASS unlocked version can create a revision after confirmation
+# PASS empty workspace has one header create action and a shared modal
+# PASS family cancel protects input and restores previous version
+# PASS successful family creation selects new rubric and closes modal
+# PASS workspace is read-only with no permanent editors
+# PASS metadata edit modal saves once and updates summary
+# PASS component add uses a modal and writes correct values
+# PASS component edit closes on save and reports one outcome
+# PASS component cancel retains draft until explicit discard
+# PASS metadata cancel and close protect unsaved values
+# PASS new component order is clean and reverted edits cancel quietly
+# PASS version selection updates summary and table
+# PASS failed selection read retains current version and offers retry
+# PASS failed metadata save retains input inside modal
+# PASS failed component save retains input inside modal
+# PASS pending component save blocks close and duplicate writes
+# PASS committed component with failed refresh cannot be resubmitted
+# PASS metadata conflict requires consent and latest read
+# PASS component conflict requires consent and latest read
+# PASS locked rubric offers clone but no editable forms
+# PASS clone conflict blocks retry until latest read
+# PASS new-family conflict retains draft until reviewed list read
+# PASS deactivation has one final review and cancel is quiet
+# PASS deactivation conflict requires successful latest read
+# PASS committed deactivation with failed read reports warning
+# PASS clean and reverted metadata do not warn on unload
+# PASS route exit protects component draft until explicit discard
+# PASS empty assessment has one add action and no bare table headings
+# PASS family entrance separates navigation from version editing
+# PASS archive confirms once, blocks editing, and can restore
+# PASS failed archive preserves family and offers retry
+# PASS family table search and pagination keep one row per family
+# PASS archived families stay out of default list but remain reachable
+# PASS usage identifies the exact period and semester for selected version
+# PASS unlocked version can create a revision after confirmation
+# Subtest: mounted rubric draft regressions
+ok 9 - mounted rubric draft regressions
+  ---
+  duration_ms: 37825.8795
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 344195.2896

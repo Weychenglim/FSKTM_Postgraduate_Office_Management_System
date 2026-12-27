@@ -90,9 +90,14 @@ function LecturerAvailabilityContent({onBack,onChanged}:{onBack:()=>void;onChang
   return <RecordPage title="My availability" subtitle="Set when you cannot take new Supervisor or Panel assignments." backLabel="Back to dashboard" onBack={onBack} dirty={dirty||(!!cancelConfirmation&&!!cancellationReason.trim())} busy={busy}>
     {data&&!scope.history&&data.semesters.length>0?<div className="max-w-md space-y-2">
       <label htmlFor="availability-semester" className="form-label">Semester</label>
-      <PortalSelect id="availability-semester" className="form-control form-control-md" value={semester?.id??''} disabled={busy||!!confirmation} onChange={event=>setScope(previous=>({...previous,semesterId:Number(event.target.value),offset:0}))}>
+      <PortalSelect semesterMenu id="availability-semester" className="form-control form-control-md" value={semester?.id??''} disabled={busy||!!confirmation} onChange={event=>setScope(previous=>({...previous,semesterId:Number(event.target.value),offset:0}))}>
         {!semester?<option value="" disabled>Select a semester</option>:null}
-        {data.semesters.map(row=><option key={row.id} value={row.id}>{row.label}{row.lifecycleStatus==='DRAFT'?' · Upcoming':''}</option>)}
+        {data.semesters.map(row=>{
+          if (row.lifecycleStatus === 'DRAFT') return <optgroup key={row.id} label="Upcoming">
+            <option value={row.id} label={row.label} data-semester-status="DRAFT">{row.label} · Upcoming</option>
+          </optgroup>;
+          return <option key={row.id} value={row.id} data-semester-status={row.effectiveStatus ?? row.lifecycleStatus}>{row.label}</option>;
+        })}
       </PortalSelect>
     </div>:null}
     {loading?<LoadingState message="Loading your availability…"/>:null}

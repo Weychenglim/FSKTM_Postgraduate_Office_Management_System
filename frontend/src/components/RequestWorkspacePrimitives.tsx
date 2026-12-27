@@ -51,10 +51,10 @@ export function WorkspaceFilterCard({ children, onReset, actions, leading, field
 }
 export const WORKSPACE_PAGE_SIZE = 10;
 export function workspacePageSize(value: unknown) { return [10, 25, 50].includes(Number(value)) ? Number(value) : WORKSPACE_PAGE_SIZE; }
-export function WorkspacePagination({ page, pageCount, total, noun, onPage, pageSize = WORKSPACE_PAGE_SIZE, onPageSize, showButtons = false }: { page: number; pageCount: number; total: number; noun: string; onPage: (page: number) => void; pageSize?: number; onPageSize?: (size: number) => void; showButtons?: boolean }) {
+export function WorkspacePagination({ page, pageCount, total, noun, onPage, pageSize = WORKSPACE_PAGE_SIZE, onPageSize, showButtons = false, showTotal = true }: { page: number; pageCount: number; total: number; noun: string; onPage: (page: number) => void; pageSize?: number; onPageSize?: (size: number) => void; showButtons?: boolean; showTotal?: boolean }) {
   return total > 0 && (pageCount > 1 || onPageSize) ? <div className="flex flex-wrap items-center justify-between gap-3">
     {onPageSize ? <label className={`card-description flex items-center gap-2 ${showButtons ? 'w-full sm:w-auto' : ''}`}>Rows per page<PortalSelect className="form-control form-control-sm w-20" value={pageSize} onChange={event => onPageSize(Number(event.target.value))}>{[10, 25, 50].map(size => <option key={size} value={size}>{size}</option>)}</PortalSelect></label> : null}
-    <p className={`card-description ${showButtons ? 'min-w-0 flex-1 sm:flex-none' : ''}`}>Page {page} of {pageCount} · {total} {total === 1 && noun.endsWith('s') ? noun.slice(0, -1) : noun}</p>
+    <p className={`card-description ${showButtons ? 'min-w-0 flex-1 sm:flex-none' : ''}`}>Page {page} of {pageCount}{showTotal && ` · ${total} ${total === 1 && noun.endsWith('s') ? noun.slice(0, -1) : noun}`}</p>
     {pageCount > 1 || showButtons ? <div className="flex gap-2"><PortalButton size="sm" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</PortalButton><PortalButton size="sm" disabled={page === pageCount} onClick={() => onPage(page + 1)}>Next</PortalButton></div> : null}
   </div> : null;
 }
@@ -139,7 +139,7 @@ export function WorkspaceRecordTable({ rows, label, roster = false, identityLabe
         cells.push(...(!hideRequestType ? [row.kind] : []), ...(candidateLabel ? [row.candidateName || 'Not recorded'] : []), date ? formatMalaysiaDate(date) : 'Not recorded', row.status ? <RequestStatusBadge status={row.workflowStatus ?? row.status} label={row.status}/> : null, ...(!history ? [formatRequestStageWaiting(row.workflowStatus ?? row.status, row.waitingDays, row.waitingApplicable)] : []));
       }
       cells.push(<PortalButton size="sm" className={candidateLabel ? undefined : 'whitespace-nowrap'} variant={row.actionLabel === 'Review request' ? 'primary' : 'secondary'} disabled={row.disabled} aria-label={row.actionAriaLabel} onClick={row.onOpen}>{row.actionLabel}</PortalButton>);
-      return <tr key={row.key} role="row" className="data-row grid grid-cols-2 rounded-xl border border-slate-200 py-2 lg:table-row lg:rounded-none lg:border-x-0 lg:border-t-0 lg:py-0">{cells.map((cell, index) => <td key={columns[index]} role="cell" className={`${index === 0 ? 'data-td-strong' : 'data-td'} block min-w-0 px-3 py-2 align-middle [overflow-wrap:anywhere] lg:table-cell lg:px-5 lg:py-4 ${index === 0 || index === cells.length - 1 || roster ? 'col-span-2' : ''} ${index === cells.length - 1 ? 'text-left' : ''}`}>
+      return <tr key={row.key} role="row" className="data-row grid grid-cols-2 rounded-xl border border-slate-200 py-2 lg:table-row lg:rounded-none lg:border-x-0 lg:border-t-0 lg:py-0">{cells.map((cell, index) => <td key={columns[index]} role="cell" className={`${index === 0 ? 'data-td-strong' : 'data-td'} block min-w-0 px-3 py-2 align-middle [overflow-wrap:anywhere] lg:table-cell lg:px-5 lg:py-4 ${index === 0 || index === cells.length - 1 || roster ? 'col-span-2' : columns[index] === 'Outcome' ? 'max-sm:col-span-2' : ''} ${index === cells.length - 1 ? 'text-left' : ''}`}>
         {index > 0 && index < cells.length - 1 ? <span className="card-label mb-1 block lg:hidden">{columns[index]}</span> : null}{cell}
       </td>)}</tr>;
     })}</tbody>
@@ -165,7 +165,7 @@ export function RequestFilters({ search, onSearch, type, onType, status = '', on
   semester?: string; semesters?: string[]; onSemester?: (value: string) => void; from?: string; onFrom?: (value: string) => void;
   onReset?: () => void; searchLabel?: string; searchPlaceholder?: string; children?: React.ReactNode; workspaceGrid?: boolean;
 }) {
-  const semesterField = onSemester ? <label className="form-label">Semester<PortalSelect className="form-control form-control-sm mt-1" value={semester} onChange={event => onSemester(event.target.value)}><option value="">All semesters</option>{semesters.map(value => <option key={value}>{value}</option>)}</PortalSelect></label> : null;
+  const semesterField = onSemester ? <label className="form-label">Semester<PortalSelect semesterMenu className="form-control form-control-sm mt-1" value={semester} onChange={event => onSemester(event.target.value)}><option value="">All semesters</option>{semesters.map(value => <option key={value}>{value}</option>)}</PortalSelect></label> : null;
   return <WorkspaceFilterCard fieldsClassName={workspaceGrid ? undefined : 'flex flex-wrap items-end gap-3'} onReset={onReset ?? (()=>{onSearch('');onType?.('all');onStatus?.('');onSemester?.('');onFrom?.('');})}>
     <label className={workspaceGrid ? 'form-label min-w-0' : 'form-label min-w-48 flex-1'}>{searchLabel}<input className="form-control form-control-sm mt-1" type="search" value={search} placeholder={searchPlaceholder} onChange={event => onSearch(event.target.value)} /></label>
     {children}

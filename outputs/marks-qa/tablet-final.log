@@ -1,0 +1,58 @@
+TAP version 13
+# PASS overview-empty 768px: 28 checks
+# PASS overview-active 768px: 22 checks
+# PASS overview-error 768px: 30 checks
+# PASS monitoring 768px: 8 checks
+# PASS periods-empty 768px: 19 checks
+# PASS periods 768px: 20 checks
+# PASS periods-published 768px: 17 checks
+# PASS periods-archived 768px: 24 checks
+# PASS periods-archived-only 768px: 21 checks
+# PASS periods-context 768px: 19 checks
+# PASS periods-new 768px: 17 checks
+# PASS rubrics-empty 768px: 12 checks
+# PASS rubrics-create 768px: 17 checks
+# PASS rubrics 768px: 23 checks
+# PASS rubrics-locked 768px: 19 checks
+# PASS assignment-empty 768px: 24 checks
+# PASS assignment-closed 768px: 24 checks
+# PASS assignment 768px: 31 checks
+# PASS assignment-scheduled 768px: 23 checks
+# PASS assignment-no-tasks 768px: 22 checks
+# PASS records 768px: 41 checks
+# PASS records-empty 768px: 23 checks
+# PASS records-error 768px: 23 checks
+# PASS records-legacy 768px: 24 checks
+# PASS records-paged 768px: 33 checks
+# PASS records-monitoring-empty 768px: 24 checks
+# PASS lecturer 768px: 20 checks
+# PASS lecturer-empty 768px: 15 checks
+# PASS lecturer-error 768px: 22 checks
+# PASS lecturer-mixed 768px: 29 checks
+# PASS lecturer-panel-only 768px: 17 checks
+# PASS history 768px: 17 checks
+# PASS history-empty 768px: 12 checks
+# PASS history-retained 768px: 17 checks
+# PASS history-error 768px: 10 checks
+# PASS entry 768px: 17 checks
+# PASS entry-readonly 768px: 14 checks
+# PASS entry-draft-only 768px: 15 checks
+# PASS submitted 768px: 10 checks
+# PASS office-detail 768px: 8 checks
+# PASS office-overdue-draft 768px: 14 checks
+# PASS office-extra-time-draft 768px: 12 checks
+# PASS completion 768px: 8 checks
+# Subtest: Marks overview navigation, truthful states and responsive page hierarchy
+ok 1 - Marks overview navigation, truthful states and responsive page hierarchy
+  ---
+  duration_ms: 126421.6884
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 126690.1315

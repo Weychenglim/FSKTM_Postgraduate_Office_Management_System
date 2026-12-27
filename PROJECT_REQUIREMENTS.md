@@ -1,3 +1,23 @@
+## Workflow reconciliation dialog (27 December 2026)
+
+The Workflow reconciliation dialog must keep the submitted reason visible until it closes, including while records refresh. A failed refresh must allow recovery without repeating a saved decision.
+
+## Supervisor Appointments follow-up (27 December 2026)
+
+Appointment and research request titles must remain legible with review counts.
+
+## Dashboard follow-up (27 December 2026)
+
+Dashboard milestones must be readable without horizontal scrolling on phones. Lecturer selection must support keyboard navigation, dismissal and focus return.
+
+## Panel Appointments UI follow-up (27 December 2026)
+
+Panel request headings must remain readable alongside the review count. Phone history cards must keep the word Coordinator intact in rejection outcomes.
+
+## Marks UI follow-up (26 December 2026)
+
+Office users can reach Manage rubric without horizontal scrolling on narrow screens. Lecturers see range errors as they type. An out-of-range component hides the calculated total and prevents saving or submitting until corrected. Blank required scores still allow draft saves and must be completed before submission.
+
 ## Dashboard action lists (23 December 2026)
 
 Lecturers, Programme Coordinators and Students see up to five prioritised actions per selected group. View all actions provides access to every authorised item. Lecturers and Coordinators can search by task or displayed student name, filter by category and deadline status, and sort by priority, longest wait or earliest deadline. Students can distinguish personal work, requests awaiting others and upcoming academic dates. Waiting duration alone never indicates an overdue task.
@@ -246,6 +266,8 @@ History uses shared pagination for Supervisor applications, Panel recommendation
 ## Extension visibility (9 November 2026)
 
 Office can review common deadline extensions and individual extra-time grants from a compact Extensions card on submission/evaluation window details. A full-page view supports student/evaluator search, programme/status filters, pagination and expandable grant details. Current and historical grants remain traceable; submission status is distinct from grant status. Active individual grants may be revoked with a reason and confirmation. Existing extension eligibility, scope and deadline rules remain unchanged.
+
+For extra time on Supervisor application and Panel recommendation windows, Office can select one or more eligible cases from a searchable, paginated table. Match the Marks extension controls with row checkboxes, a selected count, Select all matching across pages and Clear selection. Retain checked cases when the search or page changes. Show student name, matric number and programme, plus the submitting supervisor for Panel recommendations. Apply one deadline and reason to the selection in a single save, with a separate grant and history entry per case. Use the same dialog dimensions for common and selected-case extensions.
 
 The Extensions summary presents the latest and previous common deadlines, the number of deadline changes and individual grant counts in responsive rows. Each populated row opens its corresponding history or grant register; large individual grant registers remain searchable and paginated.
 
@@ -785,6 +807,8 @@ Draft semester details and activation readiness are separate sections. Readiness
 
 Semester Overview/History navigation follows the sentence-case Supervisor workspace treatment. The End semester action uses the shared red danger styling; omit the redundant Lifecycle actions heading. Semester creation/editing and transition forms place labels above controls with clear spacing and darker, heavier entered/selected text. Existing lifecycle permissions, confirmation requirements and deadline rules remain unchanged.
 
+The Semester History audit entries and their pagination footer share a white background, with subtle dividers between entries and above the footer. Show one footer for every populated audit history, including single-page results. Expanded events show all changed fields inline without separate pagination controls.
+
 ## Supervisor application draft controls polish (2026-10-21)
 
 Confirm successful draft saves through the existing dismissible success toast, without adding a save-confirmation paragraph to the form. Keep the sticky intake/Save draft toolbar borderless. In Draft details, distinguish the labelled last-saved timestamp from help text and use full-width primary Resume and destructive Discard buttons. Preserve explicit resume/discard safeguards and inline failure guidance.
@@ -891,6 +915,8 @@ Supervisor and Panel Workload Monitoring filter cards must retain visible border
 ## Complete Office attention workspace (2026-10-20)
 
 Provide an Office-only Needs attention page with search, responsibility/category/programme filters and server pagination. Dashboard shows at most four category summaries, with accurate totals calculated before limiting, and View all attention opens the full list. Category entries open the corresponding filtered list; records open existing workspaces. Use existing Office headers, records sections, controls, tables, badges, state views and pagination. Preserve filters/page on return, existing eligibility and semester/carryover rules. Keep Reports and other-role dashboards unchanged. Participant lifecycle and Acting Coordinator Delegations remain protected.
+
+Each reconciliation row opens its exact issue. When an ended evaluation task already has a reconciliation issue for unfinished work, show that issue once and omit the matching late-submission reminder from the list and totals.
 
 ## Monitoring aligned list (2026-10-20)
 
@@ -2549,3 +2575,28 @@ When a sidebar or in-page link opens a workspace that is still loading, the port
 ## Student Record links to exact records (7 December 2026)
 
 From Student Registry, authorised staff can open a student's supervisory team and history, an individual Supervisor or Panel record, or the selected evaluation directly. When opened through the Student Record, those detail pages return to the same student and tab.
+
+
+## Operational semester selection and history
+
+Periods & deadlines, Calendar and Lecturer capacity show the effective Active semester, all Draft semesters whose end date has not passed in Malaysia, and the single most recent Expired or Closed semester. Drafts are ordered by nearest start, including drafts already in progress. Previous semesters are ranked by end date, start date and ID. Special semesters follow the same rules. With no explicit semester, the default follows that order of groups and then shows an empty state. An explicit unavailable semester keeps its address and shows recovery choices.
+
+View past semesters includes all accessible Expired and Closed semesters when there is additional history. It groups by academic session, filters by session and displays up to 10 records per page. Selection preserves the workspace and updates its semester URL. The main dropdown temporarily shows the selected older semester. Return to current semester appears when a historical semester is selected and an effective Active semester exists.
+
+Historical Calendar and lecturer capacity records are available for review. Historical periods remain accessible and Office can grant, review or revoke eligible individual Marks completion windows using existing recovery rules. New appointment-window operations, ordinary calendar and capacity changes, and period-wide Marks deadline extensions are blocked for Expired and Closed semesters. Marks evaluation setup offers eligible Draft and effective Active semesters and keeps historical evaluation records accessible. Other modules retain their existing semester policies. Academic Semesters retains its authorised Draft and archived records and lifecycle actions.
+
+Office can still formally close or archive existing appointment windows for an Expired semester where the existing transition rules allow it. These actions retain their reasons and audit history.
+
+In the operational semester dropdown, show Current, Upcoming and Previous in sentence case on white with a thin line beside each heading. Keep semester names and lifecycle statuses aligned across rows, with a checkmark beside the selected semester.
+
+Marks Entry → Evaluation period setup uses the same dropdown design. Show only nonempty Current and Upcoming groups for eligible Active and Draft semesters. Preserve the existing date cutoff, locked semester context and historical record display.
+
+The Marks & Evaluation Management overview uses the grouped dropdown while keeping all existing semester choices, including archived semesters and labels available only from evaluation periods. Preserve the default semester, date range and selected semester scope for summaries and record links.
+
+Apply the same visual treatment to semester and semester-based intake dropdowns across reports, lecturer availability, appointments, Marks, files and registry workflows. Keep each screen’s allowed values, default, disabled choices and shortcuts. Use academic session headings when only names are available. Show Drafts in reports when the dates needed to determine upcoming eligibility are unavailable. Independent term and lifecycle filters keep their existing design.
+
+## Empty states in the five owned modules
+
+Dashboard and Timeline, Supervisor Appointments, Panel Appointments, Marks, and Workflow and Approval Tracking use the portal’s shared empty state for pages and collections with no records. Nested sections, history and dialogs use compact spacing. Filtered empty results keep the controls visible so users can clear or change their filters. Loading, read failures, access restrictions and actions blocked by business rules retain their own feedback.
+
+The Research profile page keeps its heading and Back navigation when no profile exists. Students see copy about their own account. Staff without a student selection use the existing authorised profile directory, and a successfully loaded empty selection shows copy about the selected student. An unavailable or inaccessible selection uses the existing error feedback. Existing roles and research change rules govern all actions.

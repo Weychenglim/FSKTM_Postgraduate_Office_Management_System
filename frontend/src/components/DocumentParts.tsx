@@ -39,29 +39,61 @@ export const OverflowMenu: React.FC<{ label: string; actions: MenuAction[]; alig
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const [initialFocus, setInitialFocus] = useState<'first' | 'last'>('first');
+  const closeToTrigger = () => {
+    setOpen(false);
+    wrapper.current?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')?.focus({preventScroll: true});
+  };
+  const navigate = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Tab') {
+      closeToTrigger();
+      return;
+    }
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:enabled'));
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const targets: Record<string, number> = {
+      ArrowDown: (current + 1) % items.length,
+      ArrowUp: (current + items.length - 1) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    };
+    if (targets[event.key] === undefined) return;
+    event.preventDefault();
+    items[targets[event.key]].focus();
+  };
+  const trigger = {
+    onClick: () => { setInitialFocus('first'); setOpen(value => !value); },
+    onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      setInitialFocus(event.key === 'ArrowUp' ? 'last' : 'first');
+      setOpen(true);
+    },
+  };
 
   if (!actions.length) return null;
   return (
     <div ref={wrapper} className="shrink-0">
       {triggerLabel ? <PortalButton size={triggerSize} icon={ChevronDown} iconPosition="right" disabled={disabled} aria-label={label} aria-haspopup="menu" aria-expanded={open}
-        aria-controls={open ? menuId : undefined} onClick={() => setOpen(value => !value)}>
+        aria-controls={open ? menuId : undefined} {...trigger}>
         {triggerLabel}
       </PortalButton> : <button type="button" disabled={disabled} className="icon-button h-10 w-10" aria-label={label}
-        aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => setOpen(value => !value)}>
+        aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} {...trigger}>
         <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
       </button>}
       {open && (
-        <FloatingMenu id={menuId} role="menu" anchor={wrapper} onClose={() => setOpen(false)} width={224} align={align} className="rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+        <FloatingMenu id={menuId} role="menu" aria-label={label} initialFocus={initialFocus} onKeyDown={navigate} anchor={wrapper} onClose={() => setOpen(false)} width={224} align={align} className="rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
           {actions.map(action => (
             <button
               key={action.label}
               type="button"
               role="menuitem"
+              tabIndex={-1}
               disabled={action.disabled}
               className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-[13px] font-semibold transition hover:bg-slate-100 disabled:opacity-50 ${action.danger ? 'text-rose-700' : 'text-slate-700'}`}
               onClick={() => {
-                setOpen(false);
-                wrapper.current?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')?.focus({preventScroll: true});
+                closeToTrigger();
                 action.onSelect();
               }}
             >

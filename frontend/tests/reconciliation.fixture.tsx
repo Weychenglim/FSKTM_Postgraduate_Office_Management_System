@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router';
 import { WorkflowReconciliationCentre } from '../src/components/WorkflowReconciliationCentre';
 import { OfficeDashboardLayout } from '../src/components/OfficeDashboardLayout';
 import type { ReconciliationIssue, ReconciliationAcceptance } from '../src/types';
+import { officeAttentionRecordRoute } from '../src/utils/officeAttention';
+import type { OfficeAttentionRecord } from '../src/services/officeAttentionApi';
 
 const results: { name: string; error?: string }[] = [];
 const check = (value: unknown, message: string) => { if (!value) throw Error(message); };
@@ -92,11 +94,11 @@ window.fetch = async (input, init) => {
   } else throw Error(`Unexpected API ${url.pathname}`);
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 };
-const mount = async (seed = initialIssues()) => {
+const mount = async (seed = initialIssues(), entry = '/') => {
   root?.unmount(); requests = []; payloads = []; route = ''; listFailure = previewFailure = auditFailure = conflict = false; issues = seed; acceptances = new Map();
   root = createRoot(document.getElementById('root')!);
-  root.render(<MemoryRouter><OfficeDashboardLayout enabled><WorkflowReconciliationCentre onBack={() => {}} onNavigateToRoute={value => { route = value; }} onOpenCapacity={() => {}} /></OfficeDashboardLayout></MemoryRouter>);
-  await until(() => active('table[aria-label="Reconciliation issues"]').length);
+  root.render(<MemoryRouter initialEntries={[entry]}><OfficeDashboardLayout enabled><WorkflowReconciliationCentre onBack={() => {}} onNavigateToRoute={value => { route = value; }} onOpenCapacity={() => {}} /></OfficeDashboardLayout></MemoryRouter>);
+  await until(() => document.querySelector('table[aria-label="Reconciliation issues"]'));
 };
 const run = async (name: string, operation: () => Promise<void>) => { try { await operation(); results.push({ name }); } catch (error) { results.push({ name, error: String(error) }); } };
 const review = async (id: string) => {
@@ -108,6 +110,24 @@ const returnToPage = () => {
   window.dispatchEvent(new Event('blur'));
   window.dispatchEvent(new Event('focus'));
 };
+
+await run('Office attention links open the exact issue beyond the first page', async () => {
+  const seed = initialIssues();
+  const linked = [
+    { issueType: 'MARKS_STAGE_REVIEW', recordId: '52', title: 'Registration change needs Marks review' },
+    { issueType: 'MARKS_TASK_INCONSISTENT', recordId: '53', title: 'Evaluation period ended with an unsubmitted draft' },
+  ].map(finding => ({ ...seed[0], ...finding, module: 'MARKS' as const, recordType: 'EVALUATION_TASK', studentId: 'S053',
+    issueId: `${finding.issueType}.EVALUATION_TASK.${finding.recordId}` }));
+  for (const issue of linked) {
+    const entry = officeAttentionRecordRoute({ recordType: 'RECONCILIATION_ISSUE', recordId: issue.issueId } as OfficeAttentionRecord);
+    await mount([...seed, ...linked], entry);
+    await until(() => active('h1').some(heading => heading.textContent === issue.title));
+    check(!document.querySelector('table[aria-label="Reconciliation issues"]')?.textContent?.includes(issue.title), 'Issue should be off the first page');
+    check(requests.filter(url => url.pathname.endsWith('/preview/')).map(url => url.pathname).join() ===
+      `/api/dashboard/reconciliation/issues/${issue.issueId}/preview/`, 'Expected a fresh preview for the linked issue only');
+    check(!payloads.length, 'Opening an attention link should not write');
+  }
+});
 
 await run('Shared list, search, paging and automatic recheck on return', async () => {
   await mount();
@@ -281,8 +301,18 @@ await run('Repair reason, acknowledgement, confirmation and single committed out
   check(button('Review and confirm repair')?.disabled, 'Repair did not require reason and acknowledgement');
   enter('textarea', 'Verified the previous published policy.'); active<HTMLInputElement>('input[type="checkbox"]')[0].click();
   await until(() => !button('Review and confirm repair')?.disabled); await click('Review and confirm repair');
-  check(payloads.length === 0, 'Saved before confirmation'); await click('Apply audited repair');
-  await until(() => text().includes('Repair completed'));
+  check(payloads.length === 0, 'Saved before confirmation');
+  holdList = true;
+  try {
+    await click('Apply audited repair');
+    await until(() => heldList && text().includes('Repair completed'));
+    const dialog = document.querySelector('dialog[open]');
+    check(dialog?.textContent?.includes('Verified the previous published policy.'), 'Repair reason disappeared during refresh');
+    check(payloads[0].reason === 'Verified the previous published policy.', 'Repair reason changed in transit');
+  } finally {
+    heldList?.(); heldList = undefined; holdList = false;
+  }
+  await until(() => !document.querySelector('dialog[open]') && text().includes('Repair completed'));
   check(payloads.length === 1 && payloads[0].expectedFingerprint === 'c'.repeat(64) && payloads[0].resolution.action === 'COPY_CAPACITY_PLAN', 'Repair payload or duplicate submission');
   check(!button('Review and confirm repair'), 'Committed repair can be repeated');
   check(!text().includes('could not be loaded'), 'Successful repair tried to reopen a resolved issue');
@@ -427,7 +457,16 @@ await run('Accepting a warning is confirmed, audited, read-only and separate fro
   enter('textarea', 'Historical timeline retained without a verified academic semester.');
   active<HTMLInputElement>('input[type="checkbox"]')[0].click();
   await until(() => !button('Accept as intentional')?.disabled);
-  check(payloads.length === 0, 'Accepted before confirmation'); await click('Accept as intentional');
+  check(payloads.length === 0, 'Accepted before confirmation');
+  holdList = true;
+  try {
+    await click('Accept as intentional');
+    await until(() => heldList && text().includes('Accepted as intentional'));
+    const field = document.querySelector<HTMLTextAreaElement>('dialog[open] textarea');
+    check(field?.value === 'Historical timeline retained without a verified academic semester.', 'Acceptance reason disappeared during refresh');
+  } finally {
+    heldList?.(); heldList = undefined; holdList = false;
+  }
   await until(() => text().includes('Accepted as intentional') && button('Return to issues'));
   check(payloads.length === 1 && !text().includes('Repair completed'), 'Acceptance is confused with a repair');
   check(!button('Accept as intentional'), 'Accepted warning can be submitted again');

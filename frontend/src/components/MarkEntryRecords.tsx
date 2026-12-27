@@ -419,7 +419,7 @@ export const MarkEntryRecords: React.FC<MarkEntryRecordsProps> = ({
                 </span>
               </label>
               <label className="form-label min-w-0">Semester
-                <PortalSelect aria-label="Semester" value={effectiveSemester} onChange={event => setRecordScope(event.target.value, '')} className="form-control form-control-sm mt-1">
+                <PortalSelect semesterMenu aria-label="Semester" value={effectiveSemester} onChange={event => setRecordScope(event.target.value, '')} className="form-control form-control-sm mt-1">
                   <option value="">All semesters</option>
                   {semesterOptions.map(value => <option key={value} value={value}>{value}</option>)}
                 </PortalSelect>

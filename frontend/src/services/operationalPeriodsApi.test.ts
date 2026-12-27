@@ -11,7 +11,7 @@ await api.extendOperationalPeriod(8,{closesAt:'2026-10-22T00:00:00Z',reason:'Fac
 await api.setOperationalEnforcement({semesterId:7,activity:'PANEL_RECOMMENDATION',enabled:true,reason:'Published and checked'});
 await api.getOperationalExceptionCandidates(8);
 await api.getOperationalExceptions(8);
-await api.grantOperationalException(8,{studentId:23,participantId:14,deadline:'2026-10-23T00:00:00Z',reason:'Approved extra time'});
+await api.grantOperationalExceptions(8,{cases:[{studentId:23,participantId:14},{studentId:24,participantId:15}],deadline:'2026-10-23T00:00:00Z',reason:'Approved extra time',expectedRevision:2});
 await api.revokeOperationalException(3,'Cancelled extra time');
 await api.extendInformationalTimelineEntry(9,{deadlineEnd:'2026-10-24',expectedDeadlineEnd:'2026-10-20',reason:'Rescheduled'});
 await api.updateOperationalPeriod(8,{name:'Revised intake',expectedRevision:2,reason:'Correct draft'});
@@ -30,7 +30,8 @@ assert.deepEqual(calls.map(c=>c.url),[
 assert.deepEqual(calls[4].body,{expectedRevision:2});
 assert.deepEqual(calls[5].body,{closesAt:'2026-10-22T00:00:00Z',reason:'Faculty extension',expectedRevision:2});
 assert.equal(calls[6].method,'POST');
-assert.equal(calls[9].body.studentId,23);
+assert.deepEqual(calls[9].body.cases,[{studentId:23,participantId:14},{studentId:24,participantId:15}]);
+assert.equal(calls[9].body.expectedRevision,2);
 assert.deepEqual(calls[14].body,{operationalPeriodId:8,marksPeriodId:null});
 assert.deepEqual(calls[15].body,{operationalPeriodId:null,marksPeriodId:4});
 await api.createOperationalPeriod({semesterId:7,activity:'SUPERVISOR_APPLICATION',name:'Linked intake',programmeScope:'ALL',programmes:[],opensAt:'2026-10-16T00:00:00Z',closesAt:'2026-10-20T00:00:00Z',timelineEntryId:9});

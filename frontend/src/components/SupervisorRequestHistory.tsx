@@ -229,7 +229,7 @@ export const SupervisorRequestHistory: React.FC<SupervisorRequestHistoryProps> =
               Semester
             </label>
             <div className="relative">
-              <PortalSelect
+              <PortalSelect semesterMenu
                 className="form-control form-control-sm appearance-none cursor-pointer"
                 value={semesterFilter}
                 onChange={(e) => setSemesterFilter(e.target.value)}

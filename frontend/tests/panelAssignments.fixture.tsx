@@ -403,6 +403,12 @@ for(const role of ['office','coordinator'] as const) {
     check(headings()==='Student|Request type|Panel member|Outcome recorded|Outcome|Action','Panel History layout differs from Supervisor');
     check(table('Appointment requests')!.textContent?.includes('02 Oct 2026'),'The recorded outcome date is missing');
     check(!button('Review request'),'History exposed a review action');
+    const views = document.querySelector('[aria-label="Request views"]')!;
+    const title = views.closest('header')!.querySelector('h2')!;
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const controls = views.getBoundingClientRect();
+    check([...range.getClientRects()].every(line => line.bottom <= controls.top || line.right < controls.left), 'Request views cover the heading');
     check(document.documentElement.scrollWidth<=innerWidth,'Panel request workspace exceeds viewport');
   });
 }

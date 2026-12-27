@@ -197,7 +197,7 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
               {stopped.length === 0 && (
                 <label className={field}>
                   Last semester
-                  <SelectMenu value={lastSemester} options={lastOptions} onChange={setLastSemester} disabled={busy} aria-label="Last semester" />
+                  <SelectMenu semesterMenu value={lastSemester} options={lastOptions} onChange={setLastSemester} disabled={busy} aria-label="Last semester" />
                 </label>
               )}
               {check.early && stopped.length === 0 && (

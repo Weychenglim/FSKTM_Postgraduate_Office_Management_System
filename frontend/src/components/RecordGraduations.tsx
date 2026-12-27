@@ -267,7 +267,7 @@ export const RecordGraduations: React.FC = () => {
         <NameGrid people={going} />
         <label className="flex flex-col gap-1.5 form-label mb-0">
           Last semester
-          <SelectMenu value={lastValue} options={lastOptions} onChange={setLastSemester} disabled={busy} aria-label="Last semester" />
+          <SelectMenu semesterMenu value={lastValue} options={lastOptions} onChange={setLastSemester} disabled={busy} aria-label="Last semester" />
         </label>
         {(early.length > 0 || review.length > 0) && (
           <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-semibold text-amber-900">

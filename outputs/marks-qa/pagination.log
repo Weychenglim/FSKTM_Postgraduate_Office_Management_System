@@ -1,0 +1,19 @@
+TAP version 13
+# PASS records-paged 1440px: 34 checks
+# PASS records-paged 768px: 33 checks
+# PASS records-paged 390px: 33 checks
+# PASS records-paged 320px: 33 checks
+# Subtest: Marks overview navigation, truthful states and responsive page hierarchy
+ok 1 - Marks overview navigation, truthful states and responsive page hierarchy
+  ---
+  duration_ms: 7251.4331
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7411.5128

@@ -26,6 +26,25 @@
 .marks-workspace [data-assessment-components] :is(th, td) { vertical-align: middle; }
 
 /* Keep the family entrance and version-history tables as readable as criteria. */
+.rubric-families { container: rubric-families / inline-size; }
+@container rubric-families (width < 850px) {
+  .rubric-families table, .rubric-families tbody { display: block; }
+  .rubric-families colgroup { display: none; }
+  .rubric-families thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .rubric-families tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .75rem;
+    align-items: center;
+    padding: 1.25rem;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .rubric-families tbody td { padding: 0; }
+  .rubric-families td:nth-child(3) { grid-area: 1 / 2; justify-self: end; }
+  .rubric-families td:last-child { grid-column: 1 / -1; }
+  .rubric-families td:last-child button { width: 100%; }
+}
+
 #rubric-version-management .data-th { font-size: .75rem; text-align: left; }
 #rubric-version-management :is(.data-td, .data-td-strong) { font-size: .875rem; line-height: 1.5; vertical-align: middle; }
 

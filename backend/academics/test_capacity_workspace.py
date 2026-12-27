@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import Lecturer, Student
@@ -44,6 +45,20 @@ class CapacityWorkspaceTests(TestCase):
         response = self.get_workspace()
         self.assertEqual(response.status_code, 200)
         return {row["lecturerId"]: row for row in response.data["lecturers"]}
+
+    def test_expired_semester_available_for_review_but_cannot_start_capacity_plan(self):
+        today = timezone.localdate()
+        AcademicSemester.objects.filter(pk=self.semester.pk).update(
+            lifecycle_status=AcademicSemester.Lifecycle.ACTIVE,
+            starts_on=today - timedelta(days=30),
+            ends_on=today - timedelta(days=1),
+        )
+        self.assertEqual(self.get_workspace().status_code, 200)
+        client = APIClient()
+        client.force_authenticate(self.office)
+        response = client.post(f"/api/academics/semesters/{self.semester.pk}/capacity-plans/", {}, format="json")
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(SemesterCapacityPlan.objects.filter(academic_semester=self.semester).exists())
 
     def create_supporting_appointment(self, primary, lecturer):
         nomination = CoSupervisorNomination.objects.create(

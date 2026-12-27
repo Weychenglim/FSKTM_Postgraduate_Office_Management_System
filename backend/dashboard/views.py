@@ -276,7 +276,7 @@ def get_active_timeline():
     )
 
 
-def get_timeline_semester(request):
+def get_timeline_semester(request, *, allow_historical=False):
     raw_id = request.data.get("semesterId") or request.query_params.get(
         "semesterId"
     )
@@ -285,28 +285,22 @@ def get_timeline_semester(request):
             semester = AcademicSemester.objects.get(pk=raw_id)
         except (AcademicSemester.DoesNotExist, ValueError, TypeError):
             return None
-        if semester.lifecycle_status not in {
-            AcademicSemester.Lifecycle.DRAFT,
-            AcademicSemester.Lifecycle.ACTIVE,
-        }:
+        if semester.lifecycle_status == AcademicSemester.Lifecycle.ARCHIVED:
+            return None
+        if not allow_historical and semester.effective_status not in {"DRAFT", "ACTIVE"}:
             return None
         return semester
     return current_effective_semester()
 
 
-def get_managed_timeline(request):
-    semester = get_timeline_semester(request)
-    if semester is None:
-        return None
-    return (
-        SemesterTimeline.objects.filter(
-            academic_semester=semester,
-            is_active=True,
-        )
-        .prefetch_related("entries")
-        .select_related("uploaded_by", "academic_semester")
-        .first()
-    )
+def get_managed_timeline(semester, *, allow_published=False):
+    timelines = SemesterTimeline.objects.filter(academic_semester=semester).prefetch_related(
+        "entries"
+    ).select_related("uploaded_by", "academic_semester")
+    timeline = timelines.filter(is_active=True).first()
+    if timeline is None and allow_published:
+        timeline = timelines.filter(is_published=True).first()
+    return timeline
 
 
 def timeline_locked_response():
@@ -335,17 +329,23 @@ def derive_entry_status(deadline_start, deadline_end):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def active_timeline_view(request):
-    if request.query_params.get("semesterId"):
+    managed = bool(request.query_params.get("semesterId"))
+    editable = False
+    if managed:
         denied = admin_required_response(request.user)
         if denied:
             return denied
-        semester = get_timeline_semester(request)
+        semester = get_timeline_semester(request, allow_historical=True)
+        timeline = None
         if semester is not None:
-            AcademicSemester.objects.select_for_update().get(pk=semester.pk)
-            from .timeline_import import fingerprint
-            # Lock period sources before reading both visible rows and their review token.
-            fingerprint(semester, lock=True)
-        timeline = get_managed_timeline(request)
+            semester = AcademicSemester.objects.select_for_update().filter(pk=semester.pk).first()
+        if semester is not None and semester.lifecycle_status != AcademicSemester.Lifecycle.ARCHIVED:
+            editable = semester.effective_status in {"DRAFT", "ACTIVE"}
+            if editable:
+                from .timeline_import import fingerprint
+                # Lock period sources before reading both visible rows and their review token.
+                fingerprint(semester, lock=True)
+            timeline = get_managed_timeline(semester, allow_published=not editable)
     else:
         timeline = get_active_timeline()
     if timeline is None:
@@ -357,8 +357,8 @@ def active_timeline_view(request):
             }
         )
     payload = active_timeline_payload(timeline, user=request.user,
-        management=bool(request.query_params.get('semesterId')))
-    if request.query_params.get('semesterId'):
+        management=managed)
+    if editable:
         from .calendar_publication import publication_state
         payload['publication'] = publication_state(timeline, request.user)
     return Response(payload)
@@ -458,7 +458,7 @@ def upload_timeline_view(request):
         return Response({"errors": ["Preview the workbook before confirming the import."]}, status=400)
     with transaction.atomic():
         semester = AcademicSemester.objects.select_for_update().get(pk=semester.pk)
-        if semester.lifecycle_status not in {"DRAFT", "ACTIVE"}:
+        if semester.effective_status not in {"DRAFT", "ACTIVE"}:
             return timeline_locked_response()
         try:
             choices = verify_preview(token, uploaded_file, semester, request.user, request.data.get('mode', 'ADD'))
@@ -513,11 +513,9 @@ def timeline_entry_list_view(request):
         return timeline_locked_response()
     # Serialize first-event creation with imports and other calendar mutations.
     semester = AcademicSemester.objects.select_for_update().get(pk=semester.pk)
-    if semester.lifecycle_status not in {
-        AcademicSemester.Lifecycle.DRAFT, AcademicSemester.Lifecycle.ACTIVE,
-    }:
+    if semester.effective_status not in {"DRAFT", "ACTIVE"}:
         return timeline_locked_response()
-    timeline = get_managed_timeline(request)
+    timeline = get_managed_timeline(semester)
     if timeline is None:
         timeline = SemesterTimeline(
             academic_semester=semester,
@@ -594,10 +592,7 @@ def timeline_entry_detail_view(request, pk):
             return Response({"error": "Timeline entry was removed. Reload the timeline."}, status=404)
     if not entry.timeline.is_active:
         return timeline_locked_response()
-    if semester is None or semester.lifecycle_status not in {
-        AcademicSemester.Lifecycle.DRAFT,
-        AcademicSemester.Lifecycle.ACTIVE,
-    }:
+    if semester is None or semester.effective_status not in {"DRAFT", "ACTIVE"}:
         return timeline_locked_response()
 
     if request.method == "DELETE":
@@ -671,7 +666,7 @@ def timeline_audit_logs_view(request):
         "timeline",
         "entry",
     )
-    semester = get_timeline_semester(request)
+    semester = get_timeline_semester(request, allow_historical=True)
     if request.query_params.get("semesterId"):
         if semester is None:
             return timeline_locked_response()

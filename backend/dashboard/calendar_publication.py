@@ -38,7 +38,7 @@ def publication_state(timeline, actor):
 @transaction.atomic
 def publish_calendar(semester, actor, token):
     semester = type(semester).objects.select_for_update().get(pk=semester.pk)
-    if semester.lifecycle_status not in {'DRAFT', 'ACTIVE'}:
+    if semester.effective_status not in {'DRAFT', 'ACTIVE'}:
         raise ValidationError('Calendar publication requires a Draft or Active semester.')
     if not isinstance(token, str):
         raise ValidationError('Reload and review the calendar before publishing.')

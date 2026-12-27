@@ -15,23 +15,31 @@ try{
  root.render(<TimelineCalendar groups={[{level:'P1',entries:[entry,lateEntry,longEntry,middleEntry,rangeEntry]}]}/>);
  await wait(()=>[...container.querySelectorAll('button')].some(b=>b.textContent?.includes(lateEntry.title)));
  const [marksButton,middleButton]=[...container.querySelectorAll('button')].filter(b=>b.textContent?.trim()===lateEntry.title);
- const marksCard=marksButton.getBoundingClientRect();
- const marksTrack=marksButton.parentElement!.getBoundingClientRect();
- if(marksCard.width<44||marksCard.width>=140||Math.abs(marksCard.right-marksTrack.right)>2)throw Error('End-of-month Marks entry card must fit its title against the right edge');
- const middleCard=middleButton.getBoundingClientRect();
- const middleTrack=middleButton.parentElement!.getBoundingClientRect();
- if(Math.abs(middleCard.width-marksCard.width)>1||Math.abs(middleCard.left-(middleTrack.left+middleTrack.width/2))>2)throw Error('One-day card should fit its title and start at its date');
- const rangeButton=[...container.querySelectorAll('button')].find(b=>b.textContent?.trim()===rangeEntry.title)!;
- const rangeCard=rangeButton.getBoundingClientRect();
- const rangeTrack=rangeButton.parentElement!.getBoundingClientRect();
- if(Math.abs(rangeCard.width-(rangeTrack.width-2)*46/120)>2)throw Error('Multi-day card must span its full date range');
- if(marksButton.nextElementSibling)throw Error('Timeline card has an extra date marker');
- const firstButton=[...container.querySelectorAll('button')].find(b=>b.textContent?.trim()===entry.title)!;
- if(Math.abs(firstButton.getBoundingClientRect().left-firstButton.parentElement!.getBoundingClientRect().left)>2)throw Error('Event with room to fit moved away from its start date');
- const longButton=[...container.querySelectorAll('button')].find(b=>b.textContent?.trim()===longEntry.title)!;
- const longCard=longButton.getBoundingClientRect();
- const longTitle=longButton.querySelector('span')!.getBoundingClientRect();
- if(longTitle.bottom>longCard.bottom||longCard.bottom>longButton.parentElement!.getBoundingClientRect().bottom)throw Error('Wrapped timeline title is clipped');
+ if(container.clientWidth<674){
+   for(const event of [marksButton,middleButton]){
+     const rect=event.getBoundingClientRect();
+     if(rect.left<0||rect.right>innerWidth||rect.width<200)throw Error('Compact calendar hides a milestone');
+   }
+   if(!marksButton.parentElement!.innerText.includes('28 February 2027'))throw Error('Missing compact milestone date');
+ }else{
+   const marksCard=marksButton.getBoundingClientRect();
+   const marksTrack=marksButton.parentElement!.getBoundingClientRect();
+   if(marksCard.width<44||marksCard.width>=140||Math.abs(marksCard.right-marksTrack.right)>2)throw Error('End-of-month Marks entry card must fit its title against the right edge');
+   const middleCard=middleButton.getBoundingClientRect();
+   const middleTrack=middleButton.parentElement!.getBoundingClientRect();
+   if(Math.abs(middleCard.width-marksCard.width)>1||Math.abs(middleCard.left-(middleTrack.left+middleTrack.width/2))>2)throw Error('One-day card should fit its title and start at its date');
+   const rangeButton=[...container.querySelectorAll('button')].find(b=>b.textContent?.trim()===rangeEntry.title)!;
+   const rangeCard=rangeButton.getBoundingClientRect();
+   const rangeTrack=rangeButton.parentElement!.getBoundingClientRect();
+   if(Math.abs(rangeCard.width-(rangeTrack.width-2)*46/120)>2)throw Error('Multi-day card must span its full date range');
+   if(marksButton.nextElementSibling)throw Error('Timeline card has an extra date marker');
+   const firstButton=[...container.querySelectorAll('button')].find(b=>b.textContent?.trim()===entry.title)!;
+   if(Math.abs(firstButton.getBoundingClientRect().left-firstButton.parentElement!.getBoundingClientRect().left)>2)throw Error('Event with room to fit moved away from its start date');
+   const longButton=[...container.querySelectorAll('button')].find(b=>b.textContent?.trim()===longEntry.title)!;
+   const longCard=longButton.getBoundingClientRect();
+   const longTitle=longButton.querySelector('span')!.getBoundingClientRect();
+   if(longTitle.bottom>longCard.bottom||longCard.bottom>longButton.parentElement!.getBoundingClientRect().bottom)throw Error('Wrapped timeline title is clipped');
+ }
  [...container.querySelectorAll('button')].find(b=>b.textContent?.includes(entry.title))!.click();
  await wait(()=>document.querySelector('dialog[open]'));
  let modal=document.querySelector<HTMLDialogElement>('dialog[open]')!;

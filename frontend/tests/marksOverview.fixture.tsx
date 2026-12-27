@@ -25,8 +25,10 @@ const record = (id: number, periodId: number) => ({ id: `MRK-${id}`, periodId, p
 window.fetch = async url => {
   const { pathname: path, searchParams } = new URL(String(url), location.origin);
   const semesters = [
-    {id:1,label:'Semester I',startsOn:'2026-10-30',endsOn:'2027-06-01',isActive:true},
-    {id:2,label:'Semester II',startsOn:'2026-04-01',endsOn:'2026-09-30',isActive:false},
+    {id:1,label:'Semester I',startsOn:'2026-10-30',endsOn:'2027-06-01',isActive:true,lifecycleStatus:'ACTIVE'},
+    {id:2,label:'Semester II',startsOn:'2026-04-01',endsOn:'2026-09-30',isActive:false,lifecycleStatus:'CLOSED'},
+    {id:3,label:'Future semester',startsOn:'2099-01-01',endsOn:'2099-06-30',isActive:false,lifecycleStatus:'DRAFT'},
+    {id:4,label:'Archived term',startsOn:'2024-01-01',endsOn:'2024-06-30',isActive:false,lifecycleStatus:'ARCHIVED'},
   ];
   const data = path.endsWith('/semesters/') ? semesters : path.endsWith('/periods/') ? searchParams.get('semester') === 'Semester II' ? olderPeriods : periods : path.endsWith('/rubrics/') ? [] : path.endsWith('/marks/') ? [record(1,1), record(2,2)] : {};
   return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type':'application/json'}});
@@ -88,14 +90,18 @@ await scenario('period monitoring paginates and closed periods are accessible', 
   check(document.body.innerText.includes('No open or scheduled periods.'), 'Missing current empty state');
 });
 await scenario('an older semester loads periods absent from the overview list', async () => {
-  periods = [period(1)];
+  periods = [period(1), period(2,'PANEL','CLOSED','Legacy term')];
   olderPeriods = [{...period(40, 'PANEL', 'CLOSED', 'Semester II'), assessment: 'P2'}];
   await mount();
   await until(() => document.querySelector('#monitoring-card tbody tr'));
   const picker = document.querySelector<HTMLSelectElement>('select')!;
   check(picker.value === 'Semester I', 'Active semester did not default');
-  picker.value = 'Semester II';
-  picker.dispatchEvent(new Event('change', {bubbles: true}));
+  document.querySelector<HTMLButtonElement>('[aria-describedby="marks-semester-dates"]')!.click();
+  await until(() => document.querySelector('[role="listbox"]'));
+  const options = [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')];
+  const labels = options.map(option => document.getElementById(option.getAttribute('aria-describedby')!)?.textContent + '/' + option.textContent);
+  check(labels.join('|') === 'Current/Semester IActive|Upcoming/Future semesterDraft|Previous/Semester IIClosed|Previous/Archived termArchived|Other semesters/Legacy term', 'Unexpected semester options: ' + labels);
+  options[2].click();
   await until(() => document.querySelector('[aria-label="View records for Panel assessment 40"]'));
   const row = document.querySelector('#monitoring-card tbody tr')!;
   check(row.children[1].textContent === 'RP2' && !row.children[0].textContent?.includes('RP2'), 'Assessment is not a separate column');

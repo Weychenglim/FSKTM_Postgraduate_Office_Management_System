@@ -1,4 +1,4 @@
-import {extendInformationalTimelineEntry,extendOperationalPeriod,grantOperationalException} from '../services/operationalPeriodsApi';
+import {extendInformationalTimelineEntry,extendOperationalPeriod,grantOperationalExceptions} from '../services/operationalPeriodsApi';
 import {updateEvaluationPeriod} from '../services/marksApi';
 import {grantCompletionWindows} from '../services/marksCompletionApi';
 import type {OperationalExceptionCandidate} from '../types/operationalPeriods';
@@ -7,7 +7,7 @@ export type DeadlineExtensionTarget =
   | {kind:'appointment';id:number;revision:number;closesAt:string|null}
   | {kind:'marks';id:number;closesAt:string|null;allowEveryone?:boolean}
   | {kind:'event';id:number;closesAt:string|null};
-export async function submitDeadlineExtension(target:DeadlineExtensionTarget,scope:'everyone'|'selected',wallTime:string,reason:string,selection:{taskIds?:number[];candidate?:OperationalExceptionCandidate}) {
+export async function submitDeadlineExtension(target:DeadlineExtensionTarget,scope:'everyone'|'selected',wallTime:string,reason:string,selection:{taskIds?:number[];cases?:OperationalExceptionCandidate[]}) {
   if(!reason.trim())throw new Error('An extension reason is required.');
   if(target.kind==='marks'&&target.allowEveryone===false&&scope==='everyone')throw new Error('Use selected tasks to grant completion time without reopening this period.');
   if(target.kind==='event'){
@@ -25,8 +25,9 @@ export async function submitDeadlineExtension(target:DeadlineExtensionTarget,sco
       return grantCompletionWindows({taskIds:selection.taskIds,deadline,reason:reason.trim()});
     }
     if(target.kind==='appointment') {
-      if(!selection.candidate)throw new Error('Select an eligible student and participant.');
-      return grantOperationalException(target.id,{studentId:selection.candidate.studentId,participantId:selection.candidate.participantId,deadline,reason:reason.trim()});
+      if(!selection.cases?.length)throw new Error('Select at least one eligible case.');
+      const cases=selection.cases.map(({studentId,participantId})=>({studentId,participantId}));
+      return grantOperationalExceptions(target.id,{cases,deadline,reason:reason.trim(),expectedRevision:target.revision});
     }
     throw new Error('Informational events can only be extended for everyone.');
   }

@@ -200,6 +200,13 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
     setDrawerError(null);
   };
 
+  // Keep the reviewed values visible until the post-save refresh settles.
+  const finishDecision = () => {
+    setConfirmOpen(false);
+    setReason('');
+    setConfirmed(false);
+  };
+
   const applyRepair = async () => {
     if (repairApplied || !preview || !selectedResolution || !reason.trim() || !confirmed) return false;
     setSaving(true);
@@ -210,7 +217,7 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
           resolution: resolutionPayload(selectedResolution, programme),
         });
         setResult(outcome);
-        setRepairApplied(true); setReason(''); setConfirmed(false);
+        setRepairApplied(true);
       }, () => load(true));
     } finally { setSaving(false); }
   };
@@ -221,7 +228,7 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
     try {
       return await completeDecision(async () => {
         const response = await acceptReconciliationIssue(preview.issue.issueId, { expectedFingerprint: preview.issue.fingerprint, reason: reason.trim() });
-        setAcceptedApplied(response.acceptance); setReason(''); setConfirmed(false);
+        setAcceptedApplied(response.acceptance);
       }, () => load(true));
     } finally { setSaving(false); }
   };
@@ -285,10 +292,9 @@ export const WorkflowReconciliationCentre: React.FC<WorkflowReconciliationCentre
             <ReconciliationRepairSummary details={repairDetails} /><p>Reason: {reason}</p></>}
         confirmLabel={confirmingRetirement ? 'Retire this task' : decisionMode === 'accept' ? 'Accept as intentional' : 'Apply audited repair'}
         successMessage={confirmingRetirement ? 'Task retired and reason recorded.' : decisionMode === 'accept' ? 'Warning accepted and recorded in history.' : 'Repair completed and recorded in audit history.'}
-        canConfirm={decisionMode === 'accept' ? canAccept : canApply} busy={saving} dirty={(decisionMode === 'accept' || confirmingRetirement) && (!!reason.trim() || confirmed)} onConfirm={decisionMode === 'accept' ? acceptWarning : applyRepair} onClose={() => {
-          setConfirmOpen(false);
-          if (decisionMode === 'accept' || confirmingRetirement) { setReason(''); setConfirmed(false); }
-        }}
+        canConfirm={decisionMode === 'accept' ? canAccept : canApply} busy={saving} dirty={(decisionMode === 'accept' || confirmingRetirement) && (!!reason.trim() || confirmed)} onConfirm={decisionMode === 'accept' ? acceptWarning : applyRepair}
+        onComplete={finishDecision}
+        onClose={decisionMode === 'accept' || confirmingRetirement ? finishDecision : () => setConfirmOpen(false)}
         onReload={async () => { if (preview) await openIssue(preview.issue, true); }}>
         {confirmingRetirement ? <div className="space-y-4">
           <label className="form-label">Reason for retirement<textarea className="form-control form-control-md mt-2 min-h-24" placeholder="Explain why this evaluation is no longer required." value={reason} onChange={event => setReason(event.target.value)} /></label>

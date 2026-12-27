@@ -181,7 +181,7 @@ export const UpdateCurrentSemester: React.FC = () => {
       {onSemester.length > 0 && (
         <>
           {intakes.length > 1 && (
-            <SelectMenu
+            <SelectMenu semesterMenu
               variant="filter"
               prefix="Intake"
               aria-label="Filter by intake"

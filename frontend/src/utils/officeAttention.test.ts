@@ -18,7 +18,8 @@ test('attention opens exact records and the appropriate existing workspaces',()=
   assert.equal(officeAttentionRecordRoute(row('PANEL_RECOMMENDATION')),'/panel-appointments/records/recommendation-7');
   assert.equal(officeAttentionRecordRoute(row('EVALUATION_TASK')),'/marks/records/MRK-00007');
   assert.equal(officeAttentionRecordRoute({...row('LECTURER_CAPACITY','STAFF 1'),semesterCode:'2026-S1'}),'/dashboard/lecturer-capacity?lecturer=STAFF+1');
-  assert.equal(officeAttentionRecordRoute(row('RECONCILIATION_ISSUE')),'/dashboard/workflow-reconciliation');
+  assert.equal(officeAttentionRecordRoute(row('RECONCILIATION_ISSUE','MARKS_STAGE_REVIEW.EVALUATION_TASK.7')),'/dashboard/workflow-reconciliation?issue=MARKS_STAGE_REVIEW.EVALUATION_TASK.7');
+  assert.equal(officeAttentionRecordRoute(row('RECONCILIATION_ISSUE','')),'/dashboard/workflow-reconciliation');
   assert.equal(officeAttentionRecordRoute({id:'task_upload'} as OfficeAttentionRecord),'/dashboard/timeline');
 });
 

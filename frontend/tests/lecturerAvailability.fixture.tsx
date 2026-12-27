@@ -53,11 +53,19 @@ await scenario('history pages use selected semester and server pagination',async
 await scenario('empty history explains that no restrictions are recorded',async()=>{await mount({restrictions:[],pagination:{total:0,limit:10,offset:0}});check(container.textContent?.includes('No restrictions'),'Empty history missing');});
 await scenario('read-only semester omits creation but own history remains cancellable',async()=>{await mount({canManage:false});check(!button('Save restriction'),'Creation form should be hidden');check(!button('Cancel restriction')?.matches(':disabled'),'Own history remains cancellable');});
 await scenario('upcoming draft is labelled and archived entries are shown only in history',async()=>{
-  const upcoming={...semester,id:2,label:'Semester II 2099/2100',lifecycleStatus:'DRAFT'};
+  const upcoming={...semester,id:2,label:'Semester II 2099/2100',lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT',isActive:false};
   await mount({semesters:[semester,upcoming]});
   const select=container.querySelector<HTMLSelectElement>('select:not([name])')!;
   check(select.value==='1'&&select.options.length===2,'Current semester must be selected with one upcoming choice');
   check(select.options[1].text.includes('Upcoming'),'Upcoming semester label missing');
+  const trigger = document.getElementById('availability-semester')!;
+  trigger.click();
+  await until(()=>document.querySelector('[role="listbox"]'));
+  const choices = [...document.querySelectorAll('[role="listbox"] [role="option"]')];
+  const heading = (item: Element) => document.getElementById(item.getAttribute('aria-describedby')!)?.textContent;
+  check(choices.length===2 && heading(choices[0])==='Current' && heading(choices[1])==='Upcoming','Unexpected semester groups');
+  check(choices[1].textContent===upcoming.label+'Draft','Draft status or semester name missing');
+  trigger.click();
   read=async url=>Response.json(url.searchParams.get('history')==='1'
     ? {...context,semesterId:null,canManage:false,restrictions:[{...record,semesterLabel:upcoming.label,semesterLifecycleStatus:'ARCHIVED'}]}
     : context);

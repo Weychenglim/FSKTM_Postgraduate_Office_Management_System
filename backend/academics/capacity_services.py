@@ -209,7 +209,7 @@ def _lock_capacity_entries_for_plans(plan_ids):
 
 
 def _require_writable_semester(semester):
-    if semester.lifecycle_status not in WRITABLE_SEMESTER_LIFECYCLES:
+    if semester.effective_status not in WRITABLE_SEMESTER_LIFECYCLES:
         raise CapacityPlanConflict(
             "Capacity changes are only allowed for Draft or Active semesters."
         )

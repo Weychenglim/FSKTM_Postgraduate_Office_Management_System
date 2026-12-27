@@ -1,0 +1,60 @@
+Creating test database for alias 'default'...
+
+Found 1 test(s).
+System check identified no issues (0 silenced).
+Disposable panel server ready
+001.png supervisor Nomination requires a candidate and notes
+002.png supervisor Candidate search and available capacity
+003.png supervisor Completed recommendation
+201 /api/appointments/panel/recommendations/
+004.png supervisor Recommendation submitted
+005.png supervisor Cancellation blocked without a reason
+006.png supervisor Confirm cancellation
+200 /api/appointments/panel/recommendations/1/cancel/
+007.png supervisor Supervisor cancelled the pending nomination
+008.png supervisor Nomination requires a candidate and notes
+009.png supervisor Candidate search and available capacity
+010.png supervisor Completed recommendation
+201 /api/appointments/panel/recommendations/
+011.png supervisor Recommendation submitted
+012.png panel Review pending nomination
+013.png panel Confirm accept request
+200 /api/appointments/panel/recommendations/2/panel-accept/
+014.png panel Accepted and awaiting coordinator decision
+015.png coordinator Review pending nomination
+016.png coordinator Rejection blocked without a reason
+017.png coordinator Confirm reject request
+200 /api/appointments/panel/recommendations/2/coordinator-reject/
+018.png coordinator Rejected with a reason
+019.png supervisor Nomination requires a candidate and notes
+020.png supervisor Candidate search and available capacity
+021.png supervisor Completed recommendation
+201 /api/appointments/panel/recommendations/
+022.png supervisor Recommendation submitted
+023.png panel Review pending nomination
+024.png panel Confirm accept request
+200 /api/appointments/panel/recommendations/3/panel-accept/
+025.png panel Accepted and awaiting coordinator decision
+026.png coordinator Review pending nomination
+027.png coordinator Confirm approve request
+200 /api/appointments/panel/recommendations/3/coordinator-approve/
+028.png coordinator Appointment approved
+029.png student Approved member visible
+030.png office_admin Office attention overview
+031.png office_admin Office queue
+032.png office_admin Office history
+033.png office_admin Office appointment management
+034.png office_admin Ending blocked until reason entered
+035.png office_admin Review completion and workload consequences
+200 /api/appointments/panel/appointments/1/end/
+036.png office_admin Completed appointment retained in history
+037.png student Student view after completion
+038.png panel Current list after appointment ended
+039.png office_admin Completed record reopened without ending controls
+Verified one completed appointment and no remaining active appointment
+.
+----------------------------------------------------------------------
+Ran 1 test in 70.676s
+
+OK
+Destroying test database for alias 'default'...

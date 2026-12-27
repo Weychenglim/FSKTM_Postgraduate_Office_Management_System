@@ -7,6 +7,7 @@ import {PanelAppointmentRecordCard,panelAppointmentHistory} from './PanelRecordD
 import {PanelDetailFact,PanelStudentOverview,PanelResearchDetails,PanelMemberDetails} from './PanelDetailLayout';
 import {SupervisionDetailSection,SupervisionPerson,supervisionDetailBody as body} from './SupervisionDetailLayout';
 import {PortalButton,StatusBadge} from './PortalPrimitives';
+import {EmptyState} from './StateViews';
 import {panelRequestPending,panelStatusLabel, panelStatusTone,toCoordinatorPanelAppointment,type PanelPresentation} from '../utils/panelPresentation';
 
 import type {PanelAcademicTeam} from '../types/appointment';
@@ -24,7 +25,7 @@ export function PanelAssignmentDetails({record,contextAction,actions,academicTea
           {lifecycle && lifecycle.status !== 'ACTIVE' ? <p className="text-xs leading-6 text-slate-600">Supervisors shown are current. The Panel appointment below is historical.</p> : null}
           {academicTeam ? <>
             {academicTeam.primary ? <SupervisionPerson name={academicTeam.primary.name} role="Primary supervisor" email={academicTeam.primary.email} department={academicTeam.primary.department} appointedOn={academicTeam.primary.appointmentDate ? formatRequestDisplayDate(academicTeam.primary.appointmentDate) : null}/> : <p className="text-sm leading-6 text-slate-600">No current primary supervisor appointed.</p>}
-            <section aria-label="Supporting supervisors" className="min-w-0 space-y-5 border-t border-slate-200 pt-6"><h3 className="text-sm font-semibold leading-6 text-brand-navy">Supporting supervisors</h3>{academicTeam.supporting.length ? <div className="space-y-6">{academicTeam.supporting.map((person,index)=><SupervisionPerson key={`${person.email}-${index}`} name={person.name} role="Supporting supervisor" email={person.email} department={person.department} appointedOn={person.appointmentDate ? formatRequestDisplayDate(person.appointmentDate) : null}/>)}</div> : <p className="text-sm leading-6 text-slate-600">No supporting supervisors assigned.</p>}</section>
+            <section aria-label="Supporting supervisors" className="min-w-0 space-y-5 border-t border-slate-200 pt-6"><h3 className="text-sm font-semibold leading-6 text-brand-navy">Supporting supervisors</h3>{academicTeam.supporting.length ? <div className="space-y-6">{academicTeam.supporting.map((person,index)=><SupervisionPerson key={`${person.email}-${index}`} name={person.name} role="Supporting supervisor" email={person.email} department={person.department} appointedOn={person.appointmentDate ? formatRequestDisplayDate(person.appointmentDate) : null}/>)}</div> : <EmptyState compact title="No supporting supervisors assigned." />}</section>
           </> : <p className="text-sm leading-6 text-slate-600">Current supervisor details are unavailable.</p>}
         </div>
         <div className="mt-6 border-t border-slate-200 pt-6"><SupervisionPerson name={record.recommendedMember?.trim() || 'Panel member not recorded'} role="Panel member for this assignment" email={record.panelMemberEmail} department={record.panelMemberDepartment} appointedOn={record.appointmentDate ? formatRequestDisplayDate(record.appointmentDate) : null} status={record.appointmentLifecycle?.status === 'ACTIVE' ? 'Active' : record.appointmentLifecycle ? panelStatusLabel(record.appointmentLifecycle.status) : 'Status not recorded'}/></div>
@@ -33,7 +34,7 @@ export function PanelAssignmentDetails({record,contextAction,actions,academicTea
         <PanelResearchDetails record={record} returnLabel="Panel assignment"/>
       </div>
       <aside aria-label="Appointment information" className="min-w-0 space-y-7">
-        {lifecycle?<PanelAppointmentRecordCard markingAction={markingAction} compact showHistory={false} record={record} appointmentSemester={record.semester} sourceAction={sourceAction} actions={actions}/>:<SupervisionDetailSection title="Appointment record" icon={ClipboardList}><p className={body}>No appointment lifecycle record is available.</p>{sourceAction?<RequestDetailActions>{sourceAction}</RequestDetailActions>:null}</SupervisionDetailSection>}
+        {lifecycle?<PanelAppointmentRecordCard markingAction={markingAction} compact showHistory={false} record={record} appointmentSemester={record.semester} sourceAction={sourceAction} actions={actions}/>:<SupervisionDetailSection title="Appointment record" icon={ClipboardList}><EmptyState compact title="No appointment lifecycle record is available." />{sourceAction?<RequestDetailActions>{sourceAction}</RequestDetailActions>:null}</SupervisionDetailSection>}
 
       </aside>
     </div>
@@ -54,7 +55,7 @@ export function PanelAppointmentOverview({record,onOpenStudent,onViewRequest,onV
       <aside className="min-w-0" aria-label="Panel appointment status"><SupervisionDetailSection title="Appointment status" icon={ClipboardList}>
         <StatusBadge tone={active?'success':'neutral'}>{active?'Active Panel appointment':'No active Panel appointment'}</StatusBadge>
         {active&&onViewAppointment?<PortalButton size="sm" onClick={()=>onViewAppointment(record.appointmentLifecycle!.appointmentId)}>View appointment</PortalButton>:null}
-        {pending?<div className="space-y-5 border-t border-slate-100 pt-6"><h3 className="text-sm font-semibold text-brand-navy">Pending request</h3><StatusBadge tone={panelStatusTone(record.status)}>{panelStatusLabel(record.status)}</StatusBadge><dl><PanelDetailFact title="Proposed Panel member" value={record.recommendedMember}/></dl>{record.id!=null&&onViewRequest?<RequestDetailActions><PortalButton size="sm" onClick={()=>onViewRequest(String(record.id))}>View request</PortalButton></RequestDetailActions>:null}</div>:!active?<p className={body}>No pending request.</p>:null}
+        {pending?<div className="space-y-5 border-t border-slate-100 pt-6"><h3 className="text-sm font-semibold text-brand-navy">Pending request</h3><StatusBadge tone={panelStatusTone(record.status)}>{panelStatusLabel(record.status)}</StatusBadge><dl><PanelDetailFact title="Proposed Panel member" value={record.recommendedMember}/></dl>{record.id!=null&&onViewRequest?<RequestDetailActions><PortalButton size="sm" onClick={()=>onViewRequest(String(record.id))}>View request</PortalButton></RequestDetailActions>:null}</div>:!active?<EmptyState compact title="No pending request." />:null}
       </SupervisionDetailSection></aside>
     </div>
   </div>;

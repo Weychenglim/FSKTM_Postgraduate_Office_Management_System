@@ -183,6 +183,24 @@ class PeriodTargetingTests(APITestCase):
         self.assertEqual(response.data["programmes"], [])
         self.assertEqual(response.data["evaluatorRoles"], ["SUPERVISOR", "PANEL"])
 
+    def test_historical_semester_rejects_setup_writes_but_retains_saved_draft(self):
+        period = self.period()
+        AcademicSemester.objects.filter(pk=self.semester.pk).update(
+            ends_on=timezone.localdate() - timezone.timedelta(days=1)
+        )
+        for lifecycle in ("ACTIVE", "CLOSED", "DRAFT"):
+            with self.subTest(lifecycle=lifecycle):
+                AcademicSemester.objects.filter(pk=self.semester.pk).update(lifecycle_status=lifecycle)
+                self.assertEqual(self.client.post(
+                    "/api/marks/periods/", self.payload(), format="json"
+                ).status_code, 409)
+                self.assertEqual(self.client.patch(
+                    f"/api/marks/periods/{period.pk}/", {"name": "Revised period"}, format="json"
+                ).status_code, 409)
+                self.assertEqual(self.client.get(f"/api/marks/periods/{period.pk}/").status_code, 200)
+        period.refresh_from_db()
+        self.assertEqual(period.lifecycle_status, EvaluationPeriod.Lifecycle.DRAFT)
+
     def test_invalid_targeting_is_rejected_on_create(self):
         for targeting in (
             {"programmeScope": "SELECTED", "programmes": []},

@@ -15,6 +15,7 @@ import { MarkSubmissionMonitoring } from './MarkSubmissionMonitoring';
 import { MarksHeading, MarksSummaryCard } from './MarksPrimitives';
 import { PortalSelect } from './PortalSelect';
 import { semesterPeriods, semesterMarkTotals } from '../utils/marksOverview';
+import { effectiveSemesterStatus, formatSemesterLifecycle, isPlanningDraft } from '../utils/academicSemesters';
 import { PageHeader, PortalButton } from './PortalPrimitives';
 import { ErrorState, LoadingState } from './StateViews';
 
@@ -61,6 +62,21 @@ export function MarksOverview({ onViewRecords }: { onViewRecords: (status?: Mark
   const periods = semesterPeriods(selectedData?.periods ?? [], selectedSemester);
   const semesterReady = !selectedSemester || (!!selectedData && !selectedData.error);
   const academicSemester = academicSemesters.find(item => item.label === selectedSemester);
+  const groups: Record<string, {label: string; description?: string}[]> = {
+    Current: [], Upcoming: [], Previous: [], 'Other semesters': [],
+  };
+  for (const label of semesters) {
+    const row = academicSemesters.find(item => item.label === label);
+    if (!row) {
+      groups['Other semesters'].push({label});
+      continue;
+    }
+    const status = effectiveSemesterStatus(row);
+    const group = status === 'ACTIVE' ? 'Current' : isPlanningDraft(row) ? 'Upcoming' : 'Previous';
+    groups[group].push({label, description: formatSemesterLifecycle(status)});
+  }
+  // The source list is newest first. Show the nearest upcoming semester first.
+  groups.Upcoming.reverse();
   const totals = semesterMarkTotals(periods);
   const openRecords = (status?: MarkRecordStatusTab, periodId?: number) => onViewRecords(status, periodId, selectedSemester);
 
@@ -74,7 +90,13 @@ export function MarksOverview({ onViewRecords }: { onViewRecords: (status?: Mark
         <label className="form-label block max-w-sm">Academic semester
           <PortalSelect aria-describedby={academicSemester ? 'marks-semester-dates' : undefined} className="form-control form-control-md mt-2" value={selectedSemester} disabled={!semesters.length} onChange={event => setSemester(event.target.value)}>
             {!semesters.length && <option value="">No evaluation periods configured</option>}
-            {semesters.map(value => <option key={value} value={value}>{value}</option>)}
+            {Object.entries(groups).map(([group, options]) => options.length > 0 && (
+              <optgroup key={group} label={group}>
+                {options.map(({label, description}) => (
+                  <option key={label} value={label} data-description={description}>{label}</option>
+                ))}
+              </optgroup>
+            ))}
           </PortalSelect>
         </label>
         {academicSemester && <p id="marks-semester-dates" className="mt-2 text-[13px] leading-5 text-slate-600">{formatMalaysiaDate(academicSemester.startsOn)} – {formatMalaysiaDate(academicSemester.endsOn)}</p>}

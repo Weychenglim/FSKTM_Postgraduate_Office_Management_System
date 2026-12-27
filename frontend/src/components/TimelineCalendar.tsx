@@ -6,8 +6,9 @@ import { PortalModal } from './PortalModal';
 
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, ListTodo, X } from 'lucide-react';
+import { CalendarDays, X } from 'lucide-react';
 import { StatusBadge } from './PortalPrimitives';
+import { EmptyState } from './StateViews';
 import { TimelineSubmissionStatus } from './LinkedPeriodStatus';
 import { SemesterTimelineEntry, TimelineLevel } from '../types';
 
@@ -171,17 +172,12 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
         </div>
 
         {activeEntries.length === 0 ? (
-          <div className="px-5 py-10 text-center bg-white">
-            <ListTodo className="w-6 h-6 mx-auto mb-3 text-slate-400" />
-            <p className="card-value">
-              No {levelLabels[selectedLevel]} events to display.
-            </p>
-          </div>
+          <EmptyState compact announce icon={CalendarDays} title={`No ${levelLabels[selectedLevel]} events to display.`} />
         ) : (
-          <div className="p-4 overflow-x-auto">
-            <div className="space-y-2" style={{ minWidth: Math.max(640, monthKeys.length * 180) }}>
+          <div className="@container/timeline p-4 overflow-x-auto">
+            <div className="space-y-2 @[640px]/timeline:min-w-(--timeline-width)" style={{ '--timeline-width': `${Math.max(640, monthKeys.length * 180)}px` } as React.CSSProperties}>
               <div
-                className="grid"
+                className="hidden @[640px]/timeline:grid"
                 style={{
                   gridTemplateColumns: monthColumns,
                 }}
@@ -207,10 +203,14 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
                 return (
                   <div
                     key={entry.id}
-                    className="relative flex min-h-[72px] items-center overflow-hidden rounded-2xl border border-slate-100 bg-white py-3 transition hover:bg-slate-50/70"
+                    className="relative space-y-1 @[640px]/timeline:space-y-0 @[640px]/timeline:flex @[640px]/timeline:min-h-[72px] @[640px]/timeline:items-center @[640px]/timeline:overflow-hidden @[640px]/timeline:rounded-2xl @[640px]/timeline:border @[640px]/timeline:border-slate-100 @[640px]/timeline:py-3 hover:bg-slate-50/70"
                   >
+                    <div className="text-xs font-medium text-slate-600 @[640px]/timeline:hidden">
+                      {formatDisplayDate(entry.deadlineStart)}
+                      {entry.deadlineEnd && entry.deadlineEnd !== entry.deadlineStart && ` – ${formatDisplayDate(entry.deadlineEnd)}`}
+                    </div>
                     <div
-                      className="pointer-events-none absolute inset-0 grid"
+                      className="pointer-events-none absolute inset-0 hidden @[640px]/timeline:grid"
                       style={{ gridTemplateColumns: monthColumns }}
                     >
                       {monthKeys.map((key) => (
@@ -222,13 +222,13 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedEntry(entry)}
-                      className="relative block min-h-11 w-max shrink-0 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-left shadow-3xs transition hover:border-indigo-300 hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+                      className="relative block min-h-11 w-full @[640px]/timeline:w-max @[640px]/timeline:max-w-(--event-width) shrink-0 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-left shadow-3xs transition hover:border-indigo-300 hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
                       style={{
                         minWidth: `max(44px, ${widthPercent}%)`,
-                        maxWidth: `max(180px, ${widthPercent}%)`,
-                      }}
+                        '--event-width': `max(180px, ${widthPercent}%)`,
+                      } as React.CSSProperties}
                     >
-                      <span className="block text-[11px] font-black text-brand-navy leading-snug whitespace-normal break-words">
+                      <span className="block text-sm font-semibold @[640px]/timeline:text-[11px] @[640px]/timeline:font-black text-brand-navy leading-snug whitespace-normal break-words">
                         {entry.title || entry.detail}
                       </span>
                     </button>
