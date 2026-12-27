@@ -1,3 +1,9 @@
+## Workflow and Approval Tracking QA (27 December 2026)
+
+Passed 147 backend tests, 26 frontend checks, 137 mounted scenarios and 156 assertions in eight live Django browser journeys. Approval progress, filtered workbooks, student record switching, privacy, reconciliation, repair audits and retries were exercised with synthetic data. Three supplemental screenshot checks read transient date filter state. The same conditions passed after rendering settled at all four widths, including blocked invalid exports. Empty workbook downloads are supported.
+
+The audited repair dialog briefly clears its displayed reason after a successful write while the list refreshes. The audit retains the correct reason. See `outputs/workflow-qa/index.html` for 454 UI screenshots and 29 test log pages. No Workflow application changes were made.
+
 ## Supervisor Appointments follow-up (27 December 2026)
 
 The initial review passed 132 frontend checks, 454 mounted scenarios and 206 live assertions. One of 407 backend tests expired a semester prematurely. See `outputs/supervisor-qa/index.html` for the initial review.
