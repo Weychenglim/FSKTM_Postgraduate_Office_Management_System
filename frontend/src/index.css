@@ -182,13 +182,8 @@
   min-block-size: 2.5rem;
 }
 .appointment-workspace-card > [data-compact-workspace-heading]:has(+ [data-workspace-filter-card]) > :first-child {
-  flex-basis: 0;
-  padding-block: 0.625rem;
-}
-
-/* Wrap the view switch before it can cover the panel title. */
-.appointment-workspace-card[data-panel-browse] > [data-compact-workspace-heading]:has(+ [data-workspace-filter-card]) > :first-child {
   flex-basis: min-content;
+  padding-block: 0.625rem;
 }
 
 [data-record-page] > :first-child:has(+ [data-record-metadata] > [data-request-metadata]) {

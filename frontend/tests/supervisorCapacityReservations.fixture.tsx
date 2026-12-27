@@ -79,7 +79,13 @@ await scenario('full request disables only acceptance and keeps rejection operab
  record={...base,acceptanceCapacity:full};await lecturer();check(button('Accept request')!.disabled,'Full request permits acceptance');check(!button('Reject request')!.disabled,'Full request blocks rejection');check(!document.querySelector('[aria-label="Current request capacity"]'),'Redundant request capacity summary remains');button('Reject request')!.click();await until(()=>document.querySelector('dialog[open] textarea'));check(document.querySelector('dialog[open]')?.textContent?.includes('Reject request'),'Reject dialog unavailable');
 });
 await scenario('existing Supervisory load distinguishes active reserved and available',async()=>{
- await lecturer(false);const card=document.querySelector('[aria-label="Supervisory load"]')!;check(card.textContent?.includes('awaiting approval')&&!card.querySelector('dl'),'Workload card should have one compact capacity line');
+ await lecturer(false);
+ const heading=document.querySelector<HTMLElement>('[data-compact-workspace-heading] h2')!;
+ const toggle=document.querySelector<HTMLElement>('[aria-label="Request views"]')!;
+ check(heading.scrollWidth<=heading.clientWidth+1,'Appointment title is clipped');
+ check(heading.getBoundingClientRect().bottom<=toggle.getBoundingClientRect().top ||
+   heading.getBoundingClientRect().right<=toggle.getBoundingClientRect().left,'Request switch overlaps the title');
+ const card=document.querySelector('[aria-label="Supervisory load"]')!;check(card.textContent?.includes('awaiting approval')&&!card.querySelector('dl'),'Workload card should have one compact capacity line');
 });
 await scenario('one remaining place warns in the existing load card before review',async()=>{
  await lecturer(false,lastPlaceWorkload);const card=document.querySelector('[aria-label="Supervisory load"]')!;check(card.textContent?.includes('1 place remaining'),'Last place is indistinguishable from ordinary availability');check(card.querySelector('.text-amber-700,.text-amber-800'),'Last place has no warning emphasis');

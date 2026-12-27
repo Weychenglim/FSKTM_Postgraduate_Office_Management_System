@@ -1,3 +1,7 @@
+## Supervisor Appointments follow-up (27 December 2026)
+
+Appointment and research request titles must remain legible with review counts.
+
 ## Dashboard follow-up (27 December 2026)
 
 Dashboard milestones must be readable without horizontal scrolling on phones. Lecturer selection must support keyboard navigation, dismissal and focus return.

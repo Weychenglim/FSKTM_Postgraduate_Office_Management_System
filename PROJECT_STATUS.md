@@ -1,3 +1,9 @@
+## Supervisor Appointments follow-up (27 December 2026)
+
+The initial review passed 132 frontend checks, 454 mounted scenarios and 206 live assertions. One of 407 backend tests expired a semester prematurely. See `outputs/supervisor-qa/index.html` for the initial review.
+
+Fixed narrow request headings and corrected the RP2 fixture dates without changing eligibility or rollover rules. All 407 backend checks passed sequentially. Across Dashboard and Supervisor, TypeScript, the production build and 441 scenarios in eight Chrome suites passed. The build reported a bundle size warning. Both Supervisor suites passed again with title checks. See `outputs/combined-retest/index.html` for 224 UI screenshots and 49 test log pages.
+
 ## Dashboard follow-up (27 December 2026)
 
 The initial review passed 231 Django tests and 21 frontend checks. Of 633 browser scenarios, two legacy capacity tests lacked a router and one failed on selection focus. See `outputs/dashboard-qa/index.html` for the initial screenshots and diagnostics.

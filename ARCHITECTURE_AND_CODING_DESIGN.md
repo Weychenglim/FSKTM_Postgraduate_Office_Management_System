@@ -1,3 +1,7 @@
+## Supervisor Appointments follow-up (27 December 2026)
+
+Compact appointment headings share a min-content flex basis so switches can wrap. The RP2 release test advances a simulated clock after preparing both plans while the current semester is writable.
+
 ## Dashboard follow-up (27 December 2026)
 
 TimelineCalendar uses a container query to replace date-positioned tracks with full-width dated rows below 640 px of available content width. Both presentations use the same event button and details dialog. OverflowMenu opts into initial focus after FloatingMenu placement and handles keyboard traversal of enabled actions.

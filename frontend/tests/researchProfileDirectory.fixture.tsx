@@ -130,6 +130,8 @@ await scenario('Lecturer searches Requests and History across 137 students witho
   const pageHeader = container.querySelector('h1')!.parentElement!.parentElement!;
   const listHeader = container.querySelector('section[aria-label="Research change requests"] header')!;
   check(pageHeader.contains(action) && !listHeader.contains(action), 'Research profiles competes with the request tabs');
+  const title=listHeader.querySelector('h2')!;
+  check(title.scrollWidth<=title.clientWidth+1, 'Research change title is clipped');
   check(listHeader.querySelector('[aria-label="Request views"]'), 'The request toggle moved out of the card');
   check(action.getBoundingClientRect().height >= 44 && action.getBoundingClientRect().right <= innerWidth, 'Research profiles does not fit the page header');
   check(container.querySelectorAll('[data-workspace-filter-card] input[type="search"]').length === 1, 'Expected a single search field');
