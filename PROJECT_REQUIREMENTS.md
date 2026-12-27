@@ -1,3 +1,7 @@
+## Workflow reconciliation dialog (27 December 2026)
+
+The Workflow reconciliation dialog must keep the submitted reason visible until it closes, including while records refresh. A failed refresh must allow recovery without repeating a saved decision.
+
 ## Supervisor Appointments follow-up (27 December 2026)
 
 Appointment and research request titles must remain legible with review counts.

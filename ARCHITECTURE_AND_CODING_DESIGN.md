@@ -1,3 +1,7 @@
+## Workflow reconciliation dialog (27 December 2026)
+
+WorkflowReconciliationCentre marks repairs and warning acceptances as committed as soon as the write succeeds. DecisionDialog calls onComplete after the refresh succeeds or fails. That callback closes the dialog and clears the reason and acknowledgement together. Cancelling an ordinary repair confirmation preserves the draft. Browser tests pause the list response to verify the pending state.
+
 ## Supervisor Appointments follow-up (27 December 2026)
 
 Compact appointment headings share a min-content flex basis so switches can wrap. The RP2 release test advances a simulated clock after preparing both plans while the current semester is writable.

@@ -301,8 +301,18 @@ await run('Repair reason, acknowledgement, confirmation and single committed out
   check(button('Review and confirm repair')?.disabled, 'Repair did not require reason and acknowledgement');
   enter('textarea', 'Verified the previous published policy.'); active<HTMLInputElement>('input[type="checkbox"]')[0].click();
   await until(() => !button('Review and confirm repair')?.disabled); await click('Review and confirm repair');
-  check(payloads.length === 0, 'Saved before confirmation'); await click('Apply audited repair');
-  await until(() => text().includes('Repair completed'));
+  check(payloads.length === 0, 'Saved before confirmation');
+  holdList = true;
+  try {
+    await click('Apply audited repair');
+    await until(() => heldList && text().includes('Repair completed'));
+    const dialog = document.querySelector('dialog[open]');
+    check(dialog?.textContent?.includes('Verified the previous published policy.'), 'Repair reason disappeared during refresh');
+    check(payloads[0].reason === 'Verified the previous published policy.', 'Repair reason changed in transit');
+  } finally {
+    heldList?.(); heldList = undefined; holdList = false;
+  }
+  await until(() => !document.querySelector('dialog[open]') && text().includes('Repair completed'));
   check(payloads.length === 1 && payloads[0].expectedFingerprint === 'c'.repeat(64) && payloads[0].resolution.action === 'COPY_CAPACITY_PLAN', 'Repair payload or duplicate submission');
   check(!button('Review and confirm repair'), 'Committed repair can be repeated');
   check(!text().includes('could not be loaded'), 'Successful repair tried to reopen a resolved issue');
@@ -447,7 +457,16 @@ await run('Accepting a warning is confirmed, audited, read-only and separate fro
   enter('textarea', 'Historical timeline retained without a verified academic semester.');
   active<HTMLInputElement>('input[type="checkbox"]')[0].click();
   await until(() => !button('Accept as intentional')?.disabled);
-  check(payloads.length === 0, 'Accepted before confirmation'); await click('Accept as intentional');
+  check(payloads.length === 0, 'Accepted before confirmation');
+  holdList = true;
+  try {
+    await click('Accept as intentional');
+    await until(() => heldList && text().includes('Accepted as intentional'));
+    const field = document.querySelector<HTMLTextAreaElement>('dialog[open] textarea');
+    check(field?.value === 'Historical timeline retained without a verified academic semester.', 'Acceptance reason disappeared during refresh');
+  } finally {
+    heldList?.(); heldList = undefined; holdList = false;
+  }
   await until(() => text().includes('Accepted as intentional') && button('Return to issues'));
   check(payloads.length === 1 && !text().includes('Repair completed'), 'Acceptance is confused with a repair');
   check(!button('Accept as intentional'), 'Accepted warning can be submitted again');
