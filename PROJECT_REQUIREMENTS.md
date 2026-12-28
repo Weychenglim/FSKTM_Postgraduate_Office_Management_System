@@ -2600,3 +2600,9 @@ Apply the same visual treatment to semester and semester-based intake dropdowns 
 Dashboard and Timeline, Supervisor Appointments, Panel Appointments, Marks, and Workflow and Approval Tracking use the portal’s shared empty state for pages and collections with no records. Nested sections, history and dialogs use compact spacing. Filtered empty results keep the controls visible so users can clear or change their filters. Loading, read failures, access restrictions and actions blocked by business rules retain their own feedback.
 
 The Research profile page keeps its heading and Back navigation when no profile exists. Students see copy about their own account. Staff without a student selection use the existing authorised profile directory, and a successfully loaded empty selection shows copy about the selected student. An unavailable or inaccessible selection uses the existing error feedback. Existing roles and research change rules govern all actions.
+
+## Local campus rehearsal (26 December 2026)
+
+Support a separate local testing environment alongside UAT. Use fictional named staff, lecturers, coordinators and students with UM-style addresses and numeric identifiers. Cover all three portal coursework programmes, realistic academic departments, multiple intakes and different review stages. Capture mail locally and preserve test changes across restarts.
+
+A teammate must be able to reproduce the initial Campus scenarios from a clean Git checkout with independent local credentials.
