@@ -1,0 +1,21 @@
+name: fsktm-campus
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: campus
+      POSTGRES_DB: fsktm_campus
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    secrets: [password]
+    ports: ["127.0.0.1:55434:5432"]
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "campus", "-d", "fsktm_campus", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 25
+volumes:
+  data:
+secrets:
+  password:
+    file: ./.env.local-data/password

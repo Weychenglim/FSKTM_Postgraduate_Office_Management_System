@@ -6198,3 +6198,9 @@ Read-only UAT API checks against the existing local sandbox returned HTTP 200 fo
 ### Student My Profile typography
 
 The profile card uses bold dark labels, regular slate values and a regular-weight settings note. Shared styles are unchanged. My Profile tests passed. An isolated Chrome check with the portal stylesheet confirmed 700/400 weights and long email wrapping at 1440, 390 and 320 px.
+
+## Local campus rehearsal (26 December 2026)
+
+Prepared [the local environment](deploy/campus/README.md) with 38 accounts, four departments, three programmes, nine supervisor appointments and six pending applications. Verified the browser login page, API health, all initial credentials, four role logins, office permissions, local mail, calendar and open submission windows. Stop and restart preserved the data. Initial supervisor and panel deadlines fall on 16 and 30 January 2027. Marks configuration and panel decisions remain available for manual testing. No background scheduler runs.
+
+28 December 2026. Rehearsed the presentation setup with tracked backend and frontend sources, a fresh npm install, the existing Python environment and a separate empty PostgreSQL volume on alternate ports. All 175 migrations, 38 account checks and four role sign-ins passed. Dates on another laptop follow its first launch.

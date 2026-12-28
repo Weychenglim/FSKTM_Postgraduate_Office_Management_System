@@ -2699,3 +2699,9 @@ MarkEntryPeriodConfig groups the results of canSetUpEvaluationPeriod using Porta
 MarksOverview keeps its deduplicated list of semester labels for selection and API requests. PortalSelect groups effective Active semesters under Current, planning drafts under Upcoming in chronological order and remaining registry entries under Previous. Labels found only in evaluation periods appear under Other semesters without an inferred status.
 
 PortalSelect and SelectMenu accept an opt-in semesterMenu prop. The semesterMenuOptions helper groups only the supplied popup options and keeps the original values, disabled flags and native select intact. Explicit groups take priority over lifecycle metadata, followed by year pairs in labels and a Semesters fallback. Report shortcuts precede the choices. File and intake options with value `none` stay last. Availability supplies its own Upcoming group and keeps the upcoming suffix in the closed field. Existing optgroup-based menus share the same row and heading styles.
+
+## Local campus rehearsal (26 December 2026)
+
+[Campus setup](deploy/campus/README.md) runs a dedicated PostgreSQL 16 Compose project on loopback port 55434, Django on 8004 and Vite on 3004. The launcher scopes cookies, media, file mail, secrets and cache to this instance. A transaction seeds an empty user table using existing capacity, semester, deadline, calendar and supervisor approval services. The initial-state smoke test checks credentials and live role logins. No shared settings or UAT fixtures change.
+
+The launcher checks API health through Vite before announcing readiness. Each checkout generates its own private credentials on first setup. Use one Campus checkout per machine with the matching Docker volume.
