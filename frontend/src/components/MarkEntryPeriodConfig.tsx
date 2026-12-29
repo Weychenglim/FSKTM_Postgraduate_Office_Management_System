@@ -652,6 +652,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
         <div className="flex justify-end border-t border-slate-200 px-6 py-4"><PortalButton variant="primary" onClick={() => setPreviewOpen(false)}>Done</PortalButton></div>
       </PortalModal>
       <PortalConfirmModal
+        size="wide"
         isOpen={finalReviewCurrent && finalReview === 'publish'}
         title={reviewOpensNow ? 'Publish and open this period now?' : 'Publish evaluation period?'}
         tone={finalReview === 'publish' ? 'info' : 'danger'}
@@ -664,7 +665,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
               The system will generate tasks for eligible lecturers on its next automatic check.
             </p>
           )}
-          <dl className="space-y-3 border-y border-slate-200 py-4">
+          <dl className="grid gap-4 border-y border-slate-200 py-4 [overflow-wrap:anywhere] sm:grid-cols-2">
             <div><dt>Assessment</dt><dd>{assessmentLabel(selected?.assessment)}</dd></div>
             <div><dt>Rubric version</dt><dd>{assignedRubric?.name ?? selected?.rubricName} · v{assignedRubric?.version ?? 'Unknown'}</dd></div>
             <div><dt className="text-xs text-slate-500">Programmes</dt><dd className="mt-1 text-slate-800">{selected?.programmeScope === 'SELECTED' ? selected.programmes?.join(', ') : 'All programmes'}</dd></div>

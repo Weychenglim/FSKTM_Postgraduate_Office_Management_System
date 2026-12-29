@@ -409,6 +409,7 @@ export const RemovableTag: React.FC<RemovableTagProps> = ({
 type ConfirmTone = 'danger' | 'warning' | 'info';
 
 interface PortalConfirmModalProps {
+  size?: 'default' | 'wide';
   isOpen: boolean;
   title: string;
   message: React.ReactNode;
@@ -422,6 +423,7 @@ interface PortalConfirmModalProps {
 }
 
 export const PortalConfirmModal: React.FC<PortalConfirmModalProps> = ({
+  size = 'default',
   isOpen,
   title,
   message,
@@ -467,7 +469,7 @@ export const PortalConfirmModal: React.FC<PortalConfirmModalProps> = ({
   const Icon = icon || AlertTriangle;
 
   return (
-    <PortalModal isOpen={isOpen} onClose={onCancel} busy={isLoading} labelledBy={titleId} describedBy={messageId} className="max-w-md p-6">
+    <PortalModal isOpen={isOpen} onClose={onCancel} busy={isLoading} labelledBy={titleId} describedBy={messageId} className={size === 'wide' ? 'max-w-2xl p-6' : 'max-w-md p-6'}>
       <div
         className="text-left"
       >
