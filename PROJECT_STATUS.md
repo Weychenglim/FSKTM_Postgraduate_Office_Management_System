@@ -2,6 +2,10 @@
 
 Prepared an opt-in data migration for a presentation laptop. Verified on an isolated Campus PostgreSQL database that it confirms RP1 when the demo student's registration is missing or set to Not started, configures the required proposal upload, and prepares both 100-mark rubrics. Dry-run and repeat-run checks passed. The presentation laptop still needs to run the migration.
 
+## Student calendar deadline
+
+The next RP1 or RP2 deadline now pairs a calendar date tile with the task title and project stage. The selected deadline still follows the student's recorded stage.
+
 ## Lecturer rubric display
 
 Removed the pagination footers from the lecturer marks form and submission review. Updated the 12-component browser scenario to cover both views, score validation and draft saving.
