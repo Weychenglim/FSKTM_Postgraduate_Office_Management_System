@@ -1,3 +1,7 @@
+## Lecturer rubric display
+
+Show every rubric component in a single scrolling list during mark entry and submission review, without pagination controls.
+
 ## Mark entry period publication
 
 Office Staff can save and edit expired drafts. Publishing requires a future closing time. If the opening time has arrived, staff must confirm immediate opening after reviewing the recipient estimate. Future periods follow the usual scheduled publication flow.

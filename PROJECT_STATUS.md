@@ -2,6 +2,10 @@
 
 Prepared an opt-in data migration for a presentation laptop. Verified on an isolated Campus PostgreSQL database that it confirms RP1 when the demo student's registration is missing or set to Not started, configures the required proposal upload, and prepares both 100-mark rubrics. Dry-run and repeat-run checks passed. The presentation laptop still needs to run the migration.
 
+## Lecturer rubric display
+
+Removed the pagination footers from the lecturer marks form and submission review. Updated the 12-component browser scenario to cover both views, score validation and draft saving.
+
 ## Mark entry period publication
 
 Widened the publication dialog to 42rem with two columns for assessment details on larger screens and one on mobile.

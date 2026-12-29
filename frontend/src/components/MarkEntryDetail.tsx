@@ -13,7 +13,6 @@ import { CheckCircle2, Save } from 'lucide-react';
 import { EmptyState } from './StateViews';
 
 import { RecordPage } from './RecordPage';
-import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { AlertMessage } from './AlertMessage';
 import {focusFeedback, readFormFeedback, type FormFeedbackState} from '../utils/formFeedback';
 import type { EvaluationTask } from '../types';
@@ -58,14 +57,12 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
   routed = false,
 }) => {
   const components = task.components || [];
-  const { rows: visibleComponents, ...componentPagination } = useTablePage(components, task.id);
   const [values, setValues] = useState(() => draftValues(task));
   const [comments, setComments] = useState(task.comments || '');
   const [showValidation, setShowValidation] = useState(false);
   const [submitted, setSubmitted] = useState(task.status === 'SUBMITTED');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [reviewedTask, setReviewedTask] = useState<EvaluationTask | null>(null);
-  const { rows: visibleReview, ...reviewPagination } = useTablePage(reviewedTask?.components ?? [], confirmOpen ? task.id : undefined);
   const [saving, setSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<FormFeedbackState | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
@@ -161,8 +158,6 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
   });
 
   const focusScore = (first: typeof errors[number]) => {
-    const index = components.findIndex(component => component.id === first.componentId);
-    componentPagination.onPage(Math.floor(index / componentPagination.pageSize) + 1);
     focusFeedback({message: first.message, fields: {mark: first.message}}, {mark: markInputId(first.componentId)}, saveFeedbackId);
   };
 
@@ -194,11 +189,10 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
       <DecisionDialog isOpen={confirmOpen} decisionKey={task.id} kind="confirmation"
         title="Submit and lock marks?" context={<p>{task.studentName} · {task.studentId} · Task #{task.id} · {evaluatorRoleLabel(task)}</p>}
         message={<div className="space-y-3"><p>Submitted marks lock immediately. Authorized Office staff can reopen them only while the period is open.</p>
-          <ul>{visibleReview.map(component => <li key={component.id} className="border-t border-slate-100 py-2">
+          <ul>{reviewedTask?.components?.map(component => <li key={component.id} className="border-t border-slate-100 py-2">
             <strong>{component.name}: {component.marksAwarded ?? '—'} / {component.maxMarks}</strong>
             <p className="whitespace-pre-wrap">Feedback: {component.feedback || 'None'}</p>
           </li>)}</ul>
-          <TablePagination {...reviewPagination} noun="components" label="Marks submission review pagination" />
           <p className="whitespace-pre-wrap">Overall comments: {reviewedTask?.comments || 'None'}</p>
           <p className="font-semibold">Total: {(reviewedTask?.components || []).reduce((sum, component) => sum + Number(component.marksAwarded || 0), 0).toFixed(2)} / {maximum.toFixed(2)}</p>
         </div>}
@@ -220,7 +214,7 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
         <div className="space-y-6">
           <PortalCard padding="none" className="overflow-hidden">
             <div className="divide-y divide-slate-100">
-              {visibleComponents.map((component, index) => {
+              {components.map((component, index) => {
                 const inputId = markInputId(component.id);
                 const message = showValidation || values[component.id]?.mark !== ''
                   ? errors.find(error => error.componentId === component.id)?.message : undefined;
@@ -232,7 +226,7 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
                     <div className="flex flex-wrap items-start justify-between gap-5">
                       <div className="flex min-w-0 basis-full items-start gap-3 sm:flex-1 sm:basis-0">
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-navy text-xs font-black text-white">
-                          {(componentPagination.page - 1) * componentPagination.pageSize + index + 1}
+                          {index + 1}
                         </span>
                         <div>
                           <h3 className="section-label">{component.name}</h3>
@@ -291,7 +285,6 @@ export const MarkEntryDetail: React.FC<MarkEntryDetailProps> = ({
               })}
             </div>
 
-            <TablePagination {...componentPagination} noun="components" label="Assessment criteria pagination" disabled={saving} />
 
             <div className="border-t border-slate-200 px-6 py-7 sm:px-8">
               <label htmlFor={`marks-comments-${task.id}`} className="form-label">

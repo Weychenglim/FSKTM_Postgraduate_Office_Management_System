@@ -1,3 +1,7 @@
+## Lecturer rubric display
+
+MarkEntryDetail renders the complete task and review component arrays directly. Validation focuses the first invalid score without changing pages. Other tables retain their pagination.
+
 ## Mark entry period publication
 
 The mark entry review checks the saved schedule when staff open and confirm the dialog. For immediate opening, the client sends `confirmImmediateOpen: true` to `POST /api/marks/periods/{id}/publish/`. Scheduled requests still use `{}`. After locking the draft, the publication service uses the same server timestamp for validation and publication. A closing time at or before that timestamp, or an immediate opening without explicit confirmation, returns HTTP 400 and leaves the draft unchanged. The existing worker handles task generation.
