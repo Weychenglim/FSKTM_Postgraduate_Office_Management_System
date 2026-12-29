@@ -7,6 +7,7 @@ import {PortalSelect} from './PortalSelect';
 import {RecordPage} from './RecordPage';
 import {EmptyState} from './StateViews';
 import {ProjectStageFilter, projectStageLabel} from './AttentionProjectStage';
+import {rosterStageGroup} from '../utils/rosterStage';
 import {AppointmentViewSwitch, TablePagination, WorkspaceSectionHeader, workspacePageSize} from './RequestWorkspacePrimitives';
 import {useExcelExport} from '../utils/useExcelExport';
 import {formatRequestDisplayDate} from './ApprovalProcess';
@@ -43,7 +44,7 @@ function AssignmentList({role, records, lecturer, onLecturer, onOpen}: {
   const base = filterPanelAssignments(records, {view, lecturer});
   const effectiveStatus = view === 'current' ? '' : filters.status;
   const projectSemester = base.find(row => row.projectSemester)?.projectSemester;
-  const activeStage = view === 'current' && projectSemester ? fields.projectStage : '';
+  const activeStage = view === 'current' && projectSemester ? rosterStageGroup(fields.projectStage) : '';
   const hasFilters = filters.q.trim() || filters.programme || filters.semester || effectiveStatus || activeStage || filters.from || filters.to;
   const emptyMessage = hasFilters
     ? 'No assignments match your filters.'
@@ -82,7 +83,7 @@ function AssignmentList({role, records, lecturer, onLecturer, onOpen}: {
       <WorkspaceSectionHeader title={lecturer ? 'Panel students' : grouped ? 'Panel lecturers' : 'Panel assignments'}
         actions={<AppointmentViewSwitch view={view} onChange={changeView} currentLabel="Current" pastLabel="Past"/>}/>
       <CoordinatorFiltersBar filters={{...filters, status: effectiveStatus}} extraFilters={view === 'current' && base.length > 0 ?
-        <ProjectStageFilter includeOtherStates value={activeStage} onChange={changeField('projectStage')} semester={projectSemester}/> : undefined} facets={facets} includeEndDate={false} showStatus={view === 'past'} statusFieldLabel="Appointment status" includeStatusAndDates statusLabel={panelStatusLabel} dateLabel="Started"
+        <ProjectStageFilter includeOtherStates="grouped" value={activeStage} onChange={changeField('projectStage')} semester={projectSemester}/> : undefined} facets={facets} includeEndDate={false} showStatus={view === 'past'} statusFieldLabel="Appointment status" includeStatusAndDates statusLabel={panelStatusLabel} dateLabel="Started"
         searchLabel="Find a student or Panel lecturer" searchPlaceholder="Student, matric number, lecturer or staff number"
         sortOptions={grouped ? [['name', 'Lecturer name'], ['students', 'Most students'], ['newest', 'Newest assignment']] : [['name', 'Student name'], ['newest', 'Newest assignment']]}
         actions={<PortalButton variant="secondary" size="sm" icon={Download} disabled={!matching.length || excel.busy} isLoading={excel.busy}

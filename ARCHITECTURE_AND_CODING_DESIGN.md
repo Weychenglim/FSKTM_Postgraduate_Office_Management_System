@@ -1,3 +1,7 @@
+## Current appointment filters
+
+OTHER is a filter value only. Django expands it during current team selection before grouping and export. Panel assignments group the corresponding stages locally before counting lecturers and exporting students. Both paths preserve the Registry stage on each record.
+
 ## Supervisor application student particulars
 
 Step one renders StudentRecord for university data. SupervisorApplicationContactEditor owns the empty state, saved summary and inline form. ReviewStudentParticulars renders the complete record in the review step. Profile writes and draft protection use the existing flow.

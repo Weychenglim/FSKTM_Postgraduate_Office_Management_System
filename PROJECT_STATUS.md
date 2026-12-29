@@ -1,3 +1,7 @@
+## Current appointment filters
+
+Grouped three less common project stages under Other in current Supervisory teams and Panel assignments. Verified both dropdowns, clearing filters, RP1 student lists and RP1 Excel exports locally. All 90 targeted backend tests, 17 frontend tests and TypeScript checks passed.
+
 ## Supervisor application student particulars
 
 Separated the read-only university record from identity and contact details. The inline editor replaces the saved summary. Verified empty and editing layouts with sample data at 320, 390 and 1200 pixels. Section A tests, browser draft regressions and TypeScript checks passed.

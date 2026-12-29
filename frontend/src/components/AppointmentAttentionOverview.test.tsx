@@ -23,6 +23,13 @@ test('Project stage is disabled without an active semester', () => {
   assert.match(html, /<option value="" selected="">No active semester/);
 });
 
+test('Current roster dropdown groups other stages into a single choice', () => {
+  const html = render(<ProjectStageFilter includeOtherStates="grouped" semester="S1" value="OTHER" onChange={() => {}} />);
+  assert.match(html, /<option value="OTHER" selected="">Other<\/option>/);
+  assert.doesNotMatch(html, /NOT_STARTED|NOT_STUDYING|COMPLETED/);
+  assert.equal((html.match(/<option /g) ?? []).length, 5);
+});
+
 test('Project stage keeps the RP1 count in the dropdown without a semester hint', () => {
   const html = render(<ProjectStageFilter value="" semester="Semester I 2026/2027" rp1Count={3} onChange={() => {}} />);
   assert.match(html, /<option value="P1">RP1 \(3\)<\/option>/);

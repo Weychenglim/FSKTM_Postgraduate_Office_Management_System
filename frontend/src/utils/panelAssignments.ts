@@ -1,3 +1,4 @@
+import {rosterStageGroup} from './rosterStage';
 import {panelRecordedDate, toCoordinatorPanelAppointment, type PanelPresentation} from './panelPresentation';
 
 export type PanelAssignmentView = 'current' | 'past';
@@ -22,7 +23,7 @@ export function filterPanelAssignments(records: PanelPresentation[], filters: Pa
     return (!filters.lecturer || panelLecturerKey(record) === filters.lecturer)
       && (!search || [record.studentName, record.studentId, record.recommendedMember, record.recommendedMemberId,
         toCoordinatorPanelAppointment(record).supervisorName, record.proposedTopic].some(value => value?.toLowerCase().includes(search)))
-      && (filters.view === 'past' || !filters.projectStage || record.projectStage === filters.projectStage)
+      && (filters.view === 'past' || !filters.projectStage || rosterStageGroup(record.projectStage ?? '') === filters.projectStage)
       && (!filters.programme || record.programme === filters.programme)
       && (!filters.semester || record.semester === filters.semester)
       && (!filters.status || appointment.status === filters.status)

@@ -1,3 +1,7 @@
+## Current appointment filters
+
+Current Supervisory teams and Panel assignments offer All project stages, RP1, RP2, Unconfirmed and Other. Other includes Not started, Not studying and Completed. Student lists and Excel exports retain the individual stage.
+
 ## Supervisor application student particulars
 
 Group university-managed details with correction guidance. Show one prompt when identity and contact details are empty. Replace the editable summary with its form during editing and retain all fields in the final review.

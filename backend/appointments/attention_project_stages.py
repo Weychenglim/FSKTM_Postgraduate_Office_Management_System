@@ -4,7 +4,8 @@ from academics.services import current_effective_semester
 from accounts.project_stages import project_stages, shown
 
 
-CURRENT_ROSTER_STAGES = ('P1', 'P2', 'NOT_CONFIRMED', 'NOT_STARTED', 'NOT_STUDYING', 'COMPLETED')
+OTHER_ROSTER_STAGES = ('NOT_STARTED', 'NOT_STUDYING', 'COMPLETED')
+CURRENT_ROSTER_STAGES = ('P1', 'P2', 'NOT_CONFIRMED', 'OTHER', *OTHER_ROSTER_STAGES)
 ATTENTION_STAGE = 'P1'
 
 
@@ -44,7 +45,8 @@ def filter_attention_stages(rows, semester, student_field, stage):
     if not semester:
         return rows, {}
     stages = attention_stages(semester, list(rows.order_by().values_list(student_field, flat=True)))
-    return rows.filter(**{f'{student_field}__in': [pk for pk, value in stages.items() if value == stage]}), stages
+    selected = OTHER_ROSTER_STAGES if stage == 'OTHER' else (stage,)
+    return rows.filter(**{f'{student_field}__in': [pk for pk, value in stages.items() if value in selected]}), stages
 
 
 def missing_appointment_rows(rows, semester, student_field, stage=ATTENTION_STAGE):

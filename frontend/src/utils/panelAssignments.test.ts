@@ -20,6 +20,12 @@ test('assignment lifecycles exclude requests and deduplicate immutable appointme
   assert.deepEqual(filterPanelAssignments(rows,{view:'past'}).map(row=>row.id),[4]);
   assert.equal(rows.length,7,'Filtering must not mutate authorised input');
 });
+test('Other includes only the three grouped stages and preserves the original values', () => {
+  const rows = ['NOT_STARTED','NOT_STUDYING','COMPLETED','P1','P2','NOT_CONFIRMED',undefined].map((projectStage,index) =>
+    ({...active,projectStage,appointmentLifecycle:{...active.appointmentLifecycle!,appointmentId:index+1}}));
+  const matches = filterPanelAssignments(rows,{view:'current',projectStage:'OTHER'});
+  assert.deepEqual(matches.map(row=>row.projectStage), ['NOT_STARTED','NOT_STUDYING','COMPLETED']);
+});
 test('same-name lecturers stay separate and student counts differ from historical assignment counts', () => {
   const groups=groupPanelAssignments([active,second,other]);
   assert.equal(groups.length,2);
