@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router';
 import { APP_ROUTES } from '../constants/routes';
 import { PortalSelect } from './PortalSelect';
 import { DecisionDialog } from './DecisionDialog';
+import { formatMalaysiaDateTimeCompact } from '../utils/malaysiaDateTime';
 import { PortalModal } from './PortalModal';
 import { MarksCompletionWindows } from './MarksCompletionWindows';
 import {DecisionFeedbackProvider, useDecisionFeedback} from './DecisionFeedback';
@@ -88,7 +89,8 @@ const formatDate = (value: string | null): string => {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? '-'
-    : date.toLocaleDateString(undefined, {
+    : date.toLocaleDateString('en-GB', {
+        timeZone: 'Asia/Kuala_Lumpur',
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -270,12 +272,18 @@ const EvaluationTaskAssignmentContent: React.FC<EvaluationTaskAssignmentProps> =
     }
   };
 
+  const scheduled = generationReview?.effectiveStatus === 'SCHEDULED';
   return (
     <div id="eval-assignment-workspace" className="marks-workspace space-y-6 relative text-left">
       <DraftNavigationGuard dirty={fallbackDirty} busy={generating || fallbackBusy}/>
       <DecisionDialog isOpen={!!generationReview} kind="confirmation" decisionKey={generationReview?.id}
-        title="Generate evaluation tasks?" context={generationReview ? `${generationReview.name} · ${generationReview.semester}` : undefined}
-        message="Review the saved evaluation settings before continuing." confirmLabel="Generate tasks"
+        title="Generate missing tasks?" context={generationReview ? `${generationReview.name} · ${generationReview.semester}` : undefined}
+        message={scheduled ? <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-5 text-amber-950">
+          <p className="font-semibold">This period opens on {formatMalaysiaDateTimeCompact(generationReview.opensAt)} (Malaysia time).</p>
+          <p>If you generate tasks now, lecturers can see them immediately. They can only enter marks once the period opens.</p>
+          <p>If you wait, the system will generate tasks automatically when the period opens. You can generate any missing tasks manually afterwards.</p>
+        </div> : 'Review the saved evaluation settings before continuing.'}
+        cancelLabel={scheduled ? 'Wait' : 'Cancel'} confirmLabel={scheduled ? 'Generate now' : 'Generate tasks'}
         successMessage="Evaluation tasks generated." busy={generating}
         onClose={()=>{if(!generationBusy.current)setGenerationReview(null);}}
         onConfirm={async()=>{await commitGeneration();return false as const;}}>
@@ -296,7 +304,7 @@ const EvaluationTaskAssignmentContent: React.FC<EvaluationTaskAssignmentProps> =
       {generationError ? <div role="alert" className="text-red-700"><p>{generationError}</p>{generationBlocked ? <PortalButton disabled={generating} onClick={recoverGeneration}>Review latest workspace</PortalButton> : null}</div> : null}
       <PageHeader
         title="Evaluation Task Assignment"
-        subtitle="Create assignments and review evaluation tasks."
+        subtitle="Tasks are generated automatically when the period opens. You can also generate missing tasks here."
         backLabel="Back to Marks overview"
         onBack={()=>{if(!generationBusy.current && !generationReview && !fallbackBusy)onBack();}}
         backDisabled={generating || !!generationReview || fallbackBusy}
@@ -328,7 +336,7 @@ const EvaluationTaskAssignmentContent: React.FC<EvaluationTaskAssignmentProps> =
                   </PortalSelect>
                 </div>
                 <PortalButton className="min-h-11 shrink-0" variant="primary" icon={Check} disabled={!selectedPeriodAllowsGeneration || generating || generationBlocked || !!generationCommitted || fallbackDirty || fallbackBusy} isLoading={generating} onClick={handleGenerateTasks}>
-                  {generating ? 'Generating…' : 'Generate evaluation tasks'}
+                  {generating ? 'Generating…' : 'Generate missing tasks'}
                 </PortalButton>
               </div>
               {!selectedPeriodAllowsGeneration ? <p id="generation-help" className="card-description">{availablePeriods.length === 0 ? <>No open or scheduled evaluation periods. <Link to={APP_ROUTES.marksConfig} className="inline-flex min-h-11 items-center rounded font-semibold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Configure evaluation period</Link></> : !selectedPeriod ? 'Select a published period to generate evaluation tasks.' : 'Generation requires a ready rubric and a published period that is scheduled or open.'}</p> : null}
@@ -399,7 +407,7 @@ const EvaluationTaskAssignmentContent: React.FC<EvaluationTaskAssignmentProps> =
               title={availablePeriods.length > 0 ? 'Select a period to view its tasks' : 'No open or scheduled evaluation periods'}
               description={<Link to={APP_ROUTES.marksRecords} className="card-description inline-flex min-h-11 items-center rounded font-semibold text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">View Mark Entry Records</Link>} /> : filteredTasks.length === 0 ? <EmptyState announce
               title={periodHasTasks ? 'No tasks match these filters' : 'No tasks for this period yet'}
-              description={periodHasTasks ? 'Change or clear the role and status filters to see tasks for this period.' : 'Generate evaluation tasks for this period using the button above.'} /> : <div role="region" aria-label="Evaluation task results" tabIndex={0} className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+              description={periodHasTasks ? 'Change or clear the role and status filters to see tasks for this period.' : 'Tasks appear here once eligible supervisors or panel members are assigned.'} /> : <div role="region" aria-label="Evaluation task results" tabIndex={0} className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
               <table className="data-table min-w-[760px]">
                 <caption className="sr-only">Evaluation assignments for the current period scope and filters</caption>
                 <thead><tr className="data-thead">

@@ -1,3 +1,11 @@
+## Automatic evaluation tasks
+
+EvaluationTaskAssignment uses the freshly fetched period status to display the early generation warning in DecisionDialog. Wait dismisses the dialog without writing. Generate now uses the existing scope and readiness checks.
+
+The deployment scheduler runs generate_missing_marks_tasks at startup and once per minute before any due reminders. The campus launcher starts a marks-only worker and records its PID for stop.ps1. Its first check runs at startup, then it waits 60 seconds after each check. Both paths use the maintenance-aware command. Automatic generation rechecks the open window under the period lock. The manual Office endpoint retains scheduled-period support.
+
+The Office periods list accepts taskCoverage=true to return missingTaskCount for open and scheduled periods using the recipient preview classification. Automatic scans skip fully covered periods before taking write locks. The Marks overview reads coverage on load without creating tasks.
+
 ## Current appointment filters
 
 OTHER is a filter value only. Django expands it during current team selection before grouping and export. Panel assignments group the corresponding stages locally before counting lecturers and exporting students. Both paths preserve the Registry stage on each record.

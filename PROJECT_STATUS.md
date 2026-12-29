@@ -1,3 +1,9 @@
+## Automatic evaluation tasks
+
+Added a scheduled-period warning with the opening time, immediate read-only access and the option to wait for automatic generation. Browser tests cover waiting without creating tasks and the unchanged open-period confirmation.
+
+Enabled one-minute checks in the deployment scheduler and started the campus marks worker. Verified two local passes with 10 existing tasks and no missing assignments. Verified the live Generated badge and manual review and cancel flow. Targeted checks passed for opening, late eligibility, repeat runs, scheduler ordering, checklist coverage and manual generation. Deployment outside the local campus instance is pending.
+
 ## Current appointment filters
 
 Grouped three less common project stages under Other in current Supervisory teams and Panel assignments. Verified both dropdowns, clearing filters, RP1 student lists and RP1 Excel exports locally. All 90 targeted backend tests, 17 frontend tests and TypeScript checks passed.

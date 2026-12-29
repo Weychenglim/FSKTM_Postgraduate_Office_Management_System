@@ -155,7 +155,7 @@ try {
     assert(!document.querySelector('#task-actions-wrapper'), 'task controls do not float in a separate strip');
     const activity = document.querySelector<HTMLDetailsElement>('#recent-assignment-activity-panel');
     assert(!activity, 'session activity appears after a task action');
-    const generate = button('Generate evaluation tasks')!;
+    const generate = button('Generate missing tasks')!;
     assert(!!generate, 'normal generation retains one primary action');
     if (empty || page === 'assignment-closed') {
       assert(generate.disabled, 'no-period generation stays disabled');

@@ -1,3 +1,11 @@
+## Automatic evaluation tasks
+
+Before generating scheduled tasks, show the opening date and time in Malaysia time. Explain immediate lecturer visibility, the restriction on entering marks and automatic generation at opening. Offer Wait and Generate now.
+
+Generate missing eligible supervisor and panel tasks when a published RP1 or RP2 period opens in the active semester. Repeat the check for later appointments. Office staff can still select Generate missing tasks for scheduled or open periods. Preserve existing work, submissions and review holds.
+
+The Evaluation setup badge covers open and scheduled periods. Show Generated only when every such period has tasks and no eligible assignments are missing. Show missing counts for open periods and distinguish scheduled, empty and unavailable coverage. Draft, closed and archived periods cannot satisfy current readiness.
+
 ## Current appointment filters
 
 Current Supervisory teams and Panel assignments offer All project stages, RP1, RP2, Unconfirmed and Other. Other includes Not started, Not studying and Completed. Student lists and Excel exports retain the individual stage.
