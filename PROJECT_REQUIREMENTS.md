@@ -1,3 +1,7 @@
+## Appointment submission window safeguards
+
+Supervisor application and panel recommendation windows must close in the future when published. Staff can edit expired drafts. If the opening time has arrived, staff must confirm publication after reviewing whether date restrictions apply. Enabling restrictions requires a published window for the activity. When all published windows have ended, staff must acknowledge that new submissions require approved extra time.
+
 ## Lecturer rubric display
 
 Show every rubric component in a single scrolling list during mark entry and submission review, without pagination controls.

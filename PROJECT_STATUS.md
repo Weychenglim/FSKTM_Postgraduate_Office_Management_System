@@ -1,3 +1,7 @@
+## Appointment submission window safeguards
+
+Implemented supervisor and panel publication checks and a warning when date restrictions would leave no open or upcoming window. Updated Campus setup to explicitly confirm its started windows. All 65 operational period and progress dossier tests passed, along with TypeScript, the API adapter checks and 36 browser scenarios at four widths. Verified both Campus windows on an isolated database.
+
 ## Campus RP1 presentation migration
 
 Prepared an opt-in data migration for a presentation laptop. Verified on an isolated Campus PostgreSQL database that it confirms RP1 when the demo student's registration is missing or set to Not started, configures the required proposal upload, and prepares both 100-mark rubrics. Dry-run and repeat-run checks passed. The presentation laptop still needs to run the migration.

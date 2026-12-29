@@ -1,3 +1,7 @@
+## Appointment submission window safeguards
+
+The appointment window API accepts the JSON boolean `confirmStarted` on publication and `confirmNoWindows` when enabling date restrictions. The service checks the saved dates and published windows for the same semester and activity under the semester lock. The server rejects expired publication regardless of confirmation. The review dialog distinguishes immediate access from publishing a schedule with restrictions off.
+
 ## Lecturer rubric display
 
 MarkEntryDetail renders the complete task and review component arrays directly. Validation focuses the first invalid score without changing pages. Other tables retain their pagination.

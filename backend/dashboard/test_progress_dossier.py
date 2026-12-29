@@ -309,7 +309,9 @@ class StudentProgressDossierTests(APITestCase):
             values={"name": "Proposal submission", "activity": "SUPERVISOR_APPLICATION",
                     "opens_at": self.now - timedelta(days=5), "closes_at": self.now - timedelta(days=1)},
             timeline_entry_id=self.student_timeline_entry.source_entry_id)
-        window = mutate_period(actor=self.office, period=window, action="PUBLISH")
+        from unittest.mock import patch
+        with patch("academics.operational_periods.timezone.now", return_value=window.opens_at):
+            window = mutate_period(actor=self.office, period=window, action="PUBLISH", confirm_started=True)
         publish_calendar(self.academic_semester, self.office,
             publication_state(self.active_timeline, self.office)["reviewToken"])
         deadline = self.now + timedelta(days=2)

@@ -147,7 +147,7 @@ def create_period(*, actor, semester, values, timeline_entry_id=None):
 
 
 @transaction.atomic
-def mutate_period(*, actor, period, action, values=None, reason='', expected_revision=None):
+def mutate_period(*, actor, period, action, values=None, reason='', expected_revision=None, confirm_started=False):
     require_office(actor)
     semester = _semester_lock(period.academic_semester)
     if not (semester.effective_status == 'EXPIRED' and action in ('CLOSE', 'ARCHIVE')):
@@ -193,6 +193,12 @@ def mutate_period(*, actor, period, action, values=None, reason='', expected_rev
     _validate_scope(period)
     if period.lifecycle_status == 'PUBLISHED':
         _validate_publication(period)
+    if action == 'PUBLISH':
+        now = timezone.now()
+        if period.closes_at <= now:
+            raise ValidationError('This window has expired. Set a future closing date and time before publishing.')
+        if period.opens_at <= now and confirm_started is not True:
+            raise ValidationError('The opening time has passed. Review the window and confirm publication again.')
     period.revision += 1
     period.save()
     _audit(period, actor, action, reason, before)
@@ -200,13 +206,22 @@ def mutate_period(*, actor, period, action, values=None, reason='', expected_rev
 
 
 @transaction.atomic
-def set_enforcement(*, actor, semester, activity, enabled, reason):
+def set_enforcement(*, actor, semester, activity, enabled, reason, confirm_no_windows=False):
     require_office(actor)
     reason = _reason(reason)
     semester = _semester_lock(semester)
     _editable_semester(semester)
-    if enabled and not OperationalPeriod.objects.filter(academic_semester=semester,activity=activity,lifecycle_status='PUBLISHED').exists():
-        raise ValidationError('Publish at least one period for this activity before enabling enforcement.')
+    if enabled:
+        published = OperationalPeriod.objects.filter(
+            academic_semester=semester, activity=activity, lifecycle_status='PUBLISHED',
+        )
+        if not published.exists():
+            raise ValidationError('Publish at least one period for this activity before enabling enforcement.')
+        if not published.filter(closes_at__gt=timezone.now()).exists() and confirm_no_windows is not True:
+            raise ValidationError(
+                'No open or upcoming windows remain. Review the restrictions and confirm that only '
+                'participants with approved extra time can make new submissions.'
+            )
     row = OperationalEnforcement.objects.filter(academic_semester=semester, activity=activity).first()
     before = {'enabled': row.enabled if row else False}
     row, _ = OperationalEnforcement.objects.update_or_create(academic_semester=semester, activity=activity,
