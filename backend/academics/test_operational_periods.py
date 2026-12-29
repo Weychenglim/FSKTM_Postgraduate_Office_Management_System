@@ -17,6 +17,8 @@ class OperationalPeriodTests(TestCase):
         self.student = Student.objects.create(user=self.user, matric_no='PERIOD1', programme='Computer Science')
         today = timezone.localdate()
         self.semester = AcademicSemester.objects.create(code='2026-2027-S1', academic_session='2026/2027', term='SEMESTER_I', starts_on=today-timedelta(days=30), ends_on=today+timedelta(days=120), lifecycle_status='ACTIVE', created_by=self.office)
+        from appointments.test_supervisor_workflow import register_rp1
+        register_rp1(self.student, self.semester)
         self.client = APIClient()
         self.client.force_authenticate(self.office)
 
@@ -144,8 +146,10 @@ class OperationalPeriodTests(TestCase):
         for reason in ('completion', 'leave'):
             if reason == 'leave':
                 completion.delete()
-                leave = StudentSemester.objects.create(student=self.student, session=self.semester.academic_session,
-                    term=self.semester.term, outcome='LEAVE_MEDICAL')
+                leave = StudentSemester.objects.get(student=self.student, session=self.semester.academic_session,
+                    term=self.semester.term)
+                leave.outcome = 'LEAVE_MEDICAL'
+                leave.save()
             with self.subTest(reason=reason, action='availability'):
                 self.assertEqual(self.availability()['status'], 'INELIGIBLE')
             self.client.force_authenticate(self.office)
@@ -153,7 +157,8 @@ class OperationalPeriodTests(TestCase):
                 self.assertEqual(self.client.get(url).data['candidates'], [])
             with self.subTest(reason=reason, action='grant'):
                 self.assertEqual(self.grant(period, timezone.now()+timedelta(days=3)).status_code, 400)
-        leave.delete()
+        leave.outcome = 'STUDIED'
+        leave.save()
         self.assertTrue(self.availability()['canSubmit'])
 
     def test_future_intake_cannot_apply_receive_extra_time_or_trigger_reminders(self):
@@ -427,6 +432,34 @@ class AppointmentIntakeGuardTests(TestCase):
         from types import SimpleNamespace
         return PanelRecommendationCreateSerializer(data={'studentId':self.student_user.student.matric_no,'recommendedMemberId':self.other_supervisor.lecturer.staff_no},context={'request':SimpleNamespace(user=self.supervisor_user)})
 
+    def test_first_application_requires_current_rp1_even_without_window_enforcement(self):
+        from accounts.models import ProjectRegistration, StudentSemester
+        student = self.student_user.student
+        self.client.force_authenticate(self.student_user)
+        registrations = ProjectRegistration.objects.filter(student=student, academic_semester=self.academic_semester)
+        for stage in ('NONE', 'P2', None):
+            with self.subTest(stage=stage):
+                if stage:
+                    registrations.update(stage=stage, source='STUDENT' if stage == 'NONE' else 'OFFICE')
+                else:
+                    StudentSemester.objects.filter(student=student).delete()
+                result = self.client.get(BASE+'availability/', {'activity': ACTIVITY}).data
+                self.assertFalse(result['canSubmit'])
+                self.assertEqual(result['status'], 'RP1_REQUIRED')
+                with self.assertRaisesMessage(OperationalConflict, 'RP1'):
+                    self.supervisor_serializer().is_valid(raise_exception=True)
+        self.assertFalse(student.supervisor_applications.exists())
+
+    def test_open_window_cannot_override_rp1_change_during_submission(self):
+        from accounts.models import ProjectRegistration
+        self.configure()
+        serializer = self.supervisor_serializer()
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        ProjectRegistration.objects.filter(student=self.student_user.student).update(stage='NONE')
+        with self.assertRaisesMessage(OperationalConflict, 'RP1'):
+            serializer.save()
+        self.assertFalse(self.student_user.student.supervisor_applications.exists())
+
     def test_supervisor_validation_rejects_before_open(self):
         self.configure(opens=timezone.now()+timedelta(days=1))
         with self.assertRaisesMessage(OperationalConflict,'not opened'):
@@ -664,6 +697,8 @@ class OperationalPeriodLockingTests(TransactionTestCase):
         student=Student.objects.create(user=user,matric_no='LOCK1',programme='Programme')
         now=timezone.now()
         semester=AcademicSemester.objects.create(code='2026-2027-S1',academic_session='2026/2027',term='SEMESTER_I',starts_on=timezone.localdate()-timedelta(days=30),ends_on=timezone.localdate()+timedelta(days=30),lifecycle_status='ACTIVE',created_by=office)
+        from appointments.test_supervisor_workflow import register_rp1
+        register_rp1(student, semester)
         period=OperationalPeriod.objects.create(academic_semester=semester,activity=ACTIVITY,name='Lock test',opens_at=now-timedelta(days=1),closes_at=now+timedelta(days=1),lifecycle_status='PUBLISHED',created_by=office)
         OperationalEnforcement.objects.create(academic_semester=semester,activity=ACTIVITY,enabled=True,updated_by=office)
         attempted=threading.Event()

@@ -36,6 +36,7 @@ class PanelWorkspaceTests(APITestCase):
             full_name=f'Panel Student {number:03d}', role=User.Role.STUDENT)
         student = Student.objects.create(user=user, matric_no=f'PANEL-BROWSE-{number:03d}',
             programme=programme or self.student.programme)
+        StudentSemester.objects.create(student=student, session=self.semester.academic_session, term=self.semester.term)
         application = SupervisorApplication.objects.create(student=student, proposed_supervisor=self.supervisor,
             academic_semester=self.semester, status='APPROVED', research_title='Research', research_abstract='Private abstract')
         SupervisorAppointment.objects.create(application=application, student=student,
@@ -113,14 +114,24 @@ class PanelWorkspaceTests(APITestCase):
         for number in range(12):
             self.student_profile(number)
         target = self.student_profile(99)
-        StudentSemester.objects.get_or_create(student=target.student.student,
-            session=self.semester.academic_session, term=self.semester.term)
         ProjectRegistration.objects.create(student_id=target.student_id, academic_semester=self.semester, stage='P2')
-        self.assertGreater(self.page()['total'], 10)
+        skipped = self.student_profile(100)
+        ProjectRegistration.objects.create(student_id=skipped.student_id, academic_semester=self.semester, stage='NONE')
+        unknown = self.student_profile(101)
+        StudentSemester.objects.filter(student_id=unknown.student_id).delete()
+        self.assertEqual(self.page(projectStage='ALL')['total'], 16)
+        self.assertEqual(self.page()['total'], 13)
+        self.assertEqual(self.summary()['withoutPanel'], 13)
+        self.assertEqual(self.page(), self.page(projectStage='P1'))
         page = self.page(projectStage='P2')
         self.assertEqual(page['total'], 1)
         self.assertEqual(page['results'][0]['profileId'], target.pk)
         self.assertEqual(page['results'][0]['projectStage'], 'P2')
+
+    def test_no_rp1_attention_without_active_semester(self):
+        with patch('appointments.panel_workspace.current_effective_semester', return_value=None):
+            self.assertIsNone(self.summary()['withoutPanel'])
+            self.assertEqual(self.page()['results'], [])
 
     def test_students_use_authoritative_identity_and_trimmed_programme_agreement(self):
         self.profile.student_name = 'Outdated name'

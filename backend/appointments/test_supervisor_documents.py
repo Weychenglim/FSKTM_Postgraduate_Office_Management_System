@@ -143,6 +143,8 @@ class SupervisorDocumentTests(APITestCase):
             created_by=self.office_user,
             activated_at=timezone.now(),
         )
+        from .test_supervisor_workflow import register_rp1
+        register_rp1(self.student, self.semester)
         publish_test_capacity_plan(self.semester, self.office_user)
 
     def authenticate(self, user):

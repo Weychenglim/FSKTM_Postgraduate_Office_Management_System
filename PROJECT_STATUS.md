@@ -1,29 +1,3 @@
-## Calendar publication badge
-
-The published Calendar header badge now reads PUBLISHED. A focused check passed for all four badge labels. The Calendar browser suite timed out.
-
-## Project schedule and development iterations
-
-Sections 1.5 and 3.2 of the working report now map eight FYP1 activities and ten FYP2 activities to six development iterations. Week ranges remain indicative because the available records do not establish exact start and end weeks for every activity. Local deployment and recovery checks are documented separately from planned stakeholder acceptance, final evaluation and viva preparation.
-
-## Chapter 6 implementation and deployment review
-
-The working report distinguishes the campus demonstration, the local HTTPS deployment and recovery checks, and the proposed Azure host. The review covered 60 embedded visuals and updated RP1 eligibility, appointment monitoring, evaluator handover and scheduled task generation. Figures 6.3.2.1 and 6.3.2.7 now use current Chrome captures from the student application component with fictional fixture data and the local campus Office portal respectively. Both embedded images and captions were verified in Google Docs. The captures are interface evidence only.
-
-## Automatic evaluation tasks
-
-Added a scheduled-period warning with the opening time, immediate read-only access and the option to wait for automatic generation. Browser tests cover waiting without creating tasks and the unchanged open-period confirmation.
-
-Enabled one-minute checks in the deployment scheduler and started the campus marks worker. Verified two local passes with 10 existing tasks and no missing assignments. Verified the live Generated badge and manual review and cancel flow. Targeted checks passed for opening, late eligibility, repeat runs, scheduler ordering, checklist coverage and manual generation. Deployment outside the local campus instance is pending.
-
-## Current appointment filters
-
-Grouped three less common project stages under Other in current Supervisory teams and Panel assignments. Verified both dropdowns, clearing filters, RP1 student lists and RP1 Excel exports locally. All 90 targeted backend tests, 17 frontend tests and TypeScript checks passed.
-
-## Supervisor application student particulars
-
-Separated the read-only university record from identity and contact details. The inline editor replaces the saved summary. Verified empty and editing layouts with sample data at 320, 390 and 1200 pixels. Section A tests, browser draft regressions and TypeScript checks passed.
-
 ## First supervisor appointments require current RP1
 
 The student message now explains that applying for a supervisor requires an RP1 project stage this semester. It directs students to their dashboard or Programme Coordinator based on their RP1 record.

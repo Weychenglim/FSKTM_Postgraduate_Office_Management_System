@@ -24,6 +24,8 @@ Open [the portal](http://127.0.0.1:3004/login) and use [the private account shee
 
 ## Try a workflow
 
+Fresh setups include RP1 for the application and supervisor scenarios. The students marked Ready for registry review have no preset RP1. Existing databases retain their registrations. If an application is blocked, verify the student's current RP1 status before proceeding.
+
 - Start a new AI application as Nur Alia binti Roslan.
 - As Arvin Raj Menon, review Lim Kai Wen's pending application. Review Darshini Mohan's case as Suraya binti Kamarul, the AI coordinator.
 - Farhan bin Iskandar has no application. Nadia Sofea binti Zaki already has an appointed supervisor, Chong Wei Ning, who can recommend a panel. The three programmes have the same mix of scenarios.

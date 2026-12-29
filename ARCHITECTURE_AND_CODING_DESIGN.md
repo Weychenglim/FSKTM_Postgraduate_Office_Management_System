@@ -1855,6 +1855,7 @@ The app uses React Router clean URLs for top-level modules and high-value workfl
 
 - The `appointments` app owns supervisor applications, private document persistence and requirements, final appointments, and shared `AppointmentWorkflowEvent` audit records.
 - Supervisor applications follow `SUBMITTED_TO_SUPERVISOR -> PENDING_COORDINATOR -> APPROVED`, with rejection states at either decision stage and conditional uniqueness for active student applications.
+- `appointments.student_eligibility.supervisor_stage_issue` reads the effective Registry stage for the active application semester. Operational availability returns `RP1_REQUIRED` for an otherwise open first application without RP1, including unrestricted windows and extensions. The student modal and form respect this status independently of deadline enforcement. Validation and locked creation use the same availability resolver. Lecturer acceptance and coordinator approval recheck eligibility under the existing locks before any transition. Office replacement creation passes an internal replacement flag and reviews identify replacements by the predecessor link. Historical stage derivation is unchanged.
 - Supervisor and Panel state-changing endpoints write immutable workflow events referencing exactly one workflow record.
 
 ### Private Supervisor Application Documents
@@ -2521,11 +2522,13 @@ The Marks Records filter derives Unclassified availability from the full route a
 
 The Marks Records results surface uses a container query to show its six-column table when 980px is available, and a card list at narrower widths. The desktop table uses the shared `portal-table`, `table-primary`, and `table-note` classes. Marks-specific CSS controls column widths, the card breakpoint, and the desktop cell layout with 12px row text, 18px block padding and top alignment. Both views use the same paginated records, status rendering, and detail navigation. Search, detail payloads, and the workbook schema use the existing record data.
 
-Office appointment coverage uses the shared Registry project-stage lookup for the active semester. Ordinary pages batch lookup for visible students. Stage-filtered requests batch lookup for candidates and restrict the database queryset before pagination. Supervisor summary counts reuse the same RP1 predicate. The existing paged Excel loader receives the table parameters and includes project stage and semester. Waiting queues and capacity queries retain their existing scope.
+Office Supervisor and Panel attention use `missing_appointment_rows` in `appointments/attention_project_stages.py` after applying each module's eligibility and appointment rules. Both summaries and default student lists use the active semester's effective Registry stage. The student category defaults missing or blank `projectStage` to `P1`. Stage-specific queries resolve candidates in a batch and filter the queryset before pagination. The explicit `ALL` option resolves stages for the visible page only. The shared roster filter retains its own defaults.
+
+The frontend initializes and resets the student stage to `P1` and sends `ALL` for the dropdown's empty all-stages value because the query serializer omits empty strings. The Excel loader uses the same parameters as the list. The `withoutSupervisor` and `withoutPanel` totals always refer to RP1. The existing `withoutSupervisorRp1` field reuses the Supervisor count. Waiting queues and capacity queries retain their existing scope.
 
 The appointment handoff tests use the real Registry declaration, first Supervisor approval, and semester activation. They assert that automatic RP2 needs no explicit RP2 registration and retains the appointment IDs and active load. The Excel check replays Registry-backed Attention responses in the real frontend export and reads the resulting workbooks.
 
-Coverage queries ignore stage filtering when the active semester is absent. The list response reports a null project semester, and both pages disable the shared stage control.
+If there is no effective semester, the missing-appointment endpoints return null counts, an empty student page and a null project semester. Both pages disable the stage control and display the missing semester state.
 
 The shared stage control uses the same label and field layout as the other coverage filters. Supervisor Attention passes its summary RP1 count to the RP1 option only for the unfiltered cohort.
 

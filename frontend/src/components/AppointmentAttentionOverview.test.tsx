@@ -53,6 +53,8 @@ test('Office appointment workspaces introduce their purpose between the title an
 test('Office attention cards use Capacity concerns and omit list hints', () => {
   const supervisor = render(<MemoryRouter><OfficeSupervisorAttention onStudent={() => {}} onRequest={() => {}} onWorkload={() => {}} /></MemoryRouter>);
   const panel = render(<MemoryRouter><OfficePanelAttention onRecord={() => {}} onWorkload={() => {}} /></MemoryRouter>);
+  assert.match(supervisor, />RP1 without a supervisor</);
+  assert.match(panel, />RP1 without a panel</);
   for (const html of [supervisor, panel]) {
     for (const unit of ['students', 'requests', 'lecturers']) assert.match(html, new RegExp('>' + unit + '</span>'));
     assert.match(html, />Capacity concerns</);

@@ -21,6 +21,13 @@ test('period blocking remains advisory and preserves existing enforcement rules'
   assert.equal(isOperationalIntakeBlocked(null),false);
 });
 
+test('RP1 is required even when deadline enforcement is off', () => {
+  const result = {...open, enforcementEnabled:false, canSubmit:false, status:'RP1_REQUIRED',
+    message:'Confirm RP1 on your dashboard.', opensAt:null, closesAt:null, effectiveDueAt:null};
+  assert.equal(isOperationalIntakeBlocked(result), true);
+  assert.match(render(result), /Confirm RP1 on your dashboard/);
+});
+
 test('open submissions show one deadline and no routine check action or card heading', () => {
   const html = render(open);
   assert.match(html,/Applications open/);

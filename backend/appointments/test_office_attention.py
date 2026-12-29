@@ -43,12 +43,20 @@ class OfficeAttentionTests(APITestCase):
         return Student.objects.create(user=user, matric_no=f'NEVER-{number:03d}',
                                       programme=self.student.programme, **fields)
 
+    def register(self, student, stage='P1'):
+        StudentSemester.objects.get_or_create(student=student,
+            session=self.semester.academic_session, term=self.semester.term)
+        ProjectRegistration.objects.update_or_create(student=student, academic_semester=self.semester,
+                                                     defaults={'stage': stage})
+
     def test_students_include_never_applied_and_one_row_per_student(self):
         never = self.never_applied(1, intake_semester='Intake 1')
         pending = self.application_for(1)
         SupervisorApplication.objects.create(student=pending.student, proposed_supervisor=self.supervisor,
             status='REJECTED_BY_SUPERVISOR', research_title='Older', research_abstract='Older')
         rejected = self.application_for(2, status='REJECTED_BY_COORDINATOR')
+        for student in (never, pending.student, rejected.student):
+            self.register(student)
         response = self.get(sort='no_request')
         self.assertEqual(response.status_code, 200)
         data = response.data
@@ -66,8 +74,9 @@ class OfficeAttentionTests(APITestCase):
         self.assertEqual(self.summary().data['withoutSupervisor'], 3)
 
     def test_future_intake_excluded_from_missing_primary_list_and_count(self):
-        self.never_applied(1, intake_semester='Semester II, 2150/2151 Session')
+        self.register(self.never_applied(1, intake_semester='Semester II, 2150/2151 Session'))
         current = self.never_applied(2, intake_semester=self.semester.label)
+        self.register(current)
         self.assertEqual([row['id'] for row in self.get().data['results']], [current.pk])
         self.assertEqual(self.summary().data['withoutSupervisor'], 1)
 
@@ -84,33 +93,40 @@ class OfficeAttentionTests(APITestCase):
         pending = self.application_for(1)
         no_request = self.never_applied(1)
         unknown = self.never_applied(2)
+        self.register(self.never_applied(3), 'NONE')
+        self.register(self.never_applied(4), 'P2')
         for student in (pending.student, no_request, self.student):
-            StudentSemester.objects.get_or_create(student=student,
-                session=self.semester.academic_session, term=self.semester.term)
-            ProjectRegistration.objects.update_or_create(student=student, academic_semester=self.semester,
-                                                         defaults={'stage': 'P1'})
-        page = self.get(projectStage='P1').data
+            self.register(student)
+        page = self.get().data
         self.assertEqual([(row['id'], row['projectStage']) for row in page['results']],
                          [(no_request.pk, 'P1'), (pending.student_id, 'P1')])
-        self.assertEqual(self.summary().data['withoutSupervisorRp1'], page['total'])
+        summary = self.summary().data
+        self.assertEqual(summary['withoutSupervisor'], page['total'])
+        self.assertEqual(summary['withoutSupervisorRp1'], page['total'])
+        self.assertEqual(self.get(projectStage='P1').data, page)
+        self.assertEqual(self.get(projectStage='ALL').data['total'], 5)
         self.assertEqual(self.get(projectStage='NOT_CONFIRMED').data['results'][0]['id'], unknown.pk)
 
-    def test_saved_stage_filter_preserves_coverage_without_active_semester(self):
-        student = self.never_applied(1)
+    def test_no_rp1_attention_without_active_semester(self):
+        self.register(self.never_applied(1))
         with patch('appointments.office_attention.current_effective_semester', return_value=None):
             page = self.get(projectStage='P1').data
+            self.assertIsNone(self.summary().data['withoutSupervisor'])
         self.assertIsNone(page['projectSemester'])
-        self.assertEqual([(row['id'], row['projectStage']) for row in page['results']], [(student.pk, None)])
+        self.assertEqual(page['results'], [])
 
     def test_disabled_and_nonactive_students_are_excluded_from_both_categories(self):
         for n, status in enumerate([Student.Status.DEFERRED, Student.Status.GRADUATED, Student.Status.WITHDRAWN], 1):
             application = self.application_for(n)
+            self.register(application.student)
             Student.objects.filter(pk=application.student_id).update(status=status)
         disabled = self.application_for(4)
+        self.register(disabled.student)
         User.objects.filter(pk=disabled.student_id).update(is_active=False)
         wrong_role = self.never_applied(9)
+        self.register(wrong_role)
         User.objects.filter(pk=wrong_role.pk).update(role=User.Role.LECTURER)
-        self.application_for(5, status='CANCELLED_BY_STUDENT')
+        self.register(self.application_for(5, status='CANCELLED_BY_STUDENT').student)
         self.assertEqual(self.get().data['total'], 1)  # enabled student may reapply after withdrawal
         self.assertEqual(self.get('waiting').data['total'], 0)
         self.assertEqual(self.summary().data['waitingRequests'], 0)
@@ -208,7 +224,7 @@ class OfficeAttentionTests(APITestCase):
 
     def test_compact_students_and_mixed_requests_count_filter_and_slice_in_sql(self):
         for n in range(1, 14):
-            self.application_for(n)
+            self.register(self.application_for(n).student)
         with CaptureQueriesContext(connection) as captured:
             response = self.get('waiting', page=2, size=10, sort='oldest')
         self.assertEqual(response.status_code, 200)

@@ -7,7 +7,7 @@ import {PortalModal, useModalTitle} from './PortalModal';
 import {PortalButton, type BadgeTone} from './PortalPrimitives';
 
 export function isOperationalIntakeBlocked(availability: OperationalAvailability | null) {
-  return availability?.enforcementEnabled === true && !availability.canSubmit;
+  return availability?.status === 'RP1_REQUIRED' || (availability?.enforcementEnabled === true && !availability.canSubmit);
 }
 
 /** A failed advisory read leaves the authoritative creation endpoint in control. */

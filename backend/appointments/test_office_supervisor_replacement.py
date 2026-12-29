@@ -155,6 +155,8 @@ class OfficeSupervisorReplacementTests(APITestCase):
         self.assertEqual(response.data["researchAbstract"], "Persisted lifecycle research.")
 
     def test_legacy_case_variant_profile_and_active_panel_remain_linked_on_approval(self):
+        from accounts.models import ProjectRegistration
+        ProjectRegistration.objects.filter(student=self.student).update(stage='P2')
         panel = self._panel_appointment()
         self.profile.student = None
         self.profile.matric_no = "demo-life-001"

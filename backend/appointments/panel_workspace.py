@@ -16,7 +16,7 @@ from accounts.models import Lecturer, User
 from .student_eligibility import available_students
 from . import coordinator_workspace as browse
 from .ageing import elapsed_calendar_days
-from .attention_project_stages import filter_attention_stages, project_stage_filter, stage_coverage_page
+from .attention_project_stages import missing_appointment_rows, project_stage_filter, stage_coverage_page
 from .models import (AppointmentWorkflowEvent, PanelAppointment, PanelRecommendation,
                      ResearchAmendment, StudentResearchProfile, SupervisorAppointment)
 
@@ -108,9 +108,7 @@ def students_page(opts):
     if opts['status']:
         rows = rows.filter(reason=opts['status'])
     semester = current_effective_semester()
-    stages = None
-    if opts['projectStage']:
-        rows, stages = filter_attention_stages(rows, semester, 'student_id', opts['projectStage'])
+    rows, stages = missing_appointment_rows(rows, semester, 'student_id', opts['projectStage'])
     order = ('student__full_name', 'student__student__matric_no', 'pk')
     if opts['sort'] == 'no_request':
         rows = rows.annotate(pendingOrder=Case(When(recommendationId__isnull=True, then=Value(0)),
@@ -235,7 +233,8 @@ def attention_page(params):
 def attention_summary():
     semester = current_effective_semester()
     workloads, _ = workload_rows(semester)
-    return {'withoutPanel': students_without_panel().count(), 'waitingRequests': waiting_recommendations().count(),
+    missing, _ = missing_appointment_rows(students_without_panel(), semester, 'student_id')
+    return {'withoutPanel': missing.count() if semester else None, 'waitingRequests': waiting_recommendations().count(),
         'workloadConcerns': workloads.exclude(reason='').count(),
         'capacitySemester': {'id': semester.pk, 'label': semester.label} if semester else None}
 

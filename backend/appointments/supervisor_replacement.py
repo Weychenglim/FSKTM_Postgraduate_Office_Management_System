@@ -77,7 +77,7 @@ def _assert_available(appointment, *, semester, lock=False):
         raise NoEffectiveSemester()
     # Intake and personal extensions belong to the Student, including Office-created requests.
     assert_intake_allowed(semester=semester, activity="SUPERVISOR_APPLICATION",
-                          student=student, participant=student.user, lock=lock)
+                          student=student, participant=student.user, lock=lock, replacement=True)
 
 
 def resolve_replacement_profile(appointment, *, lock=False):

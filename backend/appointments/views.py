@@ -21,7 +21,8 @@ from accounts.authorization import (
     coordinator_manages_programme, programme_coordinators,
 )
 from accounts.eligibility import user_is_assignable_lecturer
-from appointments.student_eligibility import student_is_workflow_eligible, profile_student_is_workflow_eligible, available_students
+from appointments.student_eligibility import (student_is_workflow_eligible, profile_student_is_workflow_eligible,
+                                              available_students, supervisor_review_issue)
 from accounts.models import Lecturer, Student
 from academics.capacity import (
     CapacityConflict,
@@ -1981,6 +1982,9 @@ def supervisor_accept_view(request, pk):
         if not student_is_workflow_eligible(application.student):
             return participant_ineligible_response()
         assert_current_predecessor(application)
+        issue = supervisor_review_issue(application)
+        if issue:
+            return error_response(issue, status.HTTP_409_CONFLICT)
         # Acceptance promises a place; serialize it with every activation path.
         Lecturer.objects.select_for_update().get(pk=application.proposed_supervisor_id)
         from .capacity_reassessment import assert_request_capacity
