@@ -2728,3 +2728,5 @@ PortalSelect and SelectMenu accept an opt-in semesterMenu prop. The semesterMenu
 [Campus setup](deploy/campus/README.md) runs a dedicated PostgreSQL 16 Compose project on loopback port 55434, Django on 8004 and Vite on 3004. The launcher scopes cookies, media, file mail, secrets and cache to this instance. A transaction seeds an empty user table using existing capacity, semester, deadline, calendar and supervisor approval services. The initial-state smoke test checks credentials and live role logins. No shared settings or UAT fixtures change.
 
 The launcher checks API health through Vite before announcing readiness. Each checkout generates its own private credentials on first setup. Use one Campus checkout per machine with the matching Docker volume.
+
+The opt-in Campus presentation data migration uses the launcher's verified local database connection and the existing project stage, supervisor checklist and Marks configuration services. It groups the changes in one transaction, supports a rollback-only dry run, and can be rerun without duplicating ready configuration.

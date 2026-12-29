@@ -2630,3 +2630,5 @@ The Research profile page keeps its heading and Back navigation when no profile 
 Support a separate local testing environment alongside UAT. Use fictional named staff, lecturers, coordinators and students with UM-style addresses and numeric identifiers. Cover all three portal coursework programmes, realistic academic departments, multiple intakes and different review stages. Capture mail locally and preserve test changes across restarts.
 
 A teammate must be able to reproduce the initial Campus scenarios from a clean Git checkout with independent local credentials.
+
+For the RP1 presentation, an existing Campus instance must support confirming the designated demo student for RP1, requiring a Research Proposal in supervisor applications, and preparing distinct 100-mark Supervisor and Panel rubrics for evaluation setup.
