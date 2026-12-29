@@ -180,9 +180,7 @@ def period_recipients(period):
     return sorted(recipients.values(), key=lambda row: (row.profile.matric_no, row.role, row.evaluator.pk))
 
 
-def recipient_preview(period, *, recipients=None):
-    if recipients is None:
-        recipients = period_recipients(period)
+def _recipient_status_lookup(period):
     existing = {
         (profile_id, evaluator_id, role): lifecycle
         for profile_id, evaluator_id, role, lifecycle in EvaluationTask.objects.filter(
@@ -208,6 +206,18 @@ def recipient_preview(period, *, recipients=None):
             return 'BLOCKED'
         return 'NEW'
 
+    return task_status
+
+
+def missing_task_count(period):
+    task_status = _recipient_status_lookup(period)
+    return sum(task_status(row) == 'NEW' for row in period_recipients(period))
+
+
+def recipient_preview(period, *, recipients=None):
+    if recipients is None:
+        recipients = period_recipients(period)
+    task_status = _recipient_status_lookup(period)
     rows = [{
         "studentId": row.student.pk if row.student else None,
         "matricNo": row.profile.matric_no,

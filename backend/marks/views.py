@@ -23,7 +23,7 @@ from .stage_corrections import stage_review_pending, stage_review_resolution
 from appointments.student_eligibility import available_students
 from appointments.student_panel import current_supervisor_names
 from .stage_eligibility import monitoring_scope, assignment_key, stage_monitoring_tasks, submission_index
-from .targeting import profile_programme, programme_options, recipient_preview
+from .targeting import missing_task_count, profile_programme, programme_options, recipient_preview
 from .models import (
     EvaluationPeriod,
     EvaluationTask,
@@ -442,7 +442,10 @@ def evaluation_periods_view(request):
     for period in periods:
         if period.rubric_id not in rubrics:
             rubrics[period.rubric_id] = rubric_payload(period.rubric)
-        rows.append(period_payload(period, tasks=tasks[period.pk], rubric_data=rubrics[period.rubric_id]))
+        row = period_payload(period, tasks=tasks[period.pk], rubric_data=rubrics[period.rubric_id])
+        if request.query_params.get("taskCoverage") == "true" and row["effectiveStatus"] in ("OPEN", "SCHEDULED"):
+            row["missingTaskCount"] = missing_task_count(period)
+        rows.append(row)
     return Response(rows)
 
 

@@ -280,6 +280,30 @@ class PeriodTargetingTests(APITestCase):
         rows = self.preview(period)["recipients"]
         self.assertEqual([(r["matricNo"], r["evaluatorRole"]) for r in rows], [("active", "SUPERVISOR")])
 
+    def test_automatic_generation_waits_for_open_and_reports_missing_tasks(self):
+        self.profile("first")
+        period = self.period(evaluatorRoles=["SUPERVISOR"])
+        self.publish(period)
+        now = timezone.now()
+        EvaluationPeriod.objects.filter(pk=period.pk).update(
+            opens_at=now + timezone.timedelta(hours=1), closes_at=now + timezone.timedelta(days=2))
+        self.assertEqual(ensure_active_period_tasks(), 0)
+        EvaluationPeriod.objects.filter(pk=period.pk).update(opens_at=now)
+
+        def coverage():
+            row = self.client.get("/api/marks/periods/?taskCoverage=true").data[0]
+            return row["taskTotals"]["total"], row["missingTaskCount"]
+
+        self.assertEqual(coverage(), (0, 1))
+        self.assertEqual(ensure_active_period_tasks(), 1)
+        self.assertEqual(coverage(), (1, 0))
+        self.profile("later")
+        self.assertEqual(coverage(), (1, 1))
+        self.assertEqual(ensure_active_period_tasks(), 1)
+        self.assertEqual(ensure_active_period_tasks(), 0)
+        self.assertEqual(ensure_period_tasks(period, actor=self.office)["total"], 0)
+        self.assertEqual(coverage(), (2, 0))
+
     def test_late_eligible_appointment_obeys_scope_on_scheduled_generation(self):
         period = self.period(programmeScope="SELECTED", programmes=["Programme A"], evaluatorRoles=["PANEL"])
         self.publish(period)

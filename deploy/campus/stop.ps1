@@ -8,7 +8,9 @@ foreach ($process in $processes) {
         $process.CommandLine -like "*$PSScriptRoot\campus.py* --serve"
     $web = $process.ProcessId -eq $jobs.frontend -and
         $process.CommandLine -like "*$root\frontend\node_modules\vite\bin\vite.js* --host 127.0.0.1 --port 3004 --strictPort"
-    if ($api -or $web) {
+    $marks = ($process.ProcessId -eq $jobs.marks -or $process.ParentProcessId -eq $jobs.marks) -and
+        $process.CommandLine -like "*$PSScriptRoot\campus.py* --marks-worker"
+    if ($api -or $web -or $marks) {
         Stop-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
     }
 }
