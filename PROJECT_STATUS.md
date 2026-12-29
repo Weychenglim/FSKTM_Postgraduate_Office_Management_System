@@ -1,3 +1,7 @@
+## Supervisor application student particulars
+
+Separated the read-only university record from identity and contact details. The inline editor replaces the saved summary. Verified empty and editing layouts with sample data at 320, 390 and 1200 pixels. Section A tests, browser draft regressions and TypeScript checks passed.
+
 ## First supervisor appointments require current RP1
 
 The student message now explains that applying for a supervisor requires an RP1 project stage this semester. It directs students to their dashboard or Programme Coordinator based on their RP1 record.

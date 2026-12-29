@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { LockKeyhole, Plus, Trash2 } from 'lucide-react';
 import type { SupervisorCourseResult, SupervisorStudentParticularsData, SupervisorTitleOrigin } from '../types/supervisorSectionA';
 import { identityTypeLabel } from '../utils/studentIdentity';
 import { appointmentDetailTypography as typography } from './AppointmentPrimitives';
@@ -22,10 +22,27 @@ export function ApplicationFieldError({ id, message }: { id: string; message?: s
   return message ? <p id={id} role="alert" className="mt-2 text-xs text-rose-700">{message}</p> : null;
 }
 
-export function SupervisorStudentParticulars({ particulars, correctionGuidance = false, review = false }: {
-  particulars: SupervisorStudentParticularsData; correctionGuidance?: boolean; review?: boolean;
-}) {
-  const fieldTypography = review ? supervisorReviewTypography : typography;
+export function StudentRecord({ particulars }: { particulars: SupervisorStudentParticularsData }) {
+  const fields = [
+    ['Name', particulars.name], ['Student ID', particulars.studentId], ['Email', particulars.email],
+    ['Programme', particulars.programme], ['Application semester', particulars.semester],
+  ];
+  return <div className="rounded-xl bg-slate-50 p-4 sm:p-5" data-student-particulars>
+    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+      {fields.map(([label, value]) => <div key={label} className={label === 'Programme' ? 'lg:col-span-2' : ''}>
+        <dt className="card-label">{label}</dt>
+        <dd className="mt-1 text-sm font-medium text-slate-900 [overflow-wrap:anywhere]">{value?.trim() || 'Not recorded'}</dd>
+      </div>)}
+    </dl>
+    <p className="mt-4 flex items-start gap-2 border-t border-slate-200 pt-3 text-xs leading-5 text-slate-600">
+      <LockKeyhole aria-hidden="true" size={14} className="mt-0.5 shrink-0" />
+      Contact the Postgraduate Office to correct these details.
+    </p>
+  </div>;
+}
+
+function ReviewStudentParticulars({ particulars }: { particulars: SupervisorStudentParticularsData }) {
+  const fieldTypography = supervisorReviewTypography;
   const fields = [
     ['Name', particulars.name], ['Student ID', particulars.studentId], ['Programme', particulars.programme],
     ['Application semester/session', particulars.semester], ['Identity type', identityTypeLabel(particulars.identityType)],
@@ -35,9 +52,8 @@ export function SupervisorStudentParticulars({ particulars, correctionGuidance =
   return <div className="space-y-4" data-student-particulars>
     <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">{fields.map(([label, value]) => <div key={label} className={label === 'Address' ? 'sm:col-span-2 lg:col-span-3' : ''}>
       <dt className={fieldTypography.label}>{label}</dt>
-      <dd className={`${fieldTypography.body} mt-1 whitespace-pre-wrap ${review ? '[overflow-wrap:anywhere]' : 'break-words'}`}>{value?.trim() || 'Not recorded'}</dd>
+      <dd className={`${fieldTypography.body} mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]`}>{value?.trim() || 'Not recorded'}</dd>
     </div>)}</dl>
-    {correctionGuidance ? <p className="text-xs text-slate-500">Name, email or academic details incorrect? Contact the Postgraduate Office.</p> : null}
   </div>;
 }
 
@@ -147,7 +163,7 @@ export function SupervisorApplicationReviewSection({ researchTitle, projectCours
           <h3 id="review-student-title" className={heading}>Student details and courses</h3>
           {edit('Edit student details and courses', 'student-particulars')}
         </div>
-        {particulars ? <SupervisorStudentParticulars particulars={particulars} review /> : <p className={body}>Student details unavailable.</p>}
+        {particulars ? <ReviewStudentParticulars particulars={particulars} /> : <p className={body}>Student details unavailable.</p>}
         <div className="space-y-2 border-t border-slate-100 pt-4">
           <h4 className={label}>Courses</h4>
           {rows.length ? <div className="divide-y divide-slate-200" aria-label="Course results for review">{rows.map((course, index) => <dl key={index} className="grid min-w-0 gap-3 py-3 first:pt-0 last:pb-0 sm:grid-cols-2 lg:grid-cols-4">{([

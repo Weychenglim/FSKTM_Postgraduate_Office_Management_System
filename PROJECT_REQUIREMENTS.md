@@ -1,3 +1,7 @@
+## Supervisor application student particulars
+
+Group university-managed details with correction guidance. Show one prompt when identity and contact details are empty. Replace the editable summary with its form during editing and retain all fields in the final review.
+
 ## Workflow reconciliation dialog (27 December 2026)
 
 The Workflow reconciliation dialog must keep the submitted reason visible until it closes, including while records refresh. A failed refresh must allow recovery without repeating a saved decision.

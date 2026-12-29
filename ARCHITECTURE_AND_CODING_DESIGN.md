@@ -1,3 +1,7 @@
+## Supervisor application student particulars
+
+Step one renders StudentRecord for university data. SupervisorApplicationContactEditor owns the empty state, saved summary and inline form. ReviewStudentParticulars renders the complete record in the review step. Profile writes and draft protection use the existing flow.
+
 ## Workflow reconciliation dialog (27 December 2026)
 
 WorkflowReconciliationCentre marks repairs and warning acceptances as committed as soon as the write succeeds. DecisionDialog calls onComplete after the refresh succeeds or fails. That callback closes the dialog and clears the reason and acknowledgement together. Cancelling an ordinary repair confirmation preserves the draft. Browser tests pause the list response to verify the pending state.

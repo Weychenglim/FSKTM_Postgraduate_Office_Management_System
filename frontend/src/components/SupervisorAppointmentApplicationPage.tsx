@@ -34,7 +34,7 @@ import { SupervisorApplicationContactEditor } from './SupervisorApplicationConta
 import { DecisionFeedbackProvider, useDecisionFeedback } from './DecisionFeedback';
 import { AlertMessage } from './AlertMessage';
 import { serializeProjectCourseCodes, validateProjectCourseCodes } from '../utils/projectCourseCodes';
-import { ApplicationRequiredMark, ApplicationFieldError, CoursesTakenSection, ProjectCourseCodeEntries, ResearchTitleOriginFields, SupervisorApplicationReviewSection, SupervisorStudentParticulars } from './SupervisorSectionAFormSections';
+import { ApplicationRequiredMark, ApplicationFieldError, CoursesTakenSection, ProjectCourseCodeEntries, ResearchTitleOriginFields, SupervisorApplicationReviewSection, StudentRecord } from './SupervisorSectionAFormSections';
 import type { SupervisorApplicationDraftInput, SupervisorApplicationDraftResponse, SupervisorApplicationStep } from '../types/supervisorResearchIntent';
 import { RESEARCH_INTENT_FIELDS, emptySupervisorResearchIntent, cleanSupervisorResearchIntent, validateSupervisorResearchIntent, supervisorApplicationDraftFingerprint as draftFingerprint } from '../utils/supervisorResearchIntent';
 import { getSupervisorApplicationDraft, saveSupervisorApplicationDraft, deleteSupervisorApplicationDraft } from '../services/supervisorResearchIntentApi';
@@ -538,7 +538,7 @@ const SupervisorAppointmentApplicationContent: React.FC<SupervisorAppointmentApp
         <h3 id="student-particulars-title" tabIndex={-1} className={typography.heading}>Student particulars</h3>
         {sectionError('student-particulars')}
         {prefillLoading ? <LoadingState message="Loading student particulars..." /> : prefillError ? <ErrorState message={prefillError} onRetry={loadPrefill} /> : prefill ? <>
-          <SupervisorStudentParticulars particulars={prefill.studentParticulars} correctionGuidance />
+          <StudentRecord particulars={prefill.studentParticulars} />
           <SupervisorApplicationContactEditor particulars={prefill.studentParticulars} disabled={submitting} onEditingChange={setEditingContact}
             onSaved={studentParticulars => { setPrefill(current => current ? { ...current, studentParticulars } : current); setDeclarationAccepted(false); }} />
           {!prefill.declarationText.trim() ? <ErrorState message="The student declaration is not configured. Contact the Postgraduate Office." onRetry={loadPrefill} /> : null}
