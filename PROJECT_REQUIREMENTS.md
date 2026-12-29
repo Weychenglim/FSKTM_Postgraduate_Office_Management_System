@@ -1,3 +1,11 @@
+## Appointment submission window safeguards
+
+Supervisor application and panel recommendation windows must close in the future when published. Staff can edit expired drafts. If the opening time has arrived, staff must confirm publication after reviewing whether date restrictions apply. Enabling restrictions requires a published window for the activity. When all published windows have ended, staff must acknowledge that new submissions require approved extra time.
+
+## Lecturer rubric display
+
+Show every rubric component in a single scrolling list during mark entry and submission review, without pagination controls.
+
 ## Mark entry period publication
 
 Office Staff can save and edit expired drafts. Publishing requires a future closing time. If the opening time has arrived, staff must confirm immediate opening after reviewing the recipient estimate. Future periods follow the usual scheduled publication flow.
@@ -2630,3 +2638,5 @@ The Research profile page keeps its heading and Back navigation when no profile 
 Support a separate local testing environment alongside UAT. Use fictional named staff, lecturers, coordinators and students with UM-style addresses and numeric identifiers. Cover all three portal coursework programmes, realistic academic departments, multiple intakes and different review stages. Capture mail locally and preserve test changes across restarts.
 
 A teammate must be able to reproduce the initial Campus scenarios from a clean Git checkout with independent local credentials.
+
+For the RP1 presentation, an existing Campus instance must support confirming the designated demo student for RP1, requiring a Research Proposal in supervisor applications, and preparing distinct 100-mark Supervisor and Panel rubrics for evaluation setup.

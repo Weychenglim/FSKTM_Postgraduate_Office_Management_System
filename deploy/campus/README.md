@@ -32,6 +32,17 @@ Fresh setups include RP1 for the application and supervisor scenarios. The stude
 - Compare Nor Adilah binti Hamdan and Wong Pei Yee in the office. Only Nor Adilah has the marks correction grant. Configure marks, rubrics and panel decisions as needed.
 - Check password resets and announcements in the [local inbox](.env.local-data/inbox). Open the newest log as text. Files can contain live reset links for this instance.
 
+## Prepare the RP1 presentation
+
+Run the [presentation data migration](migrate_presentation.py) from the repository root after Campus has started and seeded its accounts. This works on an existing Campus database where Nur Alia has yet to be registered for RP1.
+
+```powershell
+.\.venv\Scripts\python.exe deploy\campus\migrate_presentation.py --dry-run
+.\.venv\Scripts\python.exe deploy\campus\migrate_presentation.py
+```
+
+The dry run is optional. The migration confirms Nur Alia binti Roslan for RP1 in the current semester, makes Research Proposal a required upload for supervisor applications, and prepares separate 100-mark Supervisor and Panel rubric families. Refresh the portal to see the changes. Find the rubrics under **Marks Entry → Rubric families** when configuring evaluation periods. Use the student's credentials from this laptop's private account sheet.
+
 ## Restart or stop on Windows
 
 Use Docker Desktop with Linux containers, the repository virtual environment and installed frontend dependencies. Run from the repository root.

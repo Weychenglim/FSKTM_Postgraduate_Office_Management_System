@@ -5,9 +5,9 @@ export const getOperationalPeriods = (semesterId: number) => request<Operational
 export const createOperationalPeriod = (payload: OperationalPeriodPayload) => request<OperationalPeriod>(base,{method:'POST',body:JSON.stringify(payload)});
 export const updateOperationalPeriod = (id:number,payload:Partial<OperationalPeriodPayload>&{expectedRevision:number;reason:string}) => request<OperationalPeriod>(`${base}${id}/`,{method:'PATCH',body:JSON.stringify(payload)});
 export const transitionOperationalPeriod = (id:number,action:'close'|'archive',expectedRevision:number,reason:string) => request<OperationalPeriod>(`${base}${id}/${action}/`,{method:'POST',body:JSON.stringify({expectedRevision,reason})});
-export const publishOperationalPeriod = (id:number, expectedRevision:number) => request<OperationalPeriod>(`${base}${id}/publish/`,{method:'POST',body:JSON.stringify({expectedRevision})});
+export const publishOperationalPeriod = (id:number, expectedRevision:number, confirmStarted=false) => request<OperationalPeriod>(`${base}${id}/publish/`,{method:'POST',body:JSON.stringify(confirmStarted ? {expectedRevision,confirmStarted} : {expectedRevision})});
 export const extendOperationalPeriod = (id:number,payload:{closesAt:string;reason:string;expectedRevision:number}) => request<OperationalPeriod>(`${base}${id}/extend/`,{method:'POST',body:JSON.stringify(payload)});
-export const setOperationalEnforcement = (payload:{semesterId:number;activity:OperationalActivity;enabled:boolean;reason:string}) => request(`${base}enforcement/`,{method:'POST',body:JSON.stringify(payload)});
+export const setOperationalEnforcement = (payload:{semesterId:number;activity:OperationalActivity;enabled:boolean;reason:string;confirmNoWindows?:boolean}) => request(`${base}enforcement/`,{method:'POST',body:JSON.stringify(payload)});
 export const getOperationalAvailability = (activity:OperationalActivity,studentId?:number) => request<OperationalAvailability>(`${base}availability/?activity=${activity}${studentId===undefined?'':`&studentId=${studentId}`}`);
 export const getOperationalExceptionCandidates = (id:number) => request<{candidates:OperationalExceptionCandidate[]}>(`${base}${id}/exception-candidates/`);
 export const getOperationalExceptions = (id:number) => request<{exceptions:OperationalException[]}>(`${base}${id}/exceptions/`);

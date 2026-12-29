@@ -54,6 +54,17 @@ class PeriodCommand(StrictSerializer):
     reason = serializers.CharField(required=False,default='')
 
 
+class ConfirmationField(serializers.BooleanField):
+    def to_internal_value(self, data):
+        if not isinstance(data, bool):
+            self.fail('invalid', input=data)
+        return data
+
+
+class PeriodPublish(PeriodCommand):
+    confirmStarted = ConfirmationField(default=False)
+
+
 class PeriodExtend(PeriodCommand):
     expectedRevision = serializers.IntegerField(min_value=1)
     reason = serializers.CharField()
@@ -86,6 +97,7 @@ class ExceptionBatchWrite(StrictSerializer):
 
 
 class EnforcementWrite(StrictSerializer):
+    confirmNoWindows = ConfirmationField(default=False)
     semesterId = serializers.IntegerField(min_value=1)
     activity = serializers.ChoiceField(choices=OperationalPeriod.Activity.choices)
     enabled = serializers.BooleanField()
@@ -162,8 +174,10 @@ def period_detail(request,pk):
 @office_endpoint(['POST'])
 def period_action(request,pk,action):
     period = get_object_or_404(period_query(),pk=pk)
-    data = validated(PeriodExtend if action=='EXTEND' else PeriodCommand,request.data)
+    command = {'PUBLISH': PeriodPublish, 'EXTEND': PeriodExtend}.get(action, PeriodCommand)
+    data = validated(command, request.data)
     period = service.mutate_period(actor=request.user,period=period,action=action,reason=data.get('reason',''),
+        confirm_started=data.get('confirmStarted', False),
         expected_revision=data.get('expectedRevision'),values={'closes_at':data['closesAt']} if 'closesAt' in data else {})
     return Response(service.period_payload(period,history=True))
 
@@ -175,7 +189,8 @@ def enforcement(request):
     else:
         data = validated(EnforcementWrite,request.data)
         semester = get_object_or_404(AcademicSemester,pk=data['semesterId'])
-        service.set_enforcement(actor=request.user,semester=semester,activity=data['activity'],enabled=data['enabled'],reason=data['reason'])
+        service.set_enforcement(actor=request.user,semester=semester,activity=data['activity'],enabled=data['enabled'],reason=data['reason'],
+            confirm_no_windows=data['confirmNoWindows'])
     return Response({'semesterId':semester.pk,'enforcement':service.enforcement_payload(semester)})
 
 

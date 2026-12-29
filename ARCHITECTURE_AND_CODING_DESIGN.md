@@ -1,3 +1,11 @@
+## Appointment submission window safeguards
+
+The appointment window API accepts the JSON boolean `confirmStarted` on publication and `confirmNoWindows` when enabling date restrictions. The service checks the saved dates and published windows for the same semester and activity under the semester lock. The server rejects expired publication regardless of confirmation. The review dialog distinguishes immediate access from publishing a schedule with restrictions off.
+
+## Lecturer rubric display
+
+MarkEntryDetail renders the complete task and review component arrays directly. Validation focuses the first invalid score without changing pages. Other tables retain their pagination.
+
 ## Mark entry period publication
 
 The mark entry review checks the saved schedule when staff open and confirm the dialog. For immediate opening, the client sends `confirmImmediateOpen: true` to `POST /api/marks/periods/{id}/publish/`. Scheduled requests still use `{}`. After locking the draft, the publication service uses the same server timestamp for validation and publication. A closing time at or before that timestamp, or an immediate opening without explicit confirmation, returns HTTP 400 and leaves the draft unchanged. The existing worker handles task generation.
@@ -2728,3 +2736,5 @@ PortalSelect and SelectMenu accept an opt-in semesterMenu prop. The semesterMenu
 [Campus setup](deploy/campus/README.md) runs a dedicated PostgreSQL 16 Compose project on loopback port 55434, Django on 8004 and Vite on 3004. The launcher scopes cookies, media, file mail, secrets and cache to this instance. A transaction seeds an empty user table using existing capacity, semester, deadline, calendar and supervisor approval services. The initial-state smoke test checks credentials and live role logins. No shared settings or UAT fixtures change.
 
 The launcher checks API health through Vite before announcing readiness. Each checkout generates its own private credentials on first setup. Use one Campus checkout per machine with the matching Docker volume.
+
+The opt-in Campus presentation data migration uses the launcher's verified local database connection and the existing project stage, supervisor checklist and Marks configuration services. It groups the changes in one transaction, supports a rollback-only dry run, and can be rerun without duplicating ready configuration.

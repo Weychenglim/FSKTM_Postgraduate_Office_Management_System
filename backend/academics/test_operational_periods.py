@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -34,18 +35,53 @@ class OperationalPeriodTests(TestCase):
         return response.data
 
     def publish(self, period):
-        response = self.client.post(f'{BASE}{period["id"]}/publish/', {'reason':'Open intake', 'expectedRevision':period['revision']}, format='json')
+        response = self.client.post(f'{BASE}{period["id"]}/publish/', {'confirmStarted':True, 'reason':'Open intake', 'expectedRevision':period['revision']}, format='json')
         self.assertEqual(response.status_code, 200, response.content)
         return response.data
 
-    def enable(self):
-        return self.client.post(BASE+'enforcement/', {'semesterId':self.semester.pk, 'activity':ACTIVITY, 'enabled':True, 'reason':'Configured'}, format='json')
+    def publish_before_expiry(self, period):
+        with patch('academics.operational_periods.timezone.now', return_value=timezone.datetime.fromisoformat(period['opensAt'])):
+            return self.publish(period)
+
+    def enable(self, **options):
+        return self.client.post(BASE+'enforcement/', {'semesterId':self.semester.pk, 'activity':ACTIVITY, 'enabled':True, 'reason':'Configured', **options}, format='json')
 
     def availability(self):
         self.client.force_authenticate(self.user)
         response = self.client.get(BASE+'availability/', {'activity':ACTIVITY})
         self.assertEqual(response.status_code, 200, response.content)
         return response.data
+
+    def test_publication_guards_for_both_appointment_activities(self):
+        now = timezone.now()
+        for activity in (ACTIVITY, 'PANEL_RECOMMENDATION'):
+            with self.subTest(activity=activity):
+                draft = self.create_period(activity=activity, closesAt=now.isoformat())
+                url = f'{BASE}{draft["id"]}/publish/'
+                response = self.client.post(url, {'confirmStarted': True}, format='json')
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('expired', str(response.data))
+                updated = self.client.patch(f'{BASE}{draft["id"]}/', {
+                    'closesAt': (now + timedelta(days=1)).isoformat(), 'expectedRevision': draft['revision'],
+                }, format='json')
+                self.assertEqual(updated.status_code, 200, updated.data)
+                for body in ({}, {'confirmStarted': False}, {'confirmStarted': 'true'}):
+                    self.assertEqual(self.client.post(url, body, format='json').status_code, 400)
+                self.assertEqual(self.publish(updated.data)['effectiveStatus'], 'OPEN')
+
+    def test_only_ended_windows_require_acknowledgement_scoped_to_activity(self):
+        now = timezone.now()
+        self.publish_before_expiry(self.create_period(closesAt=(now-timedelta(hours=1)).isoformat()))
+        self.publish(self.create_period(activity='PANEL_RECOMMENDATION'))
+        self.assertEqual(self.enable().status_code, 400)
+        self.assertEqual(self.enable(confirmNoWindows='true').status_code, 400)
+        self.assertEqual(self.enable(confirmNoWindows=True).status_code, 200)
+
+    def test_scheduled_window_needs_no_extra_confirmation(self):
+        draft = self.create_period(opensAt=(timezone.now()+timedelta(hours=1)).isoformat())
+        response = self.client.post(f'{BASE}{draft["id"]}/publish/', {}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self.enable().status_code, 200)
 
     def test_disabled_enforcement_preserves_existing_intake(self):
         self.assertTrue(self.availability()['canSubmit'])
@@ -188,6 +224,7 @@ class OperationalPeriodTests(TestCase):
 
     def test_enabling_requires_a_published_period(self):
         self.assertEqual(self.enable().status_code, 400)
+        self.assertEqual(self.enable(confirmNoWindows=True).status_code, 400)
 
     def test_office_only_and_date_scope_validation(self):
         self.client.force_authenticate(self.user)
@@ -212,8 +249,8 @@ class OperationalPeriodTests(TestCase):
         self.assertFalse(self.availability()['canSubmit'])
 
     def test_personal_exception_is_private_and_rechecked(self):
-        period = self.publish(self.create_period(closesAt=(timezone.now()-timedelta(hours=1)).isoformat()))
-        self.assertEqual(self.enable().status_code, 200)
+        period = self.publish_before_expiry(self.create_period(closesAt=(timezone.now()-timedelta(hours=1)).isoformat()))
+        self.assertEqual(self.enable(confirmNoWindows=True).status_code, 200)
         grant = self.client.post(f'{BASE}{period["id"]}/exceptions/', {'studentId':self.user.pk,'participantId':self.user.pk,'deadline':(timezone.now()+timedelta(days=3)).isoformat(),'reason':'Medical extension'}, format='json')
         self.assertEqual(grant.status_code, 201, grant.data)
         self.assertEqual(grant.data['matricNo'], self.student.matric_no)
@@ -306,7 +343,7 @@ class OperationalPeriodTests(TestCase):
     def test_extension_rejects_a_later_deadline_that_is_still_expired(self):
         from academics.models import OperationalPeriod, OperationalPeriodAudit
         now=timezone.now()
-        period=self.publish(self.create_period(opensAt=(now-timedelta(days=4)).isoformat(),closesAt=(now-timedelta(days=3)).isoformat()))
+        period=self.publish_before_expiry(self.create_period(opensAt=(now-timedelta(days=4)).isoformat(),closesAt=(now-timedelta(days=3)).isoformat()))
         before=OperationalPeriod.objects.values().get(pk=period['id'])
         audit_count=OperationalPeriodAudit.objects.filter(period_id=period['id']).count()
         response=self.client.post(f'{BASE}{period["id"]}/extend/',{
@@ -343,8 +380,8 @@ class OperationalPeriodTests(TestCase):
 
     def test_exception_renewal_revoke_expiry_and_changed_eligibility(self):
         from academics.models import OperationalException
-        period=self.publish(self.create_period(closesAt=(timezone.now()-timedelta(hours=1)).isoformat()))
-        self.assertEqual(self.enable().status_code,200)
+        period=self.publish_before_expiry(self.create_period(closesAt=(timezone.now()-timedelta(hours=1)).isoformat()))
+        self.assertEqual(self.enable(confirmNoWindows=True).status_code,200)
         def grant(days):
             self.client.force_authenticate(self.office)
             response=self.client.post(f'{BASE}{period["id"]}/exceptions/',{'studentId':self.user.pk,'participantId':self.user.pk,'deadline':(timezone.now()+timedelta(days=days)).isoformat(),'reason':'Extra time'},format='json')

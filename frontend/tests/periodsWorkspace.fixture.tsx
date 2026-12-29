@@ -80,7 +80,7 @@ window.fetch=async(inputValue,init)=>{
  throw new Error(`Unexpected read ${path}`);
 };
 function MarksContext(){const location=useLocation();return <MarkEntryPeriodConfig contextSearch={location.search} onBack={()=>{}} onManageSemesters={()=>{}}/>;}
-const mount=async(path='/dashboard/periods?semester=9',options:{empty?:boolean;missing?:boolean;closed?:boolean;draft?:boolean;draftMarks?:boolean;many?:boolean;linked?:boolean;linkedMarks?:boolean;enforced?:boolean;appointment?:Pick<OperationalPeriod,'activity'|'effectiveStatus'>;marksExpired?:boolean}={})=>{
+const mount=async(path='/dashboard/periods?semester=9',options:{empty?:boolean;missing?:boolean;closed?:boolean;draft?:boolean;draftMarks?:boolean;many?:boolean;linked?:boolean;linkedMarks?:boolean;enforced?:boolean;appointment?:Pick<OperationalPeriod,'activity'|'effectiveStatus'> & Partial<OperationalPeriod>;marksExpired?:boolean}={})=>{
  root?.unmount();router?.dispose();document.getElementById('root')!.innerHTML='';
  candidateReads=0;candidateReadFailure=false;candidateCount=1;
  periods=options.empty?[]:[{...base,...(options.draft?{lifecycleStatus:'DRAFT' as const,effectiveStatus:'DRAFT'}:{})},...(options.closed?[{...base,id:8,semesterId:8,lifecycleStatus:'CLOSED' as const,effectiveStatus:'CLOSED'}]:[])];enforcement={SUPERVISOR_APPLICATION:!!options.enforced,PANEL_RECOMMENDATION:false};entries=options.many?Array.from({length:80},(_,index)=>({...entry,id:12+index,title:`Semester event ${index+1}`})):[{...entry,...(options.linked?{operationalPeriodId:1}:options.linkedMarks?{marksPeriodId:4}:{})}];hasTimeline=!options.missing;calendarFailure=false;failAfterWrite=false;periodFailure=false;failPeriodAfterWrite=false;holdMarksDetail=false;releaseMarksDetail=null;holdMarksWrite=false;releaseMarksWrite=null;failCreationLink=false;holdWindowWrite=false;releaseWindowWrite=null;writes=[];
@@ -132,8 +132,7 @@ await scenario('semester history stays compact, filters, paginates and restores 
   check(!historyDialog().querySelector('button:disabled'),'Unneeded pagination buttons remain');
   const first=historyDialog().querySelector<HTMLButtonElement>('li button')!;
   first.focus(); first.click();
-  await until(()=>currentSemester()==='100');
-  check(text().includes('This semester is closed.'),'Missing Closed notice');
+  await until(()=>currentSemester()==='100' && text().includes('This semester is closed.'));
   check(router!.state.location.search.includes('semester=100'),'History selection missing from address');
   await click('Return to current semester');await until(()=>currentSemester()==='9');
   await router!.navigate(-1);await until(()=>currentSemester()==='100');
@@ -171,12 +170,14 @@ await scenario('overview replaces tabs and explains actual submission rules',asy
  check(document.querySelector<HTMLAnchorElement>('a[href="/marks/config?semester=9"]'),'Marks loses selected semester');check(document.documentElement.scrollWidth<=innerWidth+1,'Page overflows');
 });
 await scenario('restriction confirmation lists gaps and requires acknowledgement and reason',async()=>{
- await mount();await click('Review and enable');await until(()=>document.querySelector('dialog[open]'));
+ await mount('/dashboard/periods?semester=9',{appointment:{activity:'SUPERVISOR_APPLICATION',effectiveStatus:'ENDED',closesAt:new Date(Date.now()-60000).toISOString()}});
+ await click('Review and enable');await until(()=>document.querySelector('dialog[open]'));
+ check(text().includes('No open or upcoming windows'),'Missing expired windows warning');
  check(text().includes('No published window. New submissions will be blocked.'),'Coverage gaps hidden');
  const confirm=buttons().find(node=>node.textContent?.trim()==='Confirm change')!;check(confirm.disabled,'Restriction enabled without review');
  const reason=document.querySelector<HTMLTextAreaElement>('dialog textarea')!;input(reason,'Reviewed programme coverage');await new Promise(resolve=>setTimeout(resolve,20));check(confirm.disabled,'Reason bypassed acknowledgement');
  document.querySelector<HTMLInputElement>('dialog input[type="checkbox"]')!.click();await new Promise(resolve=>setTimeout(resolve,20));await click('Confirm change');await until(()=>writes.length===1&&!document.querySelector('dialog[open]'));
- check(writes[0].body.enabled===true&&writes[0].body.reason==='Reviewed programme coverage','Existing enforcement contract changed');await until(()=>text().includes('Dates enforced'));
+ check(writes[0].body.enabled===true&&writes[0].body.reason==='Reviewed programme coverage','Existing enforcement contract changed');check(writes[0].body.confirmNoWindows===true,'Missing acknowledgement');await until(()=>text().includes('Dates enforced'));
 });
 await scenario('empty state and draft form make publication separate from restrictions',async()=>{
  await mount('/dashboard/periods?semester=9',{empty:true});check(text().includes('No submission windows yet'),'Missing setup guidance');await click('Add submission window');await until(()=>document.querySelector('dialog[open]'));
@@ -248,8 +249,30 @@ await scenario('invalid or mismatched Marks context fails without fallback',asyn
  await mount('/marks/config?semester=9&period=5');await until(()=>text().includes('does not belong'));check(!document.querySelector('form'),'Mismatched context shows editable form');
  await mount('/marks/config?semester=bad');await until(()=>text().includes('context is invalid'));check(!document.querySelector('form'),'Invalid context fell back');
 });
+await scenario('expired drafts allow editing but block publication',async()=>{
+ await mount('/dashboard/periods?semester=9',{appointment:{activity:'SUPERVISOR_APPLICATION',lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT',closesAt:new Date(Date.now()-60000).toISOString()}});
+ await click('Manage window');
+ await until(()=>text().includes('This window has expired.'));
+ check(buttons().find(node=>node.textContent?.trim()==='Review and publish')?.disabled,'Expired window can publish');
+ await click('Edit draft');await until(()=>document.querySelector('dialog[open]'));
+ check(!writes.length,'Editing expired draft wrote changes');
+});
+await scenario('started windows describe the effect of date restrictions before publication',async()=>{
+ for(const enforced of [false,true]){
+   const activity=enforced?'PANEL_RECOMMENDATION':'SUPERVISOR_APPLICATION';
+   await mount('/dashboard/periods?semester=9',{enforced,appointment:{activity,lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT',opensAt:new Date(Date.now()-3600000).toISOString(),closesAt:new Date(Date.now()+3600000).toISOString()}});
+   if(enforced)await click('View Panel recommendations');
+   await click('Manage window');await click('Review and publish');
+   const reviewText=()=>document.querySelector('dialog[open]')?.textContent;
+   await until(()=>reviewText()?.includes('The opening time has passed.'));
+   check(!writes.length&&reviewText()?.includes(enforced?'submit immediately':'Date restrictions are off'),'Incorrect access warning');
+   await click(enforced?'Publish and open':'Publish schedule');
+   await until(()=>writes.length===1&&!document.querySelector('dialog[open]'));
+   check(writes[0].body.confirmStarted===true,'Missing confirmation');
+ }
+});
 await scenario('managed window blocks stale actions and offers visible reload after committed publication',async()=>{
- await mount('/dashboard/periods?semester=9',{draft:true});
+ await mount('/dashboard/periods?semester=9',{appointment:{activity:'SUPERVISOR_APPLICATION',lifecycleStatus:'DRAFT',effectiveStatus:'DRAFT',opensAt:new Date(Date.now()+3600000).toISOString(),closesAt:new Date(Date.now()+7200000).toISOString()}});
  await click('Manage window');failPeriodAfterWrite=true;await click('Review and publish');await until(()=>document.querySelector('dialog[open]'));await click('Confirm change');await until(()=>writes.length===1&&!document.querySelector('dialog[open]'));
  check(text().includes('Synthetic period read failed'),'Read error hidden behind record');check(buttons().find(node=>node.textContent?.trim()==='Review and publish')?.matches(':disabled'),'Stale draft can publish again');check(!buttons().some(node=>node.textContent?.trim()==='Create linked event'),'Stale window can create calendar event');
  periodFailure=false;await click('Reload window');await until(()=>buttons().some(node=>node.textContent?.trim()==='Extend deadline'));check(writes.length===1,'Read failure caused duplicate publication');

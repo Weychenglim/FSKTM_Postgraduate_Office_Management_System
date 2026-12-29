@@ -100,7 +100,7 @@ def publish(office, current, now):
             action_owner=owner.title(), deadline_start=timezone.localdate(start), deadline_end=timezone.localdate(end))
         period = create_period(actor=office, semester=semester, timeline_entry_id=entry.pk,
                                values=dict(activity=activity, name=title, opens_at=start, closes_at=end))
-        mutate_period(actor=office, period=period, action="PUBLISH", expected_revision=period.revision)
+        mutate_period(actor=office, period=period, action="PUBLISH", expected_revision=period.revision, confirm_started=True)
         set_enforcement(actor=office, semester=semester, activity=activity, enabled=True,
                         reason="Apply published research project deadlines")
     publish_calendar(semester, office, publication_state(timeline, office)["reviewToken"])

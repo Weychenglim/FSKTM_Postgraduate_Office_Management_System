@@ -71,6 +71,10 @@ export const DashboardTimeline: React.FC<DashboardTimelineProps> = ({
         .sort((a, b) => a.deadlineEnd.localeCompare(b.deadlineEnd))[0]
     : undefined;
 
+  const [deadlineDay, deadlineMonthYear] = nextDeadline
+    ? formatMalaysiaDate(nextDeadline.deadlineEnd).split(/ (.+)/)
+    : [];
+
   return (
     <div
       id="dashboard-semester-timeline-container"
@@ -123,12 +127,20 @@ export const DashboardTimeline: React.FC<DashboardTimelineProps> = ({
       </div>
 
       {nextDeadline && !loading && !error && (
-        <div role="group" aria-label="Next deadline" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-5">
-          <span className="text-xs font-medium text-slate-600">Next {projectStage === 'P1' ? 'RP1' : 'RP2'} deadline</span>
-          <span className="min-w-0 break-words font-semibold text-slate-800">{nextDeadline.title || nextDeadline.detail}</span>
-          <time className="whitespace-nowrap text-xs text-slate-600" dateTime={nextDeadline.deadlineEnd}>
-            {formatMalaysiaDate(nextDeadline.deadlineEnd)}
+        <div role="group" aria-label="Next deadline" className="flex items-center gap-3 sm:gap-4">
+          <time
+            dateTime={nextDeadline.deadlineEnd}
+            className="flex w-20 shrink-0 flex-col items-center overflow-hidden rounded-xl border border-indigo-200 bg-white text-indigo-950"
+          >
+            <span className="py-1 text-xl font-bold leading-6 tabular-nums">{deadlineDay}</span>{' '}
+            <span className="w-full bg-indigo-50 py-1 text-center text-xs font-semibold text-indigo-800">{deadlineMonthYear}</span>
           </time>
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-semibold text-indigo-700">Next {projectStage === 'P1' ? 'RP1' : 'RP2'} deadline</p>
+            <p className="text-sm font-semibold leading-5 text-slate-900 [overflow-wrap:anywhere] sm:text-base">
+              {nextDeadline.title || nextDeadline.detail}
+            </p>
+          </div>
         </div>
       )}
 
