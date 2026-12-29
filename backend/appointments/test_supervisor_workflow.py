@@ -15,7 +15,9 @@ from accounts.models import (
     Lecturer,
     OfficeStaff,
     Panel,
+    ProjectRegistration,
     Student,
+    StudentSemester,
     Supervisor,
 )
 from announcements.models import Notification
@@ -35,6 +37,11 @@ from .models import (
 from marks.models import EvaluationPeriod, EvaluationTask, Rubric, RubricComponent
 
 User = get_user_model()
+
+
+def register_rp1(student, semester):
+    StudentSemester.objects.create(student=student, session=semester.academic_session, term=semester.term)
+    return ProjectRegistration.objects.create(student=student, academic_semester=semester, stage='P1')
 
 
 class SupervisorAppointmentWorkflowTests(APITestCase):
@@ -132,6 +139,7 @@ class SupervisorAppointmentWorkflowTests(APITestCase):
             is_active=True,
             display_order=1,
         )
+        register_rp1(self.student_user.student, self.academic_semester)
         publish_test_capacity_plan(self.academic_semester, self.office_admin)
 
     def authenticate(self, user):
@@ -169,6 +177,25 @@ class SupervisorAppointmentWorkflowTests(APITestCase):
         return self.client.post(
             f"/api/appointments/supervisor/applications/{application_id}/supervisor-accept/"
         )
+
+    def test_stage_change_blocks_acceptance_and_final_approval_without_losing_request(self):
+        pk = self.submit_application().data['id']
+        registration = ProjectRegistration.objects.filter(student=self.student_user.student)
+        registration.update(stage='NONE', source=ProjectRegistration.Source.STUDENT)
+        response = self.accept_by_supervisor(pk)
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('RP1', str(response.data))
+        self.assertEqual(SupervisorApplication.objects.get(pk=pk).status, 'SUBMITTED_TO_SUPERVISOR')
+        registration.update(stage='P1')
+        self.assertEqual(self.accept_by_supervisor(pk).status_code, 200)
+        registration.update(stage='NONE')
+        self.authenticate(self.coordinator)
+        response = self.client.post(f'/api/appointments/supervisor/applications/{pk}/coordinator-approve/')
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('RP1', str(response.data))
+        self.assertEqual(SupervisorApplication.objects.get(pk=pk).status, 'PENDING_COORDINATOR')
+        self.assertFalse(SupervisorAppointment.objects.filter(application_id=pk).exists())
+        self.assertFalse(StudentResearchProfile.objects.filter(student=self.student_user).exists())
 
     def test_lecturer_tracking_distinguishes_acceptance_from_final_approval(self):
         application_id = self.submit_application().data["id"]
@@ -819,10 +846,6 @@ class SupervisorAppointmentWorkflowTests(APITestCase):
             name="Overall Evaluation",
             max_marks=Decimal("100.00"),
         )
-        from accounts.models import ProjectRegistration, StudentSemester
-        StudentSemester.objects.get_or_create(student=self.student_user.student,
-            session=self.academic_semester.academic_session, term=self.academic_semester.term)
-        ProjectRegistration.objects.create(student=self.student_user.student, academic_semester=self.academic_semester, stage="P1")
         period = EvaluationPeriod.objects.create(
             assessment="P1",
             name="Handoff Evaluation Period",

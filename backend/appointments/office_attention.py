@@ -14,7 +14,7 @@ from accounts.models import Lecturer
 from .student_eligibility import available_students
 from . import coordinator_workspace as browse
 from .ageing import elapsed_calendar_days
-from .attention_project_stages import filter_attention_stages, project_stage_filter, stage_coverage_page
+from .attention_project_stages import missing_appointment_rows, project_stage_filter, stage_coverage_page
 from .models import (AppointmentWorkflowEvent, CoSupervisorAppointment, CoSupervisorNomination,
                      ResearchAmendment, ResearchAmendmentEvent, SupervisorApplication, SupervisorAppointment)
 
@@ -92,9 +92,7 @@ def students_page(opts):
     if opts['status']:
         rows = rows.filter(reason=opts['status'])
     semester = current_effective_semester()
-    stages = None
-    if opts['projectStage']:
-        rows, stages = filter_attention_stages(rows, semester, 'pk', opts['projectStage'])
+    rows, stages = missing_appointment_rows(rows, semester, 'pk', opts['projectStage'])
     rows = rows.annotate(studentName=F('user__full_name'), matricNo=F('matric_no'), semester=F('intake_semester'), rowId=F('pk'))
     order = ('user__full_name', 'matric_no', 'pk')
     if opts['sort'] == 'no_request':
@@ -245,10 +243,10 @@ def attention_page(params):
 def attention_summary():
     semester = current_effective_semester()
     workloads, _ = workload_rows(semester)
-    missing = students_without_primary()
-    rp1, _ = filter_attention_stages(missing, semester, 'pk', 'P1')
-    return {'withoutSupervisor': missing.count(),
-            'withoutSupervisorRp1': rp1.count() if semester else None,
+    missing, _ = missing_appointment_rows(students_without_primary(), semester, 'pk')
+    count = missing.count() if semester else None
+    return {'withoutSupervisor': count,
+            'withoutSupervisorRp1': count,
             'waitingRequests': sum(rows.count() for rows in waiting_bases()),
             'workloadConcerns': workloads.exclude(reason='').count(),
             'capacitySemester': {'id': semester.pk, 'label': semester.label} if semester else None}

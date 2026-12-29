@@ -9,7 +9,7 @@ from django.utils import timezone
 from academics import capacity_services as capacity
 from academics.operational_periods import create_period, mutate_period, set_enforcement
 from academics.services import activate_semester, create_semester
-from accounts.models import (Coordinator, Lecturer, OfficeStaff, Panel, Student,
+from accounts.models import (Coordinator, Lecturer, OfficeStaff, Panel, ProjectRegistration, Student,
                              StudentRegistry, StudentSemester, Supervisor, User)
 from accounts.semesters import Semester, SEMESTER_I, SEMESTER_II, nth_normal, seeded_semesters
 from announcements.models import Announcement
@@ -168,6 +168,8 @@ def seed():
                                             expected_completion=nth_normal(intake, 3).label)
             for term in seeded_semesters(intake.label, current.label):
                 StudentSemester.objects.create(student=student, session=term.session, term=term.term, created_by=office)
+            if i != 7:
+                ProjectRegistration.objects.create(student=student, academic_semester=semester, stage='P1')
             if i in (0, 3, 7):
                 continue
             idx = (i-1) % 3

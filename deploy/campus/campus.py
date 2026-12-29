@@ -9,6 +9,7 @@ import socket
 import subprocess
 import sys
 import time
+import traceback
 from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
@@ -79,6 +80,19 @@ def prepare():
     print("Private accounts saved in", sheet)
 
 
+def marks_worker():
+    from django.core.management import call_command
+    from django.db import close_old_connections
+
+    while True:
+        try:
+            close_old_connections()
+            call_command("generate_missing_marks_tasks")
+        except Exception:
+            traceback.print_exc()
+        time.sleep(60)
+
+
 def start():
     vite = ROOT / "frontend/node_modules/vite/bin/vite.js"
     node = shutil.which("node")
@@ -93,6 +107,7 @@ def start():
     jobs = {}
     for name, command, cwd in [
         ("backend", [sys.executable, str(HERE / "campus.py"), "--serve"], ROOT / "backend"),
+        ("marks", [sys.executable, "-u", str(HERE / "campus.py"), "--marks-worker"], ROOT / "backend"),
         ("frontend", [node, str(vite), "--host", "127.0.0.1", "--port", "3004", "--strictPort"], ROOT / "frontend"),
     ]:
         with (PRIVATE / f"{name}.log").open("a") as log:
@@ -118,7 +133,12 @@ def start():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
-    if parser.parse_args().serve:
+    parser.add_argument("--marks-worker", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.marks_worker:
+        configure()
+        marks_worker()
+    elif args.serve:
         configure()
         from django.core.management import call_command
         call_command("runserver", "127.0.0.1:8004", use_reloader=False)

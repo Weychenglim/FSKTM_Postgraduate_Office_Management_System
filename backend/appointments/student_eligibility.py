@@ -7,6 +7,31 @@ from accounts.semester_rules import LEAVE_OUTCOMES, NOT_REGISTERED, active_semes
 from accounts.semesters import read
 
 
+def supervisor_stage_issue(student, semester):
+    """Require RP1 independently of the appointment that would otherwise establish it."""
+    from accounts.project_stages import ON_PROJECT, P1, NOT_ANSWERED, STUDENT, project_stages
+
+    if not semester or not semester.is_active:
+        return "A new supervisor appointment requires an active academic semester."
+    answer = project_stages(semester, [student.pk])[student.pk]
+    if answer.state == ON_PROJECT and answer.stage == P1:
+        return None
+    if answer.reason == NOT_ANSWERED:
+        return "Taking RP1 this semester? Confirm it on your dashboard before applying."
+    if answer.source == STUDENT:
+        return "You said you're not taking RP1 this semester. If that's wrong, request a correction on your dashboard."
+    return ("You can't apply for a supervisor because your project stage isn't RP1 this semester. "
+            "If that's incorrect, contact your Programme Coordinator.")
+
+
+def supervisor_review_issue(application):
+    if application.replaces_appointment_id:
+        return None
+    if supervisor_stage_issue(application.student, application.academic_semester):
+        return "The student must have RP1 confirmed for the active application semester before this request can proceed."
+    return None
+
+
 def _active_students(semester):
     # A missing row is handled by stage checks. An explicit non-registration
     # blocks new work even when Registry still shows an Active student.

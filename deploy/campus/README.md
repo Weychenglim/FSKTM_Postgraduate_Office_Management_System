@@ -24,6 +24,8 @@ Open [the portal](http://127.0.0.1:3004/login) and use [the private account shee
 
 ## Try a workflow
 
+Fresh setups include RP1 for the application and supervisor scenarios. The students marked Ready for registry review have no preset RP1. Existing databases retain their registrations. If an application is blocked, verify the student's current RP1 status before proceeding.
+
 - Start a new AI application as Nur Alia binti Roslan.
 - As Arvin Raj Menon, review Lim Kai Wen's pending application. Review Darshini Mohan's case as Suraya binti Kamarul, the AI coordinator.
 - Farhan bin Iskandar has no application. Nadia Sofea binti Zaki already has an appointed supervisor, Chong Wei Ning, who can recommend a panel. The three programmes have the same mix of scenarios.
@@ -50,6 +52,6 @@ Run `.\.venv\Scripts\python.exe deploy\campus\smoke.py` against the initial stat
 
 ## Scope
 
-This local development server shares the working tree with other instances. It uses its own database on 127.0.0.1 port 55434, Django on 8004 and Vite on 3004. No scheduler runs. Semester dates are illustrative. The two submission windows close 21 and 35 days after provisioning. Use office controls to extend deadlines or roll forward.
+This local development server shares the working tree with other instances. It uses its own database on 127.0.0.1 port 55434, Django on 8004 and Vite on 3004. A dedicated worker checks for missing tasks in open marks periods at startup and every minute. See `.env.local-data/marks.log`. Other scheduled jobs stay off. Semester dates are illustrative. The two submission windows close 21 and 35 days after provisioning. Use office controls to extend deadlines or roll forward.
 
 The [faculty directory](https://fsktm.um.edu.my/departments-and-unit) lists four departments and a Multimedia Unit. The portal uses three [coursework programmes](https://fsktm.um.edu.my/pgprogramme). Teaching assignments and numeric ID patterns are illustrative. Students use the [SiswaMail domain](https://siswa.um.edu.my/faq.html).

@@ -115,6 +115,18 @@ class CoordinatorWorkspaceTests(APITestCase):
         self.assertEqual(students["projectSemester"], self.semester.label)
         self.assertEqual(self.get("teams", projectStage="unsupported").status_code, 400)
 
+    def test_other_stage_groups_current_teams_and_keeps_student_stage(self):
+        for stage in ("NOT_STARTED", "NOT_STUDYING", "COMPLETED", "P1", "P2", "NOT_CONFIRMED"):
+            with self.subTest(stage=stage), patch(
+                "appointments.attention_project_stages.attention_stages", return_value={self.student.pk: stage}
+            ):
+                expected = int(stage in ("NOT_STARTED", "NOT_STUDYING", "COMPLETED"))
+                self.assertEqual(self.get("teams", projectStage="OTHER").data["total"], expected)
+                students = self.get("teams", supervisor=self.supervisor.pk, projectStage="OTHER").data
+                self.assertEqual(students["total"], expected)
+                if expected:
+                    self.assertEqual(students["results"][0]["projectStage"], stage)
+
     def test_team_detail_is_singleton_and_primary_application_is_authorized(self):
         response = self.get(f"teams/{self.student.matric_no}")
         self.assertEqual(response.status_code, 200)

@@ -1,3 +1,19 @@
+## Automatic evaluation tasks
+
+Before generating scheduled tasks, show the opening date and time in Malaysia time. Explain immediate lecturer visibility, the restriction on entering marks and automatic generation at opening. Offer Wait and Generate now.
+
+Generate missing eligible supervisor and panel tasks when a published RP1 or RP2 period opens in the active semester. Repeat the check for later appointments. Office staff can still select Generate missing tasks for scheduled or open periods. Preserve existing work, submissions and review holds.
+
+The Evaluation setup badge covers open and scheduled periods. Show Generated only when every such period has tasks and no eligible assignments are missing. Show missing counts for open periods and distinguish scheduled, empty and unavailable coverage. Draft, closed and archived periods cannot satisfy current readiness.
+
+## Current appointment filters
+
+Current Supervisory teams and Panel assignments offer All project stages, RP1, RP2, Unconfirmed and Other. Other includes Not started, Not studying and Completed. Student lists and Excel exports retain the individual stage.
+
+## Supervisor application student particulars
+
+Group university-managed details with correction guidance. Show one prompt when identity and contact details are empty. Replace the editable summary with its form during editing and retain all fields in the final review.
+
 ## Workflow reconciliation dialog (27 December 2026)
 
 The Workflow reconciliation dialog must keep the submitted reason visible until it closes, including while records refresh. A failed refresh must allow recovery without repeating a saved decision.
@@ -285,7 +301,7 @@ Classification UI and non-draft assessment update exception removed at user requ
 
 ## Compact calendar publication control (8 November 2026)
 
-Calendar publishing sits in the page title's action area, wrapping below the title on narrow screens, consistently across Calendar, Entries and History. Place a small rectangular Unpublished status tag beside the Calendar title, with a soft lavender background, dark indigo 11px text, a small matching status dot, semibold weight, 6px corners and vertical centre alignment with the title. Use the standard primary PortalButton styling, matching Add events, with medium sizing, uppercase PUBLISH CALENDAR, a paper-plane icon and a 40px minimum height. Hide it once published and show a subtly green Published tag beside the title; restore it after another saved change. Publishing shows a spinner and prevents repeat clicks. Keep the semester Active badge beside its selector and publication counts in the review dialog.
+Calendar publishing sits in the page title's action area, wrapping below the title on narrow screens, consistently across Calendar, Entries and History. Place a small rectangular Unpublished status tag beside the Calendar title, with a soft lavender background, dark indigo 11px text, a small matching status dot, semibold weight, 6px corners and vertical centre alignment with the title. Use the standard primary PortalButton styling, matching Add events, with medium sizing, uppercase PUBLISH CALENDAR, a paper-plane icon and a 40px minimum height. Hide it once published and show a subtly green PUBLISHED tag beside the title; restore it after another saved change. Publishing shows a spinner and prevents repeat clicks. Keep the semester Active badge beside its selector and publication counts in the review dialog.
 
 ## Marks publication safeguards (8 November 2026)
 
@@ -2410,7 +2426,9 @@ Programme coordinators correct the current semester in Registry → Project Stag
 
 ## Supervisor/Panel continuity review (10 November 2026)
 
-An RP1-to-RP2 change alone preserves the same Supervisor and Panel appointment records, including through a registered Special Semester. Stage corrections do not cancel pending appointment requests. Existing replacement and appointment-ending workflows remain authoritative; replacing one appointment must preserve the other role's appointment. Marks generation uses the student's exact-semester stage and the currently active official evaluators. Replacements do not restart RP1 or edit registration; prior submitted RP1 marks remain intact. No new appointment application restrictions are introduced.
+An RP1-to-RP2 change alone preserves the same Supervisor and Panel appointment records, including through a registered Special Semester. Stage corrections do not cancel pending appointment requests. Existing replacement and appointment-ending workflows remain authoritative. Replacing one appointment must preserve the other role's appointment. Marks generation uses the student's exact-semester stage and the currently active official evaluators. Replacements do not restart RP1 or edit registration. Prior submitted RP1 marks remain intact.
+
+Students may apply for a first supervisor only while Registry shows RP1 for the active semester. Advance appointments are unavailable. Students awaiting the dashboard question must confirm RP1 before applying. Students who answered No can request a correction. Other discrepancies go to the Programme Coordinator. The same requirement applies when the lecturer accepts and the coordinator approves. A blocked review preserves the existing request and allows rejection or cancellation under the usual rules. Office changes to an existing supervisor retain their separate rules.
 
 The current implementation supports these boundaries; this task adds acceptance coverage rather than changing workflow behavior. Xiang's first-supervisor-approval stage establishment, progression and dashboard question still require integration testing against his completed code.
 
@@ -2422,11 +2440,13 @@ Show Unclassified in the Assessment filter only when the current Marks Records v
 
 Use the shared Registry table style for the six-column Marks Records desktop table, with 12px row text, roomier rows and top-aligned cells for multiline records. Where that table cannot fit, show a card per result with student, assessment, total mark, status, and a View marks action. Research titles are available through search, record details, and Excel export. Component scores remain available in record details.
 
-Office Supervisor and Panel missing-appointment tables show project stage for the active academic semester. Keep the broad coverage view and allow filtering for RP1, RP2, or Unconfirmed. In Supervisor Attention, show the RP1 count in the stage dropdown when no other filters are applied. Selecting RP1 preserves the other filters. Panel coverage requires active primary supervision. Exports follow the same filters and identify the project semester.
+Office Supervisor and Panel Needs attention cards count only students whose effective Registry stage is RP1 in the active academic semester. Supervisor attention covers eligible students without an active primary supervisor. Panel attention requires an eligible research profile with an active primary supervisor and no active panel. Pending requests do not count as appointments. Waiting queues and capacity concerns keep their existing scope.
+
+Both missing-appointment lists open on RP1 and return to RP1 after Clear filters. Their table headings omit the semester label. Office can explicitly review All project stages, RP2 or Unconfirmed without changing the RP1 card totals. Changing the stage preserves the other filters. The Supervisor stage dropdown shows the RP1 count when no other filters are applied. Exports follow the selected filters and identify the project semester.
 
 Active Supervisor and Panel appointments carry from RP1 to RP2 and continue to count toward lecturer load. Registry progression includes a registered Special Semester and skips an unregistered one. An approved replacement changes only the affected role and preserves earlier marking history.
 
-Without an active academic semester, disable the Project stage filter and show coverage with the other filters still applied.
+Without an active academic semester, show the missing-appointment counts as unavailable, disable the Project stage filter and explain why the lists are empty.
 
 Operational Marks pending/overdue totals and completion denominators exclude unfinished tasks whose stage does not match the exact semester/assessment, or which retain a stage-review hold. Existing lifecycle, role and visibility filters remain in force. Dossiers preserve blocked active records as Review Required, retaining the original due date, while omitting ordinary overdue attention. Submitted entries remain factual submission history/counts, including during academic review; this does not determine validity or clear the review hold. Paused/retired history and reconciliation evidence remain preserved.
 

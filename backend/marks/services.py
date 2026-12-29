@@ -32,7 +32,7 @@ from .models import (
 )
 from .targeting import (
     appointment_matches, has_other_submission, normalize_period_targeting,
-    official_assignment_blocked, period_recipients, profile_in_scope,
+    missing_task_count, official_assignment_blocked, period_recipients, profile_in_scope,
 )
 from .stage_eligibility import profile_stage_eligibility
 
@@ -822,10 +822,12 @@ def archive_evaluation_period(*, period, actor, reason):
 
 
 @transaction.atomic
-def ensure_period_tasks(period, *, actor=None):
+def ensure_period_tasks(period, *, actor=None, open_only=False):
     # Replacement holds a Student lock while inserting a task with this period
     # FK. Allow that insert to finish while generation waits for the Student.
     period = EvaluationPeriod.objects.select_for_update(no_key=True).get(pk=period.pk)
+    if open_only and not period.accepts_submissions:
+        raise MarksStateConflict("The evaluation period is no longer open.")
     _assert_period_allows_task_creation(period)
     created = {
         "supervisor": 0,
@@ -868,7 +870,8 @@ def ensure_active_period_tasks():
     created = 0
     for period in _active_periods():
         try:
-            created += ensure_period_tasks(period)["total"]
+            if missing_task_count(period):
+                created += ensure_period_tasks(period, open_only=True)["total"]
         except MarksStateConflict:
             # Office may close the period while this run waits for its lock.
             if _active_periods().filter(pk=period.pk).exists():

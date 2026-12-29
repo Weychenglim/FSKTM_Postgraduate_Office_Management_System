@@ -29,6 +29,7 @@ class CrossProgrammeAppointmentTests(APITestCase):
             user=self.cyber_student, matric_no='CROSS-CYBER-001',
             programme='MASTER OF CYBER SECURITY (COURSEWORK)', intake_semester='Semester I',
         )
+        workflow_fixture.register_rp1(self.cyber_student.student, self.academic_semester)
         self.cyber_coordinator = User.objects.create_user(
             email='cross-programme-coordinator@example.test',
             full_name='Cyber Security Coordinator', role=User.Role.COORDINATOR,

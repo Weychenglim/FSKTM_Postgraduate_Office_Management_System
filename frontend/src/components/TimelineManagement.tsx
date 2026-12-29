@@ -405,7 +405,7 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
         title="Calendar"
         titleAside={!!selectedSemester && !isHistoricalSemester(selectedSemester) && !loading && !error && <span role="status" className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] leading-4 font-extrabold whitespace-nowrap ${timeline?.publication?.hasUnpublishedChanges ? 'bg-indigo-100/70 text-indigo-800' : timeline?.publication?.publishedAt ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
           <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${timeline?.publication?.hasUnpublishedChanges ? 'bg-indigo-500' : timeline?.publication?.publishedAt ? 'bg-emerald-500' : 'bg-slate-400'}`}/>
-          {timeline?.publication?.hasUnpublishedChanges ? 'UNPUBLISHED' : timeline?.publication?.publishedAt ? 'Published' : timeline?.available ? 'Publication unavailable' : 'No calendar yet'}
+          {timeline?.publication?.hasUnpublishedChanges ? 'UNPUBLISHED' : timeline?.publication?.publishedAt ? 'PUBLISHED' : timeline?.available ? 'Publication unavailable' : 'No calendar yet'}
         </span>}
         subtitle="Plan and communicate semester events. Submission windows and extra time are managed in Periods & deadlines."
         backLabel={backLabel}

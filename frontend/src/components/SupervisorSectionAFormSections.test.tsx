@@ -9,12 +9,13 @@ const particulars = { name: 'Student One', studentId: 'PG01', programme: 'Comput
 const course = { courseName: 'Research methods', courseCode: 'WQD7001', semesterSession: 'S1 2026/2027', grade: 'Distinction' };
 
 test('Particulars are read only and missing registry values carry honest correction guidance', () => {
-  const html = renderToStaticMarkup(<sections.SupervisorStudentParticulars particulars={particulars} correctionGuidance />);
-  for (const value of ['Student One', 'PG01', 'Computing', 'S1 2026/2027', 'student@example.test', 'Not recorded']) assert.ok(html.includes(value));
+  const html = renderToStaticMarkup(<sections.StudentRecord particulars={particulars} />);
+  for (const value of ['Student One', 'PG01', 'Computing', 'S1 2026/2027', 'student@example.test']) assert.ok(html.includes(value));
   assert.match(html, /Postgraduate Office/);
   assert.doesNotMatch(html, /<input|Maya|verified/i);
-  assert.ok(html.includes(`class="${typography.label}"`));
-  assert.ok(html.includes(`class="${typography.body} mt-1`));
+  assert.doesNotMatch(html, /Phone|Address|Identity type|NRIC/);
+  const missing = renderToStaticMarkup(<sections.StudentRecord particulars={{ ...particulars, email: '' }} />);
+  assert.match(missing, /Not recorded/);
 });
 
 test('Courses use labelled repeatable rows with bounded inputs and an explicit none choice', () => {

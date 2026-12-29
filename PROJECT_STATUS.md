@@ -1,3 +1,73 @@
+## Calendar publication badge
+
+The published Calendar header badge now reads PUBLISHED. A focused check passed for all four badge labels. The Calendar browser suite timed out.
+
+## Project schedule and development iterations
+
+Sections 1.5 and 3.2 of the working report now map eight FYP1 activities and ten FYP2 activities to six development iterations. Week ranges remain indicative because the available records do not establish exact start and end weeks for every activity. Local deployment and recovery checks are documented separately from planned stakeholder acceptance, final evaluation and viva preparation.
+
+## Chapter 6 implementation and deployment review
+
+The working report distinguishes the campus demonstration, the local HTTPS deployment and recovery checks, and the proposed Azure host. The review covered 60 embedded visuals and updated RP1 eligibility, appointment monitoring, evaluator handover and scheduled task generation. Figures 6.3.2.1 and 6.3.2.7 now use current Chrome captures from the student application component with fictional fixture data and the local campus Office portal respectively. Both embedded images and captions were verified in Google Docs. The captures are interface evidence only.
+
+## Automatic evaluation tasks
+
+Added a scheduled-period warning with the opening time, immediate read-only access and the option to wait for automatic generation. Browser tests cover waiting without creating tasks and the unchanged open-period confirmation.
+
+Enabled one-minute checks in the deployment scheduler and started the campus marks worker. Verified two local passes with 10 existing tasks and no missing assignments. Verified the live Generated badge and manual review and cancel flow. Targeted checks passed for opening, late eligibility, repeat runs, scheduler ordering, checklist coverage and manual generation. Deployment outside the local campus instance is pending.
+
+## Current appointment filters
+
+Grouped three less common project stages under Other in current Supervisory teams and Panel assignments. Verified both dropdowns, clearing filters, RP1 student lists and RP1 Excel exports locally. All 90 targeted backend tests, 17 frontend tests and TypeScript checks passed.
+
+## Supervisor application student particulars
+
+Separated the read-only university record from identity and contact details. The inline editor replaces the saved summary. Verified empty and editing layouts with sample data at 320, 390 and 1200 pixels. Section A tests, browser draft regressions and TypeScript checks passed.
+
+## First supervisor appointments require current RP1
+
+The student message now explains that applying for a supervisor requires an RP1 project stage this semester. It directs students to their dashboard or Programme Coordinator based on their RP1 record.
+
+New applications, lecturer acceptance and coordinator approval require effective RP1 in the active application semester. Existing applications remain on file. The six pending requests in the existing local campus database were marked Not started at verification and cannot advance until eligible. No existing registrations were changed.
+
+All 288 focused Django tests, 12 frontend checks and TypeScript validation passed. A live student check confirmed the blocking message on New application. A fresh campus setup in a rolled-back test transaction verified 38 accounts, six eligible pending applications and nine approved appointments.
+
+## Current-semester RP1 appointment attention
+
+Supervisor and Panel attention now count current RP1 gaps and default to RP1 on entry and reset. Both tables omit the semester label beside the heading. Wider coverage remains available through the stage filter. No registration, approval, assignment or semester data was changed.
+
+All 89 focused Django tests and 19 frontend checks passed, along with TypeScript validation. The local campus browser check for Semester I 2026/2027 showed 0 RP1 students missing a supervisor and 9 missing a panel. All 15 students in the broader Supervisor view were recorded as Not started. Verified stage switching, Clear filters, Excel contents and mobile width on both pages.
+
+## Chapter 7 functional and integration test review
+
+The working report retains 92 cases across 92 tables. The five module sections map 28 requirements to 16 use cases. The coverage index is in [Phase4-Coverage.csv](outputs/Phase4-Coverage.csv). [Phase4-Evidence.zip](outputs/Phase4-Evidence.zip) includes the overlapping Django runs, supplementary checks and TypeScript navigation log. The broader run passed 544 of 545 tests. One availability pagination test generated dates outside its semester during setup. Its assertions passed with the fixture reference date. The checked-in test still depends on the current date. All 158 focused checks, two supplementary checks and three TypeScript test files passed. These results do not establish a manual pass rate or stakeholder acceptance.
+
+Open checks include separate supporting notes under FR-18, displayed dates and live task destinations by role under FR-60 and FR-61, and final pagination. NFR-01 remains on hold. No production code, checked-in tests or application requirements changed.
+
+## Chapter 4 use case tables
+
+The working report covers the 16 existing use cases across supervisor appointments, panel appointments, marks, workflow and dashboard modules (UC07–UC20 and UC31–UC32). Each alternative and exception flow has its own merged label, heading and step rows. UC14 describes student-facing panel status and confirmed member details. FR-30 now matches UC14. Check final pagination and refresh the contents before submission. No application code or test results changed.
+
+## FYP report evidence in Chapters 1 and 3
+
+The [working report](https://docs.google.com/document/d/1qrNL78wPaB8vi7Lb_5iAvc2ho77oigtXKTgxfLUc41k/edit?tab=t.0) links Sections 1.6–1.7 and 3.4–3.6 to the AP I logbook, administrative records and existing tests. INT-01-001 establishes when the supervisor receives an assessment task. UT-05-004 checks event visibility. Neither establishes staff time savings or wider educational participation. Stakeholder acceptance, measured efficiency and the final contents refresh remain outstanding.
+
+## Phase 1 report proposal
+
+The [Phase 1 review tab](https://docs.google.com/document/d/1qrNL78wPaB8vi7Lb_5iAvc2ho77oigtXKTgxfLUc41k/edit?tab=t.hpmrh9uthjd) preserves the earlier proposal. The agreed scope retains 28 functional requirements, three non-functional requirements and 16 use cases. Section 4.3 now contains the revised wording for all 28 existing requirements across the five modules. The use case mappings and priorities are unchanged. The report aligns NFR-02 and ST-02-002. NFR-01 remains on hold.
+
+## FYP report evidence and presentation
+
+The working report now links the development iterations to the implementation, explains capacity and submission safeguards, and documents the interface in Section 6.5. Sections 7.1.1 and 7.8 describe test purpose, pass criteria and results. Use actual browser captures and screenshots of recorded output for report evidence. Keep dated execution history in the supporting records. Every extracted line in `outputs/FYP-Report-Captures.zip` was checked against the source log. The 28 Marks visual scenarios passed. A separate contextual feedback test failed in the combined run and passed in isolation. No new test run, application change or requirement change was made for this revision.
+
+The Phase 3 and 7 follow-up expanded the implementation and methodology sections and refreshed the Google Docs table of contents. The Chrome keyboard check at 390 pixels confirmed that selecting the current page selects ten of 27 matching lecturers and restores focus to the selection control. See `outputs/Phase3-Keyboard-Evidence.zip` for the browser captures, script and log. This check covers a single interaction. Stakeholder acceptance and a final page-by-page layout review remain outstanding.
+
+## Chapter 7 browser checks (28 December 2026)
+
+NFR-01 passed for eight of nine actions in Chrome 159.0.8154.113 and Edge 159.0.4402.78. The controlled HTTP tests showed success toasts within 488.7 ms in all 48 successful-action trials. A rejected calendar edit displayed an inline error within 35.1 ms in six trials and did not show the required error toast. This remains an open discrepancy. No application behaviour or requirement was changed.
+
+For NFR-03, each installed browser passed 149 appointment scenarios using controlled responses and 87 live Django checks with synthetic records. All eight native Excel downloads opened with openpyxl, including the two Coordinator files without Marks. The export retest passed with an isolated Playwright 1.66.1 driver after a target closure with 1.48.0. See `outputs/Chapter7-NFR-Evidence.zip` for screenshots, measurements, logs and workbooks.
+
 ## Workflow reconciliation dialog retest (27 December 2026)
 
 Reproduced the disappearing reason by pausing the refresh after the repair committed. Moved form cleanup to dialog completion. Verified that reasons remain visible during refresh for repairs and warning acceptance, and that refresh failure recovery does not repeat a write. All 69 Chrome scenarios, 36 live browser assertions across two Django journeys, TypeScript and the production build passed. Vite reported its existing bundle size warning. See `outputs/workflow-retest/index.html` for 71 UI screenshots including the original failure, plus seven test log pages.

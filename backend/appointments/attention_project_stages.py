@@ -4,18 +4,20 @@ from academics.services import current_effective_semester
 from accounts.project_stages import project_stages, shown
 
 
-CURRENT_ROSTER_STAGES = ('P1', 'P2', 'NOT_CONFIRMED', 'NOT_STARTED', 'NOT_STUDYING', 'COMPLETED')
+OTHER_ROSTER_STAGES = ('NOT_STARTED', 'NOT_STUDYING', 'COMPLETED')
+CURRENT_ROSTER_STAGES = ('P1', 'P2', 'NOT_CONFIRMED', 'OTHER', *OTHER_ROSTER_STAGES)
+ATTENTION_STAGE = 'P1'
 
 
 def project_stage_filter(params, category):
     value = str(params.get('projectStage', '')).strip()
     allowed = {
-        'students': ('', 'P1', 'P2', 'NOT_CONFIRMED'),
+        'students': ('', 'ALL', 'P1', 'P2', 'NOT_CONFIRMED'),
         'current_roster': ('', *CURRENT_ROSTER_STAGES),
     }.get(category, ('',))
     if value not in allowed:
         raise ValidationError({'projectStage': 'Unsupported project stage filter.'})
-    return value
+    return ATTENTION_STAGE if category == 'students' and not value else value
 
 
 def attention_stages(semester, student_ids):
@@ -43,7 +45,17 @@ def filter_attention_stages(rows, semester, student_field, stage):
     if not semester:
         return rows, {}
     stages = attention_stages(semester, list(rows.order_by().values_list(student_field, flat=True)))
-    return rows.filter(**{f'{student_field}__in': [pk for pk, value in stages.items() if value == stage]}), stages
+    selected = OTHER_ROSTER_STAGES if stage == 'OTHER' else (stage,)
+    return rows.filter(**{f'{student_field}__in': [pk for pk, value in stages.items() if value in selected]}), stages
+
+
+def missing_appointment_rows(rows, semester, student_field, stage=ATTENTION_STAGE):
+    """Only an explicit wider review can include students outside this semester's RP1."""
+    if not semester:
+        return rows.none(), {}
+    if stage == 'ALL':
+        return rows, None
+    return filter_attention_stages(rows, semester, student_field, stage)
 
 
 def stage_coverage_page(data, semester, stages):

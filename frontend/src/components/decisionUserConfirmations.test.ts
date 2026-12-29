@@ -29,7 +29,7 @@ test('Repair preserves required acknowledgement and task assignment only support
  const assignment=readFileSync(new URL('./EvaluationTaskAssignment.tsx',import.meta.url),'utf8');
  assert.match(repair,/expectedFingerprint: preview\.issue\.fingerprint/);
  assert.match(repair,/!reason\.trim\(\) \|\| !confirmed/);
- assert.match(assignment,/title="Generate evaluation tasks\?"/);
+ assert.match(assignment,/title="Generate missing tasks\?"/);
  assert.doesNotMatch(assignment,/Assign backup evaluator|createBackupEvaluationTask/);
 });
 

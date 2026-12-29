@@ -51,24 +51,24 @@ async function mount(kind: 'contact' | 'nomination' | 'replacement', busy = fals
   root?.unmount(); router?.dispose(); container.innerHTML = ''; sessionStorage.clear(); writes = 0; fail = false; hold = false; release = undefined;
   router = createMemoryRouter([{path: '/', element: <Harness kind={kind} busy={busy}/>}, {path: '/other', element: <p>Application list</p>}]);
   root = createRoot(container); root.render(<React.StrictMode><RouterProvider router={router}/></React.StrictMode>);
-  await until(() => kind === 'contact' ? button('Edit contact details') : lecturerInput());
+  await until(() => kind === 'contact' ? button('Edit details') : lecturerInput());
 }
 const lecturerInput = () => document.querySelector<HTMLInputElement>('input[role="combobox"]');
 async function openLecturers() {lecturerInput()!.focus(); lecturerInput()!.click(); await pause();}
 async function scenario(name: string, run: () => Promise<void>) {try {await run(); results.push({name});} catch (error) {results.push({name, error: String(error)});}}
 await scenario('Contact untouched and reverted Cancel stays quiet', async () => {
-  await mount('contact'); await click('Edit contact details'); await click('Cancel'); check(button('Edit contact details') && !document.querySelector('dialog[open]'), 'Untouched contact prompted');
-  await click('Edit contact details'); await change('#application-phone', '999'); await change('#application-phone', particulars.phone); await click('Cancel'); check(button('Edit contact details') && !document.querySelector('dialog[open]'), 'Reverted contact prompted');
+  await mount('contact'); await click('Edit details'); await click('Cancel'); check(button('Edit details') && !document.querySelector('dialog[open]'), 'Untouched contact prompted');
+  await click('Edit details'); await change('#application-phone', '999'); await change('#application-phone', particulars.phone); await click('Cancel'); check(button('Edit details') && !document.querySelector('dialog[open]'), 'Reverted contact prompted');
 });
 await scenario('Contact Keep editing and child discard preserve parent work', async () => {
-  await mount('contact'); await change('#parent-draft', 'Keep application writing'); await click('Edit contact details'); await change('#application-phone', '999'); await click('Cancel');
+  await mount('contact'); await change('#parent-draft', 'Keep application writing'); await click('Edit details'); await change('#application-phone', '999'); await click('Cancel');
   check(document.querySelector('dialog[open]'), 'Dirty contact Cancel discarded without consent'); await click('Keep editing'); check(document.querySelector<HTMLInputElement>('#application-phone')?.value === '999', 'Keep editing lost contact');
-  await click('Cancel'); await click('Discard changes'); await until(() => button('Edit contact details')); await click('Edit contact details'); check(document.querySelector<HTMLInputElement>('#application-phone')?.value === particulars.phone, 'Discarded contact resurrected'); await click('Cancel');
+  await click('Cancel'); await click('Discard changes'); await until(() => button('Edit details')); await click('Edit details'); check(document.querySelector<HTMLInputElement>('#application-phone')?.value === particulars.phone, 'Discarded contact resurrected'); await click('Cancel');
   await click('Back to applications'); check(document.querySelector('dialog[open]') && document.querySelector<HTMLInputElement>('#parent-draft')?.value === 'Keep application writing', 'Child discard cleared parent protection'); check(writes === 0, 'Cancellation wrote');
 });
 await scenario('Contact successful save leaves unrelated parent draft protected', async () => {
-  await mount('contact'); await change('#parent-draft', 'Unsaved application'); await click('Edit contact details'); await change('#application-phone', '999'); await click('Save contact details'); await until(() => button('Edit contact details'));
-  check(writes === 1, 'Contact save duplicated'); await click('Edit contact details'); check(document.querySelector<HTMLInputElement>('#application-phone')?.value === '999', 'Saved baseline lost'); await click('Cancel'); check(!document.querySelector('dialog[open]'), 'Saved contact still dirty'); await click('Back to applications'); check(document.querySelector('dialog[open]'), 'Saving contact cleared parent draft');
+  await mount('contact'); await change('#parent-draft', 'Unsaved application'); await click('Edit details'); await change('#application-phone', '999'); await click('Save changes'); await until(() => button('Edit details'));
+  check(writes === 1, 'Contact save duplicated'); await click('Edit details'); check(document.querySelector<HTMLInputElement>('#application-phone')?.value === '999', 'Saved baseline lost'); await click('Cancel'); check(!document.querySelector('dialog[open]'), 'Saved contact still dirty'); await click('Back to applications'); check(document.querySelector('dialog[open]'), 'Saving contact cleared parent draft');
 });
 await scenario('Contact identity type and number save together', async () => {
   const choose = async (label: string) => {
@@ -77,15 +77,15 @@ await scenario('Contact identity type and number save together', async () => {
     [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node => node.textContent?.trim() === label)!.click(); await pause();
   };
   const number = () => document.querySelector<HTMLInputElement>('#application-identity-number')!;
-  await mount('contact'); await click('Edit contact details'); check(number().disabled, 'Number open without an identity type');
+  await mount('contact'); await click('Edit details'); check(number().disabled, 'Number open without an identity type');
   await choose('NRIC'); check(!number().disabled, 'Number closed after choosing a type'); await change('#application-identity-number', '990101-14-5678');
-  await click('Save contact details'); await until(() => button('Edit contact details')); check(writes === 1, 'Identity save duplicated');
-  await click('Edit contact details'); check(number().value === '990101-14-5678', 'Saved identity lost');
+  await click('Save changes'); await until(() => button('Edit details')); check(writes === 1, 'Identity save duplicated');
+  await click('Edit details'); check(number().value === '990101-14-5678', 'Saved identity lost');
   await choose('Passport'); check(number().value === '', 'Previous number kept for the new type'); await choose('NRIC'); check(number().value === '990101-14-5678', 'Saved number not restored');
   await click('Cancel'); check(!document.querySelector('dialog[open]'), 'Restored identity still dirty');
 });
 await scenario('Contact pending and failed save retain input', async () => {
-  await mount('contact'); await click('Edit contact details'); await change('#application-phone', '999'); hold = true; fail = true; await click('Save contact details'); await until(() => release); await click('Cancel'); check(document.querySelector('#application-phone'), 'Pending save closed editor'); release!(); await until(() => document.body.textContent?.includes('Fixture phone failure.')); check(writes === 1 && document.querySelector<HTMLInputElement>('#application-phone')?.value === '999', 'Failed save lost draft'); await click('Cancel'); check(document.querySelector('dialog[open]'), 'Failed draft unprotected');
+  await mount('contact'); await click('Edit details'); await change('#application-phone', '999'); hold = true; fail = true; await click('Save changes'); await until(() => release); await click('Cancel'); check(document.querySelector('#application-phone'), 'Pending save closed editor'); release!(); await until(() => document.body.textContent?.includes('Fixture phone failure.')); check(writes === 1 && document.querySelector<HTMLInputElement>('#application-phone')?.value === '999', 'Failed save lost draft'); await click('Cancel'); check(document.querySelector('dialog[open]'), 'Failed draft unprotected');
 });
 for (const kind of ['nomination', 'replacement'] as const) {
   await scenario(kind + ' clean and reverted Cancel stays quiet', async () => {

@@ -9,7 +9,7 @@ from academics.capacity import (
 )
 from accounts.authorization import coordinator_manages_programme
 from accounts.eligibility import user_is_assignable_lecturer
-from appointments.student_eligibility import student_is_workflow_eligible
+from appointments.student_eligibility import student_is_workflow_eligible, supervisor_review_issue
 from accounts.models import Lecturer
 
 from .models import (
@@ -187,6 +187,9 @@ def approve_supervisor_application(*, application_id, actor):
         raise SupervisorApprovalConflict(
             "The student's lifecycle status does not permit final approval."
         )
+    issue = supervisor_review_issue(application)
+    if issue:
+        raise SupervisorApprovalConflict(issue)
     if not user_is_assignable_lecturer(application.proposed_supervisor):
         raise SupervisorApprovalConflict(
             "The proposed supervisor is not eligible for a new appointment."

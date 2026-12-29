@@ -439,10 +439,16 @@ class RPStageAppointmentHandoffTests(APITestCase):
         self.application.save(update_fields=['status'])
 
         self.client.force_authenticate(self.student_user)
+        availability = '/api/academics/operational-periods/availability/'
+        query = {'activity': 'SUPERVISOR_APPLICATION'}
+        before = self.client.get(availability, query).data
+        self.assertEqual(before['status'], 'RP1_REQUIRED')
+        self.assertIn('dashboard', before['message'])
         response = self.client.post('/api/registry/project-stages/mine/', {'answer': 'YES'}, format='json')
         self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(self.client.get(availability, query).data['canSubmit'])
         self.assertEqual(self.stage(self.semester).source, 'STUDENT')
-        rows = self.attention('supervisor', projectStage='P1')['results']
+        rows = self.attention('supervisor')['results']
         self.assertEqual([(row['id'], row['projectStage'], row['projectSemester']) for row in rows],
             [(self.student.pk, 'P1', self.semester.label)])
         self.assertEqual(self.attention('supervisor', projectStage='P2')['results'], [])
@@ -451,8 +457,8 @@ class RPStageAppointmentHandoffTests(APITestCase):
         response = self.client.post(f'/api/appointments/supervisor/applications/{self.application.pk}/coordinator-approve/')
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(self.stage(self.semester).source, 'SUPERVISOR_APPROVAL')
-        self.assertEqual(self.attention('supervisor', projectStage='P1')['results'], [])
-        rows = self.attention('panel', projectStage='P1')['results']
+        self.assertEqual(self.attention('supervisor')['results'], [])
+        rows = self.attention('panel')['results']
         self.assertEqual([(row['id'], row['projectStage'], row['projectSemester']) for row in rows],
             [(self.student.pk, 'P1', self.semester.label)])
 
@@ -470,6 +476,7 @@ class RPStageAppointmentHandoffTests(APITestCase):
 
         semester = self.advance(term='SPECIAL')
         for module, expected in (('supervisor', student), ('panel', self.student)):
+            self.assertEqual(self.attention(module, student=expected)['results'], [])
             self.assertEqual(self.attention(module, student=expected, projectStage='P1')['results'], [])
             rows = self.attention(module, student=expected, projectStage='P2', size=50)['results']
             self.assertEqual([(row['id'], row['projectStage'], row['projectSemester']) for row in rows],

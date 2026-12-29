@@ -78,7 +78,7 @@ export function MarkSubmissionMonitoring({ periods = [], onViewRecords, onGenera
             <td className="data-td whitespace-nowrap tabular-nums">{total ? `${submitted} of ${total} submitted` : <span aria-label="No evaluation tasks">—</span>}</td>
             <td className="data-td"><div className="flex flex-wrap items-center gap-2">
                 <StatusBadge tone={missing === 'error' ? 'neutral' : taskStatus.tone}>{missing === 'error' ? 'Status unavailable' : taskStatus.label}</StatusBadge>
-                {missing === 'error' ? <PortalButton size="sm" onClick={() => setAttempt(value => value + 1)}>Retry status</PortalButton> : taskStatus.canGenerate && onGenerateTasks ? <PortalButton size="sm" onClick={() => onGenerateTasks(period.id)}>Generate tasks</PortalButton> : null}
+                {missing === 'error' ? <PortalButton size="sm" onClick={() => setAttempt(value => value + 1)}>Retry status</PortalButton> : taskStatus.canGenerate && onGenerateTasks ? <PortalButton size="sm" onClick={() => onGenerateTasks(period.id)}>Generate missing tasks</PortalButton> : null}
             </div></td>
             <td className="data-td whitespace-nowrap">{onViewRecords ? <PortalButton size="sm" aria-label={`View records for ${period.name}`} onClick={() => onViewRecords('All Records', period.id)}>View records</PortalButton> : '—'}</td>
           </tr>;

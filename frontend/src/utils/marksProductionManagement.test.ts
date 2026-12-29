@@ -27,6 +27,7 @@ const period = {
   id: 4,
   lifecycleStatus: 'PUBLISHED',
   effectiveStatus: 'OPEN',
+  missingTaskCount: 0,
   taskTotals: {
     total: 8,
     submitted: 3,
@@ -39,7 +40,7 @@ assert.deepEqual(
   [
     { id: 'period', taskName: 'Configure mark entry period', status: 'COMPLETED', actionLabel: 'Open' },
     { id: 'rubric', taskName: 'Define rubric components', status: 'COMPLETED', actionLabel: 'View' },
-    { id: 'tasks', taskName: 'Generate evaluation tasks', status: 'COMPLETED', actionLabel: 'View' },
+    { id: 'tasks', taskName: 'Generate evaluation tasks', status: 'COMPLETED', statusLabel: 'Generated', actionLabel: 'View' },
     { id: 'monitor', taskName: 'Monitor mark submissions', status: 'PENDING', actionLabel: 'Review' },
   ],
 );
@@ -82,6 +83,11 @@ assert.deepEqual(
 
 const archivedPeriod = { ...period, lifecycleStatus: 'ARCHIVED', taskTotals: { total: 8, submitted: 8 } };
 const emptyPeriod = { ...period, taskTotals: { total: 0, submitted: 0 } };
+const taskLabel = (periods: typeof period[]) => buildMarksSetupChecklist(periods, [rubric]).find(item => item.id === 'tasks')?.statusLabel;
+assert.equal(taskLabel([period, { ...period, missingTaskCount: 2 }]), '2 missing');
+assert.equal(taskLabel([period, { ...period, effectiveStatus: 'SCHEDULED', missingTaskCount: 1 }]), 'Scheduled');
+assert.equal(taskLabel([{ ...period, effectiveStatus: 'CLOSED' }]), 'No open periods');
+assert.equal(buildMarksSetupChecklist([period, emptyPeriod], [rubric])[2].status, 'PENDING');
 for (const periods of [[archivedPeriod], [emptyPeriod, archivedPeriod]]) {
   const checklist = buildMarksSetupChecklist(periods, [rubric]);
   assert.equal(checklist.find(item => item.id === 'tasks')?.status, 'PENDING', 'archived tasks cannot satisfy current task setup');

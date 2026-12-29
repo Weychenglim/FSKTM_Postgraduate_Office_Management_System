@@ -23,6 +23,7 @@ class ReservationFixture:
         index = Student.objects.count() + 1
         user = User.objects.create_user(email=f"reservation-{index}@example.test", full_name=f"Applicant {index}", role=User.Role.STUDENT)
         student = Student.objects.create(user=user, matric_no=f"RES-{index}", programme=self.student_user.student.programme, intake_semester="Synthetic semester")
+        fixture.register_rp1(student, semester or self.academic_semester)
         return SupervisorApplication.objects.create(student=student, proposed_supervisor=self.supervisor_user,
             academic_semester=semester or self.academic_semester, research_title="Synthetic capacity research", research_abstract="Synthetic proposal.",
             status="PENDING_COORDINATOR" if accepted else "SUBMITTED_TO_SUPERVISOR")

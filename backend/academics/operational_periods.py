@@ -350,7 +350,19 @@ def revoke_exception(*, actor, exception, reason, expected_revision=None):
     return exception
 
 
-def resolve_availability(*, semester, activity, student, participant, now=None):
+def resolve_availability(*, semester, activity, student, participant, now=None, replacement=False):
+    result = _window_availability(semester=semester, activity=activity, student=student, participant=participant, now=now)
+    if (result['canSubmit'] and student and not replacement
+            and activity == OperationalPeriod.Activity.SUPERVISOR_APPLICATION):
+        from appointments.student_eligibility import supervisor_stage_issue
+        issue = supervisor_stage_issue(student, semester)
+        if issue:
+            result.update(canSubmit=False, status='RP1_REQUIRED', message=issue,
+                          opensAt=None, closesAt=None, effectiveDueAt=None)
+    return result
+
+
+def _window_availability(*, semester, activity, student, participant, now=None):
     now = now or timezone.now()
     result = dict(enforcementEnabled=False,canSubmit=False,status='UNAVAILABLE',opensAt=None,closesAt=None,effectiveDueAt=None,
                   message='No active academic semester is accepting submissions.')
@@ -398,13 +410,14 @@ def resolve_availability(*, semester, activity, student, participant, now=None):
     return result
 
 
-def assert_intake_allowed(*, semester, activity, student, participant, lock=False):
+def assert_intake_allowed(*, semester, activity, student, participant, lock=False, replacement=False):
     if lock:
         semester = _semester_lock(semester)
         if student is not None:
             student = Student.objects.select_for_update().get(pk=student.pk)
         participant = User.objects.get(pk=participant.pk)
-    availability = resolve_availability(semester=semester,activity=activity,student=student,participant=participant)
+    availability = resolve_availability(semester=semester,activity=activity,student=student,participant=participant,
+                                        replacement=replacement)
     if not availability['canSubmit']:
         raise OperationalConflict(availability['message'])
     return availability

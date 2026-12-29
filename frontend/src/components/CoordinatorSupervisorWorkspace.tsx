@@ -11,6 +11,7 @@ import { SupervisorWorkspaceNavigation } from './SupervisorWorkspaceNavigation';
 import { AppointmentViewSwitch, RequestViewSwitch, WorkspaceRecordTable, WorkspaceSectionHeader } from './RequestWorkspacePrimitives';
 import { useListState } from './ListState';
 import { ProjectStageFilter, projectStageLabel } from './AttentionProjectStage';
+import {rosterStageGroup} from '../utils/rosterStage';
 import { EmptyState, LoadingState, ErrorState } from './StateViews';
 import { requestStatusLabel } from '../utils/lecturerRequests';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
@@ -74,12 +75,13 @@ export function CoordinatorStudentBrowse({group,source,refreshVersion,onOpen}: {
  const {scopeKey,api,role}=useStaffSupervisorBrowse();
  const scope=group?`${scopeKey}-students:${group.id}:${source?.q??''}:${source?.programme??''}:${source?.semester??''}:${source?.projectStage??''}`:`${scopeKey}-team-students`;
  const f=useCoordinatorFilters(scope,'name',source);
- const [projectStage,setProjectStage]=useListState(scope,'projectStage',String(source?.projectStage??''));
+ const [savedStage,setProjectStage]=useListState(scope,'projectStage',String(source?.projectStage??''));
+ const projectStage=rosterStageGroup(savedStage);
  const params={...f.params,projectStage,sort:'name',supervisor:group?.id};
  const result=useCoordinatorPage(api.students,{...params,view:'students'},refreshVersion);
  const hasFilters = Boolean(f.q.trim() || f.programme || f.semester || projectStage);
  return <section className="appointment-workspace-card rounded-2xl border border-slate-200 bg-white"><WorkspaceSectionHeader title={group?'Students under supervision':'Current teams'} />
- <CoordinatorFiltersBar filters={{...f,sort:'name',reset:()=>{f.reset();setProjectStage('');}}} extraFilters={<ProjectStageFilter includeOtherStates value={projectStage} onChange={f.change(setProjectStage)} semester={result.data?.projectSemester}/>} facets={result.data?.facets} includeStatusAndDates={false} searchLabel="Find a student or supervisor" sortOptions={[["name","Student name"]]} actions={<SupervisionWorkbookExport role={role} params={params} lecturer={!!group} disabled={result.loading||!!result.error}/>} />
+ <CoordinatorFiltersBar filters={{...f,sort:'name',reset:()=>{f.reset();setProjectStage('');}}} extraFilters={<ProjectStageFilter includeOtherStates="grouped" value={projectStage} onChange={f.change(setProjectStage)} semester={result.data?.projectSemester}/>} facets={result.data?.facets} includeStatusAndDates={false} searchLabel="Find a student or supervisor" sortOptions={[["name","Student name"]]} actions={<SupervisionWorkbookExport role={role} params={params} lecturer={!!group} disabled={result.loading||!!result.error}/>} />
  <PageState {...result} empty={!result.data?.results.length} filtered={hasFilters} emptyMessage={hasFilters ? 'No students match your filters.' : 'No current students under supervision.'}/>
  {!result.loading&&!result.error&&result.data?.results.length?<CoordinatorDataTable label="Current supervisory teams" columns={['Student','Programme','Project stage',group?'Relationship':'Primary supervisor','Action']} rows={result.data.results.map(row=>({key:row.id,cells:[identity(row.studentName,row.matricNo),row.programme,projectStageLabel(row.projectStage),group?row.relationship:row.primarySupervisor?.name??'Not appointed',<PortalButton size="sm" onClick={()=>onOpen(row.matricNo)}>View supervision</PortalButton>]}))}/>:null}
  {!result.loading&&!result.error?<CoordinatorPageFooter data={result.data} filters={f} noun="students"/>:null}</section>;
@@ -88,12 +90,13 @@ export function CoordinatorSupervisorBrowse({refreshVersion,onOpen,viewActions}:
  const {scopeKey,api,role}=useStaffSupervisorBrowse();
  const scope=`${scopeKey}-team-supervisors`;
  const f=useCoordinatorFilters(scope,'name');
- const [projectStage,setProjectStage]=useListState(scope,'projectStage','');
+ const [savedStage,setProjectStage]=useListState(scope,'projectStage','');
+ const projectStage=rosterStageGroup(savedStage);
  const params={...f.params,projectStage};
  const result=useCoordinatorPage(api.supervisors,{...params,view:'supervisors'},refreshVersion);
  const hasFilters = Boolean(f.q.trim() || f.programme || f.semester || projectStage);
  return <section className="appointment-workspace-card rounded-2xl border border-slate-200 bg-white"><WorkspaceSectionHeader title="Current teams" actions={viewActions}/>
- <CoordinatorFiltersBar filters={{...f,reset:()=>{f.reset();setProjectStage('');}}} extraFilters={<ProjectStageFilter includeOtherStates value={projectStage} onChange={f.change(setProjectStage)} semester={result.data?.projectSemester}/>} facets={result.data?.facets} includeStatusAndDates={false} searchLabel="Find a student or supervisor" sortOptions={[["name","Supervisor name"],["primary","Most primary students"],["supporting","Most supporting students"]]} actions={<SupervisionWorkbookExport role={role} params={params} disabled={result.loading||!!result.error}/>} />
+ <CoordinatorFiltersBar filters={{...f,reset:()=>{f.reset();setProjectStage('');}}} extraFilters={<ProjectStageFilter includeOtherStates="grouped" value={projectStage} onChange={f.change(setProjectStage)} semester={result.data?.projectSemester}/>} facets={result.data?.facets} includeStatusAndDates={false} searchLabel="Find a student or supervisor" sortOptions={[["name","Supervisor name"],["primary","Most primary students"],["supporting","Most supporting students"]]} actions={<SupervisionWorkbookExport role={role} params={params} disabled={result.loading||!!result.error}/>} />
  <PageState {...result} empty={!result.data?.results.length} filtered={hasFilters} emptyMessage={hasFilters ? 'No supervisory teams match your filters.' : 'No current supervisory teams.'}/>
  {!result.loading&&!result.error&&result.data?.results.length?<CoordinatorSupervisorTable rows={result.data.results} onOpen={group=>onOpen(group,params)}/>:null}
  {!result.loading&&!result.error?<CoordinatorPageFooter data={result.data} filters={f} noun="supervisors"/>:null}</section>;
