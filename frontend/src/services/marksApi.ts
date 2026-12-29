@@ -63,9 +63,11 @@ export async function getEvaluationPreviewTasks(): Promise<EvaluationPreviewTask
 export async function getEvaluationPeriods(
   includeArchived = false,
   semester?: string,
+  taskCoverage = false,
 ): Promise<EvaluationPeriodOption[]> {
   const query = new URLSearchParams();
   if (includeArchived) query.set('includeArchived', 'true');
+  if (taskCoverage) query.set('taskCoverage', 'true');
   if (semester) query.set('semester', semester);
   return request<EvaluationPeriodOption[]>(`/marks/periods/${query.size ? `?${query}` : ''}`);
 }

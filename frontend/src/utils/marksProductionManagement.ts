@@ -64,6 +64,8 @@ export function replaceEvaluationTask(
 }
 
 type SetupPeriod = {
+  effectiveStatus?: string;
+  missingTaskCount?: number;
   lifecycleStatus: EvaluationPeriodLifecycle | string;
   taskTotals: {
     total: number;
@@ -84,6 +86,7 @@ export type MarksSetupChecklistItem = {
   taskName: string;
   status: 'COMPLETED' | 'PENDING';
   actionLabel: string;
+  statusLabel?: string;
 };
 
 export type MarksAttentionItem = {
@@ -107,11 +110,24 @@ export function formatPeriodStatus(
   return PERIOD_STATUS_LABELS[status];
 }
 
+function taskCoverageLabel(periods: SetupPeriod[]) {
+  const open = periods.filter(period => period.effectiveStatus === 'OPEN');
+  const scheduled = periods.filter(period => period.effectiveStatus === 'SCHEDULED');
+  if (!open.length && !scheduled.length) return 'No open periods';
+  if (open.some(period => period.missingTaskCount == null)) return 'Status unavailable';
+  const missing = open.reduce((sum, period) => sum + (period.missingTaskCount ?? 0), 0);
+  if (missing) return `${missing} missing`;
+  if (open.some(period => !period.taskTotals.total)) return 'No tasks for some periods';
+  if (scheduled.some(period => !period.taskTotals.total || period.missingTaskCount !== 0)) return 'Scheduled';
+  return 'Generated';
+}
+
 export function buildMarksSetupChecklist(
   periods: SetupPeriod[],
   rubrics: SetupRubric[],
 ): MarksSetupChecklistItem[] {
   const currentPeriods = periods.filter(period => period.lifecycleStatus !== 'ARCHIVED');
+  const coverage = taskCoverageLabel(currentPeriods);
   const hasPeriod = currentPeriods.length > 0;
   const hasReadyRubric = rubrics.some(
     (rubric) => rubric.isActive && !rubric.isArchived && rubric.isReady,
@@ -140,7 +156,8 @@ export function buildMarksSetupChecklist(
     {
       id: 'tasks',
       taskName: 'Generate evaluation tasks',
-      status: totalTasks > 0 ? 'COMPLETED' : 'PENDING',
+      status: coverage === 'Generated' ? 'COMPLETED' : 'PENDING',
+      statusLabel: coverage,
       actionLabel: 'View',
     },
     {

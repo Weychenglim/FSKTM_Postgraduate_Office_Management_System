@@ -143,6 +143,7 @@ export interface EvaluationPeriodOption {
   rubric?: RubricVersion;
   auditEvents?: MarksConfigurationAuditEvent[];
   taskTotals: EvaluationTaskTotals;
+  missingTaskCount?: number;
 }
 
 export interface EvaluationRecipientPreview {
