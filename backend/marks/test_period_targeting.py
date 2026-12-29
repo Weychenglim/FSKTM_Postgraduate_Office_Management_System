@@ -114,9 +114,37 @@ class PeriodTargetingTests(APITestCase):
         return response.data
 
     def publish(self, period):
-        response = self.client.post(f"/api/marks/periods/{period.pk}/publish/", {}, format="json")
+        response = self.client.post(f"/api/marks/periods/{period.pk}/publish/", {"confirmImmediateOpen": True}, format="json")
         self.assertEqual(response.status_code, 200, response.data)
         period.refresh_from_db()
+
+    def test_expired_draft_can_be_saved_but_never_published(self):
+        now = timezone.now()
+        period = self.period(closesAt=(now - timezone.timedelta(minutes=1)).isoformat())
+        url = f"/api/marks/periods/{period.pk}/publish/"
+        for body in ({}, {"confirmImmediateOpen": True}):
+            response = self.client.post(url, body, format="json")
+            self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn("expired", response.data["error"])
+        period.refresh_from_db()
+        self.assertEqual(period.lifecycle_status, "DRAFT")
+        self.assertIsNone(period.published_at)
+
+    def test_immediate_open_requires_explicit_confirmation(self):
+        period = self.period()
+        url = f"/api/marks/periods/{period.pk}/publish/"
+        for body in ({}, {"confirmImmediateOpen": False}, {"confirmImmediateOpen": "true"}):
+            response = self.client.post(url, body, format="json")
+            self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn("confirm", response.data["error"])
+        self.publish(period)
+        self.assertEqual(period.effective_status, "OPEN")
+
+    def test_future_period_publishes_without_confirmation(self):
+        period = self.period(opensAt=(timezone.now() + timezone.timedelta(days=1)).isoformat())
+        response = self.client.post(f"/api/marks/periods/{period.pk}/publish/", {}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["effectiveStatus"], "SCHEDULED")
 
     def test_lecturer_queue_and_report_queries_do_not_grow_per_task(self):
         self.profile("queue-0")

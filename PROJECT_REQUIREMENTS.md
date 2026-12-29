@@ -1,3 +1,7 @@
+## Mark entry period publication
+
+Office Staff can save and edit expired drafts. Publishing requires a future closing time. If the opening time has arrived, staff must confirm immediate opening after reviewing the recipient estimate. Future periods follow the usual scheduled publication flow.
+
 ## Automatic evaluation tasks
 
 Before generating scheduled tasks, show the opening date and time in Malaysia time. Explain immediate lecturer visibility, the restriction on entering marks and automatic generation at opening. Offer Wait and Generate now.

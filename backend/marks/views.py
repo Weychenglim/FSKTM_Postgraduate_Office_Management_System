@@ -591,6 +591,7 @@ def period_transition_response(request, pk, action):
         if action == "publish":
             period = publish_evaluation_period(
                 period=period,
+                confirm_immediate_open=request.data.get("confirmImmediateOpen") is True,
                 actor=request.user,
             )
         elif action == "close":

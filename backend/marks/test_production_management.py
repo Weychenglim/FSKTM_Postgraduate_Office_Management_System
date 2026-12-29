@@ -136,6 +136,7 @@ class MarksConfigurationModelTests(TestCase):
 
         published = publish_evaluation_period(
             period=period,
+            confirm_immediate_open=True,
             actor=self.office_admin,
         )
 
@@ -356,7 +357,7 @@ class MarksConfigurationApiTests(APITestCase):
                     status.HTTP_403_FORBIDDEN,
                 )
         self.client.force_authenticate(self.office_admin)
-        self.client.post(f"/api/marks/periods/{period_id}/publish/", {}, format="json")
+        self.client.post(f"/api/marks/periods/{period_id}/publish/", {"confirmImmediateOpen": True}, format="json")
         blocked = self.client.delete(f"/api/marks/periods/{period_id}/")
 
         self.assertEqual(blocked.status_code, status.HTTP_409_CONFLICT)
@@ -412,7 +413,7 @@ class MarksConfigurationApiTests(APITestCase):
     def test_archive_family_preserves_used_versions_and_restores(self):
         rubric_id = self.create_ready_rubric()
         period = self.create_draft_period(rubric_id)
-        published = self.client.post(f"/api/marks/periods/{period.data['id']}/publish/", {}, format="json")
+        published = self.client.post(f"/api/marks/periods/{period.data['id']}/publish/", {"confirmImmediateOpen": True}, format="json")
         self.assertEqual(published.status_code, 200)
         cloned = self.client.post(f"/api/marks/rubrics/{rubric_id}/clone/", {}, format="json")
         self.assertEqual(cloned.status_code, 201)
@@ -492,7 +493,7 @@ class MarksConfigurationApiTests(APITestCase):
 
         published = self.client.post(
             f"/api/marks/periods/{period.data['id']}/publish/",
-            {},
+            {"confirmImmediateOpen": True},
             format="json",
         )
         component_id = published.data["rubric"]["components"][0]["id"]
@@ -512,7 +513,7 @@ class MarksConfigurationApiTests(APITestCase):
         period = self.create_draft_period(rubric_id)
         self.client.post(
             f"/api/marks/periods/{period.data['id']}/publish/",
-            {},
+            {"confirmImmediateOpen": True},
             format="json",
         )
         extended_close = timezone.now() + timezone.timedelta(days=14)
@@ -553,7 +554,7 @@ class MarksConfigurationApiTests(APITestCase):
         period_id = period.data["id"]
         self.client.post(
             f"/api/marks/periods/{period_id}/publish/",
-            {},
+            {"confirmImmediateOpen": True},
             format="json",
         )
 
@@ -582,7 +583,7 @@ class MarksConfigurationApiTests(APITestCase):
         period = self.create_draft_period(rubric_id)
         self.client.post(
             f"/api/marks/periods/{period.data['id']}/publish/",
-            {},
+            {"confirmImmediateOpen": True},
             format="json",
         )
 
