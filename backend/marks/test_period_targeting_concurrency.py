@@ -62,7 +62,7 @@ class PeriodTargetingConcurrencyTests(APITransactionTestCase):
                     cursor.execute("SET statement_timeout = '20s'")
                 barrier.wait(timeout=10)
                 try:
-                    publish_evaluation_period(period=period, actor=self.office)
+                    publish_evaluation_period(period=period, actor=self.office, confirm_immediate_open=True)
                     return "published"
                 except ValidationError as exc:
                     if "coverage" not in str(exc):

@@ -1,3 +1,9 @@
+## Mark entry period publication
+
+Widened the publication dialog to 42rem with two columns for assessment details on larger screens and one on mobile.
+
+Added expiry validation and immediate-opening confirmation to the mark entry review and publication API. All 320 Django marks tests, both publication browser suites and TypeScript checks passed. Browser coverage includes cancellation and crossing both schedule boundaries during review. The local Campus backend was restarted and passed its health check.
+
 ## Calendar publication badge
 
 The published Calendar header badge now reads PUBLISHED. A focused check passed for all four badge labels. The Calendar browser suite timed out.

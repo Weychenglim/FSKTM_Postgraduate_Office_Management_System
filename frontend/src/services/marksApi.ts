@@ -123,10 +123,11 @@ export async function deleteEvaluationPeriod(periodId: number): Promise<void> {
 
 export async function publishEvaluationPeriod(
   periodId: number,
+  confirmImmediateOpen = false,
 ): Promise<EvaluationPeriodOption> {
   return request<EvaluationPeriodOption>(
     `/marks/periods/${periodId}/publish/`,
-    { method: 'POST', body: JSON.stringify({}) },
+    { method: 'POST', body: JSON.stringify(confirmImmediateOpen ? { confirmImmediateOpen } : {}) },
   );
 }
 

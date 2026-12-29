@@ -18,7 +18,7 @@ class PublicationSafeguardsTests(TestCase):
     def period(self, **kwargs):
         values = dict(name='Evaluation', semester=self.academic_semester.label,
                       academic_semester=self.academic_semester, rubric=self.rubric,
-                      opens_at=timezone.now(), closes_at=timezone.now()+timezone.timedelta(days=2))
+                      opens_at=timezone.now()+timezone.timedelta(days=1), closes_at=timezone.now()+timezone.timedelta(days=2))
         values.update(kwargs)
         return EvaluationPeriod.objects.create(**values)
 

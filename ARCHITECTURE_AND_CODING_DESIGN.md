@@ -1,3 +1,7 @@
+## Mark entry period publication
+
+The mark entry review checks the saved schedule when staff open and confirm the dialog. For immediate opening, the client sends `confirmImmediateOpen: true` to `POST /api/marks/periods/{id}/publish/`. Scheduled requests still use `{}`. After locking the draft, the publication service uses the same server timestamp for validation and publication. A closing time at or before that timestamp, or an immediate opening without explicit confirmation, returns HTTP 400 and leaves the draft unchanged. The existing worker handles task generation.
+
 ## Automatic evaluation tasks
 
 EvaluationTaskAssignment uses the freshly fetched period status to display the early generation warning in DecisionDialog. Wait dismisses the dialog without writing. Generate now uses the existing scope and readiness checks.

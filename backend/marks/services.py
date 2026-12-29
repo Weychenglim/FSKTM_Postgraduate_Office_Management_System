@@ -672,7 +672,7 @@ def delete_draft_evaluation_period(*, period, actor):
 
 
 @transaction.atomic
-def publish_evaluation_period(*, period, actor):
+def publish_evaluation_period(*, period, actor, confirm_immediate_open=False):
     _assert_office_admin(actor)
     source_semester_id = period.academic_semester_id
     semester = AcademicSemester.objects.select_for_update().filter(pk=source_semester_id).first()
@@ -713,8 +713,17 @@ def publish_evaluation_period(*, period, actor):
             "A non-archived evaluation period already uses this name and semester."
         )
     before = _period_snapshot(period)
+    now = timezone.now()
+    if period.closes_at <= now:
+        raise ValidationError(
+            "This period has expired. Set a future closing date and time before publishing."
+        )
+    if period.opens_at <= now and confirm_immediate_open is not True:
+        raise ValidationError(
+            "The opening time has passed. Review the period and confirm that mark entry should open now."
+        )
     period.lifecycle_status = EvaluationPeriod.Lifecycle.PUBLISHED
-    period.published_at = timezone.now()
+    period.published_at = now
     period.save(
         update_fields=[
             "lifecycle_status",

@@ -19,7 +19,7 @@ const respond=(body:unknown,status=200)=>new Response(JSON.stringify(body),{stat
 const rubric={id:1,familyCode:'RES',name:'Research',description:'',allowedEvaluatorRoles:['SUPERVISOR','PANEL'],version:1,isActive:true,isReady:true,isLocked:false,targetMark:'100',componentTotal:'100',components:[]};
 const semester={id:1,code:'2026-1',label:'Semester I 2026/2027',lifecycleStatus:'ACTIVE',effectiveStatus:'ACTIVE',startsOn:'2026-10-01',endsOn:'2027-03-31',isEffectiveActive:true,isReadOnly:false};
 const totals={total:0,submitted:0,incomplete:0,overdue:0,supervisor:0,panel:0};
-const makePeriod=(id:number,name:string,lifecycleStatus='DRAFT')=>({id,name,assessment:'P1',semester:semester.label,semesterId:1,semesterCode:'2026-1',rubricId:1,rubricName:'Research',programmeScope:'ALL',programmes:[],evaluatorRoles:['SUPERVISOR','PANEL'],opensAt:'2026-11-01T09:00:00+08:00',closesAt:'2026-11-20T17:00:00+08:00',isOpen:false,lifecycleStatus,effectiveStatus:lifecycleStatus,taskTotals:totals,auditEvents:[]});
+const makePeriod=(id:number,name:string,lifecycleStatus='DRAFT')=>({id,name,assessment:'P1',semester:semester.label,semesterId:1,semesterCode:'2026-1',rubricId:1,rubricName:'Research',programmeScope:'ALL',programmes:[],evaluatorRoles:['SUPERVISOR','PANEL'],opensAt:new Date(Date.now()+86400000).toISOString(),closesAt:new Date(Date.now()+172800000).toISOString(),isOpen:false,lifecycleStatus,effectiveStatus:lifecycleStatus,taskTotals:totals,auditEvents:[]});
 let rows=[makePeriod(1,'First'),makePeriod(2,'Second'),makePeriod(3,'Closed','CLOSED')],writes:{path:string;body:any}[]=[],failWrite=0,failRead=false,holdWrite=false,ackRequired=false,recipientCount=0,releaseWrite:(value:Response)=>void=()=>{},root:Root|null=null;
 window.fetch=async(url,options={})=>{
  const path=new URL(String(url),location.origin).pathname,method=(options as RequestInit).method??'GET';
@@ -76,6 +76,47 @@ await scenario('conflict preserves draft and blocks stale retry until latest rea
 await scenario('pending save settles attempted route after commit and read',async()=>{await mount();await click('First');input('marks-period-name','Saved');holdWrite=true;await click('Save changes');await until(()=>writes.length===1);void router.navigate('/marks');await until(()=>document.querySelector('dialog[open]'));releaseWrite(respond({...rows[0],name:'Saved'}));await until(()=>document.body.innerText.includes('Marks destination'));check(writes.length===1,'Pending route duplicated write');});
 await scenario('failed refresh reports saved warning and recovery does not repeat write',async()=>{await mount();await click('First');input('marks-period-name','Saved');failRead=true;await click('Save changes');await until(()=>writes.length===1&&document.body.innerText.includes('refresh required'));check(status().includes('could not be loaded'),'Missing warning feedback');check(button('Save changes')?.disabled,'Committed write can repeat');failRead=false;await click('Reload saved period');await until(()=>!document.body.innerText.includes('refresh required'));check(writes.length===1,'Recovery repeated write');});
 await scenario('successful archive clears committed reason and hides current row',async()=>{await mount();await click('Closed');await openArchive();input(archiveReason,'Review completed');await click('Archive period');await until(()=>writes.length===1&&!!document.querySelector('[aria-label="Configured evaluation periods"]'));check(writes[0].body.reason==='Review completed','Archive reason absent');check(!document.querySelector('[aria-label="Configured evaluation periods"]')?.textContent?.includes('Closed'),'Archived row remained current');check(!!document.body.innerText.includes('Include archived periods'),'Archive visibility option missing');void router.navigate('/marks');await until(()=>document.body.innerText.includes('Marks destination'));});
+await scenario('expired draft stays editable and cannot publish',async()=>{
+  await mount();
+  rows[0].opensAt=new Date(Date.now()-172800000).toISOString();
+  rows[0].closesAt=new Date(Date.now()-86400000).toISOString();
+  await click('First');
+  await until(()=>document.body.innerText.includes('Set a future closing date'));
+  check(button('Confirm and publish')?.disabled,'Expired draft allowed publishing');
+  check(!document.querySelector<HTMLInputElement>('#marks-period-name')!.disabled,'Expired draft locked');
+  check(writes.length===0,'Expired draft wrote changes');
+});
+await scenario('immediate opening requires confirmation and supports cancellation',async()=>{
+  await mount();
+  rows[0].opensAt=new Date(Date.now()-86400000).toISOString();
+  await click('First');
+  await until(()=>button('Confirm and publish')&&!button('Confirm and publish')!.disabled);
+  await click('Confirm and publish');
+  check(document.querySelector('dialog[open]')?.textContent?.includes('open mark entry immediately'),'Missing warning');
+  await click('Cancel');
+  check(writes.length===0,'Cancel published period');
+  await click('Confirm and publish');
+  await click('Publish and open');
+  await until(()=>writes.length===1);
+  check(writes[0].body.confirmImmediateOpen===true,'Missing explicit confirmation');
+});
+await scenario('review crossing opening and closing times never silently publishes',async()=>{
+  await mount();
+  await click('First');
+  await until(()=>button('Confirm and publish')&&!button('Confirm and publish')!.disabled);
+  await click('Confirm and publish');
+  const realNow=Date.now;
+  try {
+    Date.now=()=>Date.parse(rows[0].opensAt);
+    await click('Publish period');
+    await until(()=>button('Publish and open'));
+    check(writes.length===0,'Opening passed without a warning');
+    Date.now=()=>Date.parse(rows[0].closesAt);
+    await click('Publish and open');
+    await until(()=>document.body.innerText.includes('Set a future closing date'));
+    check(writes.length===0,'Expired during review but published');
+  } finally { Date.now=realNow; }
+});
 await scenario('publication refuses changed saved configuration after review',async()=>{await mount();await click('First');await until(()=>button('Confirm and publish')&&!button('Confirm and publish')!.disabled);await click('Confirm and publish');rows[0]={...rows[0],name:'External edit'};await click('Publish period');await until(()=>document.body.innerText.includes('saved period changed'));check(writes.length===0,'Stale review published');check(field('marks-period-name')==='External edit','Latest configuration not installed');});
 await scenario('failed conflict recovery retains draft and write block',async()=>{await mount();await click('First');input('marks-period-name','Local draft');failWrite=409;await click('Save changes');await until(()=>writes.length===1);failRead=true;await click('Review latest period');await until(()=>document.body.innerText.includes('Couldn’t reload period'));check(field('marks-period-name')==='Local draft','Failed recovery lost draft');check(button('Save changes')?.disabled,'Failed recovery unblocked write');check(writes.length===1,'Recovery repeated write');});
 await scenario('expired Marks period offers formal closure and retains signed approval',async()=>{await mount('/marks/config',true,'CLOSED');const firstRow=[...document.querySelectorAll('tbody tr')].find(row=>row.querySelector('.card-value')?.textContent==='First');check(firstRow?.textContent?.includes('Deadline passed'),'Expired Marks list status is incorrect');await click('First');check(document.querySelector('.period-config-editor')?.textContent?.includes('Deadline passed'),'Expired Marks details use a different status');check(!document.getElementById('marks-period-reason'),'Closure form displayed by default');check(button('Close period')&&!button('Close period early'),'Expired Marks period offers early closure');await click('Close period');await until(()=>document.querySelector('dialog[open] #marks-period-reason'));input('marks-period-reason','Completed after review');const confirm=()=>[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')].find(node=>node.textContent?.trim()==='Close period');check(confirm()?.disabled,'Acknowledgement not required');const acknowledgement=[...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(node=>node.parentElement?.textContent?.includes('closing this period will retire its unfinished tasks'));check(acknowledgement,'Missing conditional acknowledgement');acknowledgement!.click();failRead=true;await click('Close period');await until(()=>writes.length===1&&document.body.innerText.includes('refresh required'));check(writes[0].body.reason==='Completed after review'&&writes[0].body.previewToken==='preview-one'&&writes[0].body.acknowledgeUnfinished===true,'Signed closure payload changed');check(status().includes('could not be loaded'),'Closure committed warning missing');void router.navigate('/marks');await until(()=>document.body.innerText.includes('Marks destination'));});
