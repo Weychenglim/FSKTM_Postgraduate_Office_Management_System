@@ -188,6 +188,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
   const [replacement,setReplacement]=useState<null|(()=>void)>(null);
   const [recoveryPeriod,setRecoveryPeriod]=useState<EvaluationPeriodOption|null>(null);
   const [finalReview,setFinalReview]=useState<'publish'|'archive'|null>(null);
+  const [reviewOpensNow, setReviewOpensNow] = useState(false);
   const finalReviewIdentity=useRef<{contextSearch:string;periodId:number}|null>(null);
   const [acknowledged,setAcknowledged]=useState(false);
   const [closureContext,setClosureContext]=useState<{periodId:number;search:string}|null>(null);
@@ -447,7 +448,13 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
   ) => {
     if (!selected || pendingWrite.current || saving || selecting || savedReadBlocked || conflictBlocked) return;
     const requestedScope=contextSearch;
-    if (action === 'publish' && !canPublish) return;
+    if (action === 'publish') {
+      if (!canPublish || !selected.closesAt || Date.parse(selected.closesAt) <= Date.now()) return;
+      if (!reviewOpensNow && selected.opensAt && Date.parse(selected.opensAt) <= Date.now()) {
+        openFinalReview('publish');
+        return;
+      }
+    }
     const reviewedPreview=preview;
     invalidatePreview();
     pendingWrite.current=true;
@@ -465,7 +472,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
         }
       }
       const updated = action === 'publish'
-        ? await publishEvaluationPeriod(selected.id)
+        ? await publishEvaluationPeriod(selected.id, reviewOpensNow)
         : action === 'close'
           ? await closeEvaluationPeriod(selected.id, reason, approval)
           : await archiveEvaluationPeriod(selected.id, reason);
@@ -565,8 +572,13 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
     flushSync(()=>{setReplacement(null);setForm(selected?periodToForm(selected):newBaseline);setReason('');setAcknowledged(false);});
     next?.();
   };
+  const expiredDraft = selected?.lifecycleStatus === 'DRAFT' && !hasUnsavedChanges
+    && !!selected.closesAt && Date.parse(selected.closesAt) <= Date.now();
   const openFinalReview=(action:'publish'|'archive')=>{
     if(!selected||pendingWrite.current)return;
+    if (action === 'publish') {
+      setReviewOpensNow(!!selected.opensAt && Date.parse(selected.opensAt) <= Date.now());
+    }
     finalReviewIdentity.current={contextSearch,periodId:selected.id};
     setFinalReview(action);
   };
@@ -641,11 +653,17 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
       </PortalModal>
       <PortalConfirmModal
         isOpen={finalReviewCurrent && finalReview === 'publish'}
-        title={finalReview === 'publish' ? 'Publish evaluation period?' : 'Archive evaluation period'}
+        title={reviewOpensNow ? 'Publish and open this period now?' : 'Publish evaluation period?'}
         tone={finalReview === 'publish' ? 'info' : 'danger'}
-        icon={finalReview === 'publish' ? CheckCircle2 : Archive}
+        icon={reviewOpensNow ? CalendarClock : CheckCircle2}
         message={finalReview === 'publish' ? <div className="space-y-4">
           <div><p className="text-sm font-semibold text-slate-900">{selected?.name}</p><p className="mt-1">{selected?.semester}</p></div>
+          {reviewOpensNow && (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+              The scheduled opening time has passed. Publishing will open mark entry immediately.
+              The system will generate tasks for eligible lecturers on its next automatic check.
+            </p>
+          )}
           <dl className="space-y-3 border-y border-slate-200 py-4">
             <div><dt>Assessment</dt><dd>{assessmentLabel(selected?.assessment)}</dd></div>
             <div><dt>Rubric version</dt><dd>{assignedRubric?.name ?? selected?.rubricName} · v{assignedRubric?.version ?? 'Unknown'}</dd></div>
@@ -655,7 +673,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
           {preview?.totals.total === 0 ? <EmptyState compact title="No recipients matched this preview." description="Publishing may create no tasks now. Later eligible appointments may add tasks automatically." /> : <p className="text-sm font-semibold text-slate-900">{preview?.totals.total ?? 0} {(preview?.totals.total ?? 0) === 1 ? 'task' : 'tasks'} for {preview?.totals.students ?? 0} {(preview?.totals.students ?? 0) === 1 ? 'student' : 'students'}</p>}
           <div className="space-y-1 text-xs text-slate-500"><p>Estimate as of {preview?.generatedAt ? displayDateTime(preview.generatedAt) : 'the last available preview'}.</p><p>Recipients may change before publication.</p></div>
         </div> : <>Archive {selected?.name} for {selected?.semester}? Reason: {reason}</>}
-        confirmLabel={finalReview === 'publish' ? 'Publish period' : 'Archive period'}
+        confirmLabel={reviewOpensNow ? 'Publish and open' : 'Publish period'}
         cancelLabel="Cancel" isLoading={saving} onCancel={() => setFinalReview(null)}
         onConfirm={() => { const action = finalReview; if (!action || !finalReviewCurrent) return; setFinalReview(null); void runTransition(action); }}
       />
@@ -858,6 +876,9 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
               </div> : null}
 
               <FormFeedback id="marks-period-save-feedback" feedback={formFeedback} fields={PERIOD_FIELDS}/>
+              {expiredDraft && !actionError ? (
+                <AlertMessage type="error" title="This period has expired." message="Set a future closing date and time before publishing." />
+              ) : null}
               {actionError?<AlertMessage type="error" title="Period wasn’t changed" message={actionError}/>:null}
               <div className="period-config-footer">
                 <div className="period-config-destructive-actions">
@@ -882,7 +903,7 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
                     icon={CheckCircle2}
                     variant="primary"
                     isLoading={saving}
-                    disabled={!canPublish}
+                    disabled={!canPublish || expiredDraft}
                     onClick={() => openFinalReview('publish')}
                   >
                     Confirm and publish
