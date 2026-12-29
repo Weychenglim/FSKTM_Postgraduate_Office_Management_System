@@ -159,7 +159,7 @@ await scenario('Published calendar hides publishing until another change exists'
  const original={...timeline.publication};
  try {
   Object.assign(timeline.publication,{publishedAt:'2026-11-08T08:00:00Z',hasUnpublishedChanges:false});
-  await mount();check(!button('Publish calendar'),'Published calendar still offers publishing');check(document.querySelector('[role=status]')?.textContent==='Published','Published state missing');
+  await mount();check(!button('Publish calendar'),'Published calendar still offers publishing');check(document.querySelector('[role=status]')?.textContent==='PUBLISHED','Published state missing');
   Object.assign(timeline.publication,{hasUnpublishedChanges:true});
   await mount();check(button('Publish calendar')&&!button('Publish calendar')!.disabled,'New changes cannot be published');check(document.querySelector('[role=status]')?.textContent?.trim().toLowerCase()==='unpublished','Draft state missing');
   check(writes===0,'Viewing publication state mutated data');
