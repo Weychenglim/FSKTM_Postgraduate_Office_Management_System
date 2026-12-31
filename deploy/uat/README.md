@@ -17,6 +17,43 @@ When the Student Registry fills a missing email, UAT Compose supplies `siswa.um.
 
 Use a mailbox the tester controls for activation, password resets and delivery tests. The `.uat` suffix labels dummy data only. Live SMTP still attempts delivery and may return bounces. For a dummy-only batch, the Office can hold invitations during import.
 
+## Phase 12 — Start hosted UAT from the original Campus scenarios
+
+Use this once on a migrated UAT deployment with its Technical Administrator already created and no portal accounts or configured semester. The package runs the [hosted sample loader](data/README.md) with the [Campus scenarios](../campus/fixtures.py), [presentation settings](../campus/migrate_presentation.py), FAQ data and 17 listed office files. Use this package or the in-checkout loader once per database. The package reads no Campus database, personal uploads, passwords or sessions.
+
+These scenarios target Semester I 2026/2027. Load them before 28 February 2027. They include 54 FAQ answers, two reference documents, four submissions and five students with both supervisor and panel appointments. The separate [student import workbook](data/Student%20Import%20Sample.xlsx) is for manual testing later.
+
+From the checkout root in Windows PowerShell, build and upload the package. Set `$Key` and `$VmIp` to the same values as for the application upload.
+
+```powershell
+$Package = Join-Path $env:TEMP 'fsktm-uat-seed.pyz'
+.\.venv\Scripts\python.exe deploy/uat/seed.py --build $Package
+Get-FileHash $Package -Algorithm SHA256
+scp -i $Key $Package "azureuser@${VmIp}:fsktm-uat-seed.pyz"
+```
+
+On Ubuntu, compare the checksum first. Give the unprivileged container read access to the package. Run the installer as the SSH user. It uses sudo for Docker.
+
+```bash
+sha256sum ~/fsktm-uat-seed.pyz
+chmod 644 ~/fsktm-uat-seed.pyz
+python3 ~/fsktm-uat-seed.pyz
+```
+
+The default run stores files in temporary storage and rolls back the records. Database sequences may advance. Check for 38 accounts, 24 students, 17 applications, 5 panel appointments, 54 FAQ entries, 2 FAQ references, 52 files and 4 submissions. After a successful dry run, apply once while testers are signed out.
+
+```bash
+python3 ~/fsktm-uat-seed.pyz --apply
+cd /srv/fsktm/deploy/uat
+sudo docker compose exec -T django python manage.py check_document_storage
+sudo docker compose exec -T django python manage.py rebuild_faq_index
+less ~/fsktm-uat-accounts.md
+```
+
+The private account sheet is created exclusively in the SSH user's home directory. Share only each tester's assigned login privately. The installer generates 38 new passwords and suppresses outbound mail within the setup process. The sample accounts start with email alerts off. Use a controlled inbox and enable alerts for a tester who needs email. The installer refuses a second import. Preserve the sheet and investigate any failed or interrupted attempt before retrying.
+
+Use `nur.roslan12@siswa.um.uat` to begin a fresh RP1 application. Research Proposal is mandatory. Supervisor applications close 21 days after setup and panel recommendations close after 35 days. The Office can select the 100-mark RP1 Supervisor Progress Assessment and RP1 Panel Proposal Assessment under Marks Entry. Evaluation periods and submitted marks from the presentation are omitted.
+
 ## Local rehearsal
 
 ```sh

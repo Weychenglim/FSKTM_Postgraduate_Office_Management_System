@@ -13,6 +13,7 @@ export interface OfficeAttentionRecord extends DashboardTask {
 export interface OfficeAttentionSummary {
   id:string; category:AttentionCategory; responsibility:AttentionResponsibility; urgency:AttentionUrgency;
   title:string; count:number; detail:string;
+  singleRequest?: {recordType:string; recordId:string};
 }
 export interface OfficeAttentionPage {
   results:OfficeAttentionRecord[]; total:number; page:number; pageSize:number; pageCount:number;

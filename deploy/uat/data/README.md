@@ -14,21 +14,23 @@ Load it before **28 February 2027**. The data belongs to Semester I 2026/2027, a
 
 ## Load the data
 
+For an existing Azure installation, the [portable installer](../README.md#phase-12--start-hosted-uat-from-the-original-campus-scenarios) runs this same loader and includes its resources. Choose one installation method. The following commands assume the updated checkout is already on the VM.
+
 Do this after the five services are running and before the Office adds any account. A technical administrator account may already exist. The script stops if it finds other accounts or records, or if it is not the UAT system. No email is sent while it loads.
 
 Trial run, which saves nothing:
 
 ```bash
 cd /srv/fsktm/deploy/uat
-sudo docker compose run --rm -T -v /srv/fsktm/deploy:/deploy:ro django python /deploy/uat/data/load.py
+sudo docker compose run --rm --no-deps -T -v /srv/fsktm/deploy:/deploy:ro django python /deploy/uat/data/load.py
 ```
 
 Save it, then prepare the FAQ search:
 
 ```bash
-sudo sh -c 'umask 077; docker compose run --rm -T -v /srv/fsktm/deploy:/deploy:ro django python /deploy/uat/data/load.py --save > ".env.accounts-$(date +%H%M%S).md"'
+sudo sh -c 'umask 077; set -C; docker compose run --rm --no-deps -T -v /srv/fsktm/deploy:/deploy:ro django python /deploy/uat/data/load.py --save > ".env.accounts-$(date +%Y%m%d-%H%M%S).md"'
+sudo docker compose exec -T django python manage.py check_document_storage
 sudo docker compose exec -T django python manage.py rebuild_faq_index
-sudo sh -c 'cat .env.accounts-*.md'
 ```
 
 If the FAQ command shows `429 Too Many Requests`, the search model could not be downloaded at that moment. Run the command again later. Until then the chatbot uses keyword search.

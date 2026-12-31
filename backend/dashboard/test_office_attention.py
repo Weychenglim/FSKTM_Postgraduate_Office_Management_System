@@ -23,6 +23,27 @@ class OfficeAttentionProjectionTests(SimpleTestCase):
         from dashboard.office_attention import attention_page
         return attention_page(rows, params)
 
+    def test_single_request_link_uses_the_whole_group_even_off_page(self):
+        rows = [task(i) for i in range(1, 12)]
+        rows.append(task(23, recordType='SUPERVISOR_APPLICATION',
+                         targetModule='SUPERVISOR_APPOINTMENTS', waitingDays=5))
+        page = self.project(rows)
+        self.assertNotIn('23', [row['recordId'] for row in page['results']])
+        groups = {group['category']: group for group in page['summary']}
+        self.assertEqual(groups['supervision']['singleRequest'],
+                         {'recordType': 'SUPERVISOR_APPLICATION', 'recordId': '23'})
+        self.assertNotIn('singleRequest', groups['panel'])
+        filtered = self.project(rows, q='Student 01')
+        self.assertEqual(filtered['total'], 1)
+        self.assertEqual(filtered['summary'], page['summary'])
+
+    def test_single_request_link_respects_responsibility_and_visibility(self):
+        rows = [task(1), task(2, waitingOn=None), task(3, waitingDays=4), task(4, status='completed')]
+        groups = {group['responsibility']: group for group in self.project(rows)['summary']}
+        self.assertEqual(groups['waiting']['singleRequest']['recordId'], '1')
+        self.assertEqual(groups['review']['singleRequest']['recordId'], '2')
+        self.assertNotIn('singleRequest', self.project([task(5, recordId=None)])['summary'][0])
+
     def test_full_totals_and_paging_do_not_hide_categories_after_twenty(self):
         rows = [task(i) for i in range(1, 32)] + [task(99,
             recordType='RECONCILIATION_ISSUE', status='critical', waitingOn=None)]

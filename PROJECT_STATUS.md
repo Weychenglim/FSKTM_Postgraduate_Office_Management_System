@@ -6,6 +6,16 @@ The activation and reset pages now show the name and the student or staff ID the
 
 The import shows rows with problems in red, lets the office correct a row in a form, asks for confirmation before accounts are created and ends on a result step. Lecturer accounts offer the three Master by Coursework departments. Letters are computer-generated and no longer print a signature line. The letter name field in the letter type editor keeps its place while typing.
 
+## Azure UAT deployment guide
+
+The operator reported completing VM provisioning, SSH, Docker, DNS, firewall rules, certificate preparation and a Gmail SMTP self-test from Ubuntu. [The Azure guide](deploy/uat/AZURE.md) now covers live delivery.
+
+Phase 9.6 is configured locally. UAT Registry autofill uses `siswa.um.uat`, and fictional staff use `um.uat` by convention. No mail filtering or account migration was added. Four deployment and scheduler tests passed. Local checks covered address validation, missing and supplied import emails, the workbook example and coordinator aliases.
+
+Phase 10.6 is in progress. The operator verified the uploaded archive for `240ab749`, built both images and reported successful migrations, healthy PostgreSQL and Django, and a running scheduler. Nginx failed to start because the Azure hostname exceeded the default server name hash bucket size. The shared template now uses 128 bytes. Local Docker checks with that hostname and a temporary certificate passed `nginx -t`, HTTP redirect and HTTPS frontend checks in both CSP modes. Four deployment and scheduler tests passed. The operator applied the web fix and confirmed HTTPS recovery, administrator creation, mail and scheduler checks, and a successful renewal simulation. Phase 11 backups and monitoring are deferred.
+
+Phase 12 uses the [combined installer](deploy/uat/README.md#phase-12--start-hosted-uat-from-the-original-campus-scenarios) with the sample data from PR #63 on main at `a9ffc99e`. The isolated rehearsal loaded 38 accounts, 17 supervisor applications, five panel appointments, 54 FAQ entries, two references, 52 files and four submissions. Nur starts in RP1 with a fresh application, a mandatory Research Proposal and two ready 100-mark rubric families. The separate PR #64 application changes to imports, activation and letters still need deploying to Azure. Isolated PostgreSQL 16 runs on both 240ab749 and a9ffc99e verified dry run rollback, preservation of the administrator, all 38 logins, 13 supervisor appointments, two pending cases in each review queue, the required upload, both rubrics and rejection of a repeat import. Storage checks found zero missing or orphaned files. All 54 FAQ entries indexed in keyword mode. Seven deployment tests, six frontend checks and a production frontend build passed. No Azure records were created during local verification.
+
 ## Appointment submission window safeguards
 
 Implemented supervisor and panel publication checks and a warning when date restrictions would leave no open or upcoming window. Updated Campus setup to explicitly confirm its started windows. All 65 operational period and progress dossier tests passed, along with TypeScript, the API adapter checks and 36 browser scenarios at four widths. Verified both Campus windows on an isolated database.
@@ -72,7 +82,9 @@ All 89 focused Django tests and 19 frontend checks passed, along with TypeScript
 
 The working report retains 92 cases across 92 tables. The five module sections map 28 requirements to 16 use cases. The coverage index is in [Phase4-Coverage.csv](outputs/Phase4-Coverage.csv). [Phase4-Evidence.zip](outputs/Phase4-Evidence.zip) includes the overlapping Django runs, supplementary checks and TypeScript navigation log. The broader run passed 544 of 545 tests. One availability pagination test generated dates outside its semester during setup. Its assertions passed with the fixture reference date. The checked-in test still depends on the current date. All 158 focused checks, two supplementary checks and three TypeScript test files passed. These results do not establish a manual pass rate or stakeholder acceptance.
 
-Open checks include separate supporting notes under FR-18, displayed dates and live task destinations by role under FR-60 and FR-61, and final pagination. NFR-01 remains on hold. No production code, checked-in tests or application requirements changed.
+Open checks include separate supporting notes under FR-18, displayed dates under FR-60, and final pagination. NFR-01 remains on hold.
+
+FR-61 now opens single Office supervision and panel requests directly. Groups with multiple eligible requests continue to open the filtered queue.
 
 ## Chapter 4 use case tables
 
