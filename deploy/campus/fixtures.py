@@ -107,7 +107,7 @@ def publish(office, current, now):
     return semester
 
 
-def seed():
+def seed(student_domain="siswa.um.edu.my", staff_domain="um.edu.my"):
     now = timezone.now()
     today = timezone.localdate(now)
     year = today.year - (today.month < 10)
@@ -116,7 +116,7 @@ def seed():
     rows = []
 
     def account(name, role, number, scenario):
-        domain = "siswa.um.edu.my" if role == User.Role.STUDENT else "um.edu.my"
+        domain = student_domain if role == User.Role.STUDENT else staff_domain
         first, *_, last = name.lower().split()
         email = f"{first}.{last}{number[-2:]}@{domain}"
         password = secrets.token_urlsafe(15)
