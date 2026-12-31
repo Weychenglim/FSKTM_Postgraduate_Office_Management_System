@@ -160,7 +160,15 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
         busy={busy}
         onClose={() => setDialog(null)}
         footer={dialog?.kind === 'list' ? (
-          <PortalButton onClick={() => setDialog(null)}>Close</PortalButton>
+          <div className="flex w-full flex-wrap justify-end gap-3">
+            {!readOnly && progress.hasRule && (
+              <button type="button" className="w-full py-2 text-left sm:mr-auto sm:w-auto text-blue-700 hover:text-blue-900 text-[12px] font-extrabold uppercase tracking-wider" onClick={() => open({ kind: 'extension' })}>
+                {progress.extensionSemesters ? 'Change extension' : 'Add extension'}
+              </button>
+            )}
+            <PortalButton onClick={() => setDialog(null)}>Close</PortalButton>
+            {!readOnly && !progress.graduated && <PortalButton variant="primary" onClick={() => open({ kind: 'add' })}>Add semester</PortalButton>}
+          </div>
         ) : <>
           {dialog?.kind === 'change' && (
             <PortalButton variant="danger" className="mr-auto" disabled={busy} onClick={() => setRemoving(dialog.row)}>
@@ -176,9 +184,9 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
             No semesters on record.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
             {progress.rows.map(row => (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3">
                 <span className="text-[13px] font-semibold text-slate-800">{displaySemester(row.label)}</span>
                 <span className="flex items-center gap-3">
                   <StatusBadge tone={OUTCOME_TONE[row.outcome]}>{row.outcomeLabel}</StatusBadge>
@@ -192,12 +200,6 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
             ))}
           </ul>
         ))}
-        {dialog?.kind === 'list' && !readOnly && (
-          <div className="flex flex-wrap justify-end gap-2">
-            {progress.hasRule && <PortalButton size="sm" onClick={() => open({ kind: 'extension' })}>{progress.extensionSemesters ? 'Change extension' : 'Add extension'}</PortalButton>}
-            {!progress.graduated && <PortalButton size="sm" onClick={() => open({ kind: 'add' })}>Add semester</PortalButton>}
-          </div>
-        )}
         {dialog?.kind === 'add' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5 form-label mb-0">

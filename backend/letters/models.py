@@ -83,7 +83,7 @@ class LetterTemplate(models.Model):
     ready_in_days = models.PositiveSmallIntegerField(null=True, blank=True)
     # Prefix used to build the student's reference number, e.g. "UMF/PG".
     reference_prefix = models.CharField(max_length=64, blank=True, default="UMF/PG")
-    # Printed under the signature line; blank keeps the faculty default.
+    # Kept with the letter type; not printed.
     signatory_name = models.CharField(max_length=120, blank=True, default="")
     signatory_title = models.CharField(max_length=120, blank=True, default="")
     # The same lines on the Malay page; blank uses the English ones, then the Malay default.

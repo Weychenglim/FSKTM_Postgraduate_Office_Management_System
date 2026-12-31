@@ -39,6 +39,9 @@ assert.match(app, /pathname === APP_ROUTES\.resetPassword \|\| pathname === APP_
 const page = readFileSync(resolve('src/components/ResetPasswordPage.tsx'), 'utf8');
 assert.match(page, /authApi\s*\.checkPasswordLink\(uid, token\)/, 'the page checks the link before showing the form');
 assert.match(page, /isInvalidPasswordLink\(err\)/);
+assert.equal(page.match(/\{accountCard\}/g)?.length, 2, 'the form and the done card both name the account');
+assert.match(page, /onBackToLogin\(account\?\.id\)/);
+assert.match(app, /initialIdentifier=\{signInId\}/);
 
 // The check is a dry run of the existing endpoint, so the public API surface does not grow.
 const authApi = readFileSync(resolve('src/services/authApi.ts'), 'utf8');

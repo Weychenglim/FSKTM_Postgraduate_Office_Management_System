@@ -27,7 +27,6 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
     Image,
-    KeepTogether,
     ListFlowable,
     ListItem,
     PageBreak,
@@ -71,10 +70,6 @@ MALAY_APPOINTMENT_DISCLAIMER = (
     "Surat ini dikeluarkan oleh pejabat pascasiswazah untuk urusan rasmi sahaja. "
     "Sebarang pindaan pada dokumen ini menjadikannya tidak sah."
 )
-SIGNATORY_NAME = "Dean of Postgraduate Studies"
-SIGNATORY_OFFICE = "FSKTM Office Executive Secretariat"
-MALAY_SIGNATORY_NAME = "Dekan Pengajian Pascasiswazah"
-MALAY_SIGNATORY_OFFICE = "Sekretariat Eksekutif Pejabat FSKTM"
 
 INK = colors.HexColor("#1E293B")
 MUTED = colors.HexColor("#64748B")
@@ -96,9 +91,6 @@ ADDRESS_STYLE = ParagraphStyle("address", fontName="Helvetica", fontSize=7.5, le
 META_STYLE = ParagraphStyle("meta", fontName="Helvetica", fontSize=9, leading=12, textColor=MUTED)
 META_RIGHT = ParagraphStyle("meta-right", parent=META_STYLE, alignment=TA_RIGHT)
 DISCLAIMER_STYLE = ParagraphStyle("disclaimer", fontName="Helvetica", fontSize=8.5, leading=11.5, textColor=MUTED, spaceBefore=6)
-SIGNATURE_STYLE = ParagraphStyle("signature", fontName="Helvetica", fontSize=10, leading=13, textColor=MUTED)
-NAME_STYLE = ParagraphStyle("name", fontName="Helvetica-Bold", fontSize=10.5, leading=14, textColor=INK)
-OFFICE_STYLE = ParagraphStyle("office", fontName="Helvetica-Bold", fontSize=7, leading=10, textColor=MUTED, spaceAfter=6)
 STAMP_STYLE = ParagraphStyle("stamp", fontName="Helvetica-Bold", fontSize=7.5, leading=10, textColor=ACCENT)
 CELL_STYLE = ParagraphStyle("cell", parent=BODY, spaceAfter=0)
 
@@ -198,23 +190,10 @@ def _closing(letter, words=ENGLISH):
         disclaimer = MALAY_APPOINTMENT_DISCLAIMER if letter.is_automatic else MALAY_DISCLAIMER
     else:
         disclaimer = APPOINTMENT_DISCLAIMER if letter.is_automatic else DISCLAIMER
-    if words is MALAY:
-        name = letter.signatory_name_ms or letter.signatory_name or MALAY_SIGNATORY_NAME
-        office = letter.signatory_title_ms or letter.signatory_title or MALAY_SIGNATORY_OFFICE
-    else:
-        name = letter.signatory_name or SIGNATORY_NAME
-        office = letter.signatory_title or SIGNATORY_OFFICE
     return [
         Paragraph(escape(disclaimer), DISCLAIMER_STYLE),
-        KeepTogether(
-            [
-                Spacer(1, 30),
-                Paragraph("_" * 28, SIGNATURE_STYLE),
-                Paragraph(escape(name), NAME_STYLE),
-                Paragraph(escape(office.upper()), OFFICE_STYLE),
-                Paragraph(words["stamp"], STAMP_STYLE),
-            ]
-        ),
+        Spacer(1, 16),
+        Paragraph(words["stamp"], STAMP_STYLE),
     ]
 
 

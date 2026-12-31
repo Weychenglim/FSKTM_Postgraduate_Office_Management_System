@@ -9,6 +9,7 @@ import { LoginCard } from './LoginCard';
 const expiredNotice = 'Your session has ended. Please sign in again.';
 assert.match(renderToStaticMarkup(<LoginCard notice={expiredNotice} />), /Your session has ended/);
 assert.doesNotMatch(renderToStaticMarkup(<LoginCard />), /session has ended/);
+assert.match(renderToStaticMarkup(<LoginCard initialIdentifier="23000001" />), /value="23000001"/);
 
 const forced = renderToStaticMarkup(
   <ForcedPasswordChange userName="Aisyah" onChanged={() => {}} onLogout={() => {}} />,

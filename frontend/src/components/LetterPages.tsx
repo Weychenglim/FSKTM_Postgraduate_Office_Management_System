@@ -23,10 +23,6 @@ interface LetterPagesProps {
   closing?: {
     disclaimer: string;
     malayDisclaimer?: string;
-    signatoryName: string;
-    signatoryOffice: string;
-    malaySignatoryName?: string;
-    malaySignatoryOffice?: string;
   };
   /** The Malay page prints its labels, date and disclaimer in Malay. */
   language?: LetterLanguage;
@@ -36,8 +32,6 @@ interface LetterPagesProps {
 
 const DEFAULT_CLOSING: NonNullable<LetterPagesProps['closing']> = {
   disclaimer: LETTERHEAD.disclaimer,
-  signatoryName: LETTERHEAD.signatoryName,
-  signatoryOffice: LETTERHEAD.signatoryOffice,
 };
 
 const Letterhead: React.FC<{ malay: boolean }> = ({ malay }) => (
@@ -56,14 +50,11 @@ const Letterhead: React.FC<{ malay: boolean }> = ({ malay }) => (
   </div>
 );
 
-const Signature: React.FC<{ name: string; office: string; stamp: string }> = ({ name, office, stamp }) => (
-  <div className="pt-12">
-    <div className="w-40 border-b border-slate-400 h-6" />
-    <p className="mt-2 font-extrabold text-[14px] text-slate-900">{name}</p>
-    <p className="text-slate-400 uppercase tracking-wide text-[10px] font-black leading-none mt-1">{office}</p>
-    <p className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-bold text-indigo-600">
+const Stamp: React.FC<{ text: string }> = ({ text }) => (
+  <div className="pt-6">
+    <p className="inline-flex items-center gap-1.5 text-[10px] font-bold text-indigo-600">
       <Info aria-hidden="true" className="w-3 h-3" />
-      {stamp}
+      {text}
     </p>
   </div>
 );
@@ -79,8 +70,6 @@ const LetterSheets: React.FC<Omit<LetterPagesProps, 'malayBodyHtml'>> = ({
   const words = LETTER_WORDS[language];
   const malay = language === 'ms';
   const disclaimer = malay ? closing.malayDisclaimer ?? LETTERHEAD.malayDisclaimer : closing.disclaimer;
-  const signatoryName = malay ? closing.malaySignatoryName ?? LETTERHEAD.malaySignatoryName : closing.signatoryName;
-  const signatoryOffice = malay ? closing.malaySignatoryOffice ?? LETTERHEAD.malaySignatoryOffice : closing.signatoryOffice;
   const frame = useRef<HTMLDivElement>(null);
   const measurer = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number>(A4_PAGE.width);
@@ -95,7 +84,7 @@ const LetterSheets: React.FC<Omit<LetterPagesProps, 'malayBodyHtml'>> = ({
     </div>,
     ...bodyBlocks.map((html, index) => <div key={`body-${index}`} dangerouslySetInnerHTML={{ __html: html }} />),
     <p key="disclaimer" className="text-slate-500 font-semibold text-[11.5px] leading-relaxed mt-2">{disclaimer}</p>,
-    <Signature key="signature" name={signatoryName} office={signatoryOffice} stamp={words.stamp} />,
+    <Stamp key="stamp" text={words.stamp} />,
   ];
 
   // Heights come from an unscaled, hidden copy of the content.
@@ -111,7 +100,7 @@ const LetterSheets: React.FC<Omit<LetterPagesProps, 'malayBodyHtml'>> = ({
     let active = true;
     document.fonts?.ready.then(() => { if (active) measure(); });
     return () => { active = false; };
-  }, [measure, bodyHtml, referenceText, date, disclaimer, signatoryName, signatoryOffice]);
+  }, [measure, bodyHtml, referenceText, date, disclaimer]);
 
   useLayoutEffect(() => {
     const element = frame.current;

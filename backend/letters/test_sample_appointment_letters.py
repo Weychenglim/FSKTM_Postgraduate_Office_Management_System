@@ -60,11 +60,14 @@ class SampleTemplateTests(AppointmentLetterFixtures):
         self.assertIn("| Penyelia | Dr Supervisor |", letter.content_ms)
         self.assertEqual(set(letter.recipients.all()), {self.bella.user, self.panel, self.supervisor})
 
-    def test_the_malay_page_is_signed_in_malay(self):
+    def test_neither_page_has_a_signature_and_the_malay_page_is_in_malay(self):
         letter = GeneratedLetter.objects.get(supervisor_appointment=self.appoint_supervisor(self.ali, self.supervisor))
         english, malay = self.pdf_pages(letter)
-        self.assertIn("Dean FACULTY OF COMPUTER SCIENCE AND INFORMATION TECHNOLOGY", english)
-        self.assertIn("Dekan FAKULTI SAINS KOMPUTER DAN TEKNOLOGI MAKLUMAT", malay)
+        self.assertNotIn("____", english + malay)
+        self.assertNotIn("Dean FACULTY OF COMPUTER SCIENCE AND INFORMATION TECHNOLOGY", english)
+        self.assertNotIn("Dekan FAKULTI SAINS KOMPUTER DAN TEKNOLOGI MAKLUMAT", malay)
+        self.assertIn("Computer-generated. Verify with the PG Office.", english)
+        self.assertIn("Dijana oleh komputer. Sahkan dengan Pejabat PG.", malay)
         self.assertIn("FAKULTI SAINS KOMPUTER & TEKNOLOGI MAKLUMAT", malay)
         self.assertIn("Pejabat Hal Ehwal Akademik, Aras 4", malay)
         self.assertNotIn("FACULTY OF COMPUTER SCIENCE", malay)
@@ -72,23 +75,6 @@ class SampleTemplateTests(AppointmentLetterFixtures):
 
 
 class MalaySignatoryTests(AppointmentLetterFixtures):
-    def malay_page(self, **fields):
-        self.make_template(content_ms="Tuan/Puan, {{STUDENT_NAME}}", **fields)
-        letter = GeneratedLetter.objects.get(supervisor_appointment=self.appoint_supervisor(self.ali, self.supervisor))
-        self.as_user(self.office)
-        response = self.client.get(f"{REQUESTS}{letter.pk}/pdf/")
-        return " ".join(PdfReader(io.BytesIO(response.content)).pages[1].extract_text().split())
-
-    def test_the_malay_lines_are_used_when_set(self):
-        page = self.malay_page(signatory_name="Prof Signer", signatory_title="Deputy Dean", signatory_name_ms="Prof Penandatangan", signatory_title_ms="Timbalan Dekan")
-        self.assertIn("Prof Penandatangan TIMBALAN DEKAN", page)
-
-    def test_without_malay_lines_the_english_ones_are_used(self):
-        self.assertIn("Prof Signer DEPUTY DEAN", self.malay_page(signatory_name="Prof Signer", signatory_title="Deputy Dean"))
-
-    def test_without_any_lines_the_malay_default_is_used(self):
-        self.assertIn("Dekan Pengajian Pascasiswazah SEKRETARIAT EKSEKUTIF PEJABAT FSKTM", self.malay_page())
-
     def test_the_office_saves_the_malay_lines(self):
         self.as_user(self.office)
         response = self.client.post(

@@ -58,7 +58,7 @@ export interface LetterTemplate {
   referencePrefix?: string;
   purpose?: LetterPurpose;
   audience?: LetterAudience;
-  /** Printed under the signature line; blank keeps the faculty default. */
+  /** Kept with the letter type; not printed. */
   signatoryName?: string;
   signatoryTitle?: string;
   /** The same lines on the Malay page; blank uses the English ones. */

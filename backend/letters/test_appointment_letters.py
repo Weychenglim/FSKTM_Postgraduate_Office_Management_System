@@ -14,6 +14,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.test import override_settings
 from django.utils import timezone
+from docx import Document
 from pypdf import PdfReader
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -41,6 +42,7 @@ from .appointment_letters import (
     make_letter_after_approval,
 )
 from .models import AUTOMATIC_PURPOSES, GeneratedLetter, LetterPurpose, LetterTemplate
+from .word_export import build_letter_docx
 
 DS = APPROVED_PROGRAMMES[0]
 AI = APPROVED_PROGRAMMES[2]
@@ -412,7 +414,7 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         self.as_user(self.office)
         review = self.client.get(f"{REQUESTS}{letter.pk}/").data
         self.assertIsNone(review["problem"])
-        self.assertEqual(review["signatoryName"], "Prof Signer", "the preview shows who will sign it")
+        self.assertEqual(review["signatoryName"], "Prof Signer")
         self.assertEqual([field["name"] for field in review["fields"] if field["needed"]], ["ATTENDANCE"])
         with self.captureOnCommitCallbacks(execute=True):
             approved = self.client.post(f"{REQUESTS}{letter.pk}/approve/", {"values": {"ATTENDANCE": "92%"}}, format="json")
@@ -714,7 +716,7 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
             self.assertEqual(notice.record_type, LETTER_RECORD)
             self.assertIn("Wrong title.", notice.message)
 
-    def test_the_pdf_carries_the_template_signatory_and_the_office_wording(self):
+    def test_the_pdf_and_word_file_have_no_signature_and_carry_the_office_wording(self):
         self.make_template(signatory_name="Prof Signer", signatory_title="Deputy Dean (Postgraduate)")
         self.appoint_supervisor(self.ali, self.supervisor)
         letter = GeneratedLetter.objects.get()
@@ -722,8 +724,12 @@ class AppointmentLetterTests(AppointmentLetterFixtures):
         self.as_user(self.supervisor)
         response = self.client.get(f"{REQUESTS}{letter.pk}/pdf/")
         text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(response.content)).pages)
-        self.assertIn("Prof Signer", text)
-        self.assertIn("DEPUTY DEAN (POSTGRADUATE)", text)
+        word = Document(io.BytesIO(build_letter_docx(letter)))
+        for content in (text, "\n".join(paragraph.text for paragraph in word.paragraphs)):
+            self.assertNotIn("Prof Signer", content)
+            self.assertNotIn("DEPUTY DEAN", content)
+            self.assertNotIn("____", content)
+            self.assertIn("Computer-generated. Verify with the PG Office.", content)
         self.assertIn("issued by the postgraduate office", " ".join(text.split()))
         self.assertNotIn("student's request", text)
 

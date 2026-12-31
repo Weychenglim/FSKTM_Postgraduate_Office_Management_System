@@ -58,7 +58,7 @@ export function wordingProblems(draft: EditorValues): { content?: string; conten
     describePlaceholderProblems(findPlaceholderProblems(editorContent, names, editorPurpose)),
     request && both.includes('{{RECIPIENT}}') && !recipientQuestion ? 'This letter shows who it is for. Add "Who is the letter for?" in the Questions for students step.' : '',
     recipientQuestion && !editorContent.includes('{{RECIPIENT}}') ? 'Students say who this letter is for, but the letter does not show it. Add Recipient from Insert detail.' : '',
-    request && both.includes('{{VALID_UNTIL}}') && !draft.validMonths.trim() ? 'This letter shows a valid-until date. Say how many months it stays valid in the Signature and status step.' : '',
+    request && both.includes('{{VALID_UNTIL}}') && !draft.validMonths.trim() ? 'This letter shows a valid-until date. Say how many months it stays valid in the Reference and status step.' : '',
   ].filter(Boolean).join(' ');
   const malay = [
     describePlaceholderProblems(findPlaceholderProblems(editorContentMs, names, editorPurpose)),
@@ -267,13 +267,7 @@ export const LetterWordingEditor: React.FC<LetterWordingEditorProps> = ({ values
   const officeTags = [...fields.map((f) => f.name), ...questionNames(values.questions)];
   const previewHtml = (text: string) =>
     renderLetterBodyHtml(sample ? fillLetterTags(text, sample.values) : text, { highlightPlaceholders: true, officeFields: officeTags, tagLabels: labels.toLabel });
-  const closing = letterClosing({
-    purpose,
-    signatoryName: values.signatoryName,
-    signatoryTitle: values.signatoryTitle,
-    signatoryNameMs: values.signatoryNameMs,
-    signatoryTitleMs: values.signatoryTitleMs,
-  });
+  const closing = letterClosing({ purpose });
   const reference = `${(values.referencePrefix.trim() || DEFAULT_REFERENCE_PREFIX).replace(/\/+$/, '')}/${new Date().getFullYear()}/####`;
   const inLetter = (name: string) => `${values.content}\n${values.contentMs}`.includes(`{{${name}}}`);
 

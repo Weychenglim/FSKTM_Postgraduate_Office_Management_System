@@ -29,7 +29,7 @@ const cases = [
   ['Office heading', <OfficeToolHeading icon={BookOpen}>Academic semester</OfficeToolHeading>],
   ['Marks heading', <MarksHeading icon={BookOpen}>Evaluation tasks</MarksHeading>],
   ['Marks setup row', <ChecklistCard items={[{id:'period',taskName:'Mark entry periods',status:'PENDING',actionLabel:'Manage'}]} onItemAction={()=>{}}/>],
-  ['Registry import result', <RegistryImportResult result={{batch:{id:1,fileName:'example-import.xlsx',uploadedBy:'Example Office',totalRows:0,created:0,skipped:0,failed:0,invitationsFailed:0,problems:[],createdAt:'2026-10-26T00:00:00Z'},rows:[]}} onDownloadReport={()=>{}} onClose={()=>{}}/>],
+  ['Registry import result', <RegistryImportResult result={{batch:{id:1,fileName:'example-import.xlsx',uploadedBy:'Example Office',totalRows:0,created:0,skipped:0,failed:0,invitationsFailed:0,problems:[],createdAt:'2026-10-26T00:00:00Z'},rows:[]}} busy={false} onDownloadReport={()=>{}} onFixRows={()=>{}} onDone={()=>{}}/>],
   ['Registry import programmes', <RegistryImportProgrammes values={[]} total={0} choices={{}} busy={false} onChoose={()=>{}}/>],
   ['Workload overview', <WorkloadLecturerOverview name="Example lecturer" status="Available" tone="success"><p>Example department</p></WorkloadLecturerOverview>],
   ['Workload detail section', <WorkloadDetailSection title="Active supervisees" icon={BookOpen}><p>Example student</p></WorkloadDetailSection>],

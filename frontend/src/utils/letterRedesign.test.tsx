@@ -120,7 +120,7 @@ assert.match(wording.content ?? '', /\{\{OOPS\}\} is not a detail this letter ca
 assert.match(wording.content ?? '', /does not show it/);
 assert.equal(wording.contentMs, undefined);
 assert.deepEqual(wordingProblems(BLANK_TEMPLATE), { content: undefined, contentMs: undefined });
-assert.match(wordingProblems({ ...BLANK_TEMPLATE, content: 'Valid until {{VALID_UNTIL}}' }).content ?? '', /Signature and status step/);
+assert.match(wordingProblems({ ...BLANK_TEMPLATE, content: 'Valid until {{VALID_UNTIL}}' }).content ?? '', /Reference and status step/);
 
 // how a letter type and its form are described
 const template = { id: '1', name: 'Visa Letter', type: 'Visa', status: 'Active', lastModified: '', modifiedBy: '', description: '', purpose: 'REQUEST', formQuestions: questions } as unknown as LetterTemplate;

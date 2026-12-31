@@ -71,7 +71,10 @@ class PasswordLinkTests(APITestCase):
         token = token_made_at(
             activation_token_generator, self.user, datetime.now() - timedelta(days=400)
         )
-        self.assertEqual(self.check(token).data, {"kind": "activation"})
+        self.assertEqual(
+            self.check(token).data,
+            {"kind": "activation", "name": "Link Student", "accountId": "LINK-0001"},
+        )
         response = self.confirm(token)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["kind"], "activation")
@@ -116,7 +119,7 @@ class PasswordLinkTests(APITestCase):
         stale = token_made_at(
             default_token_generator, self.user, datetime.now() - timedelta(minutes=31)
         )
-        self.assertEqual(self.check(fresh).data, {"kind": "reset"})
+        self.assertEqual(self.check(fresh).data["kind"], "reset")
         self.assertLinkRefused(self.check(stale))
         self.assertLinkRefused(self.confirm(stale))
 
@@ -165,6 +168,21 @@ class PasswordLinkTests(APITestCase):
         self.assertFalse(self.user.has_usable_password())
         self.assertEqual(self.confirm(token).status_code, status.HTTP_200_OK)
 
+    def test_each_link_names_its_own_account(self):
+        other = new_student("other.student@example.test", "LINK-0002")
+        other.full_name = "Other Student"
+        other.save(update_fields=["full_name"])
+        token = activation_token_generator.make_token(other)
+        checked = self.check(token, uid=self.uid(other))
+        self.assertEqual((checked.data["name"], checked.data["accountId"]), ("Other Student", "LINK-0002"))
+        self.assertLinkRefused(self.check(token))
+
+    def test_a_refused_link_does_not_name_the_account(self):
+        response = self.check("abc-def")
+        self.assertLinkRefused(response)
+        self.assertNotIn("name", response.data)
+        self.assertNotIn("accountId", response.data)
+
     def test_a_malformed_link_is_refused(self):
         self.assertLinkRefused(self.check("abc", uid="not-a-uid"))
         self.assertLinkRefused(self.check("zzzzzzzzzzzzzzz-abc"))
@@ -196,7 +214,7 @@ class PasswordLinkTests(APITestCase):
     def test_activation_email_explains_the_link_and_how_to_sign_in(self):
         self.assertTrue(send_activation_email(self.user))
         message = mail.outbox[0]
-        self.assertEqual(message.subject, "Activate your FSKTM Postgraduate Office account")
+        self.assertEqual(message.subject, "Activate your FSKTM Postgraduate Office account (LINK-0001)")
         self.assertIn("Dear Link Student,", message.body)
         self.assertIn("/activate-account?uid=", message.body)
         self.assertIn("This link does not expire.", message.body)
@@ -207,7 +225,7 @@ class PasswordLinkTests(APITestCase):
     def test_the_emailed_activation_link_works(self):
         send_activation_email(self.user)
         found = re.search(r"uid=([\w-]+)&token=([0-9a-z]+-[0-9a-f]+)", mail.outbox[0].body)
-        self.assertEqual(self.check(found.group(2), uid=found.group(1)).data, {"kind": "activation"})
+        self.assertEqual(self.check(found.group(2), uid=found.group(1)).data["kind"], "activation")
 
     def test_reset_email_states_the_time_limit_and_sign_in_details(self):
         self.user.set_password(EXISTING_PASSWORD)

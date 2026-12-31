@@ -14,18 +14,13 @@ import {
   Search, 
   SlidersHorizontal, 
   Check, 
-  X, 
   ChevronRight, 
   UserCheck, 
-  GraduationCap, 
   ShieldAlert, 
   ChevronDown,
-  Mail,
   FileSpreadsheet,
   UploadCloud,
-  AlertTriangle,
   AlertCircle,
-  Edit,
   Trash2,
   CheckCircle,
   MoreVertical,
@@ -37,11 +32,12 @@ import { PageHeader, PortalButton, SegmentedControl, StatusBadge } from './Porta
 import { useDecisionFeedback, type FeedbackTone } from './DecisionFeedback';
 import { SelectMenu } from './SelectMenu';
 import { RegistryImportResult } from './RegistryImportResult';
+import { RegistryImportConfirmDialog, RegistryImportRowDialog, type ImportRowFields } from './RegistryImportDialogs';
+import { RegistryImportRows } from './RegistryImportRows';
 import { ImportSteps, RegistryImportMatch } from './RegistryImportMatch';
 import { NOT_CHOSEN, RegistryImportProgrammes } from './RegistryImportProgrammes';
 import { OverflowMenu } from './DocumentParts';
 import { describeProgramme } from '../utils/programmeLabel';
-import { THIN_SCROLLBAR } from '../utils/scrollbar';
 import { matchPath, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { APP_ROUTES, routeForStudentRecord } from '../constants/routes';
 import { getSemesterMoveSummary, type MoveSummary } from '../services/registrySemestersApi';
@@ -93,9 +89,9 @@ import {
   IMPORT_ROW_FILTERS,
   STUDENT_ID_RULE,
   type ImportRowFilter,
-  batchSummary,
-  differenceWarning,
   filterImportRows,
+  importRowGroup,
+  problemsFirst,
   rowExplanation,
   rowsForReview,
   skipNotice,
@@ -297,8 +293,8 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   };
   // What the last import did, kept on screen so skipped students are seen.
   const [importResult, setImportResult] = useState<ImportCommitResponse | null>(null);
-  // Upload, then (unless the file is our own template) Match columns, then Check rows.
-  const [importStep, setImportStep] = useState<'upload' | 'match' | 'check'>('upload');
+  // Upload, then (unless the file is our own template) Match columns, then Check rows, then the result.
+  const [importStep, setImportStep] = useState<'upload' | 'match' | 'check' | 'done'>('upload');
   const [importLayout, setImportLayout] = useState<ImportInspectResponse | null>(null);
   const [importMapping, setImportMapping] = useState<ImportMapping | null>(null);
   const [importSheet, setImportSheet] = useState<string | null>(null);
@@ -322,16 +318,8 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
 
   // Record being edited inside CSV preview list, identified by its file line
   const [editingCsvLine, setEditingCsvLine] = useState<number | null>(null);
-  const [editRowFields, setEditRowFields] = useState({
-    name: '',
-    programme: '',
-    email: '',
-    id: '',
-    phone: '',
-    nric: '',
-    passportNumber: '',
-    address: ''
-  });
+  const [confirmingImport, setConfirmingImport] = useState(false);
+  const [commitError, setCommitError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -460,6 +448,8 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     setCsvPreviewRecords([]);
     setCsvFatalError(null);
     setEditingCsvLine(null);
+    setConfirmingImport(false);
+    setCommitError(null);
     showImportRows('all');
     setImportStep('upload');
     setImportLayout(null);
@@ -476,6 +466,13 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     setDropIdSuffix(false);
     setImportHasHeader(true);
   };
+
+  // Leaving the page ends the import, finished or not.
+  useEffect(() => {
+    if (currentView !== 'list') return;
+    clearImport();
+    setImportResult(null);
+  }, [currentView]);
 
   // The confirmed reading of the uploaded file: which sheet, which row has the
   // column names, and which column holds each detail.
@@ -537,6 +534,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     const checked = summariseImportRows(response.rows);
     triggerToast(
       `Checked ${checked.total} rows: ${checked.ready} ready, ${checked.skipped} will be skipped, ${checked.fix} need fixing.`,
+      checked.fix > 0 ? 'warning' : 'success',
     );
   };
 
@@ -650,43 +648,28 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
     }
   };
 
-  // Multi edit save handler inside CSV validation table
-  const handleStartEditingRow = (item: ImportPreviewRow) => {
-    setEditingCsvLine(item.line);
-    setEditRowFields({
-      name: item.name,
-      programme: item.programme,
-      email: item.email,
-      id: item.id,
-      phone: item.phone,
-      nric: item.nric ?? '',
-      passportNumber: item.passportNumber ?? '',
-      address: item.address ?? ''
-    });
-  };
-
-  const handleSaveEditedRow = async () => {
-    if (!editRowFields.name.trim() || !editRowFields.id.trim()) {
-      triggerToast('Name and ID are required.', 'warning');
-      return;
-    }
-
-    const id = editRowFields.id.trim();
-    const programme = editRowFields.programme.trim();
-    const email = editRowFields.email.trim();
+  // The server re-checks the whole edited set, so an edit can never mark a
+  // still-invalid row as Ready. A row that is still wrong goes back to the form.
+  const saveEditedRow = async (line: number, fields: ImportRowFields): Promise<ImportPreviewRow | null> => {
+    const id = fields.id.trim();
+    const programme = fields.programme.trim();
+    const email = fields.email.trim();
+    const index = csvPreviewRecords.findIndex((rec) => rec.line === line);
     const edited = csvPreviewRecords.map(rec => (
-      rec.line !== editingCsvLine
+      rec.line !== line
         ? rec
         : {
             ...rec,
             id,
-            name: editRowFields.name.trim(),
+            name: fields.name.trim(),
             programme,
             email,
-            phone: editRowFields.phone.trim(),
-            nric: editRowFields.nric.trim(),
-            passportNumber: editRowFields.passportNumber.trim(),
-            address: editRowFields.address.trim(),
+            phone: fields.phone.trim(),
+            intake: fields.intake.trim(),
+            semester: fields.semester.trim(),
+            nric: fields.nric.trim(),
+            passportNumber: fields.passportNumber.trim(),
+            address: fields.address.trim(),
             // What the office's choices filled in keeps following those
             // choices, unless it was typed over here.
             idInFile: id === rec.id ? rec.idInFile : undefined,
@@ -695,16 +678,21 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
           }
     ));
 
-    // The server re-checks the whole edited set, so an edit can never mark a
-    // still-invalid row as Ready.
     setIsProcessingCsv(true);
     try {
-      showCheckedRows(await previewWithChoices(reviewedFile(edited), reviewedOptions()));
+      const response = await previewWithChoices(reviewedFile(edited), reviewedOptions());
+      const saved = response.rows[index];
+      if (saved && importRowGroup(saved) === 'fix') return saved;
+      showCheckedRows(response);
       setRowsEdited(true);
       setEditingCsvLine(null);
-      triggerToast('Row updated and checked again.');
-    } catch (err) {
-      triggerToast(err instanceof Error ? err.message : 'Could not check the edited rows.', 'danger');
+      if (importFilter === 'fix' && summariseImportRows(response.rows).fix === 0) showImportRows('all');
+      if (saved && importRowGroup(saved) === 'skipped') {
+        triggerToast(`This row will be skipped. ${rowExplanation(saved)}`, 'warning');
+      } else {
+        triggerToast('Row saved. It is ready to import.');
+      }
+      return null;
     } finally {
       setIsProcessingCsv(false);
     }
@@ -720,34 +708,39 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
       : sourceFile;
 
     setSaving(true);
-    setCsvFatalError(null);
+    setCommitError(null);
     try {
       const result = await commitStudentImport(file, {
         ...(editedSet ? reviewedOptions() : importOptions()),
         rememberLayout: layoutToRemember(),
       });
-      const { batch, rows } = result;
       loadStudents();
-
-      // The result panel lists every skipped and failed row. Only the rows that
-      // were not imported stay in the preview, so they can be fixed and sent
-      // again; skipped students need nothing more.
       setImportResult(result);
-      const notImported = rows.filter(r => r.result === 'failed');
-      if (notImported.length === 0) {
-        clearImport();
-      } else {
-        setCsvPreviewRecords(notImported);
-        setRowsEdited(true);
-        showImportRows('all');
-      }
-      triggerToast(`Import finished: ${batchSummary(batch)}.`);
+      setConfirmingImport(false);
+      setImportStep('done');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'The import could not be completed.';
-      setCsvFatalError(message);
-      triggerToast(message, 'danger');
+      setCommitError(err instanceof Error ? err.message : 'The import could not be completed.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Only the rows that were not imported go back to Check rows. They are
+  // checked again first, because the registry has changed since.
+  const fixRowsNotImported = async () => {
+    if (!importResult) return;
+    const notImported = importResult.rows.filter(r => r.result === 'failed');
+    setIsProcessingCsv(true);
+    try {
+      showCheckedRows(await previewWithChoices(reviewedFile(notImported), reviewedOptions()));
+      setRowsEdited(true);
+      showImportRows('all');
+      setImportStep('check');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } catch (err) {
+      triggerToast(err instanceof Error ? err.message : 'The rows could not be checked again.', 'danger');
+    } finally {
+      setIsProcessingCsv(false);
     }
   };
 
@@ -822,12 +815,12 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
   // Render variables for Bulk Indicators
   const importSummary = summariseImportRows(csvPreviewRecords);
   const readyCsvCount = importSummary.ready;
-  const visibleImportRows = filterImportRows(csvPreviewRecords, importFilter);
+  const visibleImportRows = problemsFirst(filterImportRows(csvPreviewRecords, importFilter));
+  const editingRow = csvPreviewRecords.find((row) => row.line === editingCsvLine);
   const importPageCount = Math.max(1, Math.ceil(visibleImportRows.length / importPageSize));
   const currentImportPage = Math.min(importPage, importPageCount);
   const pagedImportRows = visibleImportRows.slice((currentImportPage - 1) * importPageSize, currentImportPage * importPageSize);
   const skipText = skipNotice(importSummary);
-  const filledEmailCount = csvPreviewRecords.filter((row) => row.emailFilled).length;
 
   return (
     <div id="student-registry-workspace" className="font-sans text-brand-navy text-xs pb-16 animate-fade-in relative">
@@ -1185,7 +1178,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
             !!manualFormData.name || !!manualFormData.id || !!manualFormData.email || !!manualFormData.phone
             || !!manualFormData.programme || !!manualFormData.intakeBatch || !!manualFormData.semester
             || !!manualFormData.identityType || !!manualFormData.address
-            || uploadedFile !== null
+            || (uploadedFile !== null && importStep !== 'done')
           }
           busy={isProcessingCsv || saving}
         >{requestBack => <div id="student-registry-register-view" className="space-y-8 text-left select-none animate-fade-in">
@@ -1202,22 +1195,24 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
           <div className={registerActiveTab === 'bulk' ? "grid grid-cols-1 lg:grid-cols-5 gap-6 items-start animate-fade-in" : "w-full animate-fade-in"}>
             
             {/* LEFT ACTIONS AREA FRAME */}
-            <div className={registerActiveTab === 'bulk' ? "lg:col-span-5 space-y-6" : "w-full space-y-6"}>
+            <div hidden={registerActiveTab === 'bulk' && importStep === 'check'} className={registerActiveTab === 'bulk' ? "lg:col-span-5 space-y-6" : "w-full space-y-6"}>
 
               {/* TAB 1: BULK IMPORT ACTIVE VIEW */}
               {registerActiveTab === 'bulk' && (
                 <div className="space-y-6">
 
-                  {importResult && (
+                  {importStep === 'done' && importResult && (
                     <RegistryImportResult
                       result={importResult}
+                      busy={isProcessingCsv}
                       onDownloadReport={downloadImportReport}
-                      onClose={() => setImportResult(null)}
+                      onFixRows={() => void fixRowsNotImported()}
+                      onDone={() => setCurrentView('list')}
                     />
                   )}
 
                   {/* CSV FILE UPLOAD CARD */}
-                  <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-3xs">
+                  <div hidden={importStep === 'done'} className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-3xs">
                     <div className="flex items-center justify-between gap-3 mb-4 select-none">
                       <div>
                         <h3 className="section-label">File Upload</h3>
@@ -1596,7 +1591,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
             {/* The preview gets the full width: it is where the office works. */}
             {registerActiveTab === 'bulk' && (
               <div className="lg:col-span-5">
-                {importStep === 'match' && importLayout && importMapping ? (
+                {importStep === 'done' ? null : importStep === 'match' && importLayout && importMapping ? (
                   <RegistryImportMatch
                     layout={importLayout}
                     mapping={importMapping}
@@ -1644,58 +1639,14 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                             </div>
                           )}
                         </div>
-
-                        {/* VALIDATION OUTPUT PILLS */}
-                        <div className="flex flex-wrap items-center gap-1.5">
-
-                          {/* Ready indicator */}
-                          <div className="px-2.5 py-1 bg-emerald-50 text-[#00a15c] border border-[#bef5db] font-black text-[10px] uppercase rounded-full tracking-wide flex items-center gap-1 select-none">
-                            <CheckCircle className="w-3 h-3" />
-                            <span>{readyCsvCount} Ready</span>
+                        {importStep === 'check' && uploadedFile && (
+                          <div className="flex items-center gap-3 sm:max-w-[45%] sm:shrink-0">
+                            <p className="min-w-0 text-sm text-slate-600 [overflow-wrap:anywhere]">{uploadedFile.name}</p>
+                            <PortalButton size="sm" className="shrink-0" disabled={saving || isProcessingCsv} onClick={clearImport}>
+                              Change file
+                            </PortalButton>
                           </div>
-
-                          {/* Already in the registry: skipped, and listed so the office sees who */}
-                          <div className={`px-2.5 py-1 font-black text-[10px] uppercase rounded-full tracking-wide flex items-center gap-1 select-none border transition ${
-                            importSummary.alreadyRegistered > 0
-                              ? 'bg-sky-50 text-sky-700 border-sky-200'
-                              : 'bg-slate-50 text-slate-400 border-slate-150'
-                          }`}>
-                            <UserCheck className="w-3 h-3" />
-                            <span>{importSummary.alreadyRegistered} Already Registered</span>
-                          </div>
-
-                          {importSummary.repeated > 0 && (
-                            <div className="px-2.5 py-1 font-black text-[10px] uppercase rounded-full tracking-wide flex items-center gap-1 select-none border bg-slate-100 text-slate-600 border-slate-200">
-                              <AlertCircle className="w-3 h-3" />
-                              <span>{importSummary.repeated} Repeated</span>
-                            </div>
-                          )}
-
-                          {filledEmailCount > 0 && (
-                            <div className="px-2.5 py-1 font-black text-[10px] uppercase rounded-full tracking-wide flex items-center gap-1 select-none border bg-indigo-50 text-indigo-700 border-indigo-200">
-                              <Mail className="w-3 h-3" />
-                              <span>{filledEmailCount} Email{filledEmailCount === 1 ? '' : 's'} Filled</span>
-                            </div>
-                          )}
-
-                          {importSummary.programmeSkipped > 0 && (
-                            <div className="px-2.5 py-1 font-black text-[10px] uppercase rounded-full tracking-wide flex items-center gap-1 select-none border bg-slate-100 text-slate-600 border-slate-200">
-                              <GraduationCap className="w-3 h-3" />
-                              <span>{importSummary.programmeSkipped} Programme Skipped</span>
-                            </div>
-                          )}
-
-                          {/* Rows that need correcting before they can be imported */}
-                          <div className={`px-2.5 py-1 font-black text-[10px] uppercase rounded-full tracking-wide flex items-center gap-1 select-none border transition ${
-                            importSummary.fix > 0
-                              ? 'bg-amber-50 text-amber-700 border-amber-200'
-                              : 'bg-slate-50 text-slate-400 border-slate-150'
-                          }`}>
-                            <AlertTriangle className="w-3 h-3" />
-                            <span>{importSummary.fix} To Fix</span>
-                          </div>
-
-                        </div>
+                        )}
                       </div>
 
                       {programmeValues.length > 0 && (
@@ -1706,6 +1657,18 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                           busy={isProcessingCsv || saving}
                           onChoose={(key, choice) => void chooseProgramme(key, choice)}
                         />
+                      )}
+
+                      {importSummary.fix > 0 && (
+                        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+                          <p className="flex items-center gap-2 text-sm font-semibold text-rose-700">
+                            <AlertCircle aria-hidden="true" className="h-5 w-5 shrink-0" />
+                            {importSummary.fix === 1 ? '1 row needs' : `${importSummary.fix} rows need`} fixing
+                          </p>
+                          <PortalButton size="sm" variant="danger" onClick={() => showImportRows(importFilter === 'fix' ? 'all' : 'fix')}>
+                            {importFilter === 'fix' ? 'Show all rows' : 'Show only these'}
+                          </PortalButton>
+                        </div>
                       )}
 
                       {csvPreviewRecords.length > 0 && (
@@ -1735,230 +1698,16 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                         </div>
                       )}
 
-                      {/* PREVIEW DATATABLE MAP */}
-                      <div className={`border border-slate-150 rounded-xl overflow-x-auto mt-2 ${THIN_SCROLLBAR}`}>
-                        <table className="data-table">
-                          <thead>
-                            <tr className="data-thead bg-slate-50 select-none">
-                              <th className="data-th">Student ID</th>
-                              <th className="data-th">Student</th>
-                              <th className="data-th">Programme</th>
-                              <th className="data-th text-center">Validation Status</th>
-                              <th className="data-th text-center">Edit</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-150 text-xs">
-                            {csvPreviewRecords.length === 0 && (
-                              <tr>
-                                <td colSpan={5} className="py-8 text-center text-slate-400 font-extrabold">
-                                  {isProcessingCsv ? 'Checking the file…' : 'Upload a file to see its rows here.'}
-                                </td>
-                              </tr>
-                            )}
-                            {csvPreviewRecords.length > 0 && visibleImportRows.length === 0 && (
-                              <tr>
-                                <td colSpan={5} className="py-8 text-center text-slate-400 font-extrabold">
-                                  No rows in this group.
-                                </td>
-                              </tr>
-                            )}
-                            {pagedImportRows.map((item) => {
-                              const isBeingEdited = editingCsvLine === item.line;
-
-                              if (isBeingEdited) {
-                                return (
-                                  <tr key={item.line} className="bg-amber-50/60 font-medium">
-                                    <td className="data-td">
-                                      <input
-                                        type="text"
-                                        value={editRowFields.id}
-                                        onChange={(e) => setEditRowFields({ ...editRowFields, id: e.target.value })}
-                                        className="w-20 bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] font-mono font-bold outline-none text-slate-800"
-                                      />
-                                    </td>
-                                    <td className="data-td">
-                                      <input
-                                        type="text"
-                                        value={editRowFields.name}
-                                        onChange={(e) => setEditRowFields({ ...editRowFields, name: e.target.value })}
-                                        className="w-full bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] font-bold outline-none text-slate-800"
-                                      />
-                                    </td>
-                                    <td className="data-td">
-                                      <input
-                                        type="text"
-                                        value={editRowFields.programme}
-                                        onChange={(e) => setEditRowFields({ ...editRowFields, programme: e.target.value })}
-                                        className="w-full bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] font-bold outline-none text-slate-800"
-                                      />
-                                    </td>
-                                    <td className="data-td">
-                                      <div className="flex flex-col gap-1.5">
-                                        <input
-                                          type="text"
-                                          aria-label="Email"
-                                          placeholder="Email"
-                                          value={editRowFields.email}
-                                          onChange={(e) => setEditRowFields({ ...editRowFields, email: e.target.value })}
-                                          className="w-40 bg-white border border-slate-300 rounded px-1.5 py-1 text-[10.5px] outline-none text-slate-800"
-                                        />
-                                        <input
-                                          type="text"
-                                          aria-label="Phone"
-                                          placeholder="Phone (optional)"
-                                          value={editRowFields.phone}
-                                          onChange={(e) => setEditRowFields({ ...editRowFields, phone: e.target.value })}
-                                          className="w-40 bg-white border border-slate-300 rounded px-1.5 py-1 text-[10.5px] outline-none text-slate-800"
-                                        />
-                                        <input
-                                          type="text"
-                                          aria-label="NRIC"
-                                          placeholder="NRIC (optional)"
-                                          value={editRowFields.nric}
-                                          onChange={(e) => setEditRowFields({ ...editRowFields, nric: e.target.value })}
-                                          className="w-40 bg-white border border-slate-300 rounded px-1.5 py-1 text-[10.5px] outline-none text-slate-800"
-                                        />
-                                        <input
-                                          type="text"
-                                          aria-label="Passport number"
-                                          placeholder="Passport (optional)"
-                                          value={editRowFields.passportNumber}
-                                          onChange={(e) => setEditRowFields({ ...editRowFields, passportNumber: e.target.value })}
-                                          className="w-40 bg-white border border-slate-300 rounded px-1.5 py-1 text-[10.5px] outline-none text-slate-800"
-                                        />
-                                        <textarea
-                                          aria-label="Address"
-                                          placeholder="Address (optional)"
-                                          rows={2}
-                                          value={editRowFields.address}
-                                          onChange={(e) => setEditRowFields({ ...editRowFields, address: e.target.value })}
-                                          className="w-40 resize-none bg-white border border-slate-300 rounded px-1.5 py-1 text-[10.5px] outline-none text-slate-800"
-                                        />
-                                      </div>
-                                    </td>
-                                    <td className="data-td text-center">
-                                      <div className="flex items-center justify-center gap-1.5">
-                                        <button
-                                          type="button"
-                                          onClick={handleSaveEditedRow}
-                                          disabled={isProcessingCsv}
-                                          className="p-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded text-[10px] uppercase font-bold cursor-pointer disabled:opacity-50"
-                                          title="Confirm Changes"
-                                        >
-                                          <Check className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setEditingCsvLine(null)}
-                                          className="p-1 bg-slate-300 hover:bg-slate-400 text-slate-800 rounded text-[10px] uppercase font-bold cursor-pointer"
-                                          title="Discard Changes"
-                                        >
-                                          <X className="w-3.5 h-3.5" />
-                                        </button>
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              }
-
-                              return (
-                                <tr key={item.line} className="hover:bg-slate-50/50 transition">
-                                  <td className="data-td font-bold font-mono text-slate-600 whitespace-nowrap">
-                                    {item.id}
-                                    {item.idInFile && (
-                                      <span className="block font-sans text-[10px] font-bold text-indigo-600">In the file: {item.idInFile}</span>
-                                    )}
-                                  </td>
-                                  <td className="data-td min-w-[12rem]">
-                                    <span className="block font-extrabold text-slate-850">{item.name}</span>
-                                    {rowExplanation(item) && (
-                                      <span className="block mt-0.5 max-w-[22rem] text-[10.5px] font-semibold text-slate-500">
-                                        {rowExplanation(item)}
-                                      </span>
-                                    )}
-                                    {differenceWarning(item) && (
-                                      <span className="mt-1 flex max-w-[22rem] items-start gap-1 text-[10.5px] font-bold text-amber-700">
-                                        <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />
-                                        <span>{differenceWarning(item)}</span>
-                                      </span>
-                                    )}
-                                    {item.emailFilled && (
-                                      <span className="block mt-0.5 max-w-[22rem] truncate text-[10.5px] font-bold text-indigo-600" title={item.email}>
-                                        Email from Student ID: {item.email}
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="data-td text-left" title={item.programme}>
-                                    <span className="block text-[11px] font-bold text-slate-600">{describeProgramme(item.programme).field}</span>
-                                    {describeProgramme(item.programme).detail && (
-                                      <span className="block text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-                                        {describeProgramme(item.programme).detail}
-                                      </span>
-                                    )}
-                                    {item.programmeInFile && (
-                                      <span className="block max-w-[14rem] truncate text-[10px] font-bold text-indigo-600">
-                                        In the file: {item.programmeInFile}
-                                      </span>
-                                    )}
-                                  </td>
-
-                                  {/* Status Outcome render badge */}
-                                  <td className="data-td text-center">
-                                    {item.status === 'Ready' && (
-                                      <span className="inline-flex items-center gap-1 text-[#00a15c] bg-[#e6fbf2] border border-[#bef5db] text-[9.5px] font-black rounded-full px-2.5 py-0.5 tracking-wide uppercase select-none">
-                                        <Check className="w-3 h-3 stroke-[2.5]" />
-                                        <span>Ready</span>
-                                      </span>
-                                    )}
-                                    {item.status === 'Missing Email' && (
-                                      <span className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 border border-amber-200 text-[9.5px] font-black rounded-full px-2.5 py-0.5 tracking-wide uppercase select-none">
-                                        <AlertTriangle className="w-3 h-3 animate-bounce" />
-                                        <span>Missing Email</span>
-                                      </span>
-                                    )}
-                                    {item.status === 'Already Registered' && (
-                                      <span className="inline-flex items-center gap-1 text-sky-700 bg-sky-50 border border-sky-200 text-[9.5px] font-black rounded-full px-2.5 py-0.5 tracking-wide uppercase select-none whitespace-nowrap">
-                                        <UserCheck className="w-3 h-3" />
-                                        <span>Already Registered</span>
-                                      </span>
-                                    )}
-                                    {item.status === 'Duplicate In File' && (
-                                      <span className="inline-flex items-center gap-1 text-slate-600 bg-slate-100 border border-slate-200 text-[9.5px] font-black rounded-full px-2.5 py-0.5 tracking-wide uppercase select-none">
-                                        <AlertCircle className="w-3 h-3" />
-                                        <span>Repeated</span>
-                                      </span>
-                                    )}
-                                    {item.status === 'Programme Skipped' && (
-                                      <span className="inline-flex items-center gap-1 text-slate-600 bg-slate-100 border border-slate-200 text-[9.5px] font-black rounded-full px-2.5 py-0.5 tracking-wide uppercase select-none whitespace-nowrap">
-                                        <GraduationCap className="w-3 h-3" />
-                                        <span>Skipped</span>
-                                      </span>
-                                    )}
-                                    {!['Ready', 'Missing Email', 'Already Registered', 'Duplicate In File', 'Programme Skipped'].includes(item.status) && (
-                                      <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 border border-rose-250 text-[9.5px] font-black rounded-full px-2.5 py-0.5 tracking-wide uppercase select-none">
-                                        <AlertCircle className="w-3 h-3" />
-                                        <span>{item.status}</span>
-                                      </span>
-                                    )}
-                                  </td>
-
-                                  {/* Actions pencil trigger */}
-                                  <td className="data-td text-center">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStartEditingRow(item)}
-                                      className="p-1 px-1.5 hover:bg-slate-100 rounded border border-transparent hover:border-slate-205 text-slate-450 hover:text-slate-900 transition-all cursor-pointer"
-                                      title="Edit Row"
-                                    >
-                                      <Edit className="w-3.5 h-3.5" />
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                      <RegistryImportRows
+                        rows={pagedImportRows}
+                        emptyText={
+                          csvPreviewRecords.length > 0
+                            ? 'No rows in this group.'
+                            : isProcessingCsv ? 'Checking the file…' : 'Upload a file to see its rows here.'
+                        }
+                        busy={isProcessingCsv || saving}
+                        onEdit={(row) => setEditingCsvLine(row.line)}
+                      />
                       {visibleImportRows.length > 0 && (
                         <div className="mt-4 leading-normal">
                           <WorkspacePagination
@@ -1987,46 +1736,54 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                         {/* Primary actions on right */}
                         <div className="flex flex-wrap items-center justify-end gap-3">
 
-                          {/* Rows with problems are corrected individually via the
-                              Edit action on each row. Auto-filling an email or a
-                              matric number would attach a real account to the
-                              wrong person. */}
-
-                          {(skipText || importSummary.fix > 0) && (
-                            <div className="text-[10px] font-semibold text-slate-500 max-w-[260px] text-right space-y-0.5">
-                              {skipText && (
-                                <p>
-                                  {skipText}{' '}
-                                  <button
-                                    type="button"
-                                    onClick={() => showImportRows('skipped')}
-                                    className="font-black text-blue-600 hover:underline cursor-pointer"
-                                  >
-                                    View
-                                  </button>
-                                </p>
-                              )}
-                              {importSummary.fix > 0 && (
-                                <p>
-                                  {importSummary.fix === 1 ? '1 row needs' : `${importSummary.fix} rows need`} fixing and will be left out.
-                                </p>
-                              )}
-                            </div>
+                          {skipText && (
+                            <p className="max-w-[320px] text-right text-[13px] text-slate-500">
+                              {skipText}{' '}
+                              <button
+                                type="button"
+                                onClick={() => showImportRows('skipped')}
+                                className="font-semibold text-blue-600 hover:underline cursor-pointer"
+                              >
+                                View
+                              </button>
+                            </p>
                           )}
 
                           <PortalButton
                             variant="primary"
                             size="md"
                             icon={UserCheck}
-                            onClick={handleCommitVerifiedCsv}
+                            onClick={() => {
+                              setCommitError(null);
+                              setConfirmingImport(true);
+                            }}
                             disabled={saving || isProcessingCsv || readyCsvCount === 0}
                           >
-                            {saving ? 'Creating accounts…' : `Create ${readyCsvCount} Account${readyCsvCount === 1 ? '' : 's'}`}
+                            {`Create ${readyCsvCount} Account${readyCsvCount === 1 ? '' : 's'}`}
                           </PortalButton>
 
                         </div>
 
                       </div>
+
+                      <RegistryImportConfirmDialog
+                        isOpen={confirmingImport}
+                        summary={importSummary}
+                        emailsFilled={csvPreviewRecords.filter((row) => row.status === 'Ready' && row.emailFilled).length}
+                        busy={saving}
+                        error={commitError}
+                        onClose={() => setConfirmingImport(false)}
+                        onConfirm={() => void handleCommitVerifiedCsv()}
+                      />
+                      {editingRow && (
+                        <RegistryImportRowDialog
+                          key={editingRow.line}
+                          row={editingRow}
+                          busy={isProcessingCsv}
+                          onClose={() => setEditingCsvLine(null)}
+                          onSave={(fields) => saveEditedRow(editingRow.line, fields)}
+                        />
+                      )}
 
                     </div>
                   </>

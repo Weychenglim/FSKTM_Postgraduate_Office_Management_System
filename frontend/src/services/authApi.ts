@@ -89,17 +89,22 @@ export async function requestPasswordReset(email: string): Promise<void> {
   }, { retryAuth: false });
 }
 
+export interface PasswordLink {
+  kind: PasswordLinkKind;
+  name: string;
+  accountId: string;
+}
+
 /**
  * Check an activation or reset link before showing its form. Resolves with the
- * kind of link; a link that can no longer be used rejects (see
+ * kind of link and whose account it opens; a link that can no longer be used rejects (see
  * `isInvalidPasswordLink`).
  */
-export async function checkPasswordLink(uid: string, token: string): Promise<PasswordLinkKind> {
-  const res = await request<{ kind: PasswordLinkKind }>('/auth/password-reset/confirm/', {
+export async function checkPasswordLink(uid: string, token: string): Promise<PasswordLink> {
+  return request<PasswordLink>('/auth/password-reset/confirm/', {
     method: 'POST',
     body: JSON.stringify({ uid, token, dryRun: true }),
   }, { retryAuth: false });
-  return res.kind;
 }
 
 /** True when the backend says an activation or reset link has expired or was already used. */
