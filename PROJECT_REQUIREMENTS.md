@@ -54,7 +54,9 @@ Office keeps four groups in the default Needs attention preview and can expand t
 
 ## Deployment environments (22 December 2026)
 
-Provide separate UAT and production configurations using the same application images and scheduled jobs. Keep credentials, data, backups and TLS material separate. UAT must support synthetic local rehearsals. Production must use approved release images and host settings. Actual provisioning and release require a separate deployment decision.
+Provide separate UAT and production configurations using the same application images and scheduled jobs. Keep credentials, data, backups and TLS material separate. UAT must support synthetic local rehearsals. For hosted UAT, use `@siswa.um.uat` for fictional students and `@um.uat` for fictional staff. Preserve supplied tester addresses for live notifications. Production must use approved release images and host settings. Actual provisioning and release require a separate deployment decision.
+
+Hosted UAT starts from the original 38 fictional Campus accounts with fresh dates and separate credentials. Nur Alia must be confirmed for RP1 and able to start a new supervisor application. Require Research Proposal and provide separate, ready-to-select 100-mark Supervisor and Panel rubrics. Include the sample FAQs, office and student documents, four submissions and five students with panel appointments. Preserve the technical administrator and leave the presentation database unchanged.
 
 ## F01 and F02 · RP2 completion and Panel contacts (20 December 2026)
 

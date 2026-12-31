@@ -2,9 +2,6 @@
 import argparse
 from decimal import Decimal
 
-from campus import configure
-
-
 STUDENT_EMAIL = "nur.roslan12@siswa.um.edu.my"
 REASON = "Prepare the Campus RP1 presentation."
 TARGET = Decimal("100.00")
@@ -102,14 +99,14 @@ def prepare_rubric(office, family_code, name, role, description, components):
     return "created and ready"
 
 
-def migrate(*, dry_run=False):
+def migrate(*, dry_run=False, student_email=STUDENT_EMAIL):
     from django.db import transaction
 
     from accounts.models import Student, User
     from accounts.project_stages import current_semester
 
     with transaction.atomic():
-        student = Student.objects.filter(user__email__iexact=STUDENT_EMAIL, user__is_active=True).get()
+        student = Student.objects.filter(user__email__iexact=student_email, user__is_active=True).get()
         office = User.objects.filter(role=User.Role.OFFICE_ADMIN, is_active=True).order_by("pk").first()
         semester = current_semester()
         if office is None or semester is None:
@@ -126,6 +123,8 @@ def migrate(*, dry_run=False):
 
 
 def main():
+    from campus import configure
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="Verify the changes and roll them back.")
     args = parser.parse_args()
