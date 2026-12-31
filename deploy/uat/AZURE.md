@@ -181,7 +181,7 @@ $Key = "$HOME\.ssh\fsktm-uat"
 $VmIp = Read-Host 'VM public IPv4'
 $Release = git rev-parse HEAD
 $Bundle = Join-Path $env:TEMP "fsktm-uat-$Release.tar.gz"
-git archive --format=tar.gz --output="$Bundle" $Release -- backend frontend deploy/compose.yaml deploy/docker deploy/nginx deploy/scripts deploy/uat
+git archive --format=tar.gz --output="$Bundle" $Release -- backend frontend deploy/compose.yaml deploy/docker deploy/nginx deploy/scripts deploy/uat deploy/campus
 if ($LASTEXITCODE -ne 0) { throw 'Archive failed' }
 tar -tzf $Bundle
 Get-FileHash -Algorithm SHA256 $Bundle
@@ -313,7 +313,7 @@ sudo docker compose exec django python manage.py createsuperuser
 sudo docker compose exec -T django python manage.py shell -c 'from django.conf import settings; from django.core.mail import send_mail; print(send_mail("FSKTM UAT check", "Synthetic mail test", None, [settings.EMAIL_HOST_USER], fail_silently=False))'
 ```
 
-The command sends to the configured Gmail account. Check its inbox for one message. If using a sandbox, substitute a valid sandbox recipient for `settings.EMAIL_HOST_USER`. A return value of 1 alone does not prove receipt. Use the admin and portal workflows to prepare separate fictional Office, Coordinator, Lecturer and Student users and the relevant semester, RP1 eligibility, deadlines and rubrics. Do not import the laptop’s Campus database. Follow the [UAT address examples](README.md#uat-email-addresses). Use a real tester inbox for any account that needs an activation link. Gmail can attempt delivery to dummy addresses and report failures.
+The command sends to the configured Gmail account. Check its inbox for one message. If using a sandbox, substitute a valid sandbox recipient for `settings.EMAIL_HOST_USER`. A return value of 1 alone does not prove receipt. Use the admin and portal workflows to prepare separate fictional Office, Coordinator, Lecturer and Student users and the relevant semester, RP1 eligibility, deadlines and rubrics. To load the same sample people and records as Campus, follow [UAT sample data](data/README.md). Do not import the laptop’s Campus database. Follow the [UAT address examples](README.md#uat-email-addresses). Use a real tester inbox for any account that needs an activation link. Gmail can attempt delivery to dummy addresses and report failures.
 
 Before inviting testers, run the [acceptance walkthrough](../RELEASE_RUNBOOK.md#acceptance-walkthrough). Check sign-in, roles, activation and reset URLs, a private upload and authorized download, denial to a different student, announcements, marks generation, FAQ search and browser CSP warnings. Watch `sudo docker stats` during simultaneous sessions with the FAQ model loaded. The 4 GiB sizing is provisional. Complete phase 11 before relying on test data.
 
