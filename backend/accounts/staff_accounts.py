@@ -62,14 +62,11 @@ OFFICE = User.Role.OFFICE_ADMIN
 LECTURER = User.Role.LECTURER
 COORDINATOR = User.Role.COORDINATOR
 STAFF_ROLES = (OFFICE, LECTURER, COORDINATOR)
-# As listed on fsktm.um.edu.my/departments-and-unit, plus the office itself.
+# The departments behind the three coursework programmes.
 FACULTY_DEPARTMENTS = [
     "Department of Artificial Intelligence",
     "Department of Computer System & Technology",
     "Department of Information Systems",
-    "Department of Software Engineering",
-    "Multimedia Unit",
-    "Postgraduate Office",
 ]
 ROLE_FILTERS = {"OFFICE": OFFICE, "LECTURER": LECTURER, "COORDINATOR": COORDINATOR}
 

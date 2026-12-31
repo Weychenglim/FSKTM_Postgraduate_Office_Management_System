@@ -76,35 +76,15 @@ assert.ok(!placeholdersFor().some((p) => p.tag === '{{RESEARCH_TITLE}}'));
 const views = readFileSync(resolve('../backend/letters/placeholders.py'), 'utf8');
 assert.match(views, /kinds = "appointment letters" if purposes == _APPOINTMENTS else " and "\.join\(PURPOSE_LABELS\[purpose\] for purpose in purposes\)\r?\n\s+return f"\{tag\} works only in \{kinds\}\."/);
 
-// each letter closes with its own signatory, and appointment letters with the office wording
+// appointment letters close with the office wording
 assert.deepEqual(letterClosing({ purpose: 'REQUEST' }), {
   disclaimer: LETTERHEAD.disclaimer,
   malayDisclaimer: LETTERHEAD.malayDisclaimer,
-  signatoryName: LETTERHEAD.signatoryName,
-  signatoryOffice: LETTERHEAD.signatoryOffice,
-  malaySignatoryName: LETTERHEAD.malaySignatoryName,
-  malaySignatoryOffice: LETTERHEAD.malaySignatoryOffice,
 });
-assert.deepEqual(letterClosing({ purpose: 'SUPERVISOR_APPOINTMENT', signatoryName: ' Prof Signer ', signatoryTitle: 'Deputy Dean' }), {
+assert.deepEqual(letterClosing({ purpose: 'SUPERVISOR_APPOINTMENT' }), {
   disclaimer: LETTERHEAD.appointmentDisclaimer,
   malayDisclaimer: LETTERHEAD.malayAppointmentDisclaimer,
-  signatoryName: 'Prof Signer',
-  signatoryOffice: 'Deputy Dean',
-  malaySignatoryName: 'Prof Signer',
-  malaySignatoryOffice: 'Deputy Dean',
 });
-// the Malay page takes its own lines when the template has them
-assert.deepEqual(
-  letterClosing({ purpose: 'SUPERVISOR_APPOINTMENT', signatoryName: 'Dean', signatoryTitle: 'Faculty', signatoryNameMs: ' Dekan ', signatoryTitleMs: 'Fakulti' }),
-  {
-    disclaimer: LETTERHEAD.appointmentDisclaimer,
-    malayDisclaimer: LETTERHEAD.malayAppointmentDisclaimer,
-    signatoryName: 'Dean',
-    signatoryOffice: 'Faculty',
-    malaySignatoryName: 'Dekan',
-    malaySignatoryOffice: 'Fakulti',
-  },
-);
 const issued = {
   id: '9', referenceNumber: 'UMF/PG/SV/2026/0001', templateId: '1', templateName: 'Supervisor appointment letter',
   letterType: 'Academic Certification', purpose: 'SUPERVISOR_APPOINTMENT', signatoryName: 'Prof Signer', signatoryTitle: '',
@@ -113,16 +93,15 @@ const issued = {
   revokeReason: '', content: 'Dear Ali',
 } satisfies GeneratedLetter;
 const printData = letterDataFromIssued(issued);
-assert.equal(printData.signatoryName, 'Prof Signer');
-assert.equal(printData.signatoryOffice, LETTERHEAD.signatoryOffice);
 assert.equal(printData.disclaimer, LETTERHEAD.appointmentDisclaimer);
+assert.ok(!JSON.stringify(printData).includes('Prof Signer'), 'no signer is printed');
 
 // the office screens offer the new choices
 const editor = ['LetterTypeEditor', 'LetterWordingEditor'].map((name) => readFileSync(resolve(`src/components/${name}.tsx`), 'utf8')).join('\n');
 assert.match(editor, /name="letter-template-purpose"/);
 assert.match(editor, /When is this letter used\?/);
 assert.match(editor, /findPlaceholderProblems\(editorContent, names, editorPurpose\)/);
-assert.match(editor, /signatoryName: submitted\.signatoryName\.trim\(\)/);
+assert.doesNotMatch(editor, /Signed by/);
 assert.match(editor, /formQuestions: request\s*\? submitted\.questions[\s\S]{0,200}?: \[\]/, 'appointment letters save no student form');
 const register = readFileSync(resolve('src/components/IssuedLetters.tsx'), 'utf8');
 assert.match(register, /<MissingAppointmentLetters /);

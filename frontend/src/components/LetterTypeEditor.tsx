@@ -5,12 +5,12 @@
 
 // One letter type, opened from Letter Generation's Letter types tab, in numbered
 // steps: About the letter, Questions for students (only for letters students ask for),
-// Write the letter, and Signature and status. A new letter type is made by going
+// Write the letter, and Reference and status. A new letter type is made by going
 // through the steps in order; an existing one can be opened at any step.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedbackTone } from './DecisionFeedback';
-import { ArrowLeft, ArrowRight, Check, FileSignature, Settings2, ShieldCheck, Trash2, UserCheck, UserPlus, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, FileSignature, Hash, Settings2, ShieldCheck, Trash2, UserCheck, UserPlus, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
 import { PortalButton, PortalConfirmModal, StatusBadge } from './PortalPrimitives';
 import { RecordPage } from './RecordPage';
 import { SelectMenu } from './SelectMenu';
@@ -39,12 +39,12 @@ import {
 import { createLetterTemplate, deleteLetterTemplate, fieldErrors, getChoiceList, getChoiceLists, getRecipientOptions, updateLetterTemplate } from '../services';
 
 type EditorStep = 'about' | 'form' | 'letter' | 'finish';
-const STEP_LABELS: Record<EditorStep, string> = { about: 'About the letter', form: 'Questions for students', letter: 'Write the letter', finish: 'Signature and status' };
+const STEP_LABELS: Record<EditorStep, string> = { about: 'About the letter', form: 'Questions for students', letter: 'Write the letter', finish: 'Reference and status' };
 const STEP_INTROS: Record<EditorStep, string> = {
   about: 'When the letter is used and what it is called.',
   form: 'Choose what students must tell the office when they ask for this letter.',
   letter: 'What the letter says. Details in [square brackets] are filled in for each student.',
-  finish: 'Who signs it, how it is numbered, and whether it is in use.',
+  finish: 'How it is numbered, and whether it is in use.',
 };
 
 // Fields a 400 response can point at, and the step each one lives on.
@@ -59,10 +59,6 @@ const FIELD_STEPS = {
   contentMs: 'letter',
   customFields: 'letter',
   referencePrefix: 'finish',
-  signatoryName: 'finish',
-  signatoryTitle: 'finish',
-  signatoryNameMs: 'finish',
-  signatoryTitleMs: 'finish',
   validMonths: 'finish',
   status: 'finish',
 } as const satisfies Record<string, EditorStep>;
@@ -355,13 +351,11 @@ export const LetterTypeEditor: React.FC<LetterTypeEditorProps> = ({ template, pl
   const elsewhere = problemList.filter(([field]) => stepOf(field) !== shownStep);
   const typeOptions = draft.type && !LETTER_TYPES.includes(draft.type) ? [...LETTER_TYPES, draft.type] : LETTER_TYPES;
   const referenceExample = `${(draft.referencePrefix.trim() || DEFAULT_REFERENCE_PREFIX).replace(/\/+$/, '')}/${new Date().getFullYear()}/0001`;
-  const malayNameFallback = draft.signatoryName.trim() || LETTERHEAD.malaySignatoryName;
-  const malayTitleFallback = draft.signatoryTitle.trim() || LETTERHEAD.malaySignatoryOffice;
   const last = stepIndex === steps.length - 1;
 
   return (
     <RecordPage
-      title={draft.name.trim() || (current ? 'Untitled letter type' : 'New letter type')}
+      title={current ? saved.name : 'New letter type'}
       subtitle={current ? `${PURPOSE_CHIP[draft.purpose]} · last changed ${current.lastModified}${current.modifiedBy ? ` by ${current.modifiedBy}` : ''}` : 'Not saved yet. Go through the steps, then create it at the end.'}
       backLabel="Back to letter types"
       onBack={onClose}
@@ -538,23 +532,7 @@ export const LetterTypeEditor: React.FC<LetterTypeEditorProps> = ({ template, pl
       {shownStep === 'finish' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
           <div className="lg:col-span-7 space-y-6">
-            <AppointmentSection title="Signature and reference number" icon={FileSignature}>
-              <Field label="Signed by (name)" htmlFor="letter-template-signatory-name" hint={`Leave blank to use ${LETTERHEAD.signatoryName}.`} error={problems.signatoryName}>
-                <input id="letter-template-signatory-name" type="text" value={draft.signatoryName} maxLength={120} onChange={(event) => { set({ signatoryName: event.target.value }); clearProblem('signatoryName'); }} className="form-control form-control-md" placeholder={LETTERHEAD.signatoryName} />
-              </Field>
-              <Field label="Signed by (title)" htmlFor="letter-template-signatory-title" hint={`Leave blank to use ${LETTERHEAD.signatoryOffice}.`} error={problems.signatoryTitle}>
-                <input id="letter-template-signatory-title" type="text" value={draft.signatoryTitle} maxLength={120} onChange={(event) => { set({ signatoryTitle: event.target.value }); clearProblem('signatoryTitle'); }} className="form-control form-control-md" placeholder={LETTERHEAD.signatoryOffice} />
-              </Field>
-              {draft.contentMs.trim() && (
-                <>
-                  <Field label="Signed by on the Malay page (name)" htmlFor="letter-template-signatory-name-ms" hint={`Leave blank to use ${malayNameFallback}.`} error={problems.signatoryNameMs}>
-                    <input id="letter-template-signatory-name-ms" type="text" value={draft.signatoryNameMs} maxLength={120} onChange={(event) => { set({ signatoryNameMs: event.target.value }); clearProblem('signatoryNameMs'); }} className="form-control form-control-md" placeholder={malayNameFallback} />
-                  </Field>
-                  <Field label="Signed by on the Malay page (title)" htmlFor="letter-template-signatory-title-ms" hint={`Leave blank to use ${malayTitleFallback}.`} error={problems.signatoryTitleMs}>
-                    <input id="letter-template-signatory-title-ms" type="text" value={draft.signatoryTitleMs} maxLength={120} onChange={(event) => { set({ signatoryTitleMs: event.target.value }); clearProblem('signatoryTitleMs'); }} className="form-control form-control-md" placeholder={malayTitleFallback} />
-                  </Field>
-                </>
-              )}
+            <AppointmentSection title="Reference number" icon={Hash}>
               <Field label="Reference number starts with" htmlFor="letter-template-prefix" hint={`Letters are numbered ${referenceExample}, then 0002 and so on.`} error={problems.referencePrefix}>
                 <input id="letter-template-prefix" type="text" value={draft.referencePrefix} maxLength={64} onChange={(event) => { set({ referencePrefix: event.target.value }); clearProblem('referencePrefix'); }} className="form-control form-control-md" placeholder={DEFAULT_REFERENCE_PREFIX} />
               </Field>

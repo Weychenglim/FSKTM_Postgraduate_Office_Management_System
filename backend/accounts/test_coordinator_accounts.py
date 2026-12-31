@@ -95,7 +95,7 @@ class CoordinatorAccountTests(APITestCase):
         alias = self.make_coordinator()
         self.assertEqual(alias.email, "ali+coordinator@um.edu.my")
         message = mail.outbox[0]
-        self.assertEqual(message.subject, ACTIVATION_SUBJECT)
+        self.assertEqual(message.subject, f"{ACTIVATION_SUBJECT} (ali+coordinator@um.edu.my)")
         self.assertEqual(message.to, ["ali@um.edu.my"])
         self.assertIn("Programme Coordinator account for you for the Master of Data Science (Coursework)", message.body)
         self.assertIn("separate from your lecturer account", message.body)

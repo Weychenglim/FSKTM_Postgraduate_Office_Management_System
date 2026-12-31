@@ -184,6 +184,7 @@ export default function App() {
   }, []);
 
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [signInId, setSignInId] = useState('');
 
   const maintenanceWatch = useMaintenanceWatch();
   const maintenanceOn = maintenanceStatus(maintenanceWatch.maintenance) === 'on';
@@ -424,6 +425,7 @@ export default function App() {
     signedOutOnPurpose.current = false;
     setSessionNotice(null);
     setSignInNotice(null);
+    setSignInId('');
     setCurrentUser(user);
     // A page opened while signed out (an email link, or one a session ended
     // on) opens after sign-in; the route guards still apply to it. The
@@ -444,7 +446,8 @@ export default function App() {
   };
 
   // Leave the reset view and clean the reset params out of the URL bar.
-  const handleBackToLogin = () => {
+  const handleBackToLogin = (identifier = '') => {
+    setSignInId(identifier);
     navigate(APP_ROUTES.login, { replace: true });
   };
 
@@ -519,6 +522,7 @@ export default function App() {
                 onForgotPasswordClick={() => navigate(APP_ROUTES.forgotPassword)}
                 onLoginSuccess={handleSuccessfulLogin}
                 notice={sessionNotice}
+                initialIdentifier={signInId}
               />
               {signInNotice && <p role="status" className="mt-4 text-sm text-slate-700">{signInNotice}</p>}
             </div>

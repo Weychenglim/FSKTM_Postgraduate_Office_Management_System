@@ -147,12 +147,18 @@ export const summariseImportRows = (rows: Pick<ImportPreviewRow, 'status'>[]): I
   };
 };
 
+/** Rows to fix come first, so they are seen without looking for them. */
+export const problemsFirst = <T extends Pick<ImportPreviewRow, 'status'>>(rows: T[]): T[] => [
+  ...rows.filter((row) => importRowGroup(row) === 'fix'),
+  ...rows.filter((row) => importRowGroup(row) !== 'fix'),
+];
+
 export const filterImportRows = <T extends Pick<ImportPreviewRow, 'status'>>(
   rows: T[],
   filter: ImportRowFilter,
 ): T[] => (filter === 'all' ? rows : rows.filter((row) => importRowGroup(row) === filter));
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** "a, b and c" */
 const listText = (parts: string[]): string =>
@@ -202,11 +208,102 @@ export const repeatedText = (row: Pick<ImportPreviewRow, 'duplicateOf' | 'issue'
     : `Same Student ID as line ${row.duplicateOf}, which is imported instead.`;
 };
 
+export type ImportRowField =
+  | 'id'
+  | 'name'
+  | 'programme'
+  | 'email'
+  | 'phone'
+  | 'intake'
+  | 'semester'
+  | 'nric'
+  | 'passportNumber'
+  | 'address';
+
+export interface ImportRowProblem {
+  /** The field to correct, or null when the problem is not about one field. */
+  field: ImportRowField | null;
+  message: string;
+  hint: string;
+}
+
+const SERVER_FIELDS: Record<string, { field: ImportRowField; label: string }> = {
+  student_id: { field: 'id', label: 'Student ID' },
+  full_name: { field: 'name', label: 'Name' },
+  programme: { field: 'programme', label: 'Programme' },
+  email: { field: 'email', label: 'Email' },
+  phone: { field: 'phone', label: 'Phone' },
+  intake: { field: 'intake', label: 'Intake' },
+  current_semester: { field: 'semester', label: 'Current semester' },
+  nric: { field: 'nric', label: 'NRIC' },
+  passport_number: { field: 'passportNumber', label: 'Passport number' },
+  address: { field: 'address', label: 'Address' },
+};
+
+const nricHint = (nric = ''): string => {
+  const digits = nric.replace(/\D/g, '').length;
+  if (digits === 12) return 'Use digits only.';
+  return `This one has ${digits}.${digits === 11 ? ' A 0 at the start may be missing.' : ''}`;
+};
+
+/** The server's reason for a row (accounts/registry_import.py) in the office's words, tied to its field. */
+export const rowProblem = (row: Pick<ImportPreviewRow, 'issue' | 'nric'>): ImportRowProblem | null => {
+  const { issue } = row;
+  if (!issue) return null;
+  const problem = (field: ImportRowField | null, message: string, hint = ''): ImportRowProblem => ({ field, message, hint });
+
+  const named = SERVER_FIELDS[issue.split(' ')[0]];
+  if (named) {
+    if (issue.includes('is required')) return problem(named.field, `${named.label} is missing`);
+    const limit = issue.match(/is longer than (\d+) characters/);
+    if (limit) return problem(named.field, `${named.label} is too long`, `Use ${limit[1]} characters or fewer.`);
+    if (issue.includes("can't be read")) {
+      return problem(named.field, `${named.label} is not valid`, 'Write it like 2026/2027 Semester I.');
+    }
+    if (named.field === 'nric') return problem('nric', 'NRIC must have 12 digits', nricHint(row.nric));
+    if (named.field === 'passportNumber') {
+      return problem('passportNumber', 'Passport number is not valid', 'Use 5 to 20 letters and digits.');
+    }
+  }
+  if (issue.endsWith('is not an approved programme')) {
+    return problem('programme', 'Programme is not recognised', 'Choose one from the list.');
+  }
+  if (issue.endsWith('is not a valid email address')) {
+    return problem('email', 'Email is not valid', 'Write it like name@siswa.um.edu.my.');
+  }
+  if (issue.startsWith('NRIC and passport number are both filled in')) {
+    return problem('nric', 'NRIC and passport number are both filled in', 'Keep only one.');
+  }
+  if (issue.startsWith('Enter a phone number')) {
+    return problem('phone', 'Phone number is not valid', 'Use digits, spaces, +, - or brackets only.');
+  }
+  if (issue.includes('in the matric number')) {
+    return problem('id', 'Student ID is not valid', "Use letters, digits, '.', '_' or '-' only.");
+  }
+  if (issue.startsWith('A matric number must contain')) {
+    return problem('id', 'Student ID is not valid', 'It must have at least one digit.');
+  }
+  if (issue.includes('used as a staff number')) {
+    return problem('id', 'Student ID is already used as a staff number');
+  }
+  if (issue.includes('was registered during the import')) {
+    return problem(null, 'Student ID or email is already registered');
+  }
+  if (issue === 'the record could not be saved') return problem(null, 'The account could not be created', 'Try again.');
+  return problem(null, issue.charAt(0).toUpperCase() + issue.slice(1).replace(/\.$/, ''));
+};
+
+/** "NRIC must have 12 digits. This one has 11." */
+export const problemText = ({ message, hint }: ImportRowProblem): string => (hint ? `${message}. ${hint}` : `${message}.`);
+
 /** The explanation shown for a row that is not simply ready. */
 export const rowExplanation = (row: ImportPreviewRow): string => {
   if (row.status === 'Already Registered') return registryMatchText(row) || row.issue;
   if (row.status === 'Duplicate In File') return repeatedText(row);
-  return row.status === 'Ready' ? '' : row.issue;
+  if (row.status === 'Programme Skipped') return row.issue;
+  if (row.status === 'Ready' && row.result !== 'failed') return '';
+  const problem = rowProblem(row);
+  return problem ? problemText(problem) : '';
 };
 
 export const importOutcome = (row: ImportPreviewRow): string => {

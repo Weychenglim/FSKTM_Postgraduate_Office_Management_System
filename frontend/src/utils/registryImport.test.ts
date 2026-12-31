@@ -12,10 +12,13 @@ import {
   filterImportRows,
   importOutcome,
   mappingProblems,
+  problemsFirst,
+  problemText,
   unusedColumns,
   registryMatchText,
   repeatedText,
   rowExplanation,
+  rowProblem,
   rowsForReview,
   SKIP_PROGRAMME,
   skipNotice,
@@ -99,8 +102,56 @@ assert.equal(
   repeatedText({ duplicateOf: 2, issue: 'same email as line 2' }),
   'Same email as line 2, which is imported instead.',
 );
-assert.equal(rowExplanation(badProgramme), '"X" is not an approved programme');
+assert.equal(rowExplanation(badProgramme), 'Programme is not recognised. Choose one from the list.');
 assert.equal(rowExplanation(row({})), '');
+
+// rows to fix come first and keep their order
+assert.deepEqual(problemsFirst([...rows, row({ line: 6, status: 'Missing Field' })]).map((r) => r.line), [5, 6, 2, 3, 4]);
+
+// every reason the server gives becomes a field and a plain message
+const problemFor = (issue: string, nric?: string) => {
+  const problem = rowProblem({ issue, nric });
+  assert.ok(problem, issue);
+  return [problem.field, problemText(problem)];
+};
+for (const [issue, field, text] of [
+  ['student_id is required', 'id', 'Student ID is missing.'],
+  ['full_name is required', 'name', 'Name is missing.'],
+  ['programme is required', 'programme', 'Programme is missing.'],
+  ['email is required; the student needs it to activate the account', 'email', 'Email is missing.'],
+  ['student_id is longer than 20 characters', 'id', 'Student ID is too long. Use 20 characters or fewer.'],
+  ['full_name is longer than 150 characters', 'name', 'Name is too long. Use 150 characters or fewer.'],
+  ['phone is longer than 30 characters', 'phone', 'Phone is too long. Use 30 characters or fewer.'],
+  ['email is longer than 254 characters', 'email', 'Email is too long. Use 254 characters or fewer.'],
+  ['address is longer than 500 characters', 'address', 'Address is too long. Use 500 characters or fewer.'],
+  ["intake can't be read. Write it like 2026/2027 Semester I", 'intake', 'Intake is not valid. Write it like 2026/2027 Semester I.'],
+  ["current_semester can't be read. Write it like 2026/2027 Semester I", 'semester', 'Current semester is not valid. Write it like 2026/2027 Semester I.'],
+  ['"abc" is not a valid email address', 'email', 'Email is not valid. Write it like name@siswa.um.edu.my.'],
+  ['"PhD" is not an approved programme', 'programme', 'Programme is not recognised. Choose one from the list.'],
+  ['NRIC and passport number are both filled in. Keep only one', 'nric', 'NRIC and passport number are both filled in. Keep only one.'],
+  ['passport_number must be 5 to 20 letters and digits', 'passportNumber', 'Passport number is not valid. Use 5 to 20 letters and digits.'],
+  ['Enter a phone number using digits, spaces, +, - or brackets only.', 'phone', 'Phone number is not valid. Use digits, spaces, +, - or brackets only.'],
+  ["Use letters, digits, '.', '_' or '-' only in the matric number (no spaces or '/').", 'id', "Student ID is not valid. Use letters, digits, '.', '_' or '-' only."],
+  ['A matric number must contain at least one digit.', 'id', 'Student ID is not valid. It must have at least one digit.'],
+  ['this student_id is already used as a staff number', 'id', 'Student ID is already used as a staff number.'],
+  ['this matric number or email was registered during the import', null, 'Student ID or email is already registered.'],
+  ['the record could not be saved', null, 'The account could not be created. Try again.'],
+  ['something new.', null, 'Something new.'],
+] as const) {
+  assert.deepEqual(problemFor(issue), [field, text]);
+}
+const NRIC_ISSUE = 'nric must have 12 digits. Excel can drop a 0 at the start';
+assert.deepEqual(problemFor(NRIC_ISSUE, '99010114567'), [
+  'nric',
+  'NRIC must have 12 digits. This one has 11. A 0 at the start may be missing.',
+]);
+assert.deepEqual(problemFor(NRIC_ISSUE, '990101-14-56789'), ['nric', 'NRIC must have 12 digits. This one has 13.']);
+assert.equal(rowProblem(row({})), null);
+assert.equal(
+  rowExplanation({ ...row({}), result: 'failed', issue: 'the record could not be saved' }),
+  'The account could not be created. Try again.',
+  'a checked row that failed while saving still says why',
+);
 
 // the report lists every row with its outcome
 assert.equal(importOutcome({ ...row({}), result: 'created' }), 'Created');
@@ -277,6 +328,9 @@ const matchStep = readFileSync(resolve('src/components/RegistryImportMatch.tsx')
 assert.match(matchStep, /Matched the same way as your import on \{formatMalaysiaDate\(layout\.profileAppliedAt\)\}/);
 assert.match(registry, /Change column matches/);
 assert.match(registry, /<RegistryImportResult\b/, 'the import result must be shown, not only a toast');
+assert.match(registry, /onClick=\{\(\) => \{\s*setCommitError\(null\);\s*setConfirmingImport\(true\);/, 'creating accounts is confirmed first');
+assert.match(registry, /if \(saved && importRowGroup\(saved\) === 'fix'\) return saved;/, 'a row that is still wrong stays in the form');
+assert.match(registry, /previewWithChoices\(reviewedFile\(notImported\), reviewedOptions\(\)\)/, 'rows left over from an import are checked again');
 assert.match(registry, /showImportRows\('skipped'\)/, 'the skip notice must open the skipped rows');
 assert.match(registry, /bulk: 'Bulk Import \(Excel or CSV\)'/);
 assert.doesNotMatch(registry, /sendInvites|Send later|sendCredentialsImmediately/, 'activation emails always go out straight away');

@@ -26,7 +26,7 @@ from letters.details import letter_details
 from letters.eligibility import inactive_student_refusal
 from maintenance import state as maintenance
 
-from .account_emails import password_reset_email
+from .account_emails import account_id, password_reset_email
 from .authentication import RefreshCookieAuthentication
 from .password_policy import TechnicalAccountForbidden
 from .serializers import (
@@ -396,8 +396,8 @@ def _invalid_link():
 def password_reset_confirm_view(request):
     """Set a password from an activation or reset link (uid + token).
 
-    With ``dryRun`` it only reports whether the link still works and which kind
-    it is, so the page can explain a used or expired link before anyone types a
+    With ``dryRun`` it only reports whether the link still works, which kind it
+    is and whose account it opens, so the page can say so before anyone types a
     password. Nothing is changed.
     """
     if is_password_link_check(request):
@@ -405,8 +405,10 @@ def password_reset_confirm_view(request):
         check.is_valid(raise_exception=True)
         if maintenance.is_on():
             return maintenance.maintenance_response()
-        _, kind = _usable_link(check.validated_data["uid"], check.validated_data["token"])
-        return _invalid_link() if kind is None else Response({"kind": kind})
+        user, kind = _usable_link(check.validated_data["uid"], check.validated_data["token"])
+        if kind is None:
+            return _invalid_link()
+        return Response({"kind": kind, "name": user.full_name, "accountId": account_id(user)})
 
     serializer = PasswordResetConfirmSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)

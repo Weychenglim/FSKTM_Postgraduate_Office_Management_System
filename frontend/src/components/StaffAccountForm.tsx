@@ -100,7 +100,7 @@ export const StaffAccountForm: React.FC = () => {
     if (!details.name.trim()) found.name = 'Enter the full name.';
     if (!details.email.trim()) found.email = 'Enter the email they will sign in with.';
     if (!details.staffId.trim()) found.staffId = 'Enter the Staff ID.';
-    if (lecturerLike && !details.department.trim()) found.department = 'Enter the department.';
+    if (lecturerLike && !details.department.trim()) found.department = 'Choose the department.';
     return found;
   };
 
@@ -184,6 +184,7 @@ export const StaffAccountForm: React.FC = () => {
                       checked={chosen}
                       onChange={() => {
                         setRole(option.value);
+                        setDetails(current => ({ ...current, department: '' }));
                         setProblems({});
                         setExisting({});
                       }}
@@ -229,10 +230,22 @@ export const StaffAccountForm: React.FC = () => {
                     <input id={id('staffId')} className={inputClass(problems.staffId)} value={details.staffId} onChange={set('staffId')} maxLength={64} autoComplete="off" aria-describedby={describedBy('staffId')} />
                   </Field>
                   <Field id={id('department')} label={lecturerLike ? 'Department' : 'Department (optional)'} problem={problems.department}>
-                    <input id={id('department')} list={id('departments')} className={inputClass(problems.department)} value={details.department} onChange={set('department')} maxLength={255} aria-describedby={describedBy('department')} />
-                    <datalist id={id('departments')}>
-                      {options?.departments.map(name => <option key={name} value={name} />)}
-                    </datalist>
+                    {lecturerLike ? (
+                      <SelectMenu
+                        id={id('department')}
+                        value={details.department}
+                        placeholder="Choose a department"
+                        options={(options?.departments ?? []).map(name => ({ value: name, label: name }))}
+                        onChange={department => {
+                          setDetails(current => ({ ...current, department }));
+                          setProblems(current => ({ ...current, department: '' }));
+                        }}
+                        aria-invalid={Boolean(problems.department)}
+                        aria-describedby={describedBy('department')}
+                      />
+                    ) : (
+                      <input id={id('department')} className={inputClass(problems.department)} value={details.department} onChange={set('department')} maxLength={255} placeholder="Postgraduate Office" aria-describedby={describedBy('department')} />
+                    )}
                   </Field>
                   <Field id={id('phone')} label="Phone (optional)" problem={problems.phone}>
                     <input id={id('phone')} type="tel" className={inputClass(problems.phone)} value={details.phone} onChange={set('phone')} maxLength={32} aria-describedby={describedBy('phone')} />

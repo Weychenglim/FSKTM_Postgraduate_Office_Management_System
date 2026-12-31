@@ -28,11 +28,7 @@ from .pdf_export import (
     MALAY_APPOINTMENT_DISCLAIMER,
     MALAY_DISCLAIMER,
     MALAY_FACULTY,
-    MALAY_SIGNATORY_NAME,
-    MALAY_SIGNATORY_OFFICE,
     ROW_RE,
-    SIGNATORY_NAME,
-    SIGNATORY_OFFICE,
 )
 
 WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -175,23 +171,10 @@ def _body(document, content):
 def _closing(document, letter, words):
     if words is MALAY:
         disclaimer = MALAY_APPOINTMENT_DISCLAIMER if letter.is_automatic else MALAY_DISCLAIMER
-        name = letter.signatory_name_ms or letter.signatory_name or MALAY_SIGNATORY_NAME
-        office = letter.signatory_title_ms or letter.signatory_title or MALAY_SIGNATORY_OFFICE
     else:
         disclaimer = APPOINTMENT_DISCLAIMER if letter.is_automatic else DISCLAIMER
-        name = letter.signatory_name or SIGNATORY_NAME
-        office = letter.signatory_title or SIGNATORY_OFFICE
     _run(_paragraph(document, size=8.5, color=MUTED, before=6), disclaimer)
-    line = _paragraph(document, size=10, color=MUTED, before=30)
-    line.paragraph_format.keep_with_next = True
-    _run(line, "_" * 28)
-    signer = _paragraph(document, size=10.5)
-    signer.paragraph_format.keep_with_next = True
-    _run(signer, name, bold=True)
-    title = _paragraph(document, size=7, color=MUTED, after=6)
-    title.paragraph_format.keep_with_next = True
-    _run(title, office.upper(), bold=True)
-    _run(_paragraph(document, size=7.5, color=ACCENT), words["stamp"], bold=True)
+    _run(_paragraph(document, size=7.5, color=ACCENT, before=16), words["stamp"], bold=True)
 
 
 def _page(document, letter, content, words):

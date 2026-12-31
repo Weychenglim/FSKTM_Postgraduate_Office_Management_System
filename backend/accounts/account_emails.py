@@ -66,6 +66,11 @@ def sign_in_identifiers(user):
     return identifiers
 
 
+def account_id(user):
+    """The one ID shown for ``user``: matric or staff number, else the email."""
+    return sign_in_identifiers(user)[-1][1]
+
+
 def _how_to_sign_in(user, opening, password):
     identifiers = sign_in_identifiers(user)
     if len(identifiers) == 1:
@@ -98,7 +103,7 @@ def activation_email(user, link):
         "If you were not expecting this email, please contact the FSKTM Postgraduate Office.",
         SIGN_OFF,
     ]
-    return ACTIVATION_SUBJECT, "\n\n".join(paragraphs)
+    return f"{ACTIVATION_SUBJECT} ({account_id(user)})", "\n\n".join(paragraphs)
 
 
 def password_reset_email(user, link):

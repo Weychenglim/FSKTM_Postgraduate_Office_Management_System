@@ -49,10 +49,6 @@ export const LETTERHEAD = {
   malayAppointmentDisclaimer:
     'Surat ini dikeluarkan oleh pejabat pascasiswazah untuk urusan rasmi sahaja. ' +
     'Sebarang pindaan pada dokumen ini menjadikannya tidak sah.',
-  signatoryName: 'Dean of Postgraduate Studies',
-  signatoryOffice: 'FSKTM Office Executive Secretariat',
-  malaySignatoryName: 'Dekan Pengajian Pascasiswazah',
-  malaySignatoryOffice: 'Sekretariat Eksekutif Pejabat FSKTM',
 } as const;
 
 export type LetterLanguage = 'en' | 'ms';
@@ -90,10 +86,6 @@ export interface LetterData {
   /** The closing lines; the faculty defaults when left out. */
   disclaimer?: string;
   malayDisclaimer?: string;
-  signatoryName?: string;
-  signatoryOffice?: string;
-  malaySignatoryName?: string;
-  malaySignatoryOffice?: string;
 }
 
 /** The placeholder tags a template author can use, with friendly labels. */
@@ -360,22 +352,12 @@ export function malayTypedValue(name: string, value: string): string {
   return mode === mode.toUpperCase() ? malay.toUpperCase() : malay;
 }
 
-/**
- * The closing lines of a letter: the template's own signatory, else the faculty
- * default. The Malay page takes its own lines, then the English ones, then the
- * Malay default.
- */
-export function letterClosing(letter: Pick<GeneratedLetter, 'purpose' | 'signatoryName' | 'signatoryTitle' | 'signatoryNameMs' | 'signatoryTitleMs'>) {
+/** The closing lines of a letter. */
+export function letterClosing(letter: Pick<GeneratedLetter, 'purpose'>) {
   const appointment = isAppointmentLetter(letter.purpose);
-  const name = letter.signatoryName?.trim();
-  const title = letter.signatoryTitle?.trim();
   return {
     disclaimer: appointment ? LETTERHEAD.appointmentDisclaimer : LETTERHEAD.disclaimer,
     malayDisclaimer: appointment ? LETTERHEAD.malayAppointmentDisclaimer : LETTERHEAD.malayDisclaimer,
-    signatoryName: name || LETTERHEAD.signatoryName,
-    signatoryOffice: title || LETTERHEAD.signatoryOffice,
-    malaySignatoryName: letter.signatoryNameMs?.trim() || name || LETTERHEAD.malaySignatoryName,
-    malaySignatoryOffice: letter.signatoryTitleMs?.trim() || title || LETTERHEAD.malaySignatoryOffice,
   };
 }
 
@@ -425,8 +407,6 @@ export function buildLetterHtml(data: LetterData): string {
     const words = LETTER_WORDS[language];
     const malay = language === 'ms';
     const disclaimer = malay ? data.malayDisclaimer ?? LETTERHEAD.malayDisclaimer : data.disclaimer ?? LETTERHEAD.disclaimer;
-    const name = malay ? data.malaySignatoryName ?? LETTERHEAD.malaySignatoryName : data.signatoryName ?? LETTERHEAD.signatoryName;
-    const office = malay ? data.malaySignatoryOffice ?? LETTERHEAD.malaySignatoryOffice : data.signatoryOffice ?? LETTERHEAD.signatoryOffice;
     const addressHtml = (malay ? LETTERHEAD.malayAddressLines : LETTERHEAD.addressLines).map((line) => esc(line)).join('<br>');
     return `<div class="sheet">
     <div class="header">
@@ -446,14 +426,7 @@ export function buildLetterHtml(data: LetterData): string {
 
     <p class="disclaimer">${esc(disclaimer)}</p>
 
-    <div class="signature">
-      <div>
-        <div class="line"></div>
-        <div class="name">${esc(name)}</div>
-        <div class="office">${esc(office)}</div>
-      </div>
-      <div class="stamp">${esc(words.stamp)}</div>
-    </div>
+    <div class="closing"><div class="stamp">${esc(words.stamp)}</div></div>
   </div>`;
   };
   const sheets = [sheet(data.bodyParagraphs, 'en'), ...(data.bodyParagraphsMs?.trim() ? [sheet(data.bodyParagraphsMs, 'ms')] : [])];
@@ -526,19 +499,12 @@ export function buildLetterHtml(data: LetterData): string {
     }
     table.details td { font-size: 12px; font-weight: 700; color: #0f172a; }
     .disclaimer { font-size: 10px; color: #64748b; font-weight: 600; margin: 4px 0 0; }
-    .signature {
-      display: flex; justify-content: space-between; align-items: flex-end;
-      border-top: 1px solid #e2e8f0; padding-top: 18px; margin-top: 56px;
-      /* Keep the whole signature block together; never split it across pages. */
+    .closing {
+      border-top: 1px solid #e2e8f0; padding-top: 14px; margin-top: 28px;
       break-inside: avoid; page-break-inside: avoid;
     }
-    .signature .line { width: 150px; border-bottom: 1px solid #94a3b8; height: 22px; margin-bottom: 6px; }
-    .signature .name { font-weight: 800; color: #0f172a; }
-    .signature .office {
-      font-size: 8px; font-weight: 800; text-transform: uppercase;
-      letter-spacing: 1px; color: #94a3b8; margin-top: 2px;
-    }
-    .signature .stamp {
+    .closing .stamp {
+      display: inline-block;
       font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px;
       color: #4f46e5; border: 1px solid #c7d2fe; background: #eef2ff;
       border-radius: 8px; padding: 6px 10px; text-align: center; line-height: 1.5;

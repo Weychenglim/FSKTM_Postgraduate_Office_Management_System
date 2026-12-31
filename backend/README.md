@@ -238,7 +238,7 @@ The office's `GET requests/` also takes `madeBy=request|automatic`.
 - **Reissue.** It issues a new letter with the current details and revokes the old one as "Replaced by <ref>.".
 - **Ended or replaced appointments.** When an appointment stops being active, its Issued letter is revoked with the reason ("Replaced on <date>: <name> is now the supervisor." or "The panel member appointment ended on <date>.") and everyone on it gets a notice; a Pending one is withdrawn. Revoked letters stay in history. The office's own revoke of an appointment letter tells the same people.
 - **Malay page.** Appointment, approval and acceptance dates print in Malay, the letterhead is in Malay, and the footer reads as issued by the postgraduate office.
-- **Signatory.** Each template's `signatoryName` and `signatoryTitle` are printed on its letters, and every letter keeps its own copy. The Malay page prints `signatoryNameMs` and `signatoryTitleMs`; a blank one falls back to the English line, then to the Malay default (Dekan Pengajian Pascasiswazah, Sekretariat Eksekutif Pejabat FSKTM).
+- **No signature.** Letters are computer-generated, so no signature line or signer is printed. `signatoryName`, `signatoryTitle` and their Malay fields are still stored and returned.
 
 ## Staff account endpoints (`/api/registry/staff/`)
 

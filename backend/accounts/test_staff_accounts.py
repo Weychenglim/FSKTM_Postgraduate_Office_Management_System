@@ -283,7 +283,7 @@ class CreateAccountTests(StaffAccountsBase):
         self.assertEqual(response.data["activation"], "sent")
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
-        self.assertEqual(message.subject, ACTIVATION_SUBJECT)
+        self.assertTrue(message.subject.startswith(ACTIVATION_SUBJECT))
         self.assertEqual(message.to, ["new.lecturer@example.test"])
         self.assertIn("/activate-account?uid=", message.body)
         self.assertIn("Staff ID: SMOKE-LEC-100", message.body)
@@ -559,7 +559,7 @@ class LinkTests(StaffAccountsBase):
     def test_not_activated_gets_the_activation_link(self):
         response = self.send(self.waiting)
         self.assertEqual(response.data, {"kind": "activation", "sent": True})
-        self.assertEqual(mail.outbox[0].subject, ACTIVATION_SUBJECT)
+        self.assertTrue(mail.outbox[0].subject.startswith(ACTIVATION_SUBJECT))
         self.assertEqual(self.history(self.waiting)[-1].details, {"kind": "activation", "sent": True})
 
     def test_reset_link_only_after_activation(self):

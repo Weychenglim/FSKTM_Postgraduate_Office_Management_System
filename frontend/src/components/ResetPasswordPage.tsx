@@ -18,7 +18,7 @@ interface ResetPasswordPageProps {
   token: string;
   /** Which email the link came from. The backend's check of the link has the final say. */
   kind?: PasswordLinkKind;
-  onBackToLogin: () => void;
+  onBackToLogin: (identifier?: string) => void;
   onRequestNewLink?: () => void;
 }
 
@@ -38,6 +38,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({
 }) => {
   const [kind, setKind] = useState<PasswordLinkKind>(linkKind);
   const [linkState, setLinkState] = useState<LinkState>(uid && token ? 'checking' : 'invalid');
+  const [account, setAccount] = useState<{ name: string; id: string } | null>(null);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -52,11 +53,13 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({
     }
     let cancelled = false;
     setLinkState('checking');
+    setAccount(null);
     authApi
       .checkPasswordLink(uid, token)
       .then((checked) => {
         if (cancelled) return;
-        setKind(checked);
+        setKind(checked.kind);
+        setAccount({ name: checked.name, id: checked.accountId });
         setLinkState('ready');
       })
       .catch((err) => {
@@ -100,11 +103,18 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({
     }
   };
 
-  const requestNewLink = kind === 'reset' && onRequestNewLink ? onRequestNewLink : onBackToLogin;
+  const accountCard = account && (
+    <div id="password-link-account" className="w-full mb-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+      <p className="font-bold text-[#0c1424] break-words">{account.name}</p>
+      <p className="text-sm text-slate-600 break-all">{account.id}</p>
+    </div>
+  );
+
+  const requestNewLink = kind === 'reset' && onRequestNewLink ? onRequestNewLink : () => onBackToLogin();
 
   return (
     <AuthScreen>
-      <BackLink onClick={onBackToLogin} />
+      <BackLink onClick={() => onBackToLogin()} />
 
       <div className="mt-10">
         {linkState === 'checking' ? (
@@ -155,6 +165,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({
             title={copy.formTitle}
             subtitle={copy.formSubtitle}
           >
+            {accountCard}
             <form onSubmit={handleSubmit} className="w-full text-left">
               <PasswordInput
                 id="new-password"
@@ -200,6 +211,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({
             title={copy.doneTitle}
             subtitle={copy.doneSubtitle}
           >
+            {accountCard}
             <PortalButton
               type="button"
               variant="primary"
@@ -207,7 +219,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({
               fullWidth
               icon={ArrowRight}
               iconPosition="right"
-              onClick={onBackToLogin}
+              onClick={() => onBackToLogin(account?.id)}
             >
               {copy.doneAction}
             </PortalButton>

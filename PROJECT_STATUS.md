@@ -1,3 +1,11 @@
+## Activation page names the account
+
+The activation and reset pages now show the name and the student or staff ID the link belongs to, before and after the password is set, and the sign-in page opens with that ID filled in. The activation email subject also carries the ID. This follows the 30 December session, where several test accounts shared one inbox and the wrong student's link was opened. A refused link still names nobody. Checked in Chrome with the link check, set-password and sign-in steps, including a 360px screen.
+
+## Student import screens and letters without a signature
+
+The import shows rows with problems in red, lets the office correct a row in a form, asks for confirmation before accounts are created and ends on a result step. Lecturer accounts offer the three Master by Coursework departments. Letters are computer-generated and no longer print a signature line. The letter name field in the letter type editor keeps its place while typing.
+
 ## Appointment submission window safeguards
 
 Implemented supervisor and panel publication checks and a warning when date restrictions would leave no open or upcoming window. Updated Campus setup to explicitly confirm its started windows. All 65 operational period and progress dossier tests passed, along with TypeScript, the API adapter checks and 36 browser scenarios at four widths. Verified both Campus windows on an isolated database.

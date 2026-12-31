@@ -30,10 +30,11 @@ interface LoginCardProps {
   onForgotPasswordClick?: () => void;
   onLoginSuccess?: (user: DemoUser) => void;
   notice?: string | null;
+  initialIdentifier?: string;
 }
 
-export const LoginCard: React.FC<LoginCardProps> = ({ onForgotPasswordClick, onLoginSuccess, notice }) => {
-  const [identifier, setIdentifier] = useState('');
+export const LoginCard: React.FC<LoginCardProps> = ({ onForgotPasswordClick, onLoginSuccess, notice, initialIdentifier = '' }) => {
+  const [identifier, setIdentifier] = useState(initialIdentifier);
   const [password, setPassword] = useState('');
   // Off by default, so a shared computer does not stay signed in.
   const [rememberMe, setRememberMe] = useState(false);
