@@ -100,8 +100,6 @@ def load_faq(office):
     chatbot.save()
     for name, title in [("UM Master's Degree Rules 2024.pdf", "Universiti Malaya (Master's Degree) Rules 2024"),
                         ("Guidelines for Thesis Preparation.pdf", "Guidelines for Preparation of Research Report, Dissertation and Thesis")]:
-        if not (OFFICE_FILES / name).is_file():
-            continue
         content = (OFFICE_FILES / name).read_bytes()
         references.add_document(actor=office, upload=SimpleUploadedFile(name, content), title=title)
 
@@ -122,8 +120,6 @@ def load_files(office):
 
     staff_files = []
     for i, row in enumerate(json.loads((HERE / "office-files.json").read_text())):
-        if not (OFFICE_FILES / row["file"]).is_file():
-            continue
         with on(11, 10 + i // 6, 9 + i % 6, 15):
             staff_files.append(put(office if row["by"] == "office" else ai, "staff-document", row["title"], row["file"],
                                    (OFFICE_FILES / row["file"]).read_bytes(), audience=row["audience"]).pk)

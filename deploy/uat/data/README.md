@@ -8,23 +8,9 @@ Load it before **28 February 2027**. The data belongs to Semester I 2026/2027, a
 
 - 38 accounts with `.uat` addresses (2 office staff, 3 coordinators, 9 lecturers and 24 students), each with a new random password
 - An active semester with a published calendar and submission windows
-- 54 FAQ questions, student files and four submissions
+- 54 FAQ questions with two reference documents, 17 office documents, student files and four submissions
 - Supervisor applications at each stage, and five students with a supervisor and a panel member
 - RP1 supervisor and panel rubrics. Marks periods and marks are not included
-
-## Office documents
-
-17 office documents are kept out of Git because this repository is public. Ask Kian Xiang for `office-files.zip`. Without it the data still loads, but without these documents and the two FAQ reference documents.
-
-```powershell
-scp -i $Key office-files.zip "azureuser@${VmIp}:office-files.zip"
-```
-
-```bash
-sudo apt-get install -y unzip
-sudo unzip ~/office-files.zip -d /srv/fsktm/deploy/uat/data
-sudo chmod -R a+rX /srv/fsktm/deploy/uat/data
-```
 
 ## Load the data
 
