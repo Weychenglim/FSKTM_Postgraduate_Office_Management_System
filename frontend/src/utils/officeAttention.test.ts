@@ -3,6 +3,26 @@ import test from 'node:test';
 import {officeAttentionCategoryRoute, officeAttentionRecordRoute, officeAttentionPreview} from './officeAttention';
 import type {OfficeAttentionRecord, OfficeAttentionSummary} from '../services/officeAttentionApi';
 
+test('a single Office request uses the same destination as its inbox row',()=>{
+  const group:OfficeAttentionSummary={id:'waiting:supervision',category:'supervision',
+    responsibility:'waiting',title:'Supervision requests',detail:'1 record',urgency:'normal',count:1};
+  const queue='/dashboard/attention?category=supervision&responsibility=waiting';
+  for(const [recordType,expected] of [
+    ['SUPERVISOR_APPLICATION','/supervisor-appointments/request-7'],
+    ['CO_SUPERVISOR_NOMINATION','/supervisor-appointments/supporting-requests/7'],
+    ['RESEARCH_AMENDMENT','/supervisor-appointments/research-changes/7'],
+    ['PANEL_RECOMMENDATION','/panel-appointments/records/recommendation-7'],
+  ]){
+    const category=recordType==='PANEL_RECOMMENDATION'?'panel':'supervision';
+    assert.equal(officeAttentionCategoryRoute({...group,category,singleRequest:{recordType,recordId:'7'}}),expected);
+  }
+  const singleRequest={recordType:'SUPERVISOR_APPLICATION',recordId:'7'};
+  assert.equal(officeAttentionCategoryRoute(group),queue);
+  assert.equal(officeAttentionCategoryRoute({...group,count:2,singleRequest}),queue);
+  assert.equal(officeAttentionCategoryRoute({...group,singleRequest:{...singleRequest,recordId:''}}),queue);
+  assert.equal(officeAttentionCategoryRoute({...group,singleRequest:{...singleRequest,recordType:'UNKNOWN'}}),queue);
+});
+
 test('attention preview stays bounded and category links keep responsibility',()=>{
   const groups=Array.from({length:7},(_,i)=>({id:`review:${i}`,category:'capacity',responsibility:i<5?'review':'waiting',count:40,urgency:'normal'} as OfficeAttentionSummary));
   assert.equal(officeAttentionPreview(groups).length,4);

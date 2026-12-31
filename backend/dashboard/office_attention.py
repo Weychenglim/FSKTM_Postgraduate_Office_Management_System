@@ -146,8 +146,14 @@ def summaries(rows):
         if urgency in {'overdue', 'due'}:
             amount = sum(row['urgency'] == urgency for row in entries)
             detail += f' · {amount} {"overdue" if urgency == "overdue" else "due today"}'
-        result.append({'id': f'{responsibility}:{category}', 'category': category, 'responsibility': responsibility,
-                       'title': CATEGORIES[category], 'count': count, 'detail': detail, 'urgency': urgency})
+        group = {'id': f'{responsibility}:{category}', 'category': category, 'responsibility': responsibility,
+                 'title': CATEGORIES[category], 'count': count, 'detail': detail, 'urgency': urgency}
+        # Resolve from the full authorised group before search and pagination.
+        if count == 1 and category in {'supervision', 'panel'}:
+            request = entries[0]
+            if request.get('recordType') and request.get('recordId'):
+                group['singleRequest'] = {'recordType': request['recordType'], 'recordId': request['recordId']}
+        result.append(group)
     return sorted(result, key=lambda group: (group['responsibility'] == 'waiting', URGENCY[group['urgency']], group['category']))
 
 

@@ -82,7 +82,9 @@ All 89 focused Django tests and 19 frontend checks passed, along with TypeScript
 
 The working report retains 92 cases across 92 tables. The five module sections map 28 requirements to 16 use cases. The coverage index is in [Phase4-Coverage.csv](outputs/Phase4-Coverage.csv). [Phase4-Evidence.zip](outputs/Phase4-Evidence.zip) includes the overlapping Django runs, supplementary checks and TypeScript navigation log. The broader run passed 544 of 545 tests. One availability pagination test generated dates outside its semester during setup. Its assertions passed with the fixture reference date. The checked-in test still depends on the current date. All 158 focused checks, two supplementary checks and three TypeScript test files passed. These results do not establish a manual pass rate or stakeholder acceptance.
 
-Open checks include separate supporting notes under FR-18, displayed dates and live task destinations by role under FR-60 and FR-61, and final pagination. NFR-01 remains on hold. No production code, checked-in tests or application requirements changed.
+Open checks include separate supporting notes under FR-18, displayed dates under FR-60, and final pagination. NFR-01 remains on hold.
+
+FR-61 now opens single Office supervision and panel requests directly. Groups with multiple eligible requests continue to open the filtered queue.
 
 ## Chapter 4 use case tables
 
