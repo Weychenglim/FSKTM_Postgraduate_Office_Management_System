@@ -153,7 +153,7 @@ export interface TaggableStudent {
   intake?: string;
   status: string;
   relation: string;
-  roles: Array<'SUPERVISOR' | 'PANEL' | 'COORDINATOR'>;
+  roles: Array<'SUPERVISOR' | 'PANEL' | 'COORDINATOR' | 'LECTURER'>;
   supervisors: string[];
   panel: string[];
   coordinators: string[];
