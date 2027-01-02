@@ -148,8 +148,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser, onLogou
     emailNotifications: true,
     deadlineReminders: true,
   });
-  const setPref = (key: keyof typeof prefs) => (value: boolean) =>
-    setPrefs((p) => ({ ...p, [key]: value }));
+  const savingPrefs = useRef(new Set<keyof typeof prefs>());
+  const setPref = (key: keyof typeof prefs, title: string) => async (on: boolean) => {
+    if (savingPrefs.current.has(key)) return;
+    savingPrefs.current.add(key);
+    const show = (value: boolean) => setPrefs((p) => ({ ...p, [key]: value }));
+    show(on);
+    try {
+      const data = await settingsApi.savePreferences({ [key]: on });
+      show(data.preferences[key]);
+      showToast(`${title} turned ${on ? 'on' : 'off'}.`);
+    } catch (error) {
+      show(!on);
+      showToast(error instanceof Error ? error.message : 'Unable to save settings.', 'danger');
+    } finally {
+      savingPrefs.current.delete(key);
+    }
+  };
   const [capabilities, setCapabilities] = useState<settingsApi.AccountSettings['capabilities']>({
     emailNotifications: false,
     deadlineReminders: false,
@@ -291,9 +306,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser, onLogou
               {capabilities.emailNotifications && (
                 <PrefRow
                   title="Email alerts"
-                  description="Announcements, letters and deadlines, by email."
+                  description="Receive a copy of your notifications by email."
                   checked={prefs.emailNotifications}
-                  onChange={setPref('emailNotifications')}
+                  onChange={setPref('emailNotifications', 'Email alerts')}
                   id="pref-email"
                 />
               )}
@@ -302,28 +317,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser, onLogou
                   title="Deadline reminders"
                   description="A few days before each deadline."
                   checked={prefs.deadlineReminders}
-                  onChange={setPref('deadlineReminders')}
+                  onChange={setPref('deadlineReminders', 'Deadline reminders')}
                   id="pref-deadlines"
                 />
               )}
               {unavailable.length > 0 && (
                 <p className="card-description py-3">{unavailable.join(', ')}: Not available.</p>
               )}
-            </div>
-            <div className="flex justify-end mt-5">
-              <PortalButton
-                type="button"
-                variant="primary"
-                size="md"
-                icon={Save}
-                onClick={() => void save(async () => {
-                  const data = await settingsApi.savePreferences(prefs);
-                  setPrefs(data.preferences);
-                  showToast('Notification preferences saved.');
-                })}
-              >
-                Save Preferences
-              </PortalButton>
             </div>
           </PortalCard>
         </div>

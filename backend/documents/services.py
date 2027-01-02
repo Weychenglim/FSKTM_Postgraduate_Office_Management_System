@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
+from announcements.emails import email_notice
 from announcements.models import Notification
 
 from .access import people_reached, supervisors_of
@@ -58,6 +59,7 @@ def _notify(recipients, document, *, event_key, title, summary, message):
     ]
     if rows:
         Notification.objects.bulk_create(rows, ignore_conflicts=True)
+        email_notice([row.recipient for row in rows], title, message, f"/files/documents/{document.pk}")
 
 
 def _student_names(students):

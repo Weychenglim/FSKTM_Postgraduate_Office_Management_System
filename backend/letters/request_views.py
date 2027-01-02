@@ -38,7 +38,7 @@ from accounts.authorization import coordinator_manages_programme, coordinator_sc
 from accounts.db_errors import is_duplicate
 from accounts.models import Student, User
 from accounts.semester_rules import enrolment_problem
-from announcements.emails import LETTER, SIGN_OFF, email_users, portal_link
+from announcements.emails import email_notice
 from announcements.models import Notification
 from announcements.wording import sentence
 
@@ -169,40 +169,32 @@ def _notify_office(letter):
     message += f" for {organisation}." if organisation else "."
     if letter.student_note:
         message += f" Their note: {letter.student_note}"
-    for user in User.objects.filter(role=User.Role.OFFICE_ADMIN, is_active=True):
+    title = f"Letter request: {letter.template_name}"
+    office = User.objects.filter(role=User.Role.OFFICE_ADMIN, is_active=True)
+    for user in office:
         _notify(
             user,
             letter,
             event_key=f"letters:request-new:{letter.pk}",
-            title=f"Letter request: {letter.template_name}",
+            title=title,
             summary=f"From {_student_name(letter)} ({matric})",
             message=message,
             record_type=REQUEST_RECORD,
         )
+    email_notice(office, title, message, f"/letters/requests/{letter.pk}")
 
 
 def _email_student(letter, subject, message):
-    user = letter.student.user
-    transaction.on_commit(
-        lambda: email_users(
-            [user],
-            LETTER,
-            subject,
-            f"{message}\n\nOpen it in the portal: {portal_link('/letters/my-letters')}\n\n"
-            "You get this email because email alerts are on in your Settings.\n\n"
-            f"{SIGN_OFF}",
-            wait=False,
-        ),
-        robust=True,
-    )
+    email_notice([letter.student.user], subject, message, "/letters/my-letters")
 
 
 def _notify_ready(letter, event_key, replaced=()):
+    title = f"Letter approved: {letter.template_name}"
     _notify(
         letter.student.user,
         letter,
         event_key=event_key,
-        title=f"Letter approved: {letter.template_name}",
+        title=title,
         summary=f"Reference {letter.reference_number}",
         message=(
             f"Your {letter.template_name} was approved on {letter.issued_on.strftime('%d %B %Y')} "
@@ -211,6 +203,18 @@ def _notify_ready(letter, event_key, replaced=()):
             + (f" It replaces {', '.join(replaced)}, which is no longer valid." if replaced else "")
         ),
         record_type=LETTER_RECORD,
+    )
+    _email_student(
+        letter,
+        title,
+        f"Your {letter.template_name} was approved with reference {letter.reference_number}. "
+        "You can view, print or download it now."
+        + (
+            f"\n\nIt replaces your earlier {letter.template_name} ({', '.join(replaced)}), "
+            "which is no longer valid."
+            if replaced
+            else ""
+        ),
     )
 
 
@@ -615,18 +619,6 @@ def approve_request(request, pk):
             old.save(update_fields=["status", "revoked_at", "revoked_by", "revoke_reason", "replaced_by"])
             replaced.append(old.reference_number)
         _notify_ready(letter, f"letters:request-approved:{letter.pk}", replaced)
-        _email_student(
-            letter,
-            f"Letter approved: {letter.template_name}",
-            f"Your {letter.template_name} was approved with reference {reference}. "
-            "You can view, print or download it now."
-            + (
-                f"\n\nIt replaces your earlier {letter.template_name} ({', '.join(replaced)}), "
-                "which is no longer valid."
-                if replaced
-                else ""
-            ),
-        )
     return Response(letter.to_public_dict())
 
 

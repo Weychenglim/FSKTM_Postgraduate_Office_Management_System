@@ -16,7 +16,7 @@ from django.utils.text import slugify
 from accounts.models import Student, StudentSemester, User
 from accounts.project_stages import project_stages
 from accounts.semester_rules import STUDIED
-from announcements.emails import DEADLINE, SIGN_OFF, email_users, portal_link
+from announcements.emails import DEADLINE, NOTICE, SIGN_OFF, email_users, portal_link
 from announcements.models import Notification
 
 from .access import programme_key
@@ -696,11 +696,12 @@ def tell_dates(submission, recipients, record, heading, message):
         _email(users, title, f"{text}\n\nOpen it in the portal: {portal_link('/files?tab=todo')}")
 
 
-def _email(users, subject, text):
+def _email(users, subject, text, kind=NOTICE):
     """Sent once the change is saved. The notices are saved with the change itself."""
     users = list(users)
-    body = f"{text}\n\nYou get this email because deadline reminders are on in your Settings.\n\n{SIGN_OFF}"
-    transaction.on_commit(lambda: email_users(users, DEADLINE, subject, body, wait=False), robust=True)
+    switch = "deadline reminders" if kind == DEADLINE else "email alerts"
+    body = f"{text}\n\nYou get this email because {switch} are on in your Settings.\n\n{SIGN_OFF}"
+    transaction.on_commit(lambda: email_users(users, kind, subject, body, wait=False), robust=True)
 
 
 def _notify(submission, recipients, *, key, title, summary, message):
@@ -736,7 +737,10 @@ def _tell(submission, recipients, due, *, reminder, key):
         title=title, summary=f"Due {due}", message=message,
     )
     students = [user for user in recipients if user.role == User.Role.STUDENT]
-    _email(students, title, f"{message}\n\n{instructions}Send it in the portal: {portal_link('/files?tab=todo')}")
+    _email(
+        students, title, f"{message}\n\n{instructions}Send it in the portal: {portal_link('/files?tab=todo')}",
+        DEADLINE if reminder else NOTICE,
+    )
 
 
 def withdrawn_text(title, sent):

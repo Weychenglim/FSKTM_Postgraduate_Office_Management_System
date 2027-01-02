@@ -286,6 +286,7 @@ def correction_state(record):
 
 
 def _notify(users, *, event_key, title, summary, message, target, record_type="", record_id=""):
+    from announcements.emails import email_notice
     from announcements.models import Notification
 
     rows = [
@@ -306,6 +307,8 @@ def _notify(users, *, event_key, title, summary, message, target, record_type=""
     ]
     if rows:
         Notification.objects.bulk_create(rows, ignore_conflicts=True)
+        page = "/registry/project-stages" if target == "REGISTRY" else "/dashboard"
+        email_notice([row.recipient for row in rows], title, message, page)
 
 
 def _answer_words(record, code):

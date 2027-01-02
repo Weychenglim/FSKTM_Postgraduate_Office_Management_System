@@ -17,7 +17,7 @@ from appointments.models import StudentResearchProfile
 from dashboard.models import SemesterTimeline, SemesterTimelineEntry
 from marks.models import EvaluationPeriod, EvaluationTask, MarkEntry, Rubric
 
-from .emails import ANNOUNCEMENT, DEADLINE, LETTER, email_users
+from .emails import ANNOUNCEMENT, DEADLINE, NOTICE, email_users
 from .models import Notification
 from .reminders import send_deadline_reminders
 
@@ -41,7 +41,7 @@ class EmailPreferenceTests(TestCase):
         rules = {
             ANNOUNCEMENT: lambda u: u.email_notifications,
             DEADLINE: lambda u: u.email_notifications and u.deadline_reminders,
-            LETTER: lambda u: u.email_notifications,
+            NOTICE: lambda u: u.email_notifications,
         }
         for kind, rule in rules.items():
             with self.subTest(kind=kind):

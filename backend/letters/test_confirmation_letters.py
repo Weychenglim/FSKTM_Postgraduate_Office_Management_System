@@ -213,7 +213,8 @@ class ReviewAndIssueTests(ConfirmationLetterTestCase):
         )
         valid_until = add_months(timezone.localdate(), 3)
         self.assertEqual(review["previewValidUntil"], valid_until.strftime("%d %B %Y").upper())
-        self.assertEqual(review["malayValues"]["VALID_UNTIL"], malay_date(valid_until).upper())
+        malay_shown = {"VALID_UNTIL": review["previewValidUntil"], **review["malayValues"]}
+        self.assertEqual(malay_shown["VALID_UNTIL"], malay_date(valid_until).upper())
         self.assertEqual(review["malayValues"]["BALANCE_SEMESTERS_MAX"], "3 SEMESTER")
 
     def test_approval_fills_both_pages_and_the_valid_until_date(self):

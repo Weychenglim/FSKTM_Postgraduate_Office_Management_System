@@ -371,7 +371,7 @@ class RemoveTests(SubmissionBase):
     def test_email_goes_only_to_students_whose_settings_allow_it(self):
         pk = self.made(user=self.checker, programmes=[DS])
         self.assertEqual(self.hand_in(self.ali, pk).status_code, 201)
-        User.objects.filter(pk=self.chen.user.pk).update(deadline_reminders=False)
+        User.objects.filter(pk=self.chen.user.pk).update(email_notifications=False)
         mail.outbox.clear()
         self.assertEqual(self.remove(pk, self.checker).status_code, 204)
         told = dict(Notification.objects.filter(event_key=f"documents:submission:{pk}:withdrawn").values_list("recipient__email", "message"))
@@ -381,6 +381,17 @@ class RemoveTests(SubmissionBase):
         self.assertFalse(Notification.objects.filter(event_key=f"documents:submission:{pk}:new").exists())
         self.assertEqual([message.to for message in mail.outbox], [[self.ali.user.email]])
         self.assertEqual(mail.outbox[0].subject, "Submission withdrawn: RP2 final report")
+
+    def test_only_reminder_emails_need_deadline_reminders(self):
+        User.objects.filter(pk=self.chen.user.pk).update(deadline_reminders=False)
+        pk = self.made(user=self.checker, programmes=[DS])
+        self.assertEqual({message.to[0] for message in mail.outbox}, {self.ali.user.email, self.chen.user.email})
+        self.assertIn("because email alerts are on", mail.outbox[0].body)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.post(f"{BASE}{pk}/remind/").data["sent"], 2)
+        self.assertEqual([message.to for message in mail.outbox], [[self.ali.user.email]])
+        self.assertIn("because deadline reminders are on", mail.outbox[0].body)
 
     def test_only_its_coordinators_can_remove_it(self):
         pk = self.made()

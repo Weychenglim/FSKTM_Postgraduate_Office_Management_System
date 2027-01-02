@@ -181,7 +181,7 @@ The office's `GET requests/` also takes `madeBy=request|automatic`.
 - A student asks for a letter from an Active template, with an optional note.
 - The request is `Pending`: it has no wording, reference number or date yet. Students never get a template's wording, so a letter cannot be copied before it is approved.
 - One request per letter per student can be pending at a time (409 `letter_request_pending`).
-- Office staff are notified in the app.
+- Office staff are notified in the app, and by email when "Email alerts" is on.
 
 **Reviewing.**
 - The office's `GET requests/<id>/` adds the template's current wording and `fields`: each placeholder value the letter needs, from the student's record or `needed` from the office.
@@ -486,6 +486,7 @@ python manage.py export_faq_review     # the review list for the office, as Exce
 **Who sees what.**
 - The office sees every file, but only uploads, and changes only what it uploaded. Uploaders see their own. Students see only what they uploaded, and never who else can see it (`sharedWith` is empty for them).
 - Staff see a student's files through real relationships, as the file's type names them: supervisors and co-supervisors (active appointments), the panel member (active panel appointment), and the programme coordinator (acting delegations included). Nobody picks this per file.
+- A lecturer also reads every current file about the students of the programme set on their account, and may upload the types whose `uploaders` include `LECTURER` about them: Supporting Document since `documents.0014`, and Staff Document. Other types need the relationship the type names, so a Turnitin Report comes from the student or a supervisor, and the research reports and AI Use Declaration from the student. Adding a student to a file already uploaded follows the same check.
 - Staff files (about no student) go to all lecturers and coordinators, coordinators only, or the office only, optionally narrowed to programmes. Students never see them.
 - A programme coordinator archives and restores files about students in their programme. A programme that no coordinator runs (regular or acting) is covered by every coordinator for archiving.
 - Archived files are seen by the office and by the coordinator of the student's programme. A file someone may not see answers 404, the same as a missing one.
@@ -582,6 +583,12 @@ Each person's Settings switches decide what they get: no reminders when
 only with "Email alerts" on. Everyone an announcement is for always gets it in
 the portal. Run `release_announcements` every 5 minutes and
 `send_deadline_reminders` every 15 minutes.
+
+Notifications from Letters, File Management, the Student Registry and the
+appointment workflows are also emailed with "Email alerts" on (`email_notice`
+in `announcements/emails.py`). An account closed in the same step gets no email.
+An email that cannot be sent never stops the action or the notification. The
+reason is written to the server log.
 
 For connected periods, Office uses Dashboard → Timeline Management to configure
 appointment intake, explicitly enable its date rules, link calendar events and

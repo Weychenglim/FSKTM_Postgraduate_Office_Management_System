@@ -22,7 +22,7 @@ from django.utils import timezone
 from django.utils.timezone import localtime
 
 from accounts.models import Student, User
-from announcements.emails import LETTER, SIGN_OFF, email_users, portal_link
+from announcements.emails import NOTICE, SIGN_OFF, email_notice, email_users, portal_link
 from announcements.models import Notification
 from appointments.models import CoSupervisorAppointment, PanelAppointment, StudentResearchProfile, SupervisorAppointment
 
@@ -334,7 +334,7 @@ def _email_people(letter, emails):
             link = "/letters/my-letters" if relation(letter, user) == STUDENT else f"/files/letters/{letter.pk}"
             email_users(
                 [user],
-                LETTER,
+                NOTICE,
                 title,
                 f"{message}\n\nOpen it in the portal: {portal_link(link)}\n\n"
                 "You get this email because email alerts are on in your Settings.\n\n"
@@ -405,37 +405,49 @@ def notify_office_missing(appointment, problem):
         name = appointment.profile.display_name or "A student"
     else:
         name = "A student"
-    for user in _office_users():
-        send_notice(
+    title = "Appointment letter not made"
+    message = (
+        f"{name}'s {LETTER_WORDS[kind]} appointment was approved, but no letter was made. {problem} "
+        "Fix this in Letter Generation, then press Create letters."
+    )
+    told = [
+        user
+        for user in _office_users()
+        if send_notice(
             user,
             event_key=f"letters:appointment-letter-missing:{kind}:{appointment.pk}",
-            title="Appointment letter not made",
+            title=title,
             summary=f"{name}, {LETTER_WORDS[kind]} appointment",
-            message=(
-                f"{name}'s {LETTER_WORDS[kind]} appointment was approved, but no letter was made. {problem} "
-                "Fix this in Letter Generation, then press Create letters."
-            ),
+            message=message,
             record_type=MISSING_RECORD,
             record_id=appointment.pk,
         )
+    ]
+    email_notice(told, title, message, "/letters/issued")
 
 
 def notify_office_waiting(letter, needed):
     name = (letter.student_data or {}).get("studentName") or "A student"
     labels = ", ".join(field["label"] for field in needed)
-    for user in _office_users():
-        send_notice(
+    title = f"Appointment letter to issue: {name}"
+    message = (
+        f"{name}'s {LABELS[kind_of_letter(letter)]} is ready except for: {labels}. "
+        "Fill these in, then issue it."
+    )
+    told = [
+        user
+        for user in _office_users()
+        if send_notice(
             user,
             event_key=f"letters:appointment-letter-waiting:{letter.pk}",
-            title=f"Appointment letter to issue: {name}",
+            title=title,
             summary=f"Fill in: {labels}",
-            message=(
-                f"{name}'s {LABELS[kind_of_letter(letter)]} is ready except for: {labels}. "
-                "Fill these in, then issue it."
-            ),
+            message=message,
             record_type=REQUEST_RECORD,
             record_id=letter.pk,
         )
+    ]
+    email_notice(told, title, message, f"/letters/requests/{letter.pk}")
 
 
 # Making letters

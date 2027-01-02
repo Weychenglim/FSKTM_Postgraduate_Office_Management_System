@@ -7,6 +7,7 @@ gives the same notice.
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
+from announcements.emails import email_notice
 from announcements.models import Notification
 from announcements.wording import sentence
 
@@ -50,19 +51,21 @@ def send_status_notice(audit):
     title, advice = notice
     words = STATUS_WORDS.get(audit.new_status, audit.new_status.capitalize())
     reason = "" if audit.affected_records.get("privateReason") else f"Reason: {sentence(audit.reason)} "
+    message = f"The PG office changed your status to {words}. {reason}{advice}"
     Notification.objects.create(
         recipient=user,
         event_key=f"registry:student-status:{audit.pk}",
         title=title,
         service="Postgraduate Office",
         summary=f"Your status is now {words}.",
-        message=f"The PG office changed your status to {words}. {reason}{advice}",
+        message=message,
         is_announcement=False,
         module_label="Student Registry",
         target_module="DASHBOARD",
         record_type="STUDENT_STATUS",
         record_id=str(audit.student_id),
     )
+    email_notice([user], title, message, "/dashboard")
 
 
 @receiver(post_save, sender=ParticipantLifecycleAudit, dispatch_uid="registry_student_status_notices")
