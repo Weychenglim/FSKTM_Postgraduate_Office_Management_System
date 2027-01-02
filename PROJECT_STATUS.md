@@ -12,6 +12,8 @@ Every create, update, approve, reject, save, submit, upload and delete action no
 
 Migration `documents.0014_lecturers_upload_supporting_documents` must be run. It can be reversed.
 
+Checked with every action run once with success and once with a server error on a database copy: 420 message checks in Chrome and 418 in Edge, all shown within 2 seconds. The accounts, appointments, documents, letters, announcements and dashboard tests pass (2,061), as do the 267 frontend test files, TypeScript and the production build. Of the browser regression tests, `appointmentHistory` and `phaseOneDrafts` still fail; they fail in the same way on main without these changes.
+
 ## Notification emails
 
 Every notification is now also emailed to the person who gets it, when their Email alerts switch is on. Before this, new letter requests, letters sent again, uploaded and shared files, status changes, project stage corrections, the "Announcement not sent" notice and all supervisor, supporting supervisor, panel and research change notices only reached the bell. Submission emails now need Email alerts only. The Remind email still needs Deadline reminders as well.
