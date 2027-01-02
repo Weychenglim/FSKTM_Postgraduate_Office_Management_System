@@ -81,6 +81,8 @@ class StudentTeamPanelPrivacyTests(APITestCase):
             }])
             public = self.client.get("/api/appointments/panel/student/")
             self.assertEqual(public.data["readinessState"], "FACULTY_PROCESSING")
+            self.assertEqual(public.data["semester"], self.semester.label)
+            self.assertEqual(public.data["semesterId"], self.semester.pk)
 
     def test_no_pending_or_active_appointment_omits_panel_entry(self):
         self.assert_public_entries([])

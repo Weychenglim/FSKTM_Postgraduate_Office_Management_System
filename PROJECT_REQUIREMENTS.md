@@ -235,6 +235,8 @@ The My supervisors overview places Appointment FAQ inside the student appointmen
 
 ## Student Panel appointment guidance
 
+Before a Panel recommendation exists, the overview shows the academic semester with the current project stage. A pending recommendation shows its recorded semester under **Panel recommendation semester**. A confirmed Panel shows its appointment semester.
+
 The Student Panel overview keeps a short hint directly under the page title, using the shared page heading style used by Marks Records. During faculty processing, the status reads “Panel appointment is being processed.” Processing duration is omitted from the student overview. The guidance gives students the relevant next step, including a link to Supervisor Appointments when they need to start or check an application. Students can see who submits a nomination, when Panel member details become available and what happens to a current assignment during replacement review.
 
 ## Lecturer Panel review

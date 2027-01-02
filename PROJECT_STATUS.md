@@ -1,3 +1,7 @@
+## Student Panel semester display
+
+The student Panel overview shows the project semester while awaiting a Panel recommendation. Once a recommendation is in review, its recorded semester has a specific label. Confirmed appointments retain their recorded semester. All 10 focused Django tests, 12 frontend checks and TypeScript validation passed.
+
 ## Activation page names the account
 
 The activation and reset pages now show the name and the student or staff ID the link belongs to, before and after the password is set, and the sign-in page opens with that ID filled in. The activation email subject also carries the ID. This follows the 30 December session, where several test accounts shared one inbox and the wrong student's link was opened. A refused link still names nobody. Checked in Chrome with the link check, set-password and sign-in steps, including a 360px screen.

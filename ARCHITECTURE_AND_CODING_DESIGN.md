@@ -573,6 +573,8 @@ RecommendPanelMemberDrawer remains the existing RecordPage-backed form and uses 
 
 ## Student Panel overview presentation — Phase 3 (26 October 2026)
 
+The student Panel response supplies a nullable appointment-workflow semester. It comes from the current Panel recommendation or confirmed appointment and stays null before either exists. `projectSemester` remains the independent academic registration semester. The overview omits the Panel semester row when that value is null.
+
 StudentPanelAppointmentOverview composes existing PortalCard, SupervisionDetailSection, PanelDetailFact and standalone StudentResearchProfileSection primitives. The public StudentPanelAppointmentView remains the only data contract; both CONFIRMED status and readiness are required before rendering member/contact/date fields. The page uses the shared 28px gap and xl main-plus-20rem guidance aside, regular 14px answers and 18px research title. Explicit fact rendering avoids spreading staff data into the Student view. The existing API loader, retry and focus reload remain; Refresh appointment now connects the existing optional callback and respects its busy prop. No backend, schema, API, dependencies, staff presentation or global styles change. Scoped mounted browser checks cover every readiness state, exact callbacks/navigation, loading/retry/refresh, missing data, full long research, geometry and private-field suppression.
 
 ## Panel appointment detail presentation — Phase 2 (26 October 2026)

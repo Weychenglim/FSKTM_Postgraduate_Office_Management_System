@@ -51,16 +51,17 @@ export function StudentPanelAppointmentOverview({ appointment, onShowFAQChatbot,
   const waiting = appointment.readinessState === 'FACULTY_PROCESSING' ? null : formatWaitingText(appointment);
   const guidance = panelGuidance(appointment);
   const supervisorPending = appointment.readinessState === 'SUPERVISOR_APPROVAL_PENDING';
+  const recommendationSemester = appointment.readinessState === 'FACULTY_PROCESSING' ? appointment.semester : null;
   return <div data-student-panel-overview>
     <StudentAppointmentLayout guidance={<StudentAppointmentNextStep cards={[guidance]} onShowFAQChatbot={onShowFAQChatbot}/>}>
         {confirmed ? <StudentAppointmentCard title="My panel" memberLabel="Panel member" name={appointment.panelMemberName?.trim() || 'Panel member not recorded'} status="Confirmed" tone="success"
           projectStage={appointment.projectStage} projectSemester={appointment.projectSemester}
-          programme={appointment.programme} semester={appointment.semester} department={appointment.panelMemberDepartment} email={appointment.panelMemberEmail} appointmentDate={appointment.appointmentDate}/>
+          programme={appointment.programme} semester={appointment.semester ?? undefined} department={appointment.panelMemberDepartment} email={appointment.panelMemberEmail} appointmentDate={appointment.appointmentDate}/>
         : <SupervisionDetailSection title="My panel" icon={UsersRound}>
           <div className="space-y-4"><p className={body}>{getPanelReadinessCopy(appointment.readinessState).title}</p>{waiting && waiting !== 'Not waiting' ? <p className="text-xs leading-6 text-slate-500">{waiting}</p> : null}</div>
           <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-          <StudentAppointmentAcademicFields programme={appointment.programme} stage={appointment.projectStage} projectSemester={appointment.projectSemester} displayedSemester={appointment.semester}/>
-          <PanelDetailFact title="Semester" value={appointment.semester}/>
+          <StudentAppointmentAcademicFields programme={appointment.programme} stage={appointment.projectStage} projectSemester={appointment.projectSemester} displayedSemester={recommendationSemester}/>
+          {recommendationSemester && <PanelDetailFact title="Panel recommendation semester" value={recommendationSemester}/>}
           {appointment.readinessState !== 'SUPERVISOR_REQUIRED' ? <PanelDetailFact title={supervisorPending ? 'Proposed supervisor' : 'Primary supervisor'} value={appointment.supervisorName}/> : null}</dl>
         </SupervisionDetailSection>}
         {appointment.researchProfile ? <StudentResearchProfileSection standalone profile={appointment.researchProfile}
