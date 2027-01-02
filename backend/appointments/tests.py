@@ -1023,6 +1023,8 @@ class PanelRecommendationWorkflowTests(APITestCase):
         self.assertEqual(response.data["studentId"], self.profile.matric_no)
         self.assertEqual(response.data["supervisorName"], self.supervisor.full_name)
         self.assertIsNone(response.data["panelMemberName"])
+        for field in ("semester", "semesterId", "semesterCode"):
+            self.assertIsNone(response.data[field])
 
     def test_student_without_research_profile_receives_pending_state(self):
         unprofiled_student = User.objects.create_user(
@@ -1052,6 +1054,19 @@ class PanelRecommendationWorkflowTests(APITestCase):
         )
         self.assertEqual(response.data["supervisorName"], "Not assigned yet")
         self.assertIsNone(response.data["panelMemberName"])
+        self.assertIsNone(response.data["semester"])
+
+        SupervisorApplication.objects.create(
+            student=unprofiled_student.student,
+            proposed_supervisor=self.supervisor,
+            academic_semester=self.academic_semester,
+            status=SupervisorApplication.Status.SUBMITTED_TO_SUPERVISOR,
+        )
+        response = self.client.get("/api/appointments/panel/student/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["readinessState"], "SUPERVISOR_APPROVAL_PENDING")
+        for field in ("semester", "semesterId", "semesterCode"):
+            self.assertIsNone(response.data[field])
 
     def test_student_with_confirmed_panel_appointment_receives_panel_details(self):
         recommendation = PanelRecommendation.objects.create(
@@ -1075,6 +1090,7 @@ class PanelRecommendationWorkflowTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["status"], "CONFIRMED")
         self.assertEqual(response.data["readinessState"], "CONFIRMED")
+        self.assertEqual(response.data["semester"], "Legacy / Unassigned")
         self.assertEqual(response.data["panelMemberName"], self.panel.full_name)
         self.assertIsNone(response.data["panelMemberId"])
         self.assertNotIn(self.panel.lecturer.staff_no, str(response.data))
