@@ -1,3 +1,17 @@
+## One intake a year
+
+Universiti Malaya takes new students once a year, in September/October, so an intake is always Semester I of an academic session. The portal let the office choose a Semester II intake. It no longer does:
+
+- **Choosing an intake:** Register one student, Edit details, the import settings and New intake rule now list Semester I only.
+- **Importing:** a row with any other intake shows "Intake must be Semester I" and is not imported until it is corrected.
+- **Server:** the same rule applies to registering, editing, importing and programme rules.
+- **Older records:** a student or programme rule already saved with a Semester II intake can still be opened and edited. The old intake stays in the list for that student until the office changes it.
+- **Sample data:** the Campus and UAT students all have a Semester I intake. Their accounts, matric numbers and appointments are the same. A system that was already filled keeps its old intakes until they are corrected or the data is loaded again.
+
+Semester II and the Special Semester are still used for study, leave, project stages and deadlines. There is no migration.
+
+Backend tests pass, except `academics.test_capacity_browse.test_availability_filters_before_paging_and_keeps_legacy_array`. Its fixed semester ends on 31 January 2027 and it adds leave after that date. All 267 frontend test files, TypeScript and the production build pass. The four lists, an older record and an import file were checked in Chrome, and the UAT data loader was run as a trial.
+
 ## Lecturer uploads and clear action messages
 
 A lecturer can now upload Supporting Documents about any student in the programme on their account, as well as about the students they supervise or assess. Turnitin Reports can be uploaded only for their own supervisees. Research reports and the AI Use Declaration still come from the student, and Office Staff can add any type. Only the person who uploaded a file can edit, replace or delete it. Coordinators can archive it.
