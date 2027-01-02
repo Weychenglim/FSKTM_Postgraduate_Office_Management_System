@@ -8,6 +8,7 @@ import type { CoordinatorDelegation, CoordinatorDelegationInput, CoordinatorDele
 import { createCoordinatorDelegation, getCoordinatorDelegationOptions, getCoordinatorDelegations, revokeCoordinatorDelegation } from '../services/coordinatorDelegationsApi';
 import { ApiError } from '../services/apiClient';
 import { malaysiaToday, validateDelegation } from '../utils/coordinatorDelegations';
+import { soonOrUndefined } from '../utils/decisionSubmission';
 import { PortalButton, StatusBadge } from './PortalPrimitives';
 import { DateField } from './DateFields';
 import { ErrorState, LoadingState } from './StateViews';
@@ -102,8 +103,10 @@ function DelegationsContent({ office = false, regularProgramme = '', effectivePr
       if (revoking) await revokeCoordinatorDelegation(revoking.id, reason.trim());
       else await createCoordinatorDelegation({ ...values, justification: values.justification.trim() });
       cancel();
-      publish('Coordinator delegation saved.', 'success');
-      const refreshed = await load();
+      const refreshing = load();
+      const ready = await soonOrUndefined(refreshing);
+      if (ready !== false) publish('Coordinator delegation saved.', 'success');
+      const refreshed = ready ?? await refreshing;
       setNeedsReview(!refreshed);
       if (!refreshed) publish('Coordinator delegation saved, but the latest records could not be loaded. Review latest delegations before making more changes.', 'warning');
     } catch (failure) {

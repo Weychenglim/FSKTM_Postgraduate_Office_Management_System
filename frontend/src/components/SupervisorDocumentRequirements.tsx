@@ -29,6 +29,7 @@ import {
 import { PageHeader, PortalButton, StatusBadge } from './PortalPrimitives';
 import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
+import { soonOrUndefined } from '../utils/decisionSubmission';
 
 type Filter = 'Active' | 'Inactive' | 'All';
 
@@ -144,8 +145,10 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
       }
       setDialogOpen(false);
       setReason('');
-      publish(setupDialog ? 'Document setup saved.' : 'Requirement saved.', 'success');
-      if (await load()) historyPage.onPage(1);
+      const refreshing = load();
+      const ready = await soonOrUndefined(refreshing);
+      if (ready !== false) publish(setupDialog ? 'Document setup saved.' : 'Requirement saved.', 'success');
+      if (ready ?? await refreshing) historyPage.onPage(1);
       else publish('Requirement saved, but the latest configuration could not be loaded. Reload before making more changes.', 'warning');
     } catch (cause) {
       setSaveError(cause instanceof Error ? cause.message : 'Requirement changes could not be saved.');

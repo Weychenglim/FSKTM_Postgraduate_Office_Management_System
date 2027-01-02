@@ -8,6 +8,13 @@ export interface DecisionOutcome {
 
 const REFRESH_WAIT_MS = 1000;
 
+/** The result of a refresh when it is ready soon, otherwise undefined. */
+export function soonOrUndefined<T>(refreshing: Promise<T>): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), REFRESH_WAIT_MS); });
+  return Promise.race([refreshing, slow]).finally(() => clearTimeout(timer));
+}
+
 export function savedDecisionFeedback(message: string, outcome?: DecisionOutcome | void) {
   if (outcome && outcome.refreshFailed) return {
     message: `${message} The latest record could not be loaded.`,
@@ -51,9 +58,7 @@ export async function completeDecision(save: () => Promise<unknown>, refresh?: (
     }
   };
   const refreshing = reload();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<DecisionOutcome>(resolve => { timer = setTimeout(() => resolve({refreshing}), REFRESH_WAIT_MS); });
-  return Promise.race([refreshing, slow]).finally(() => clearTimeout(timer));
+  return await soonOrUndefined(refreshing) ?? {refreshing};
 }
 
 export function createDecisionSubmission() {
