@@ -70,6 +70,12 @@ def stored_label(label):
     return f"{semester.session} {TERM_NAMES[semester.term]}"
 
 
+def is_intake(label):
+    """True when a label names Semester I, the one semester new students start in."""
+    semester = read(label)
+    return semester is not None and semester.term == SEMESTER_I
+
+
 def same_semester(first, second):
     """True when two labels name the same semester, however they are written."""
     a, b = read(first), read(second)

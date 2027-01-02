@@ -12,7 +12,7 @@ import { fieldErrors, getStudentById, getStudentProgressDossier, sendAccessLink,
 import { ApiError } from '../services/apiClient';
 import { PROGRAMME_OPTIONS } from '../constants/programmes';
 import { historyTime } from '../utils/documentDisplay';
-import { canonicalSemester, displaySemester, semesterChoices } from '../utils/registrySemesters';
+import { canonicalSemester, displaySemester, intakeChoices, semesterChoices } from '../utils/registrySemesters';
 import { shownStatus } from '../utils/registryStatus';
 import { IDENTITY_OPTIONS, identityChanged, identityNumberLabel, switchIdentityType, type StudentIdentity } from '../utils/studentIdentity';
 import { programmeName } from '../utils/staffAccounts';
@@ -550,7 +550,7 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
                   aria-label="Intake"
                   placeholder="Not recorded"
                   value={draft.intakeDate}
-                  options={[{ value: '', label: 'Not recorded' }, ...semesterChoices({ keep: draft.intakeDate })]}
+                  options={[{ value: '', label: 'Not recorded' }, ...intakeChoices({ keep: canonicalSemester(student.intakeDate) })]}
                   onChange={(intakeDate) => edit({ intakeDate })}
                   disabled={saving}
                 />

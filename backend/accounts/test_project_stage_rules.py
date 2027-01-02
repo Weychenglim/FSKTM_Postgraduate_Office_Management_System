@@ -6,6 +6,7 @@ from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from academics.models import AcademicSemester
 from accounts.models import (
     Coordinator,
     Lecturer,
@@ -97,8 +98,8 @@ class StageBase(APITestCase):
 
 class StartTests(StageBase):
     def test_first_semester_with_nothing_said_is_not_started_and_not_asked(self):
-        student = self.student("ST1", S2_26, intake="2026/2027 Semester II")
-        answer = self.answer(student)
+        student = self.student("ST1", S1_26, intake="2026/2027 Semester I")
+        answer = self.answer(student, self.s1_26)
         self.assertEqual((answer.state, answer.reason, answer.source), (NOT_STARTED, "", AUTO))
 
     def test_past_the_first_semester_without_an_answer_is_not_answered(self):
@@ -300,10 +301,13 @@ class StudentQuestionTests(StageBase):
         return self.client.post(self.MINE, {"answer": answer}, format="json")
 
     def test_a_first_semester_student_is_not_asked(self):
-        student = self.student("SQ1", S2_26, intake="2026/2027 Semester II")
+        starts_on, ends_on = self.portal.starts_on, self.portal.ends_on
+        AcademicSemester.objects.filter(pk=self.portal.pk).update(lifecycle_status="DRAFT")
+        AcademicSemester.objects.filter(pk=self.s1_26.pk).update(lifecycle_status="ACTIVE", starts_on=starts_on, ends_on=ends_on)
+        student = self.student("SQ1", S1_26, intake="2026/2027 Semester I")
         self.assertIsNone(self.ask(student))
         self.assertEqual(self.client.get(self.MINE).data["projectStatus"], {
-            "semesterId": self.portal.pk, "state": NOT_STARTED, "stage": None,
+            "semesterId": self.s1_26.pk, "state": NOT_STARTED, "stage": None,
         })
 
     def test_the_question_names_the_course_and_the_answer_is_saved_once_with_history(self):

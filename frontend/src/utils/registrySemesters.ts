@@ -110,6 +110,11 @@ export function semesterChoices(options: { special?: boolean; keep?: string; now
   return choices;
 }
 
+/** Intakes to pick from, newest first. New students start in Semester I only. */
+export function intakeChoices(options: { keep?: string; now?: Date } = {}): Array<{ value: string; label: string }> {
+  return semesterChoices(options).filter(choice => choice.value === options.keep || choice.value.endsWith(' Semester I'));
+}
+
 /** The session and term of a semester, or null when it can't be read. */
 export function semesterParts(text: string): { session: string; term: SemesterTerm } | null {
   const value = canonicalSemester(text);

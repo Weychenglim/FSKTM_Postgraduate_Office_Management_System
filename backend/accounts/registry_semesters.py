@@ -184,6 +184,11 @@ def programme_rules_view(request):
                 status=status.HTTP_409_CONFLICT,
             )
         rule = same_programme.filter(from_session=data["fromSession"], from_term=data["fromTerm"]).first()
+        if rule is None and data["fromTerm"] == SEMESTER_II:
+            return Response(
+                {"fromSession": ["Choose a Semester I intake, like 2026/2027 Semester I."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         before = _rule_values(rule) if rule else {}
         if rule is None:
             rule = ProgrammeRule(programme=data["programme"], from_session=data["fromSession"], from_term=data["fromTerm"])

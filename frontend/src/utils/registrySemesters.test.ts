@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { StudentSemesters } from '../services/registrySemestersApi';
 import { APP_ROUTES } from '../constants/routes';
-import { canonicalSemester, displaySemester, filterPeople, findStudents, fixLink, intakeFilterOptions, intakeNotice, matchesIntake, NO_INTAKE, OUTCOME_OPTIONS, OUTCOME_TONE, semesterChoices, semesterParts, maximumNotice, semesterCount, semesterMovedNotice, semesterMoveWaiting, shortSemester, studentCount, validSession, shortProgramme } from './registrySemesters';
+import { canonicalSemester, displaySemester, filterPeople, findStudents, fixLink, intakeChoices, intakeFilterOptions, intakeNotice, matchesIntake, NO_INTAKE, OUTCOME_OPTIONS, OUTCOME_TONE, semesterChoices, semesterParts, maximumNotice, semesterCount, semesterMovedNotice, semesterMoveWaiting, shortSemester, studentCount, validSession, shortProgramme } from './registrySemesters';
 
 assert.equal(semesterCount(1), '1 semester');
 assert.equal(semesterCount(3), '3 semesters');
@@ -82,13 +82,19 @@ assert.ok(semesterChoices({ special: true, now: new Date('2026-11-02') }).some(c
 assert.equal(semesterChoices({ keep: '2001/2002 Semester I', now: new Date('2026-11-02') }).at(-1)?.value, '2001/2002 Semester I');
 assert.equal(semesterChoices({ keep: '2026/2027 Semester I', now: new Date('2026-11-02') }).length, choices.length);
 
+const intakes = intakeChoices({ now: new Date('2026-11-02') });
+assert.deepEqual(intakes.slice(0, 2).map(choice => choice.label), ['Semester I 2027/2028', 'Semester I 2026/2027']);
+assert.ok(intakes.every(choice => choice.value.endsWith(' Semester I')));
+const older = intakeChoices({ keep: '2025/2026 Semester II', now: new Date('2026-11-02') });
+assert.deepEqual(older.filter(choice => !choice.value.endsWith(' Semester I')).map(choice => choice.value), ['2025/2026 Semester II']);
+
 assert.deepEqual(semesterParts('Semester II, 2026/2027 Session'), { session: '2026/2027', term: 'SEMESTER_II' });
 assert.deepEqual(semesterParts('2026/2027 Special Semester'), { session: '2026/2027', term: 'SPECIAL' });
 assert.equal(semesterParts('soon'), null);
 
 assert.deepEqual(
-  intakeFilterOptions(['Semester I, 2024/2025 Session', '', 'Semester II, 2026/2027 Session', 'Semester I, 2026/2027 Session', 'Semester I, 2024/2025 Session']).map(option => option.label),
-  ['Semester II 2026/2027', 'Semester I 2026/2027', 'Semester I 2024/2025', 'No intake recorded'],
+  intakeFilterOptions(['Semester I, 2024/2025 Session', '', 'Semester I, 2027/2028 Session', 'Semester I, 2026/2027 Session', 'Semester I, 2024/2025 Session']).map(option => option.label),
+  ['Semester I 2027/2028', 'Semester I 2026/2027', 'Semester I 2024/2025', 'No intake recorded'],
 );
 assert.deepEqual(intakeFilterOptions(['Semester I, 2024/2025 Session']).map(option => option.value), ['Semester I, 2024/2025 Session']);
 assert.equal(matchesIntake('A', 'All'), true);
@@ -99,15 +105,15 @@ assert.equal(matchesIntake('A', NO_INTAKE), false);
 
 const people = [
   { name: 'Aisyah', matric: '1', programme: 'DS', intake: 'Semester I, 2026/2027 Session' },
-  { name: 'Lim', matric: '2', programme: 'CS', intake: 'Semester II, 2026/2027 Session' },
-  { name: 'Tan', matric: '3', programme: 'DS', intake: 'Semester II, 2026/2027 Session' },
+  { name: 'Lim', matric: '2', programme: 'CS', intake: 'Semester I, 2027/2028 Session' },
+  { name: 'Tan', matric: '3', programme: 'DS', intake: 'Semester I, 2027/2028 Session' },
 ];
 const names = (filters: { programme?: string; intake?: string; query?: string }) =>
   filterPeople(people, { programme: 'All', intake: 'All', query: '', ...filters }).map(person => person.name);
 assert.deepEqual(names({}), ['Aisyah', 'Lim', 'Tan']);
 assert.deepEqual(names({ programme: 'DS' }), ['Aisyah', 'Tan']);
-assert.deepEqual(names({ intake: 'Semester II, 2026/2027 Session' }), ['Lim', 'Tan']);
-assert.deepEqual(names({ programme: 'DS', intake: 'Semester II, 2026/2027 Session' }), ['Tan']);
+assert.deepEqual(names({ intake: 'Semester I, 2027/2028 Session' }), ['Lim', 'Tan']);
+assert.deepEqual(names({ programme: 'DS', intake: 'Semester I, 2027/2028 Session' }), ['Tan']);
 assert.deepEqual(names({ query: 'lim' }), ['Lim']);
 assert.deepEqual(names({ programme: 'DS', query: 'lim' }), []);
 

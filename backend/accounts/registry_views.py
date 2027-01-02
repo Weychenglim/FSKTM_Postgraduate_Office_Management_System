@@ -66,7 +66,7 @@ from .semester_rules import (
     shown_status,
     status_follows_row,
 )
-from .semesters import stored_label
+from .semesters import is_intake, same_semester, stored_label
 from .session_tokens import blacklist_user_refresh_tokens
 from .throttles import AccessLinkRateThrottle, BatchInvitationRateThrottle
 from .tokens import activation_link
@@ -227,6 +227,14 @@ def _readable_semester(value):
     return stored_label(text)
 
 
+def _intake(value, recorded=""):
+    """Intakes are Semester I only. An older record may keep the one it already has."""
+    label = _readable_semester(value)
+    if label and not is_intake(label) and not (recorded and same_semester(label, recorded)):
+        raise serializers.ValidationError("Choose a Semester I intake, like 2026/2027 Semester I.")
+    return label
+
+
 class StudentRecordCreateSerializer(serializers.Serializer):
     """Office Staff registering a new postgraduate student."""
 
@@ -254,7 +262,7 @@ class StudentRecordCreateSerializer(serializers.Serializer):
         return _readable_semester(value)
 
     def validate_intakeDate(self, value):
-        return _readable_semester(value)
+        return _intake(value)
 
     def validate_id(self, value):
         matric = value.strip()
@@ -327,7 +335,7 @@ class StudentRecordUpdateSerializer(serializers.Serializer):
         return _readable_semester(value)
 
     def validate_intakeDate(self, value):
-        return _readable_semester(value)
+        return _intake(value, self.context["intake"])
 
     def validate_expectedCompletion(self, value):
         return _readable_semester(value)
@@ -918,7 +926,9 @@ def student_record_detail_view(request, matric_no):
     if error:
         return error
 
-    serializer = StudentRecordUpdateSerializer(data=request.data, partial=True)
+    serializer = StudentRecordUpdateSerializer(
+        data=request.data, partial=True, context={"intake": student.intake_semester}
+    )
     serializer.is_valid(raise_exception=True)
     data = serializer.validated_data
 

@@ -125,6 +125,7 @@ for (const [issue, field, text] of [
   ['email is longer than 254 characters', 'email', 'Email is too long. Use 254 characters or fewer.'],
   ['address is longer than 500 characters', 'address', 'Address is too long. Use 500 characters or fewer.'],
   ["intake can't be read. Write it like 2026/2027 Semester I", 'intake', 'Intake is not valid. Write it like 2026/2027 Semester I.'],
+  ['intake must be Semester I, like 2026/2027 Semester I', 'intake', 'Intake must be Semester I. Write it like 2026/2027 Semester I.'],
   ["current_semester can't be read. Write it like 2026/2027 Semester I", 'semester', 'Current semester is not valid. Write it like 2026/2027 Semester I.'],
   ['"abc" is not a valid email address', 'email', 'Email is not valid. Write it like name@siswa.um.edu.my.'],
   ['"PhD" is not an approved programme', 'programme', 'Programme is not recognised. Choose one from the list.'],

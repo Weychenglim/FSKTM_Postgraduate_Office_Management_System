@@ -8,7 +8,7 @@ import { Plus } from 'lucide-react';
 import type { LaterProgrammeRule, ProgrammeRule } from '../services/registrySemestersApi';
 import { getProgrammeRules, removeProgrammeRule, saveProgrammeRule } from '../services/registrySemestersApi';
 import { historyTime } from '../utils/documentDisplay';
-import { semesterChoices, semesterCount, semesterParts, shortSemester, studentCount, validCourseCode } from '../utils/registrySemesters';
+import { intakeChoices, semesterCount, semesterParts, shortSemester, studentCount, validCourseCode } from '../utils/registrySemesters';
 import { DialogShell } from './DocumentDialogs';
 import { PageHeader, PortalButton, PortalConfirmModal, PortalToast } from './PortalPrimitives';
 import { toastDuration } from '../utils/toastDuration';
@@ -206,7 +206,7 @@ export const ProgrammeRules: React.FC = () => {
         {editing?.isNew && (
           <div className="flex flex-col gap-1.5 text-[13px] font-bold text-slate-700">
             <span id={`${titleId}-intake`}>First intake</span>
-            <SelectMenu semesterMenu aria-labelledby={`${titleId}-intake`} value={firstIntake} placeholder="Choose an intake" options={semesterChoices()} disabled={busy} onChange={setFirstIntake} />
+            <SelectMenu semesterMenu aria-labelledby={`${titleId}-intake`} value={firstIntake} placeholder="Choose an intake" options={intakeChoices()} disabled={busy} onChange={setFirstIntake} />
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-2">

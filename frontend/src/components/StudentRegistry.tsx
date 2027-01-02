@@ -42,7 +42,7 @@ import { matchPath, useLocation, useNavigate, useSearchParams } from 'react-rout
 import { APP_ROUTES, routeForStudentRecord } from '../constants/routes';
 import { getSemesterMoveSummary, type MoveSummary } from '../services/registrySemestersApi';
 import { ApiError } from '../services/apiClient';
-import { displaySemester, intakeFilterOptions, matchesIntake, semesterChoices, semesterMovedNotice, semesterMoveWaiting, shortSemester, studentCount } from '../utils/registrySemesters';
+import { displaySemester, intakeChoices, intakeFilterOptions, matchesIntake, semesterChoices, semesterMovedNotice, semesterMoveWaiting, shortSemester, studentCount } from '../utils/registrySemesters';
 import { LoadingState, ErrorState } from './StateViews';
 import { RegistryModuleTabs } from './RegistryModuleTabs';
 import { WORKSPACE_PAGE_SIZE, WorkspacePagination, workspacePageSize } from './RequestWorkspacePrimitives';
@@ -1548,7 +1548,7 @@ export const StudentRegistry: React.FC<StudentRegistryProps> = ({
                             aria-labelledby="intake-batch-label"
                             placeholder="Choose an intake"
                             value={manualFormData.intakeBatch}
-                            options={semesterChoices()}
+                            options={intakeChoices()}
                             onChange={(intakeBatch) => setManualFormData({ ...manualFormData, intakeBatch })}
                           />
                         </div>
