@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { CheckCircle2, Mail, Pencil } from 'lucide-react';
-import type { ActivationOutcome, LinkedStaffAccount, StaffAccountChange, StaffAccountPage as AccountPage, StaffDuty } from '../types';
+import type { ActivationOutcome, LinkedStaffAccount, StaffAccount, StaffAccountChange, StaffAccountPage as AccountPage, StaffDuty } from '../types';
 import { ApiError } from '../services/apiClient';
 import { copyStaffActivationLink, getStaffAccount, getStaffHistory, sendStaffLink, setStaffDuties } from '../services/staffAccountsApi';
 import { APP_ROUTES, routeForStaffAccount } from '../constants/routes';
@@ -61,6 +61,8 @@ export const StaffAccountPage: React.FC<{ accountId: string }> = ({ accountId })
   const navigate = useNavigate();
   const location = useLocation();
   const [account, setAccount] = useState<AccountPage | null>(null);
+  const [added] = useState<StaffAccount | null>(() => location.state?.account ?? null);
+  const named = account ?? added;
   const [history, setHistory] = useState<StaffAccountChange[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -180,35 +182,34 @@ export const StaffAccountPage: React.FC<{ accountId: string }> = ({ accountId })
         </div>
       ) : undefined}
     >
+      {named && (created === 'sent' || created === 'reopened') && (
+        <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-[14px] font-semibold text-emerald-900">
+          <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+          {reopened ? 'Coordinator account reactivated.' : 'Account created.'}
+          {created === 'sent' && ` The activation email was sent to ${named.lecturerAccount?.email ?? named.email}.`}
+          {named.lecturerAccount && ` ${named.name} signs in to it with ${named.email}.`}
+        </div>
+      )}
+      {named && created === 'held' && (
+        <div role="status" className="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 text-[14px] font-semibold text-blue-900">
+          {reopened ? 'Coordinator account reactivated.' : 'Account created.'} Send the activation email when you are ready.
+        </div>
+      )}
+      {named && created === 'failed' && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
+          <p className="text-[14px] font-semibold text-amber-900">{reopened ? 'Coordinator account reactivated' : 'Account created'}, but the activation email could not be sent.</p>
+          <div className="flex flex-wrap gap-2">
+            <PortalButton disabled={!account} isLoading={busy === 'copy'} onClick={() => void copyLink()}>Copy the link</PortalButton>
+            <PortalButton variant="primary" disabled={!account} isLoading={busy === 'link'} onClick={() => void sendLink()}>Try again</PortalButton>
+          </div>
+        </div>
+      )}
       {loading ? (
         <LoadingState message="Opening the account..." />
       ) : error || !account ? (
         <ErrorState message={error ?? 'This account is not available.'} onRetry={() => setReload(value => value + 1)} />
       ) : (
         <div className="space-y-5">
-          {(created === 'sent' || created === 'reopened') && (
-            <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-[14px] font-semibold text-emerald-900">
-              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-              {reopened ? 'Coordinator account reactivated.' : 'Account created.'}
-              {created === 'sent' && ` The activation email was sent to ${account.lecturerAccount?.email ?? account.email}.`}
-              {account.lecturerAccount && ` ${account.name} signs in to it with ${account.email}.`}
-            </div>
-          )}
-          {created === 'held' && (
-            <div role="status" className="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 text-[14px] font-semibold text-blue-900">
-              {reopened ? 'Coordinator account reactivated.' : 'Account created.'} Send the activation email when you are ready.
-            </div>
-          )}
-          {created === 'failed' && (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
-              <p className="text-[14px] font-semibold text-amber-900">{reopened ? 'Coordinator account reactivated' : 'Account created'}, but the activation email could not be sent.</p>
-              <div className="flex flex-wrap gap-2">
-                <PortalButton isLoading={busy === 'copy'} onClick={() => void copyLink()}>Copy the link</PortalButton>
-                <PortalButton variant="primary" isLoading={busy === 'link'} onClick={() => void sendLink()}>Try again</PortalButton>
-              </div>
-            </div>
-          )}
-
           <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="space-y-5">
               <section aria-label="Details" className="app-card space-y-4 p-5">

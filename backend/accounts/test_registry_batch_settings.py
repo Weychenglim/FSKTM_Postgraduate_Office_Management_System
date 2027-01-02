@@ -58,7 +58,7 @@ class SettingsForEveryRowTests(BatchSettingsBase):
             [
                 "No. Matrik,Nama,Program,Emel,Sesi Kemasukan",
                 "WQD280101,Blank Cells,,blank.cells@example.test,",
-                f"WQD280102,Own Values,{CS},own.values@example.test,2025/2026 Semester II",
+                f"WQD280102,Own Values,{CS},own.values@example.test,2025/2026 Semester I",
             ],
             {
                 "defaults": {
@@ -76,8 +76,18 @@ class SettingsForEveryRowTests(BatchSettingsBase):
         )
         self.assertEqual(
             (own["programme"], own["intake"], own["semester"]),
-            (CS, "2025/2026 Semester II", "Semester I 2026/2027"),
+            (CS, "2025/2026 Semester I", "Semester I 2026/2027"),
         )
+
+    def test_an_intake_other_than_semester_one_is_refused(self):
+        lines = ["No. Matrik,Nama,Program,Emel,Sesi Kemasukan", f"WQD280103,Wrong Intake,{DS},wrong@example.test,2026/2027 Semester II"]
+        row = self.post(lines, {}, dry_run=True).data["rows"][0]
+        self.assertEqual(
+            (row["status"], row["issue"]), ("Invalid Field", "intake must be Semester I, like 2026/2027 Semester I"),
+        )
+        refused = self.post(lines, {"defaults": {"intake": "2026/2027 Semester II"}}, dry_run=True)
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(refused.data["defaults"], ["Choose a Semester I intake, like 2026/2027 Semester I."])
 
     def test_a_programme_for_every_row_replaces_a_missing_column(self):
         lines = ["No. Matrik,Nama,Emel", "WQD280201,No Programme,no.programme@example.test"]

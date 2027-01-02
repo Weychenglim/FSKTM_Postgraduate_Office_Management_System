@@ -176,8 +176,8 @@ export const StudentFAQChatbot: React.FC = () => {
       const result = await sendFaqFeedback(item.reply.questionId, item.reply.token, helpful);
       update(item.id, { feedback: helpful ? 'yes' : 'no', contact: result.contactText });
     } catch {
-      update(item.id, helpful ? { feedback: 'none' } : { feedback: 'no', contact: start?.contactText ?? '' });
-      if (helpful) add({ kind: 'problem', text: 'Your feedback could not be sent. Please try again.' });
+      update(item.id, { feedback: 'none' });
+      add({ kind: 'problem', text: 'Your feedback could not be sent. Please try again.' });
     }
   };
 

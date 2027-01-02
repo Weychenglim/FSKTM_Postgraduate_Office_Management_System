@@ -38,7 +38,7 @@ from accounts.programmes import APPROVED_PROGRAMMES, normalise_programme
 from accounts.semesters import read as read_semester, same_semester, stored_label
 from appointments.models import CoSupervisorAppointment, SupervisorAppointment
 
-from .emails import ANNOUNCEMENT, SIGN_OFF, email_users, portal_link
+from .emails import ANNOUNCEMENT, SIGN_OFF, email_notice, email_users, portal_link
 from .models import Announcement, Notification
 from .serializers import AnnouncementSerializer
 from .upload_security import validate_attachment
@@ -473,18 +473,22 @@ def _tell_not_sent(announcement, problem):
         people = User.objects.filter(role=User.Role.OFFICE_ADMIN, is_active=True)
     else:
         people = [author]
+    title = f"Announcement not sent: {announcement.title}"
+    message = f"This scheduled announcement was not sent. {problem} It is saved as a draft."
     for user in people:
-        Notification.objects.get_or_create(
+        _notice, created = Notification.objects.get_or_create(
             recipient=user,
             event_key=f"ANN-{announcement.pk}-not-sent-{announcement.publish_at:%Y%m%d%H%M}",
             defaults={
-                "title": f"Announcement not sent: {announcement.title}"[:255],
+                "title": title[:255],
                 "summary": problem,
-                "message": f"This scheduled announcement was not sent. {problem} It is saved as a draft.",
+                "message": message,
                 "is_announcement": False,
                 "reference": f"ANN-{announcement.pk}",
             },
         )
+        if created:
+            email_notice([user], title, message)
 
 
 def _release(announcement, now):

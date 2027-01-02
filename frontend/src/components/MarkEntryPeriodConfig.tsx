@@ -426,11 +426,11 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
       replacePeriod(updated);
       committed=true;
       setConflictBlocked(false);
+      notify(selected ? 'Period changes saved.' : 'Draft period created.','success');
       const detail=await getEvaluationPeriod(updated.id);
       if(requestedScope!==contextScope.current)return;
       replacePeriod(detail);
       setSavedReadBlocked(false);
-      notify(selected ? 'Period changes saved.' : 'Draft period created.','success');
     } catch (saveError) {
       if(requestedScope===contextScope.current){
         if(committed)setSavedReadBlocked(true);
@@ -478,10 +478,6 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
           : await archiveEvaluationPeriod(selected.id, reason);
       if(requestedScope!==contextScope.current)return;
       replacePeriod(updated);committed=true;setClosureContext(null);setDiscardClosure(false);setConflictBlocked(false);setReason('');setAcknowledged(false);
-      const detail=await getEvaluationPeriod(updated.id);
-      if(requestedScope!==contextScope.current)return;
-      replacePeriod(detail);
-      setSavedReadBlocked(false);
       notify(
         action === 'publish'
           ? 'Period published.'
@@ -489,6 +485,10 @@ const MarkEntryPeriodContent: React.FC<MarkEntryPeriodConfigProps> = ({
             ? 'Period closed.'
             : 'Period archived.','success',
       );
+      const detail=await getEvaluationPeriod(updated.id);
+      if(requestedScope!==contextScope.current)return;
+      replacePeriod(detail);
+      setSavedReadBlocked(false);
       if (action === 'archive' && !includeArchived) {
         setPeriods((current) => current.filter((period) => period.id !== updated.id));
         setSelected(null);

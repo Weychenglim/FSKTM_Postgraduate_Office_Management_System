@@ -488,7 +488,7 @@ class SemesterMovesOnActivationTests(APITestCase):
         publish_test_capacity_plan(cls.target, cls.office)
         cls.one = make_student("AM1", intake=cls.STUDIED_LAST, current="Semester II, 2025/2026 Session")
         semesters_for(cls.one, "Semester II, 2025/2026")
-        cls.later = make_student("AM2", intake="2026/2027 Semester II")
+        cls.later = make_student("AM2", intake="2027/2028 Semester I")
         cls.deferred = make_student("AM3", intake=cls.STUDIED_LAST, status=Student.Status.DEFERRED)
         cls.gone = make_student("AM4", intake=cls.STUDIED_LAST, status=Student.Status.GRADUATED)
 
@@ -551,6 +551,7 @@ class SemesterMovesOnActivationTests(APITestCase):
         self.assertEqual(StudentSemesterMove.objects.count(), 1)
 
     def test_a_special_semester_moves_everyone_and_ends_leave_without_moving_them(self):
+        Student.objects.filter(pk=self.later.pk).update(intake_semester="2026/2027 Semester I")
         self.make_it_special()
         self.activate()
         row = self.one.semesters.get(session="2026/2027", term="SPECIAL")
@@ -860,11 +861,11 @@ class MaximumFlagTests(APITestCase):
 
 
 class IntakeTests(APITestCase):
-    """October and March students sit side by side, each counted from their own intake."""
+    """Students of two intakes sit side by side, each counted from their own."""
 
     url = "/api/registry/semester-move/"
     graduation = "/api/registry/graduation/"
-    LATER = "2026/2027 Semester II"
+    LATER = "2027/2028 Semester I"
 
     @classmethod
     def setUpTestData(cls):
@@ -882,10 +883,10 @@ class IntakeTests(APITestCase):
             code="2026-2027-S1", academic_session="2026/2027", term="SEMESTER_I", created_by=cls.office,
             starts_on=today - timedelta(days=5), ends_on=today + timedelta(days=60), lifecycle_status="ACTIVE",
         )
-        cls.october = make_student("IN1", intake="2025/2026 Semester II", current="Semester II, 2025/2026 Session")
-        semesters_for(cls.october, "Semester II, 2025/2026")
-        cls.march = make_student("IN2", intake=cls.LATER)
-        semesters_for(cls.march, "Semester II, 2026/2027")
+        cls.started = make_student("IN1", intake="2025/2026 Semester I", current="Semester II, 2025/2026 Session")
+        semesters_for(cls.started, "Semester I, 2025/2026", "Semester II, 2025/2026")
+        cls.later = make_student("IN2", intake=cls.LATER)
+        semesters_for(cls.later, "Semester I, 2027/2028")
 
     def setUp(self):
         self.client.force_authenticate(self.office)
@@ -894,16 +895,16 @@ class IntakeTests(APITestCase):
         data = self.client.get(self.url).data
         self.assertEqual([row["matric"] for row in data["students"]], ["IN1"])
         self.assertEqual((data["waiting"], data["notStarted"]), (1, 1))
-        self.assertEqual(data["students"][0]["intake"], "Semester II, 2025/2026 Session")
+        self.assertEqual(data["students"][0]["intake"], "Semester I, 2025/2026 Session")
         self.assertEqual(self.client.get(f"{self.url}?summary=1").data["waiting"], 1)
         done = self.client.post(self.url, {"semesterId": self.portal.pk, "matrics": ["IN1", "IN2"]}, format="json").data
         self.assertEqual((done["moved"], done["leftOut"]), (1, 0))
-        self.assertFalse(self.march.semesters.filter(session="2026/2027", term="SEMESTER_I").exists())
-        self.assertEqual(progress_of(self.march).studied, 1)
+        self.assertFalse(self.later.semesters.filter(session="2026/2027", term="SEMESTER_I").exists())
+        self.assertEqual(progress_of(self.later).studied, 1)
 
     def test_leave_ends_for_a_started_student_and_not_for_a_later_intake(self):
         waiting = make_student("IN3", intake=self.LATER, status=Student.Status.DEFERRED)
-        back = make_student("IN4", intake="2025/2026 Semester II", status=Student.Status.DEFERRED)
+        back = make_student("IN4", intake="2025/2026 Semester I", status=Student.Status.DEFERRED)
         self.client.post(self.url, {"semesterId": self.portal.pk, "matrics": ["IN1"]}, format="json")
         waiting.refresh_from_db()
         back.refresh_from_db()
@@ -920,25 +921,25 @@ class IntakeTests(APITestCase):
         self.assertEqual((result["graduated"], result["skipped"][0]["why"]), ([], "Not on Semester I, 2026/2027 Session."))
 
     def test_a_semester_before_the_intake_cannot_be_added_and_an_old_one_is_flagged(self):
-        url = f"/api/registry/students/{self.march.matric_no}/semesters/"
+        url = f"/api/registry/students/{self.later.matric_no}/semesters/"
         refused = self.client.post(url, {"session": "2026/2027", "term": "SEMESTER_I"}, format="json")
         self.assertEqual(refused.status_code, 409)
         self.assertIn("before this student's intake", refused.data["error"])
-        self.assertEqual(self.client.get(url).data["intake"], "Semester II, 2026/2027 Session")
+        self.assertEqual(self.client.get(url).data["intake"], "Semester I, 2027/2028 Session")
 
-        self.october.intake_semester = "2026/2027 Semester I"
-        self.october.save(update_fields=["intake_semester"])
-        semesters_for(self.october, "Semester I, 2026/2027", "Semester II, 2026/2027")
-        data = self.client.get(f"/api/registry/students/{self.october.matric_no}/semesters/").data
-        self.assertEqual(data["beforeIntake"], ["Semester II, 2025/2026 Session"])
-        check = self.client.get(f"/api/registry/students/{self.october.matric_no}/graduation-check/").data
+        self.started.intake_semester = "2026/2027 Semester I"
+        self.started.save(update_fields=["intake_semester"])
+        semesters_for(self.started, "Semester I, 2026/2027", "Semester II, 2026/2027")
+        data = self.client.get(f"/api/registry/students/{self.started.matric_no}/semesters/").data
+        self.assertEqual(data["beforeIntake"], ["Semester I, 2025/2026 Session", "Semester II, 2025/2026 Session"])
+        check = self.client.get(f"/api/registry/students/{self.started.matric_no}/graduation-check/").data
         self.assertIn("BEFORE_INTAKE", [item["code"] for item in check["items"]])
 
     def test_a_record_that_starts_after_the_intake_is_flagged(self):
-        self.october.intake_semester = "2025/2026 Semester I"
-        self.october.save(update_fields=["intake_semester"])
-        self.assertTrue(self.client.get(f"/api/registry/students/{self.october.matric_no}/semesters/").data["startsAfterIntake"])
-        self.assertFalse(self.client.get(f"/api/registry/students/{self.march.matric_no}/semesters/").data["startsAfterIntake"])
+        self.started.intake_semester = "2024/2025 Semester I"
+        self.started.save(update_fields=["intake_semester"])
+        self.assertTrue(self.client.get(f"/api/registry/students/{self.started.matric_no}/semesters/").data["startsAfterIntake"])
+        self.assertFalse(self.client.get(f"/api/registry/students/{self.later.matric_no}/semesters/").data["startsAfterIntake"])
 
     def test_the_intake_must_be_readable(self):
         bad = {"id": "IN9", "name": "New Student", "email": "in9@example.test", "programme": DS, "intakeDate": "next year", "sendInvite": False}
@@ -947,14 +948,31 @@ class IntakeTests(APITestCase):
         self.assertIn("intakeDate", response.data)
         good = self.client.post("/api/registry/students/", {**bad, "intakeDate": self.LATER}, format="json")
         self.assertEqual(good.status_code, 201, good.data)
-        self.assertEqual(good.data["intakeLabel"], "Semester II, 2026/2027 Session")
+        self.assertEqual(good.data["intakeLabel"], "Semester I, 2027/2028 Session")
         record = "/api/registry/students/IN9/"
         self.assertEqual(self.client.patch(record, {"intakeDate": "soon"}, format="json").status_code, 400)
         self.assertEqual(self.client.patch(record, {"intakeDate": ""}, format="json").status_code, 200)
 
+    def test_new_students_start_in_semester_one_only(self):
+        body = {"id": "IN9", "name": "New Student", "email": "in9@example.test", "programme": DS, "sendInvite": False}
+        for intake in ("2026/2027 Semester II", "2026/2027 Special Semester"):
+            refused = self.client.post("/api/registry/students/", {**body, "intakeDate": intake}, format="json")
+            self.assertEqual(refused.status_code, 400)
+            self.assertIn("Semester I intake", str(refused.data["intakeDate"][0]))
+        record = f"/api/registry/students/{self.started.matric_no}/"
+        self.assertEqual(self.client.patch(record, {"intakeDate": "2025/2026 Semester II"}, format="json").status_code, 400)
+        self.assertEqual(self.client.patch(record, {"intakeDate": "2024/2025 Semester I"}, format="json").status_code, 200)
+
+    def test_an_older_record_can_keep_its_intake_while_other_details_change(self):
+        old = make_student("IN8", intake="Semester II, 2022/2023 Session")
+        record = f"/api/registry/students/{old.matric_no}/"
+        saved = self.client.patch(record, {"name": "Corrected Name", "intakeDate": "2022/2023 Semester II"}, format="json")
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual(self.client.patch(record, {"intakeDate": "2023/2024 Semester II"}, format="json").status_code, 400)
+
 
 class RulesByIntakeTests(APITestCase):
-    NEW_INTAKE = {"programme": DS, "minSemesters": 4, "maxSemesters": 6, "specialCounts": False, "fromSession": "2026/2027", "fromTerm": "SEMESTER_II"}
+    NEW_INTAKE = {"programme": DS, "minSemesters": 4, "maxSemesters": 6, "specialCounts": False, "fromSession": "2027/2028", "fromTerm": "SEMESTER_I"}
 
     @classmethod
     def setUpTestData(cls):
@@ -962,8 +980,8 @@ class RulesByIntakeTests(APITestCase):
             email="office@example.test", password="pw", full_name="Office Person", role=User.Role.OFFICE_ADMIN,
         )
         cls.old = make_student("RI1", intake="2026/2027 Semester I")
-        cls.new = make_student("RI2", intake="2026/2027 Semester II")
-        cls.newer = make_student("RI3", intake="2027/2028 Semester I")
+        cls.new = make_student("RI2", intake="2027/2028 Semester I")
+        cls.newer = make_student("RI3", intake="2028/2029 Semester I")
         cls.unknown = make_student("RI4", intake="")
 
     def setUp(self):
@@ -980,7 +998,7 @@ class RulesByIntakeTests(APITestCase):
         later = row["laterRules"][0]
         self.assertEqual(
             (later["fromLabel"], later["minSemesters"], later["maxSemesters"], later["activeStudents"], later["changedBy"]),
-            ("Semester II, 2026/2027 Session", 4, 6, 3, "Office Person"),
+            ("Semester I, 2027/2028 Session", 4, 6, 3, "Office Person"),
         )
         self.assertEqual(progress_of(self.old).minimum, 3)
         self.assertEqual(progress_of(self.new).minimum, 4)
@@ -990,7 +1008,7 @@ class RulesByIntakeTests(APITestCase):
     def test_the_maximum_uses_the_rule_for_the_intake(self):
         self.client.put(RULES, self.NEW_INTAKE, format="json")
         self.assertEqual(progress_of(self.old).maximum_semester, nth_normal(read("2026/2027 Semester I"), 8))
-        self.assertEqual(progress_of(self.new).maximum_semester, nth_normal(read("2026/2027 Semester II"), 6))
+        self.assertEqual(progress_of(self.new).maximum_semester, nth_normal(read("2027/2028 Semester I"), 6))
 
     def test_an_intake_before_every_later_rule_keeps_the_first_rule(self):
         rules = rules_by_programme()
@@ -1014,12 +1032,18 @@ class RulesByIntakeTests(APITestCase):
             {"fromSession": "", "fromTerm": "SEMESTER_I"},
             {"fromSession": "2026/2028", "fromTerm": "SEMESTER_I"},
             {"fromSession": "2026/2027", "fromTerm": "SPECIAL"},
+            {"fromSession": "2026/2027", "fromTerm": "SEMESTER_II"},
         ):
             self.assertEqual(self.client.put(RULES, {**self.NEW_INTAKE, **extra}, format="json").status_code, 400, extra)
 
     def test_a_programme_needs_its_first_rule_before_a_later_one(self):
         ProgrammeRule.objects.filter(programme=DS).delete()
         self.assertEqual(self.client.put(RULES, self.NEW_INTAKE, format="json").status_code, 409)
+
+    def test_an_older_rule_from_semester_two_can_still_be_changed(self):
+        ProgrammeRule.objects.create(programme=DS, from_session="2024/2025", from_term="SEMESTER_II", min_semesters=3, max_semesters=8)
+        body = {**self.NEW_INTAKE, "fromSession": "2024/2025", "fromTerm": "SEMESTER_II"}
+        self.assertEqual(self.client.put(RULES, body, format="json").status_code, 200)
 
     def test_a_later_rule_can_be_removed_and_the_history_stays(self):
         later = self.row(self.client.put(RULES, self.NEW_INTAKE, format="json"))["laterRules"][0]
@@ -1028,7 +1052,7 @@ class RulesByIntakeTests(APITestCase):
         self.assertEqual(self.row(response)["laterRules"], [])
         self.assertEqual(progress_of(self.new).minimum, 3)
         change = ProgrammeRuleChange.objects.filter(after_values={}).get()
-        self.assertEqual((change.rule, change.before_values["appliesFrom"]), (None, "Semester II, 2026/2027 Session"))
+        self.assertEqual((change.rule, change.before_values["appliesFrom"]), (None, "Semester I, 2027/2028 Session"))
         self.assertEqual(self.client.delete(f"{RULES}{later['id']}/").status_code, 404)
 
     def test_the_first_rule_cannot_be_removed_and_only_the_office_can_remove(self):

@@ -1,6 +1,6 @@
 import { PortalSelect } from './PortalSelect';
 import { RequestStatusBadge } from './RequestStatusBadge';
-import {completeDecision,savedDecisionFeedback} from '../utils/decisionSubmission';
+import {completeDecision,publishSavedDecision} from '../utils/decisionSubmission';
 import { useListState } from './ListState';
 import { RecordPage } from './RecordPage';
 import {DecisionFeedbackProvider, useDecisionFeedback} from './DecisionFeedback';
@@ -312,10 +312,8 @@ const SupervisorAppointmentManagementContent: React.FC<SupervisorAppointmentMana
         void completeDecision(async () => {}, async () => {
           if (providedRecord) await onProvidedRecordRefresh?.();
           else await loadRecords(true);
-        }).then(outcome => {
-          const notice = savedDecisionFeedback('Replacement requested. The proposed supervisor will review it next.', outcome);
-          publishFeedback(notice.message, notice.tone, undefined, notice.retryRefresh);
-        });
+        }).then(outcome => publishSavedDecision('Replacement requested. The proposed supervisor will review it next.', outcome,
+          notice => publishFeedback(notice.message, notice.tone, undefined, notice.retryRefresh)));
       }}/>;
     const request=officeRequestPresentation(r);
     const hasRequest=r.applicationId!=null||!!r.workflow?.length;

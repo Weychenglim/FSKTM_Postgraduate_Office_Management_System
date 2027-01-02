@@ -13,6 +13,7 @@
 
 import { AuthSession } from './authSession';
 import { TAB_NAME } from './browserTab';
+import { revealNextError } from '../utils/revealError';
 
 const parseBooleanEnv = (value: string | undefined, fallback: boolean): boolean => {
   if (value === undefined || value.trim() === '') return fallback;
@@ -218,7 +219,12 @@ async function sessionFetch(
 ): Promise<Response> {
   const hadSession = authSession.getAccessToken() !== null;
   const sessionVersion = authSession.getSessionVersion();
-  const res = await authSession.fetch(`${API_BASE_URL}${path}`, init, retryAuth);
+  const changesData = (init.method ?? 'GET').toUpperCase() !== 'GET';
+  const res = await authSession.fetch(`${API_BASE_URL}${path}`, init, retryAuth).catch((error) => {
+    if (changesData) revealNextError();
+    throw error;
+  });
+  if (changesData && !res.ok) revealNextError();
   // A 401 for a session that was signed out or replaced while the request was
   // in flight says nothing about the current one.
   if (res.status === 401 && hadSession && authSession.getSessionVersion() === sessionVersion) {

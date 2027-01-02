@@ -140,12 +140,24 @@ export function useLetterOutput(onMessage: (message: string, tone?: FeedbackTone
   return { viewLetter, printLetter, downloadPdf, downloadWord, isBusy, viewing, closeView };
 }
 
+export type LetterNotice = { message: string; tone: FeedbackTone };
+
+const NOTICE_TYPE = { success: 'success', danger: 'error', warning: 'warning', info: 'info' } as const;
+
 /** The letter as it was issued, on A4 pages like the printed copy. Read only,
  *  except for any `actions` the caller adds to the footer. */
-export const LetterView: React.FC<{ letter: GeneratedLetter; onClose: () => void; actions?: React.ReactNode }> = ({
+export const LetterView: React.FC<{
+  letter: GeneratedLetter;
+  onClose: () => void;
+  actions?: React.ReactNode;
+  notice?: LetterNotice | null;
+  onDismissNotice?: () => void;
+}> = ({
   letter,
   onClose,
   actions,
+  notice,
+  onDismissNotice,
 }) => {
   const titleId = useModalTitle();
   const sentTo = recipientsLine(letter.recipients);
@@ -196,6 +208,8 @@ export const LetterView: React.FC<{ letter: GeneratedLetter; onClose: () => void
           closing={letterClosing(letter)}
         />
       </div>
+
+      {notice && <AlertMessage className="mx-4 my-4 shrink-0 sm:mx-6" type={NOTICE_TYPE[notice.tone]} message={notice.message} onClose={onDismissNotice} />}
 
       <div className="drawer-footer shrink-0 flex-wrap">
         {actions}
@@ -291,11 +305,11 @@ export const StudentLetterRequests: React.FC<StudentLetterRequestsProps> = ({
       const updated = await withdrawLetterRequest(withdrawing.id);
       onLetterChange?.(updated);
       onMessage(`Your request for a ${updated.templateName} was withdrawn.`);
-      setWithdrawing(null);
     } catch (err) {
       onMessage(errorText(err, 'Could not withdraw the request.'), 'danger');
     } finally {
       setWithdrawSaving(false);
+      setWithdrawing(null);
     }
   };
 
@@ -465,7 +479,19 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
   const [resending, setResending] = useState(false);
   const [revocations, setRevocations] = useState(0);
   const latestLoad = useRef(0);
-  const { viewLetter, downloadWord, isBusy, viewing, closeView } = useLetterOutput(onMessage);
+  const [notice, setNotice] = useState<LetterNotice | null>(null);
+  const letterOpen = useRef(false);
+  const report = (message: string, tone: FeedbackTone = 'success') => {
+    if (letterOpen.current) setNotice({ message, tone });
+    else onMessage(message, tone);
+  };
+  const { viewLetter, downloadWord, isBusy, viewing, closeView } = useLetterOutput(report);
+  const viewingId = viewing?.id;
+
+  useEffect(() => {
+    letterOpen.current = viewingId !== undefined;
+    setNotice(null);
+  }, [viewingId]);
 
   const load = useCallback(() => {
     const loadId = ++latestLoad.current;
@@ -507,7 +533,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
       load();
     } catch (err) {
       setReissuing(null);
-      onMessage(errorText(err, 'Could not reissue this letter.'), 'danger');
+      report(errorText(err, 'Could not reissue this letter.'), 'danger');
     } finally {
       setReissueSaving(false);
     }
@@ -541,7 +567,7 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
       if (problem) setRevokeError(problem);
       else {
         setRevoking(null);
-        onMessage(errorText(err, 'Could not revoke this letter.'), 'danger');
+        report(errorText(err, 'Could not revoke this letter.'), 'danger');
       }
     } finally {
       setRevokeSaving(false);
@@ -550,10 +576,11 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
 
   const resend = async (letter: GeneratedLetter) => {
     setResending(true);
+    setNotice(null);
     try {
-      onMessage((await resendLetterNotification(letter.id)).detail);
+      report((await resendLetterNotification(letter.id)).detail);
     } catch (err) {
-      onMessage(errorText(err, 'Could not send the notification again.'), 'danger');
+      report(errorText(err, 'Could not send the notification again.'), 'danger');
     } finally {
       setResending(false);
     }
@@ -688,6 +715,8 @@ export const IssuedLettersRegister: React.FC<IssuedLettersRegisterProps> = ({ on
         <LetterView
           letter={viewing}
           onClose={closeView}
+          notice={notice}
+          onDismissNotice={() => setNotice(null)}
           actions={
             viewing.status === 'Issued' ? (
               <>

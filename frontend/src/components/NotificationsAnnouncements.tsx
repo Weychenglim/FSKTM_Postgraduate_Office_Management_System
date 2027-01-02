@@ -51,7 +51,9 @@ const NotificationsContent: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   };
 
   const toggleRead = (item: NotificationItem) => {
-    markRead(item.id, item.isUnread).catch((err) => publish(errorText(err, 'Failed to update notifications.'), 'danger'));
+    markRead(item.id, item.isUnread)
+      .then(() => publish(item.isUnread ? 'Notification marked as read.' : 'Notification marked as unread.', 'success'))
+      .catch((err) => publish(errorText(err, 'Failed to update notifications.'), 'danger'));
   };
 
   const readAll = () => {

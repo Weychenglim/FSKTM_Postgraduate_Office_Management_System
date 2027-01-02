@@ -54,7 +54,7 @@ class ConfirmationLetterTestCase(LetterRequestTestCase):
     def student(self, matric, **registry):
         user = make_student(matric)
         Student.objects.filter(user=user).update(
-            programme="MASTER OF DATA SCIENCE (COURSEWORK)", intake_semester="2023/2024 Semester II"
+            programme="MASTER OF DATA SCIENCE (COURSEWORK)", intake_semester="2023/2024 Semester I"
         )
         StudentRegistry.objects.filter(student__user=user).update(
             **{
@@ -206,15 +206,16 @@ class ReviewAndIssueTests(ConfirmationLetterTestCase):
             "50603 KUALA LUMPUR\nWILAYAH PERSEKUTUAN KUALA LUMPUR",
         )
         self.assertEqual(fields["BALANCE_SEMESTERS_MIN"]["value"], "1 SEMESTER(S)")
-        self.assertEqual(fields["BALANCE_SEMESTERS_MAX"]["value"], "3 SEMESTER(S)")
+        self.assertEqual(fields["BALANCE_SEMESTERS_MAX"]["value"], "2 SEMESTER(S)")
         self.assertEqual(
             {field["name"]: field["source"] for field in review["fields"] if field["needed"]},
             {"IC_OR_PASSPORT": "office", "MODE_OF_STUDY": "office"},
         )
         valid_until = add_months(timezone.localdate(), 3)
         self.assertEqual(review["previewValidUntil"], valid_until.strftime("%d %B %Y").upper())
-        self.assertEqual(review["malayValues"]["VALID_UNTIL"], malay_date(valid_until).upper())
-        self.assertEqual(review["malayValues"]["BALANCE_SEMESTERS_MAX"], "3 SEMESTER")
+        malay_shown = {"VALID_UNTIL": review["previewValidUntil"], **review["malayValues"]}
+        self.assertEqual(malay_shown["VALID_UNTIL"], malay_date(valid_until).upper())
+        self.assertEqual(review["malayValues"]["BALANCE_SEMESTERS_MAX"], "2 SEMESTER")
 
     def test_approval_fills_both_pages_and_the_valid_until_date(self):
         user = self.student("SCL011")

@@ -7,7 +7,6 @@ import React, { useEffect, useId, useState } from 'react';
 import type { StudentRecord } from '../types';
 import type { GraduationCheck, LeaveOutcome } from '../services/registrySemestersApi';
 import { correctGraduation, getStudentGraduationCheck, graduateStudents, studentStatusAction } from '../services/registrySemestersApi';
-import { getStudentById } from '../services/studentsApi';
 import { EXIT_REASON_OPTIONS, LEAVE_OPTIONS, shortSemester } from '../utils/registrySemesters';
 import { shownStatus } from '../utils/registryStatus';
 import { DialogShell } from './DocumentDialogs';
@@ -39,7 +38,7 @@ const OPTIONS: Record<string, { main: Kind[]; more: Kind[] }> = {
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 const field = 'flex flex-col gap-1.5 text-[13px] font-bold text-slate-700';
 
-export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged: (updated: StudentRecord, message: string) => void }> = ({ student, onChanged }) => {
+export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged: (updated: StudentRecord, message: string) => void; onGraduated: (message: string) => void }> = ({ student, onChanged, onGraduated }) => {
   const titleId = useId();
   const chooseId = useId();
   const [choosing, setChoosing] = useState(false);
@@ -75,12 +74,6 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
     setKind(next);
   };
 
-  const finish = async (message: string) => {
-    const updated = await getStudentById(student.id).catch(() => undefined);
-    onChanged(updated ?? { ...student, displayStatus: 'Graduated' }, message);
-    setKind(null);
-  };
-
   const refused = (skipped: Array<{ why: string }>) => {
     if (skipped.length) throw new Error(skipped[0].why);
   };
@@ -94,7 +87,8 @@ export const StudentStatusActions: React.FC<{ student: StudentRecord; onChanged:
         const [lastSession, lastTerm] = lastSemester.split('|');
         const result = await graduateStudents({ matrics: [student.id], earlyApproved: early ? [student.id] : [], lastSession, lastTerm });
         refused(result.skipped);
-        await finish(`${student.name} has graduated.`);
+        onGraduated(`${student.name} has graduated.`);
+        setKind(null);
       } else if (kind === 'CORRECT') {
         const updated = await correctGraduation(student.id, reason.trim());
         onChanged(updated, `${student.name}: ${shownStatus(updated)}.`);

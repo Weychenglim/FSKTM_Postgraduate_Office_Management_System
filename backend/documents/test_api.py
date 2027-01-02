@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest import mock
 
 from django.conf import settings
+from django.core import mail
 from django.core.cache import cache
 from django.db import connection
 from django.test import override_settings
@@ -162,6 +163,14 @@ class NoticeTests(DocumentPeople, DocumentClient, APITestCase):
         with self.captureOnCommitCallbacks(execute=True):
             private = self.made(self.supervisor, "staff-document", "To office", audience="OFFICE", content=pdf_bytes(2))
         self.assertEqual(self.notified(private), set())
+
+    def test_everyone_told_about_a_file_is_emailed_unless_alerts_are_off(self):
+        type(self.co_supervisor).objects.filter(pk=self.co_supervisor.pk).update(email_notifications=False)
+        with self.captureOnCommitCallbacks(execute=True):
+            thesis = self.made(self.ali.user, "final-research-report", "Thesis")
+        self.assertEqual(self.notified(thesis), {"Dr Supervisor", "Dr Co"})
+        self.assertEqual([(message.to, message.subject) for message in mail.outbox], [([self.supervisor.email], "New file from Ali Hassan")])
+        self.assertIn(f"/files/documents/{thesis['id']}", mail.outbox[0].body)
 
 
 @TEST_MEDIA

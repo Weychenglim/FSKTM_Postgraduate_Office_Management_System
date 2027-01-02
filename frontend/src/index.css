@@ -200,6 +200,9 @@
     color: #0f172a;
     overflow-x: hidden;
   }
+
+  /* Clear of the top bar when the page scrolls to a message. */
+  [role="alert"] { scroll-margin: 6rem 0 1.5rem; }
 }
 
 /* Scoped to the evaluation configuration editor; shared primitives retain their defaults. */

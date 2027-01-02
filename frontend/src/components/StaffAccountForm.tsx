@@ -129,7 +129,7 @@ export const StaffAccountForm: React.FC = () => {
           },
       );
       done.current = true;
-      navigate(routeForStaffAccount(account.id), { replace: true, state: { created: activation, reopened: Boolean(reopened) } });
+      navigate(routeForStaffAccount(account.id), { replace: true, state: { created: activation, reopened: Boolean(reopened), account } });
     } catch (err) {
       const fields = fieldErrors(err);
       const body = err instanceof ApiError && err.body && typeof err.body === 'object' ? (err.body as { existing?: Record<string, ExistingAccount> }) : {};

@@ -3,6 +3,7 @@ they supervise, and students who have left get nothing new."""
 
 from datetime import timedelta
 
+from django.core import mail
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -177,6 +178,14 @@ class SenderScopeTests(SenderScopeFixtures):
                 notice.refresh_from_db()
                 self.assertEqual(notice.status, Announcement.Status.DRAFT)
                 self.assertEqual(Notification.objects.get(recipient=author).title, "Announcement not sent: Notice")
+
+    def test_the_sender_is_emailed_when_a_scheduled_notice_is_not_sent(self):
+        _, due = self.schedule(self.supervisor)
+        SupervisorAppointment.objects.update(status=SupervisorAppointment.Status.ENDED)
+        with self.captureOnCommitCallbacks(execute=True):
+            release_due_announcements(due)
+        self.assertEqual([(message.to, message.subject) for message in mail.outbox],
+                         [([self.supervisor.email], "Announcement not sent: Notice")])
 
     def test_audience_options_follow_the_sender(self):
         self.client.force_authenticate(self.office)

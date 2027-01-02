@@ -10,6 +10,7 @@ import type { MoveState, SemesterOutcome, SemesterStudent } from '../services/re
 import { changeStudentSemester, getSemesterMove, moveStudents } from '../services/registrySemestersApi';
 import { APP_ROUTES, routeForStudentRecord } from '../constants/routes';
 import { filterPeople, findStudents, intakeFilterOptions, matchesIntake, shortProgramme, shortSemester, studentCount } from '../utils/registrySemesters';
+import { useDecisionFeedback } from './DecisionFeedback';
 import { PeopleFilters, PersonRow, PersonTickRow, SelectionBar } from './RegistryPersonRow';
 import { PortalButton } from './PortalPrimitives';
 import { RecordPage } from './RecordPage';
@@ -25,6 +26,7 @@ const isNotRegistered = (row: SemesterStudent) => row.outcome === 'NOT_REGISTERE
 /** Who is on the active semester. Activating a semester puts everyone on it, so the office only marks who didn't register. Students back from leave at a Special Semester are not put on it, so those are ticked. */
 export const UpdateCurrentSemester: React.FC = () => {
   const navigate = useNavigate();
+  const publish = useDecisionFeedback();
   const [state, setState] = useState<MoveState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -83,14 +85,16 @@ export const UpdateCurrentSemester: React.FC = () => {
   });
 
   const move = async (matrics: string[]) => {
-    if (!state?.semester) return null;
+    if (!state?.semester) return false;
     setBusy(true);
     setProblem(null);
     try {
-      return await moveStudents(state.semester.id, matrics);
+      const { moved } = await moveStudents(state.semester.id, matrics);
+      publish?.(`${studentCount(moved)} updated.`, 'success');
+      return true;
     } catch (err) {
       setProblem(errorText(err, 'Could not update the students.'));
-      return null;
+      return false;
     } finally {
       setBusy(false);
     }
@@ -114,6 +118,7 @@ export const UpdateCurrentSemester: React.FC = () => {
       await changeStudentSemester(row.matric, row.rowId, { outcome });
       setState(current => current && { ...current, onSemester: current.onSemester?.map(item => (item.rowId === row.rowId ? { ...item, outcome } : item)) });
       setQuery('');
+      publish?.(outcome === 'NOT_REGISTERED' ? `${row.name} marked as not registered.` : `${row.name} is registered again.`, 'success');
     } catch (err) {
       setProblem(errorText(err, 'Could not save this.'));
     } finally {

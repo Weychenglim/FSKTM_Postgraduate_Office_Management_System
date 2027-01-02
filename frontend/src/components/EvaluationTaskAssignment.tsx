@@ -259,12 +259,12 @@ const EvaluationTaskAssignmentContent: React.FC<EvaluationTaskAssignmentProps> =
         details: `${result.createdCount} created, ${result.totalCount} total for selected period`,
         performedBy: 'Office Staff/Admin',
       }, ...prev]);
+      publish?.(outcome, result.createdCount===0?'info':'success');
       await loadWorkspace(true);
       setGenerationCommitted(null);
-      publish?.(outcome, result.createdCount===0?'info':'success');
     } catch (e) {
       setGenerationReview(null);
-      if(outcome){publish?.(`${outcome} The workspace could not be refreshed. Reload the workspace to review the saved result.`, 'warning');}
+      if(outcome){publish?.('The workspace could not be refreshed. Reload the workspace to review the saved result.', 'warning');}
       else {setGenerationError(`Couldn’t generate tasks. ${e instanceof Error ? e.message : marksMutationErrorMessage(e)}`);if(e instanceof ApiError && [403,409].includes(e.status??0))setGenerationBlocked(true);}
     } finally {
       generationBusy.current=false;

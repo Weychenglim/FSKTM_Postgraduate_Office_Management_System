@@ -1,7 +1,8 @@
 import { PortalSelect } from './PortalSelect';
 import { DecisionDialog } from './DecisionDialog';
+import { AlertMessage } from './AlertMessage';
 import { useDecisionFeedback } from './DecisionFeedback';
-import { completeDecision, savedDecisionFeedback } from '../utils/decisionSubmission';
+import { completeDecision, publishSavedDecision } from '../utils/decisionSubmission';
 import { useReturnToFocusReload } from '../utils/returnToFocus';
 import { CoordinatorFiltersBar, type CoordinatorFilterControls } from './CoordinatorBrowsePrimitives';
 import { useListState } from './ListState';
@@ -379,7 +380,7 @@ export function ResearchAmendments({ onChanged, onCreationSaved, role, refreshVe
   const [loadedScope, setLoadedScope] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{type: 'success' | 'warning' | 'error'; message: string} | null>(null);
   const [busy, setBusy] = useState(false);
   const [localDetail, setLocalDetail] = useState<number | null>(null);
   const [localNew, setLocalNew] = useState(false);
@@ -437,13 +438,14 @@ export function ResearchAmendments({ onChanged, onCreationSaved, role, refreshVe
       }
       const outcome = await completeDecision(async () => {}, () => load(true));
       if (!current()) return;
-      const notice = savedDecisionFeedback('Research change recorded.', outcome);
-      if (feedback) feedback(notice.message, notice.tone, undefined, notice.retryRefresh);
-      else setNotice(notice.message);
+      publishSavedDecision('Research change recorded.', outcome, notice => {
+        if (feedback) feedback(notice.message, notice.tone, undefined, notice.retryRefresh);
+        else setNotice({type: notice.tone, message: notice.message});
+      });
       onChanged?.();
     } catch (failure) {
       if (current()) {
-        setNotice(failure instanceof Error ? failure.message : 'The change could not be saved.');
+        setNotice({type: 'error', message: failure instanceof Error ? failure.message : 'The change could not be saved.'});
         if (failure instanceof ApiError && (failure.status === 403 || failure.status === 409)) setBlockedSession(operationSession);
       }
     } finally { mutating.current = false; if (mounted.current) setBusy(false); }
@@ -462,7 +464,7 @@ export function ResearchAmendments({ onChanged, onCreationSaved, role, refreshVe
       setCreation(previous => ({session: operationSession, options: data.options, revision: (previous?.revision ?? 0) + 1}));
       setBlockedSession(null); setNotice(null);
     } catch (failure) {
-      if (mounted.current && creationSession.current.generation === operationSession) setNotice(failure instanceof Error ? failure.message : 'The latest research record could not be loaded.');
+      if (mounted.current && creationSession.current.generation === operationSession) setNotice({type: 'error', message: failure instanceof Error ? failure.message : 'The latest research record could not be loaded.'});
     } finally {
       if (recoveryPending.current === operationSession) recoveryPending.current = null;
       if (mounted.current) setRecoveringSession(value => value === operationSession ? null : value);
@@ -537,7 +539,7 @@ export function ResearchAmendments({ onChanged, onCreationSaved, role, refreshVe
     {!hideHeader && routedView && routedView !== 'list' ? <PortalButton size="sm" onClick={onNavigateToList}>Back to research changes</PortalButton> : null}
     {!hideHeader ? <WorkspaceSectionHeader title={heading} description={staffRequestList ? undefined : compactView || routedView ? routedView === 'profile' ? 'View the current research record and saved revisions.' : routedView === 'new' ? 'The primary supervisor makes the final decision on research changes.' : routedView === 'detail' ? 'Compare changed fields and follow the recorded submissions and decisions for this request.' : studentView ? 'Track requests to update your research title or abstract. Open a request to see what changed and who reviewed it.' : transferWorkspace ? 'Review programme transfers awaiting your decision, or view final transfer outcomes.' : 'Review research changes and follow their recorded progress and outcomes.' : undefined}
       actions={lecturerList && onRequestViewChange ? <RequestViewSwitch view={requestView} reviewCount={pageLoading || error ? 0 : (pagination?.reviewCount ?? rows.filter(row => requestGroup(researchReviewStatus(row), row.canDecide) === 'review').length)} onChange={onRequestViewChange} /> : undefined} /> : null}
-    {notice ? <p role="status" className="card-description rounded-lg bg-slate-50 p-3">{notice}</p> : null}
+    {notice ? <AlertMessage type={notice.type} message={notice.message}/> : null}
     {staffPaged && routedView === 'list' && onResearchFilter ? <CoordinatorResearchFilters query={JSON.parse(pageQuery)} pagination={pagination} onFilter={onResearchFilter} transferOnly={transferWorkspace} /> : null}
     {error && retainedCreation ? <ErrorState message={error} onRetry={() => void load()} /> : null}
     {pageLoading && !retainedCreation ? <LoadingState message={transferWorkspace?'Loading programme transfers…':'Loading research changes…'} /> : error && !retainedCreation ? <ErrorState message={error} onRetry={() => void load()} /> : options ? <>
@@ -553,9 +555,9 @@ export function ResearchAmendments({ onChanged, onCreationSaved, role, refreshVe
   </section>
   {routedView === 'profile' && !pageLoading && !error && options?.profile ? <ResearchProfileHistoryCard key={`${role}:${options.profile.studentId}`} revisions={revisions} /> : null}
   {!compactView && localDetail !== null ? <RecordPage title={localRecord?.kind === 'TRANSFER' ? 'Programme transfer request' : 'Research change request'} backLabel="Back to Supervisor Appointments" onBack={() => { setLocalDetail(null); setEdit(null); setReason(''); setRetainTeam(false); }} pageKey={`staff-research:${localDetail}`} metadata={!pageLoading && !error && localRecord ? <RequestMetadata {...researchRequestMetadata(localRecord)} /> : undefined} dirty={!!edit && (!!reason.trim() || retainTeam)} busy={busy}>
-    {notice ? <p role="status" className="card-description">{notice}</p> : null}
+    {notice ? <AlertMessage type={notice.type} message={notice.message}/> : null}
     {pageLoading ? <LoadingState message="Loading research changes…" /> : error ? <ErrorState message={error} onRetry={() => void load()} /> : localRecord ? <><ResearchAmendmentCard row={localRecord} busy={busy} onAction={selectAction} presentation="detail" /></> : <p className="card-description">This request is unavailable or outside your authorised scope.</p>}
   </RecordPage> : null}
-  {!compactView && localNew ? <RecordPage title="Request research change" backLabel="Back to Supervisor Appointments" onBack={() => setLocalNew(false)} pageKey="staff-research-new" busy={busy}>{requestForm}{notice ? <p role="status" className="card-description">{notice}</p> : null}</RecordPage> : null}
+  {!compactView && localNew ? <RecordPage title="Request research change" backLabel="Back to Supervisor Appointments" onBack={() => setLocalNew(false)} pageKey="staff-research-new" busy={busy}>{requestForm}{notice ? <AlertMessage type={notice.type} message={notice.message}/> : null}</RecordPage> : null}
   </>;
 }

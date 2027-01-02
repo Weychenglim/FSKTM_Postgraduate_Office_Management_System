@@ -12,6 +12,7 @@ import { POLICY_TITLES, PolicyPage, PublicPolicyPage, SystemManualPage } from '.
 import { LoginCard } from './components/LoginCard';
 import { ForgotPasswordFlow } from './components/ForgotPasswordFlow';
 import { AppLayout } from './components/AppLayout';
+import { PortalToast } from './components/PortalPrimitives';
 import {SessionExitProvider} from './components/SessionExit';
 import { MarksOverview } from './components/MarksOverview';
 import { OfficeDashboardLayout, isOfficeDashboardPresentation } from './components/OfficeDashboardLayout';
@@ -184,6 +185,7 @@ export default function App() {
   }, []);
 
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [passwordSaved, setPasswordSaved] = useState(false);
   const [signInId, setSignInId] = useState('');
 
   const maintenanceWatch = useMaintenanceWatch();
@@ -539,7 +541,10 @@ export default function App() {
           <div className="w-full flex justify-center items-center">
             <ForcedPasswordChange
               userName={currentUser.fullName}
-              onChanged={() => setCurrentUser((user) => (user ? { ...user, mustChangePassword: false } : user))}
+              onChanged={() => {
+                setCurrentUser((user) => (user ? { ...user, mustChangePassword: false } : user));
+                setPasswordSaved(true);
+              }}
               onLogout={handleLogout}
             />
           </div>
@@ -597,6 +602,7 @@ export default function App() {
           setActiveModal={setActivePortalModal}
         >
           <MaintenanceBanner maintenance={maintenanceWatch.maintenance} />
+          {passwordSaved && <PortalToast message="Password updated." tone="success" onClose={() => setPasswordSaved(false)} />}
           <React.Suspense fallback={<ModuleLoadingFallback />}>
             <OfficeDashboardLayout enabled={isOfficeDashboardPresentation(pathname, currentUser.role)}>
             <ModuleFeedbackScope pathname={pathname}>

@@ -330,8 +330,8 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
         : await createAcademicSemester(form);
       openSemester(saved,true);
       const outcome=selected ? 'Draft semester updated.' : 'Draft semester created.';
-      if(await loadSemesters())showToast(outcome);
-      else {setSavedRefreshFailure(true);showToast(`${outcome} The latest semester list could not be loaded. Reload before another action.`,'warning');}
+      showToast(outcome);
+      if(!await loadSemesters()){setSavedRefreshFailure(true);showToast(`${outcome} The latest semester list could not be loaded. Reload before another action.`,'warning');}
     } catch (saveError) {
       report(readFormFeedback(saveError,academicSemesterErrorMessage(saveError),SEMESTER_FIELD_MAP));
     } finally {
@@ -353,8 +353,8 @@ const AcademicSemesterManagementContent: React.FC<AcademicSemesterManagementProp
       setPendingTransition(undefined);setClosureAcknowledged(false);
       setReason('');
       const outcome=`Semester ${transition === 'extend' ? 'extended' : transition==='close'?'ended':'archived'}.`;
-      if(await loadSemesters())showToast(outcome);
-      else {setSavedRefreshFailure(true);showToast(`${outcome} The latest semester list could not be loaded. Reload before another action.`,'warning');}
+      showToast(outcome);
+      if(!await loadSemesters()){setSavedRefreshFailure(true);showToast(`${outcome} The latest semester list could not be loaded. Reload before another action.`,'warning');}
     } catch (transitionError) {
       if(!approval){setTransitionError(academicSemesterErrorMessage(transitionError));if(transitionError instanceof ApiError&&(transitionError.status===403||transitionError.status===409)){blockedSemesterId.current=selected.id;setTransitionBlocked(true);}}
       if (approval) throw transitionError;

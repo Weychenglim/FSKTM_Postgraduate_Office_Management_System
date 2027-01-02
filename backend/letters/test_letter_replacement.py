@@ -47,10 +47,11 @@ class LetterReplacementTests(LetterRequestTestCase):
         first = self.issued(student)
         mail.outbox.clear()
         second = self.issued(student)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertIn(f"It replaces your earlier Visa Support Letter ({first.reference_number})", mail.outbox[0].body)
-        self.assertIn("no longer valid", mail.outbox[0].body)
-        self.assertIn(second.reference_number, mail.outbox[0].body)
+        emails = [message.body for message in mail.outbox if message.to == [student.email]]
+        self.assertEqual(len(emails), 1)
+        self.assertIn(f"It replaces your earlier Visa Support Letter ({first.reference_number})", emails[0])
+        self.assertIn("no longer valid", emails[0])
+        self.assertIn(second.reference_number, emails[0])
 
     def test_other_letters_and_other_students_are_left_alone(self):
         student = make_student("LTR205")

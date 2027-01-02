@@ -3,6 +3,16 @@ export interface DecisionOutcome {
   successMessage?: string;
   retryRefresh?: () => Promise<unknown>;
   refreshHandledInline?: boolean;
+  refreshing?: Promise<DecisionOutcome>;
+}
+
+const REFRESH_WAIT_MS = 1000;
+
+/** The result of a refresh when it is ready soon, otherwise undefined. */
+export function soonOrUndefined<T>(refreshing: Promise<T>): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), REFRESH_WAIT_MS); });
+  return Promise.race([refreshing, slow]).finally(() => clearTimeout(timer));
 }
 
 export function savedDecisionFeedback(message: string, outcome?: DecisionOutcome | void) {
@@ -14,12 +24,25 @@ export function savedDecisionFeedback(message: string, outcome?: DecisionOutcome
   return {message, tone: 'success' as const, retryRefresh: undefined};
 }
 
-/** Refresh is secondary to the committed action: never offer to submit it again. */
+/** Show a saved action, and show it again only when a slow refresh fails afterwards. */
+export function publishSavedDecision(
+  message: string,
+  outcome: DecisionOutcome | void,
+  publish: (notice: ReturnType<typeof savedDecisionFeedback>) => void,
+) {
+  publish(savedDecisionFeedback(message, outcome));
+  if (outcome) void outcome.refreshing?.then(late => {
+    if (late.refreshFailed) publish(savedDecisionFeedback(message, late));
+  });
+}
+
+/** Refresh is secondary to the committed action: never offer to submit it again, or hold back its message. */
 export async function completeDecision(save: () => Promise<unknown>, refresh?: () => Promise<unknown>): Promise<DecisionOutcome> {
   const route = typeof window === 'undefined' ? undefined : window.location.href;
   await save();
-  if (refresh) {
-    try { await refresh(); }
+  if (!refresh) return {};
+  const reload = async (): Promise<DecisionOutcome> => {
+    try { await refresh(); return {}; }
     catch {
       let pendingRetry: Promise<unknown> | undefined;
       return {
@@ -33,8 +56,9 @@ export async function completeDecision(save: () => Promise<unknown>, refresh?: (
         },
       };
     }
-  }
-  return {};
+  };
+  const refreshing = reload();
+  return await soonOrUndefined(refreshing) ?? {refreshing};
 }
 
 export function createDecisionSubmission() {

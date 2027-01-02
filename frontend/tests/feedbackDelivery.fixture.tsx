@@ -108,6 +108,31 @@ await scenario('warning and danger remain accessible until dismissed',async()=>{
   check(notices()[0].getAttribute('role')==='alert','Danger is not announced as an alert');
   await wait(4200); check(text()==='Failure detail','Danger expired'); dismiss(); await wait(); check(!notices().length,'Dismiss did not clear danger');
 });
+await scenario('a newer outcome takes over from an open error and keeps its own lifetime',async()=>{
+  publish('Could not save','danger'); await wait(1500); check(text()==='Could not save','Error left by itself');
+  publish('Saved on the second try'); await wait(150);
+  check(text()==='Saved on the second try','Open error held back the newer outcome'); check(notices().length===1,'Outcomes overlap');
+  await wait(3600); check(text()==='Saved on the second try','Newer outcome lost its lifetime');
+  await wait(500); check(!notices().length,'Replaced error came back');
+});
+await scenario('an outcome that has just appeared keeps its second on screen',async()=>{
+  publish('First saved'); await wait(400); publish('Second saved'); await wait(400);
+  check(text()==='First saved','First outcome was cut short'); await wait(400);
+  check(text()==='Second saved','Second outcome waited for the full lifetime');
+});
+await scenario('quick outcomes each appear within two seconds',async()=>{
+  const sent: Record<string, number>={}, seen: Record<string, number>={};
+  const observer=new MutationObserver(()=>{const now=text(); if(now&&!(now in seen)) seen[now]=performance.now();});
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+  for (const name of ['One','Two','Three','Four','Five','Six']) {sent[name]=performance.now(); publish(name); await wait(300);}
+  await wait(2000); observer.disconnect();
+  for (const name of Object.keys(sent)) check(seen[name]-sent[name]<2000,`${name} appeared after ${Math.round(seen[name]-sent[name])} ms`);
+});
+await scenario('an error being read waits for the reader before a newer outcome',async()=>{
+  publish('Could not submit','danger'); await wait(1200); notices()[0].querySelector('button')!.focus();
+  publish('Submitted'); await wait(1500); check(text()==='Could not submit','Error left while it had focus');
+  document.getElementById('opener')!.focus(); await until(()=>text()==='Submitted');
+});
 await scenario('session changes clear queue and reject old callbacks including A-B-A',async()=>{
   const old=emit!; publish('Old session','warning'); publish('Old queued','warning');
   flushSync(()=>setScope('session-B')); await wait(); check(!notices().length,'Session change retained notices');

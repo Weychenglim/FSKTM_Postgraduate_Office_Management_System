@@ -31,7 +31,7 @@ Scope: FSKTM Master by Coursework only. The portal's approved programmes are alr
 | Semester leave | At most 2 normal semesters. It counts toward the maximum, except medical and mobility leave | Regulation 8(11) |
 | Not registering | Recorded as Not Registered. Two normal semesters in a row without registering, then missing the next, ends candidature | Regulation 5(3), 5(5) |
 | What is needed to graduate? | CGPA of at least 3.00, the required credits, programme and language requirements. Senate endorses the results | Regulation 60, FSKTM FAQ |
-| Intakes | March (Semester II) and September/October (Semester I). Sources differ by programme | Programme pages |
+| Intakes | One a year, in September/October (Semester I). Corrected on 2 January 2027; the first version also listed March | Universiti Malaya |
 | How does the office count the maximum? | Normal semesters from the intake. Its visa letter sample: intake Semester II 2022/2023, 12 semesters, maximum Semester I 2028/2029 | `SURAT VISA LATEST_2026.docx` |
 
 **Two things the portal cannot check itself:** CGPA and credits live in Maya, not the portal. So the office works from the Senate's list, and the portal checks everything else.

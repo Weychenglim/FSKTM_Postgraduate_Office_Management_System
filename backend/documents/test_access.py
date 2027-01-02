@@ -153,7 +153,7 @@ class ProgrammeLecturerTests(DocumentPeople, DocumentClient, APITestCase):
         self.client.force_authenticate(self.ds_lecturer)
         self.assertEqual(self.client.get("/api/documents/summary/").data["all"], 3)
 
-    def test_it_is_reading_only(self):
+    def test_files_from_other_people_are_reading_only(self):
         self.client.force_authenticate(self.ds_lecturer)
         detail = self.client.get(f"/api/documents/{self.thesis['id']}/")
         self.assertEqual(detail.status_code, 200)
@@ -168,9 +168,84 @@ class ProgrammeLecturerTests(DocumentPeople, DocumentClient, APITestCase):
         self.assertEqual(download.status_code, 200)
         self.assertTrue(b"".join(download.streaming_content))
         self.assertEqual(self.client.delete(f"/api/documents/{self.thesis['id']}/").status_code, 403)
-        refused = self.send(self.ds_lecturer, "supporting-document", title="Note", students=[self.ali.matric_no])
+        version = self.client.post(f"/api/documents/{self.thesis['id']}/versions/", {"file": upload("new.pdf", pdf_bytes(2))}, format="multipart")
+        self.assertEqual(version.status_code, 403)
+
+    def test_a_lecturer_uploads_supporting_documents_about_their_programme(self):
+        made = self.made(self.ds_lecturer, "supporting-document", "Attendance confirmation", students=[self.ali.matric_no])
+        self.assertEqual(
+            made["permissions"],
+            {
+                "canDownload": True, "canDelete": True, "canUploadVersion": True, "canEdit": True,
+                "canChangeSharing": False, "canArchive": False, "canRestore": False,
+            },
+        )
+        for person in (self.supervisor, self.co_supervisor, self.office):
+            self.assertIn("Attendance confirmation", self.titles(person))
+        for person in (self.ali.user, self.panel, self.cs_lecturer, self.outsider):
+            self.assertNotIn("Attendance confirmation", self.titles(person))
+        told = Notification.objects.filter(title="Dr Data shared a file with you")
+        self.assertEqual(set(told.values_list("recipient_id", flat=True)), {self.supervisor.pk, self.co_supervisor.pk, self.checker.pk})
+
+    def test_the_students_own_reports_stay_with_the_student(self):
+        for doc_type, label in (
+            ("p1-research-report", "P1 Research Report"), ("final-research-report", "Final Research Report"),
+            ("turnitin-report", "Turnitin Report"), ("ai-use-declaration", "AI Use Declaration"),
+        ):
+            with self.subTest(doc_type=doc_type):
+                refused = self.send(self.ds_lecturer, doc_type, students=[self.ali.matric_no])
+                self.assertEqual(refused.status_code, 400)
+                self.assertEqual(refused.data["students"], [f"You cannot upload a {label} for: DOC-S1."])
+        self.made(self.supervisor, "turnitin-report", "Similarity report", students=[self.ali.matric_no])
+
+    def test_students_outside_the_programme_are_refused(self):
+        for person, student in ((self.ds_lecturer, self.bella), (self.cs_lecturer, self.ali), (self.outsider, self.ali)):
+            with self.subTest(person=person.full_name):
+                refused = self.send(person, "supporting-document", students=[student.matric_no])
+                self.assertEqual(refused.status_code, 400)
+                self.assertIn(f"You cannot add these students: {student.matric_no}", refused.data["students"][0])
+        mixed = self.send(self.ds_lecturer, "supporting-document", students=[self.ali.matric_no, self.bella.matric_no])
+        self.assertIn("You cannot add these students: DOC-S2", mixed.data["students"][0])
+
+    def test_upload_rights_follow_the_programme_on_the_account(self):
+        mine = self.made(self.ds_lecturer, "supporting-document", "Before the move", students=[self.ali.matric_no])
+        profile = self.ds_lecturer.lecturer
+        profile.programme = CS
+        profile.save(update_fields=["programme"])
+        self.assertIn("students", self.send(self.ds_lecturer, "supporting-document", students=[self.ali.matric_no]).data)
+        self.assertIn(mine["title"], self.titles(self.ds_lecturer))
+        self.made(self.ds_lecturer, "supporting-document", "After the move", students=[self.bella.matric_no])
+
+    def test_a_file_cannot_be_moved_to_a_student_it_may_not_be_about(self):
+        report = self.made(self.supervisor, "turnitin-report", "Similarity report", students=[self.ali.matric_no])
+        profile = self.supervisor.lecturer
+        profile.programme = DS
+        profile.save(update_fields=["programme"])
+        self.client.force_authenticate(self.supervisor)
+        url = f"/api/documents/{report['id']}/"
+        refused = self.client.patch(url, {"students": [self.chen.matric_no]}, format="json")
         self.assertEqual(refused.status_code, 400)
-        self.assertIn("students", refused.data)
+        self.assertEqual(refused.data["students"], ["You cannot upload a Turnitin Report for: DOC-S3."])
+        kept = self.client.patch(url, {"title": "Similarity report 2", "students": [self.ali.matric_no, self.bella.matric_no]}, format="json")
+        self.assertEqual(kept.status_code, 200, kept.data)
+
+    def test_the_student_search_lists_own_students_first(self):
+        profile = self.supervisor.lecturer
+        profile.programme = DS
+        profile.save(update_fields=["programme"])
+        self.client.force_authenticate(self.supervisor)
+        found = self.client.get("/api/documents/students/").data
+        self.assertEqual(
+            [(row["name"], row["relation"], row["roles"]) for row in found],
+            [
+                ("Ali Hassan", "Your supervisee", ["LECTURER", "SUPERVISOR"]),
+                ("Bella Tan", "Your supervisee", ["SUPERVISOR"]),
+                ("Chen Wei", "In your programme", ["LECTURER"]),
+                ("Dina Deferred", "In your programme", ["LECTURER"]),
+            ],
+        )
+        self.client.force_authenticate(self.outsider)
+        self.assertEqual(self.client.get("/api/documents/students/").data, [])
 
     def test_archived_files_stay_hidden(self):
         self.client.force_authenticate(self.checker)

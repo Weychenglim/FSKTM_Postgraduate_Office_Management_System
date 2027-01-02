@@ -7,7 +7,7 @@ import { IconHeading } from './IconHeading';
 import React from 'react';
 import { AlertTriangle, ArrowRight, AtSign, Check, Columns3, History, Info, Rows3 } from 'lucide-react';
 import { PortalButton } from './PortalPrimitives';
-import { semesterChoices } from '../utils/registrySemesters';
+import { intakeChoices, semesterChoices } from '../utils/registrySemesters';
 import { SelectMenu, type SelectMenuOption } from './SelectMenu';
 import { PROGRAMME_OPTIONS } from '../constants/programmes';
 import { formatMalaysiaDate } from '../utils/malaysiaDateTime';
@@ -292,7 +292,7 @@ export const RegistryImportMatch: React.FC<RegistryImportMatchProps> = ({
               size="sm"
               aria-label="Intake for every row"
               value={defaults.intake ?? FROM_FILE}
-              options={[{ value: FROM_FILE, label: "Use the file's intake column" }, ...semesterChoices()]}
+              options={[{ value: FROM_FILE, label: "Use the file's intake column" }, ...intakeChoices()]}
               onChange={(value) => setDefault('intake', value)}
               disabled={busy}
             />

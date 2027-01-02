@@ -4,7 +4,7 @@ import zipfile
 from datetime import date
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, When
 from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from rest_framework import status
@@ -178,7 +178,8 @@ def student_search_view(request):
     students = taggable_students(request.user, scope)
     if text:
         students = students.filter(Q(user__full_name__icontains=text) | Q(matric_no__icontains=text))
-    students = list(students.order_by("user__full_name")[:20])
+    own = Case(When(user_id__in=scope.supervisees | scope.panel, then=0), default=1, output_field=IntegerField())
+    students = list(students.order_by(own, "user__full_name")[:20])
     ids = {student.user_id for student in students}
     me = request.user.pk
     supervisor_pairs = supervisors_of(ids)
@@ -226,8 +227,6 @@ def student_header_view(request, matric):
         student = taggable_students(request.user, scope).filter(matric_no__iexact=matric.strip()).first()
     if student is None and scope.coordinated:
         student = Student.objects.select_related("user").filter(scope.covered_q(), matric_no__iexact=matric.strip()).first()
-    if student is None and scope.taught:
-        student = Student.objects.select_related("user").filter(scope.taught_q(), matric_no__iexact=matric.strip()).first()
     if student is None:
         return Response({"detail": "This student isn't available to you."}, status=status.HTTP_404_NOT_FOUND)
     ids = {student.user_id}
@@ -388,11 +387,9 @@ def _upload(request, scope):
                 errors["students"] = [f"You cannot add these students: {', '.join(missing)}."]
             else:
                 students = [found[m.casefold()] for m in matrics]
-                if not scope.office:
-                    allowed = set(doc_type.uploaders or [])
-                    refused = [s.matric_no for s in students if not (scope.relationships(s) & allowed)]
-                    if refused:
-                        errors["students"] = [f"You cannot upload a {doc_type.label} for: {', '.join(refused)}."]
+                refused = scope.refused_uploads(doc_type, students)
+                if refused:
+                    errors["students"] = [f"You cannot upload a {doc_type.label} for: {', '.join(refused)}."]
         if staff_file and not scope.office:
             allowed = set(doc_type.uploaders or [])
             if not ({"LECTURER"} if user.role == User.Role.LECTURER else {"COORDINATOR", "LECTURER"}) & allowed:
@@ -796,6 +793,10 @@ def _edit(request, scope, document):
                 errors["students"] = [f"You cannot add these students: {', '.join(missing)}."]
             else:
                 students = [found[m.casefold()] for m in matrics]
+                linked = set(document.student_links.values_list("student_id", flat=True))
+                refused = scope.refused_uploads(document.doc_type, [s for s in students if s.pk not in linked])
+                if refused:
+                    errors["students"] = [f"You cannot upload a {document.doc_type.label} for: {', '.join(refused)}."]
     if errors:
         return Response(errors, status=status.HTTP_400_BAD_REQUEST)
     update_details(document, actor=user, changes=changes, students=students)

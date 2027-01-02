@@ -42,7 +42,7 @@ export function staffTypeChoices(
     }
     if (type.kind === 'STAFF') return false;
     if (options.isOffice) return true;
-    if (!options.students.length) return type.uploaders.some(role => role === 'SUPERVISOR' || role === 'PANEL' || role === 'COORDINATOR');
+    if (!options.students.length) return type.uploaders.some(role => role !== 'STUDENT');
     return options.students.every(student => student.roles.some(role => type.uploaders.includes(role)));
   });
 }

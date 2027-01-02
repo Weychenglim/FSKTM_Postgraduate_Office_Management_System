@@ -26,7 +26,7 @@ assert.match(
   app,
   /const handleExpiry = \(event: Event\) => \{[\s\S]{0,160}setSessionNotice\(reason \|\| 'Your session has ended\. Please sign in again\.'\);/,
 );
-assert.match(app, /onChanged=\{\(\) => setCurrentUser\(\(user\) => \(user \? \{ \.\.\.user, mustChangePassword: false \} : user\)\)\}/);
+assert.match(app, /onChanged=\{\(\) => \{\s+setCurrentUser\(\(user\) => \(user \? \{ \.\.\.user, mustChangePassword: false \} : user\)\);\s+setPasswordSaved\(true\);/);
 assert.match(app, /const handleLogout = \(\) => \{[\s\S]{0,120}setSessionNotice\(null\);/);
 assert.match(app, /notice=\{sessionNotice\}/);
 assert.match(app, /PASSWORD_CHANGE_REQUIRED_EVENT, handlePasswordChangeRequired/);

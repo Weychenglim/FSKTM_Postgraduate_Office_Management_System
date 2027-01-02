@@ -10,6 +10,7 @@ assert.match(html, /Your name and email can only be changed by the Postgraduate 
 assert.match(html, /Not available/);
 assert.match(html, /signed out on all devices/);
 assert.doesNotMatch(html, /Receive important updates by email/);
+assert.doesNotMatch(html, /Save Preferences/, 'each switch saves itself');
 assert.match(html, /value="0123456789"/);
 assert.match(html, /<fieldset disabled/);
 console.log('Settings loading safeguards and truthful notification controls passed');

@@ -4,11 +4,11 @@ People reach a student's files through real relationships: an active
 supervisor or co-supervisor appointment, an active panel appointment, or
 coordinating the student's programme (acting delegations included). A lecturer
 also reads every current file about a student of the programme the office set
-on their account, as in the Student Registry; that is reading only. The office
-sees everything but only changes what it uploaded; students see only what they
-uploaded. A programme coordinator archives and restores files about students
-in their programme. A programme that no coordinator runs is covered by every
-coordinator.
+on their account, as in the Student Registry, and uploads the types open to
+lecturers about them. The office sees everything but only changes what it
+uploaded; students see only what they uploaded. A programme coordinator
+archives and restores files about students in their programme. A programme that
+no coordinator runs is covered by every coordinator.
 """
 from dataclasses import dataclass, field
 
@@ -131,7 +131,20 @@ class Scope:
             found.add("PANEL")
         if self.coordinated and programme_key(student.programme) in self.coordinated:
             found.add("COORDINATOR")
+        if self.teaches(student):
+            found.add("LECTURER")
         return found
+
+    def refused_uploads(self, doc_type, students):
+        """The matric numbers this person may not upload ``doc_type`` about."""
+        if self.office:
+            return []
+        allowed = set(doc_type.uploaders or [])
+        return [student.matric_no for student in students if not self.relationships(student) & allowed]
+
+    def teaches(self, student):
+        """Whether ``student`` is in the programme set on this person's account."""
+        return bool(self.taught) and programme_key(student.programme) == self.taught
 
     def covers(self, student):
         """Whether this coordinator looks after ``student``: their own programme,
@@ -185,7 +198,7 @@ class Scope:
             return "Your co-supervisee"
         if student.user_id in self.panel:
             return "Your panel student"
-        if self.coordinated and programme_key(student.programme) in self.coordinated:
+        if self.teaches(student) or programme_key(student.programme) in self.coordinated:
             return "In your programme"
         return ""
 
@@ -197,7 +210,7 @@ def taggable_students(user, scope=None):
         return students
     if not is_staff_member(user):
         return students.none()
-    condition = Q(user_id__in=scope.supervisees | scope.panel)
+    condition = Q(user_id__in=scope.supervisees | scope.panel) | scope.taught_q()
     for programme in scope.coordinated:
         condition |= Q(programme__trim__iexact=programme)
     return students.filter(condition)

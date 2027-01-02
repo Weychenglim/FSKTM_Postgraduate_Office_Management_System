@@ -119,13 +119,15 @@ assert.deepEqual(
 const types = [
   type({ code: 'p1-research-report', uploaders: ['STUDENT'] }),
   type({ code: 'turnitin-report', uploaders: ['STUDENT', 'SUPERVISOR'] }),
-  type({ code: 'supporting-document', uploaders: ['STUDENT', 'SUPERVISOR', 'PANEL', 'COORDINATOR'] }),
+  type({ code: 'supporting-document', uploaders: ['STUDENT', 'SUPERVISOR', 'PANEL', 'COORDINATOR', 'LECTURER'] }),
   type({ code: 'staff-document', kind: 'STAFF', uploaders: ['LECTURER', 'COORDINATOR'] }),
 ];
 const codes = (list: DocumentTypeOption[]) => list.map(item => item.code);
 assert.deepEqual(codes(staffTypeChoices(types, { isOffice: false, role: 'Lecturer', staffFile: false, students: [{ roles: ['PANEL'] }] })), ['supporting-document']);
 assert.deepEqual(codes(staffTypeChoices(types, { isOffice: false, role: 'Lecturer', staffFile: false, students: [{ roles: ['SUPERVISOR'] }, { roles: ['PANEL'] }] })), ['supporting-document'], 'Every picked student must allow the type');
 assert.deepEqual(codes(staffTypeChoices(types, { isOffice: false, role: 'Lecturer', staffFile: false, students: [{ roles: ['SUPERVISOR'] }] })), ['turnitin-report', 'supporting-document']);
+assert.deepEqual(codes(staffTypeChoices(types, { isOffice: false, role: 'Lecturer', staffFile: false, students: [{ roles: ['LECTURER'] }] })), ['supporting-document'], 'A lecturer of the programme adds supporting documents only');
+assert.deepEqual(codes(staffTypeChoices(types, { isOffice: false, role: 'Lecturer', staffFile: false, students: [{ roles: ['LECTURER', 'SUPERVISOR'] }, { roles: ['LECTURER'] }] })), ['supporting-document']);
 assert.deepEqual(codes(staffTypeChoices(types, { isOffice: false, role: 'Lecturer', staffFile: true, students: [] })), ['staff-document']);
 assert.deepEqual(codes(staffTypeChoices(types, { isOffice: true, role: 'Office Staff/Admin', staffFile: false, students: [] })), ['p1-research-report', 'turnitin-report', 'supporting-document']);
 

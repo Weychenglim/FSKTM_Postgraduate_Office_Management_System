@@ -79,6 +79,10 @@ export function SubmittedMarksActions({record, onChanged, onReload}: SubmittedMa
         clearAction();
       }, onReload);
       setAwaitingLatest(!!outcome.refreshFailed);
+      if (outcome.refreshing) {
+        setAwaitingLatest(true);
+        void outcome.refreshing.then(late => setAwaitingLatest(!!late.refreshFailed));
+      }
       return {...outcome, refreshHandledInline: true};
     } finally { submitting.current = false; if (mounted.current) setBusy(false); }
   };

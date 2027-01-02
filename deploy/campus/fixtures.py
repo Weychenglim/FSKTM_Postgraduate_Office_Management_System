@@ -112,7 +112,6 @@ def seed(student_domain="siswa.um.edu.my", staff_domain="um.edu.my", *, student_
     today = timezone.localdate(now)
     year = today.year - (today.month < 10)
     current = Semester(year, SEMESTER_I if today.month >= 10 or today.month <= 2 else SEMESTER_II)
-    previous = Semester(year - 1, SEMESTER_II) if current.term == SEMESTER_I else Semester(year, SEMESTER_I)
     rows = []
 
     def account(name, role, number, scenario):
@@ -155,9 +154,8 @@ def seed(student_domain="siswa.um.edu.my", staff_domain="um.edu.my", *, student_
     for group, (course, names) in enumerate(STUDENTS.items()):
         coordinator, *lecturers = teachers[course]
         for i, name in enumerate(names):
-            intake = current if i < 4 else previous if i < 6 else Semester(year-1, current.term)
-            entry_year = intake.year + (intake.term == SEMESTER_II)
-            number = f"{entry_year % 100:02d}{9312 + group*213 + i*17:06d}"
+            intake = Semester(year if i < 6 else year-1, SEMESTER_I)
+            number = f"{intake.year % 100:02d}{9312 + group*213 + i*17:06d}"
             stage = ["New application", "Awaiting lecturer", "Awaiting coordinator",
                      "New application", "Supervisor appointed", "Supervisor appointed",
                      "Supervisor appointed", "Ready for registry review"][i]

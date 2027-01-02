@@ -260,6 +260,7 @@ export const rowProblem = (row: Pick<ImportPreviewRow, 'issue' | 'nric'>): Impor
     if (issue.includes("can't be read")) {
       return problem(named.field, `${named.label} is not valid`, 'Write it like 2026/2027 Semester I.');
     }
+    if (named.field === 'intake') return problem('intake', 'Intake must be Semester I', 'Write it like 2026/2027 Semester I.');
     if (named.field === 'nric') return problem('nric', 'NRIC must have 12 digits', nricHint(row.nric));
     if (named.field === 'passportNumber') {
       return problem('passportNumber', 'Passport number is not valid', 'Use 5 to 20 letters and digits.');

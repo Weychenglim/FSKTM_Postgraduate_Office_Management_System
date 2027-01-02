@@ -1,3 +1,46 @@
+## One intake a year
+
+Universiti Malaya takes new students once a year, in September/October, so an intake is always Semester I of an academic session. The portal let the office choose a Semester II intake. It no longer does:
+
+- **Choosing an intake:** Register one student, Edit details, the import settings and New intake rule now list Semester I only.
+- **Importing:** a row with any other intake shows "Intake must be Semester I" and is not imported until it is corrected.
+- **Server:** the same rule applies to registering, editing, importing and programme rules.
+- **Older records:** a student or programme rule already saved with a Semester II intake can still be opened and edited. The old intake stays in the list for that student until the office changes it.
+- **Sample data:** the Campus and UAT students all have a Semester I intake. Their accounts, matric numbers and appointments are the same. A system that was already filled keeps its old intakes until they are corrected or the data is loaded again.
+
+Semester II and the Special Semester are still used for study, leave, project stages and deadlines. There is no migration.
+
+Backend tests pass, except `academics.test_capacity_browse.test_availability_filters_before_paging_and_keeps_legacy_array`. Its fixed semester ends on 31 January 2027 and it adds leave after that date. All 267 frontend test files, TypeScript and the production build pass. The four lists, an older record and an import file were checked in Chrome, and the UAT data loader was run as a trial.
+
+## Lecturer uploads and clear action messages
+
+A lecturer can now upload Supporting Documents about any student in the programme on their account, as well as about the students they supervise or assess. Turnitin Reports can be uploaded only for their own supervisees. Research reports and the AI Use Declaration still come from the student, and Office Staff can add any type. Only the person who uploaded a file can edit, replace or delete it. Coordinators can archive it.
+
+Every create, update, approve, reject, save, submit, upload and delete action now shows its success or error message within 2 seconds of the server response (NFR-03). The full retest found these faults, and they were corrected:
+
+- **Errors out of view:** on long forms and dialogs the error appeared above or below the visible part of the page. The page now moves to the error, and the field it belongs to is marked.
+- **Old errors:** an error from an earlier attempt is cleared before the next one, so it no longer covers or delays the success message.
+- **Slow reloads:** the success message is shown when the server replies and no longer waits for the page to reload. If the reload then fails, a second message says so. Generate missing evaluation tasks also works this way.
+- **Silent actions:** marking a notification as read or unread, and changing a temporary password at first sign-in, now show a message.
+- **New staff account:** the page names the account and the result as soon as it opens.
+
+Migration `documents.0014_lecturers_upload_supporting_documents` must be run. It can be reversed.
+
+Checked with every action run once with success and once with a server error on a database copy: 420 message checks in Chrome and 418 in Edge, all shown within 2 seconds. The accounts, appointments, documents, letters, announcements and dashboard tests pass (2,061), as do the 267 frontend test files, TypeScript and the production build. Of the browser regression tests, `appointmentHistory` and `phaseOneDrafts` still fail; they fail in the same way on main without these changes.
+
+## Notification emails
+
+Every notification is now also emailed to the person who gets it, when their Email alerts switch is on. Before this, new letter requests, letters sent again, uploaded and shared files, status changes, project stage corrections, the "Announcement not sent" notice and all supervisor, supporting supervisor, panel and research change notices only reached the bell. Submission emails now need Email alerts only. The Remind email still needs Deadline reminders as well.
+
+- **Scheduled announcements:** `release_announcements` ended before its emails were sent, so nobody was emailed by the scheduled job. It now finishes them before it exits.
+- **Failures:** an email that cannot be sent is written to the server log with the reason. The others are still sent, and the action and its notification are never affected.
+- **Settings:** each switch saves as soon as it is changed, so the SAVE PREFERENCES button is gone.
+- **Appointments:** the email is sent in `appointments/notifications.py`, which every appointment notice goes through. It has the summary, the message and a link to the page the bell opens. A cancelled research change links to Supervisor Appointments, because supervisors can no longer open the request.
+- **Closed accounts:** an account closed in the same step gets no email.
+- **Still bell only:** announcements a person missed while they could not receive them.
+
+No migration is needed. Checked with 118 notification events on a database copy, a local mail server that worked, refused an address, refused the sign-in and was switched off, two emails accepted by Gmail, a browser check of Settings at desktop and phone width, and every appointment email link opened in Chrome by the person who received it. The backend tests pass except `academics.test_capacity_browse`, which depends on today's date. TypeScript and the production build pass.
+
 ## Student Panel semester display
 
 The student Panel overview shows the project semester while awaiting a Panel recommendation. Once a recommendation is in review, its recorded semester has a specific label. Confirmed appointments retain their recorded semester. All 10 focused Django tests, 12 frontend checks and TypeScript validation passed.
@@ -6226,6 +6269,8 @@ The Dashboard action-centre integration test now checks the navigation handler f
 Office could reproduce four links that used a module landing, list or mismatched detail route. The Student Record now opens the exact supervisory team, Supervisor request, Panel appointment and mark record. Live UAT verified those destinations and their return to the original tab. The Overview opened for the same student, and Documents opened both the student-filtered Files view and the exact letter. Live UAT also confirmed that a lecturer can open an assigned marking task and return to the Marks tab. All 15 dossier API tests passed, including retired drafts and retained submissions.
 
 ## Programme lecturers read their programme's files (9 December 2026)
+
+Update: lecturers can now also upload Supporting Documents for these students. See Lecturer uploads and clear action messages.
 
 SIT found that a Data Science lecturer could not see Data Science students' files in File Management, although the Student Registry already showed those students. File access followed only supervision, panel and coordinator relationships, so a lecturer with none of them saw nothing. A lecturer now reads every current file about students of the programme the office set on their account, whatever the type's ticks say. It is reading and downloading only. They cannot change, archive or upload for those students, archived files stay hidden, and no notices are sent. A student's name opens their file list, the Student Record counts the files, and the file page lists the group under Shared with. A lecturer with no programme set sees nothing extra. Staff files aimed at a programme still reach lecturers through their own students, as before.
 

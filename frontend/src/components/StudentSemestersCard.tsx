@@ -23,6 +23,7 @@ import {
   TERM_OPTIONS,
   validSession,
 } from '../utils/registrySemesters';
+import { AlertMessage } from './AlertMessage';
 import { DialogShell } from './DocumentDialogs';
 import { PortalButton, PortalConfirmModal, StatusBadge } from './PortalPrimitives';
 import { SelectMenu } from './SelectMenu';
@@ -46,6 +47,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
   const [extension, setExtension] = useState('0');
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -60,6 +62,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
 
   const open = (next: Dialog) => {
     setProblem(null);
+    setSaved(null);
     if (next?.kind === 'add') {
       setSession('');
       setTerm('SEMESTER_I');
@@ -73,12 +76,14 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
     setDialog(next);
   };
 
-  const run = async (action: () => Promise<StudentSemesters>) => {
+  const run = async (action: () => Promise<StudentSemesters>, done: string) => {
     setBusy(true);
     setProblem(null);
+    setSaved(null);
     try {
       setProgress(await action());
       setDialog({ kind: 'list' });
+      setSaved(done);
       onChanged();
     } catch (err) {
       setProblem(errorText(err, 'Could not save this.'));
@@ -94,11 +99,11 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
         setProblem('Enter the session in the format 2026/2027.');
         return;
       }
-      void run(() => addStudentSemester(matric, { session: session.trim(), term, outcome }));
+      void run(() => addStudentSemester(matric, { session: session.trim(), term, outcome }), 'Semester added.');
     }
     if (dialog?.kind === 'change') {
       const { row } = dialog;
-      void run(() => changeStudentSemester(matric, row.id, { outcome }));
+      void run(() => changeStudentSemester(matric, row.id, { outcome }), `${displaySemester(row.label)} updated.`);
     }
     if (dialog?.kind === 'extension') {
       const semesters = Number(extension);
@@ -106,7 +111,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
         setProblem('Enter the reason for the extension.');
         return;
       }
-      void run(() => saveStudentExtension(matric, { semesters, reason: reason.trim() }));
+      void run(() => saveStudentExtension(matric, { semesters, reason: reason.trim() }), semesters > 0 ? 'Semester extension saved.' : 'Semester extension removed.');
     }
   };
 
@@ -179,6 +184,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
           <PortalButton variant="primary" isLoading={busy} onClick={save}>Save</PortalButton>
         </>}
       >
+        {dialog?.kind === 'list' && saved && <AlertMessage type="success" message={saved} onClose={() => setSaved(null)} />}
         {dialog?.kind === 'list' && (progress.rows.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-[12.5px] font-semibold text-slate-600">
             No semesters on record.
@@ -239,7 +245,7 @@ export const StudentSemestersCard: React.FC<{ matric: string; readOnly: boolean;
         confirmLabel="Remove"
         tone="danger"
         isLoading={busy}
-        onConfirm={() => { if (removing) void run(() => removeStudentSemester(matric, removing.id)); }}
+        onConfirm={() => { if (removing) void run(() => removeStudentSemester(matric, removing.id), `${displaySemester(removing.label)} removed.`); }}
         onCancel={() => setRemoving(null)}
       />
     </section>

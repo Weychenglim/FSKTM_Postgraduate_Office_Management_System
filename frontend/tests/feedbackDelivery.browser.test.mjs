@@ -43,14 +43,14 @@ test('shared feedback queue, lifetime and session isolation', {timeout: 480000},
       const screenshot = join(tmpdir(), `feedback-delivery-${width}.png`);
       const {stdout} = await promisify(execFile)(executable, ['--headless=new', '--disable-gpu', '--no-first-run',
         '--no-default-browser-check', `--user-data-dir=${join(directory, `profile-${width}`)}`,
-        '--window-size=1280,900', '--dump-dom', '--virtual-time-budget=125000', `--screenshot=${screenshot}`,
+        '--window-size=1280,900', '--dump-dom', '--virtual-time-budget=145000', `--screenshot=${screenshot}`,
         `${server.resolvedUrls.local[0]}feedback-delivery-test?width=${width}`,
       ], {timeout: 140000, maxBuffer: 2 * 1024 * 1024, windowsHide: true});
       const result = stdout.match(/<pre id="test-results"[^>]*>([\s\S]*?)<\/pre>/)?.[1];
       assert.ok(result && result !== 'RUNNING', `Browser scenarios did not finish: ${stdout.slice(-2000)}`);
       const output = JSON.parse(result.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'));
       assert.equal(output.width, width, 'Check the actual child viewport');
-      assert.equal(output.results.length, 15, 'Every scenario must finish');
+      assert.equal(output.results.length, 19, 'Every scenario must finish');
       console.log(output.results.map(row => `${row.error ? 'FAIL' : 'PASS'} ${width}px ${row.name}${row.error ? `: ${row.error}` : ''}`).join('\n'));
       assert.deepEqual(output.results.filter(row => row.error), [], 'Mounted feedback regressions');
       assert.ok((await readFile(screenshot)).length > 0, 'Screenshot not captured');

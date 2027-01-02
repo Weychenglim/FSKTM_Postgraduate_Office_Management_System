@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {completeDecision, createDecisionSubmission, decisionFailure} from './decisionSubmission';
+import {completeDecision, createDecisionSubmission, decisionFailure, publishSavedDecision} from './decisionSubmission';
 
 let saved=0, refreshed=0;
 assert.deepEqual(await completeDecision(async()=>{saved++;},async()=>{refreshed++;}),{});
@@ -19,6 +19,19 @@ failRefresh = false;
 await outcome.retryRefresh!();
 assert.equal(refreshed,4,'The retry runs only the original read');
 assert.equal(saved,2,'Reload failure is a committed decision, not a reason to retry the save');
+let finishRefresh!:()=>void;
+const startedAt=performance.now();
+const slow=await completeDecision(async()=>{saved++;},()=>new Promise<void>(resolve=>{finishRefresh=resolve;}));
+assert.ok(performance.now()-startedAt<1500,'A slow reload never holds back the saved message');
+assert.equal(slow.refreshFailed,undefined);
+finishRefresh();
+assert.deepEqual(await slow.refreshing,{});
+const notices:string[]=[];
+const late=await completeDecision(async()=>{saved++;},()=>new Promise((_,reject)=>{setTimeout(reject,1200,new Error('Reload unavailable'));}));
+publishSavedDecision('Request rejected.',late,notice=>notices.push(`${notice.tone}: ${notice.message}`));
+assert.deepEqual(notices,['success: Request rejected.']);
+await late.refreshing;
+assert.deepEqual(notices,['success: Request rejected.','warning: Request rejected. The latest record could not be loaded.'],'A reload that fails later is still reported');
 let release!:()=>void;
 let operations=0;
 const submission=createDecisionSubmission();

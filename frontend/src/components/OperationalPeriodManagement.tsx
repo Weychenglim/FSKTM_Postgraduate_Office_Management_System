@@ -19,7 +19,7 @@ import {getEvaluationPeriod,getEvaluationPeriods,getEvaluationPreviewTasks,getMa
 import {revokeCompletionWindow} from '../services/marksCompletionApi';
 import {formatMalaysiaDateTime,formatMalaysiaDateTimeCompact,formatMalaysiaDate,malaysiaDeadline,toMalaysiaDateTimeLocalValue} from '../utils/malaysiaDateTime';
 import {submitDeadlineExtension,type DeadlineExtensionTarget} from '../utils/operationalDeadlineExtension';
-import {completeDecision,createDecisionSubmission,decisionFailure,savedDecisionFeedback} from '../utils/decisionSubmission';
+import {completeDecision,createDecisionSubmission,decisionFailure,publishSavedDecision} from '../utils/decisionSubmission';
 import {canEditTimelineSemester,canOfferMarksExtension,defaultMarksExtensionScope,getOperationalProgrammeOptions} from '../utils/operationalPeriodAccess';
 import {PortalButton,PortalCard,StatusBadge} from './PortalPrimitives';
 import {CoordinatorDataTable} from './CoordinatorBrowsePrimitives';
@@ -438,8 +438,7 @@ function OperationalPeriodManagementContent({semesterId,semesterLifecycle,semest
     try {
       const result=await formSubmission.current.run(confirmCreate);
       if(!result.started)return;
-      const outcome=savedDecisionFeedback('Submission window saved.',result.value);
-      feedback(outcome.message,outcome.tone,undefined,outcome.retryRefresh);
+      publishSavedDecision('Submission window saved.',result.value,outcome=>feedback(outcome.message,outcome.tone,undefined,outcome.retryRefresh));
       setCreateOpen(false);
     }catch(failure){const outcome=decisionFailure(failure);setFormError(outcome.message);setFormBlocked(outcome.blocked);setCreationLinkConflict(!editingPeriod&&!!timelineEntryId&&typeof failure==='object'&&failure!==null&&'status' in failure&&failure.status===409);}
   };
