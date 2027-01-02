@@ -150,18 +150,18 @@ export const DocumentPage: React.FC<DocumentPageProps> = ({ documentId, isStuden
         </div>
       ) : undefined}
     >
+      {uploadedReference && (
+        <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-[14px] font-semibold text-emerald-900">
+          <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+          Uploaded. The reference is {uploadedReference}.
+        </div>
+      )}
       {loading ? (
         <LoadingState message="Opening the file..." />
       ) : error || !document ? (
         <ErrorState message={error ?? 'This file isn’t available to you.'} onRetry={() => setReload(value => value + 1)} />
       ) : (
         <div className="space-y-5">
-          {uploadedReference && (
-            <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-[14px] font-semibold text-emerald-900">
-              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-              Uploaded. The reference is {uploadedReference}.
-            </div>
-          )}
           {document.archived && (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-300 bg-slate-100 px-5 py-4">
               <div className="flex items-start gap-3">

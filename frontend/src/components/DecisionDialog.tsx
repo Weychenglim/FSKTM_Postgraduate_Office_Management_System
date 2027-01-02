@@ -6,7 +6,7 @@ import {PortalButton, PortalToast, PortalConfirmModal} from './PortalPrimitives'
 import {useRecordDraft} from './RecordDraft';
 import {useDecisionFeedback} from './DecisionFeedback';
 import {AlertMessage} from './AlertMessage';
-import {createDecisionSubmission, decisionFailure, savedDecisionFeedback, type DecisionOutcome} from '../utils/decisionSubmission';
+import {createDecisionSubmission, decisionFailure, publishSavedDecision, type DecisionOutcome, type savedDecisionFeedback} from '../utils/decisionSubmission';
 
 export interface DecisionDialogProps {
   isOpen: boolean;
@@ -88,11 +88,12 @@ export function DecisionDialog({isOpen, size='default', fixedHeight=false, decis
       if (!result.started || result.value === false) return;
       if (mounted.current && latestSession.current !== startedSession) return;
       const savedMessage = (result.value && result.value.successMessage) || successMessage;
-      const outcome = savedDecisionFeedback(savedMessage, result.value);
-      if (!(result.value && result.value.refreshFailed && result.value.refreshHandledInline)) {
+      const handledInline = !!result.value && result.value.refreshHandledInline;
+      publishSavedDecision(savedMessage, result.value, outcome => {
+        if (outcome.tone === 'warning' && handledInline) return;
         if (feedback) feedback(outcome.message, outcome.tone, undefined, outcome.retryRefresh);
         else if (mounted.current && latestScope.current === operationScope) setNotice(outcome);
-      }
+      });
       if (mounted.current && latestScope.current === operationScope) (onComplete ?? onClose)();
     } catch (failure) {
       const outcome = decisionFailure(failure);

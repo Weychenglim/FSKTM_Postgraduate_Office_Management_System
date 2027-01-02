@@ -144,9 +144,9 @@ const RequirementsContent: React.FC<Props> = ({ onBack,backLabel='Back to Superv
       }
       setDialogOpen(false);
       setReason('');
-      const refreshed = await load();
-      if (refreshed) historyPage.onPage(1);
-      publish(refreshed ? (setupDialog ? 'Document setup saved.' : 'Requirement saved.') : 'Requirement saved, but the latest configuration could not be loaded. Reload before making more changes.', refreshed ? 'success' : 'warning');
+      publish(setupDialog ? 'Document setup saved.' : 'Requirement saved.', 'success');
+      if (await load()) historyPage.onPage(1);
+      else publish('Requirement saved, but the latest configuration could not be loaded. Reload before making more changes.', 'warning');
     } catch (cause) {
       setSaveError(cause instanceof Error ? cause.message : 'Requirement changes could not be saved.');
     } finally {

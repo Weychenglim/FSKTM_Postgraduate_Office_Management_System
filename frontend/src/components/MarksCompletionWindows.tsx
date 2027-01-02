@@ -2,7 +2,7 @@ import { TablePagination, useTablePage } from './RequestWorkspacePrimitives';
 import { MarksHeading } from './MarksPrimitives';
 import { CalendarClock } from 'lucide-react';
 import { DecisionDialog } from './DecisionDialog';
-import { completeDecision } from '../utils/decisionSubmission';
+import { completeDecision, type DecisionOutcome } from '../utils/decisionSubmission';
 import React, { useEffect, useRef, useState } from 'react';
 import type { CompletionWindow, EvaluationPreviewTask } from '../types/marks';
 import { grantCompletionWindows, getCompletionWindows, revokeCompletionWindow } from '../services/marksCompletionApi';
@@ -59,6 +59,11 @@ export function MarksCompletionWindows({ tasks, onChanged }: { tasks: Evaluation
   };
   useEffect(()=>()=>{requestId.current+=1;},[]);
   const refresh=async()=>{await onChanged();if(historyTask)await loadHistory(historyTask,true,true);};
+  const settle=(outcome:DecisionOutcome)=>{
+    setAwaitingLatest(!!outcome.refreshFailed);
+    void outcome.refreshing?.then(late=>setAwaitingLatest(!!late.refreshFailed));
+    return {...outcome,refreshHandledInline:true};
+  };
   const grant=async()=>{
     if(busy||awaitingLatest||!eligibleSelected||!reason.trim())return false;
     const due=malaysiaDeadline(deadline);
@@ -68,7 +73,7 @@ export function MarksCompletionWindows({ tasks, onChanged }: { tasks: Evaluation
       await grantCompletionWindows({taskIds:selected,deadline:due,reason:reason.trim()});
       committed.current=true;
       setSelected([]);setDeadline('');setReason('');
-    },refresh);setAwaitingLatest(!!outcome.refreshFailed);return {...outcome,refreshHandledInline:true};}finally{setBusy(false);}
+    },refresh);return settle(outcome);}finally{setBusy(false);}
   };
   const revokeWindow=async()=>{
     if(!revoke||!revokeReason.trim()||busy||awaitingLatest)return false;
@@ -76,7 +81,7 @@ export function MarksCompletionWindows({ tasks, onChanged }: { tasks: Evaluation
     try{const outcome=await completeDecision(async()=>{
       await revokeCompletionWindow(revoke.id,revokeReason.trim());committed.current=true;
       setRevoke(null);setRevokeReason('');
-    },refresh);setAwaitingLatest(!!outcome.refreshFailed);return {...outcome,refreshHandledInline:true};}finally{setBusy(false);}
+    },refresh);return settle(outcome);}finally{setBusy(false);}
   };
   return <section aria-label="Completion windows" className="marks-workspace space-y-4 rounded-xl border border-slate-200 bg-white p-5">
     <DraftNavigationGuard dirty={grantDirty||revokeDirty} busy={busy}/>

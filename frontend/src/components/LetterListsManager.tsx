@@ -152,16 +152,15 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
     setListForm(form);
   };
 
-  const run = async (action: () => Promise<unknown>, done?: string) => {
+  const run = async (action: () => Promise<unknown>, done: string, showError: (message: string) => void = (message) => onMessage(message, 'danger')) => {
     setBusy(true);
     setFormError(null);
     try {
       await action();
-      if (done) onMessage(done);
+      onMessage(done);
       return true;
     } catch (err) {
-      setFormError(errorText(err, 'That change could not be saved.'));
-      onMessage(errorText(err, 'That change could not be saved.'), 'danger');
+      showError(errorText(err, 'That change could not be saved.'));
       return false;
     } finally {
       setBusy(false);
@@ -189,6 +188,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
     const ok = await run(
       () => (itemForm.id ? updateChoiceItem(itemForm.id, input) : createChoiceItems(detail.id, { ...input, groupId: group?.id ?? null })),
       itemForm.id ? `Saved "${itemForm.name.trim()}".` : `Added "${itemForm.name.trim()}".`,
+      setFormError,
     );
     if (ok) {
       setItemForm(null);
@@ -221,7 +221,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
     let saved: ChoiceGroup | null = null;
     const ok = await run(async () => {
       saved = groupForm.id ? await updateChoiceGroup(groupForm.id, groupForm) : await createChoiceGroup(recipients.id, groupForm);
-    }, groupForm.id ? `Saved "${groupForm.name.trim()}".` : `Added the purpose "${groupForm.name.trim()}".`);
+    }, groupForm.id ? `Saved "${groupForm.name.trim()}".` : `Added the purpose "${groupForm.name.trim()}".`, setFormError);
     if (ok && saved) {
       setGroupForm(null);
       await refresh({ listId: recipients.id, groupId: (saved as ChoiceGroup).id });
@@ -233,7 +233,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
     let saved: ChoiceListDetail | null = null;
     const ok = await run(async () => {
       saved = listForm.id ? await updateChoiceList(listForm.id, listForm) : await createChoiceList(listForm);
-    }, listForm.id ? `Saved "${listForm.name.trim()}".` : `Made the list "${listForm.name.trim()}".`);
+    }, listForm.id ? `Saved "${listForm.name.trim()}".` : `Made the list "${listForm.name.trim()}".`, setFormError);
     if (ok && saved) {
       setListForm(null);
       await refresh({ listId: (saved as ChoiceListDetail).id, groupId: null });
@@ -245,12 +245,15 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
       (ok) => ok && refresh(),
     );
 
+  const saveOrder = (itemIds: string[], done: string) => {
+    if (detail) void run(() => orderChoiceList(detail.id, { groupId: group?.id ?? null, itemIds }), done).then((ok) => ok && refresh());
+  };
+
   const move = (index: number, by: -1 | 1) => {
-    if (!detail) return;
     const ids = entries.map((item) => item.id);
     const [moved] = ids.splice(index, 1);
     ids.splice(index + by, 0, moved);
-    void run(() => orderChoiceList(detail.id, { groupId: group?.id ?? null, itemIds: ids })).then((ok) => ok && refresh());
+    saveOrder(ids, 'Order saved.');
   };
 
   const dropOn = (targetId: string) => {
@@ -258,17 +261,15 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
     const to = entries.findIndex((item) => item.id === targetId);
     setDragId(null);
     setOverId(null);
-    if (!detail || from < 0 || to < 0 || from === to) return;
+    if (from < 0 || to < 0 || from === to) return;
     const ids = entries.map((item) => item.id);
     const [moved] = ids.splice(from, 1);
     ids.splice(to, 0, moved);
-    void run(() => orderChoiceList(detail.id, { groupId: group?.id ?? null, itemIds: ids })).then((ok) => ok && refresh());
+    saveOrder(ids, 'Order saved.');
   };
 
   const sortAZ = () => {
-    if (!detail) return;
-    const ids = [...entries].sort((a, b) => a.name.localeCompare(b.name)).map((item) => item.id);
-    void run(() => orderChoiceList(detail.id, { groupId: group?.id ?? null, itemIds: ids }), 'Sorted A to Z.').then((ok) => ok && refresh());
+    saveOrder([...entries].sort((a, b) => a.name.localeCompare(b.name)).map((item) => item.id), 'Sorted A to Z.');
   };
 
   const confirmDelete = async () => {
@@ -398,7 +399,7 @@ export const LetterListsManager: React.FC<{ onMessage: (message: string, tone?: 
                 <div className="min-w-0">
                   <p id="allow-other-label" className="card-value text-slate-800">Students can type their own {group.itemNoun.toLowerCase()} if it is not listed</p>
                 </div>
-                <ToggleSwitch id="allow-other-switch" checked={group.allowOther} labelledBy="allow-other-label" className="py-0" onChange={(on) => void run(() => updateChoiceGroup(group.id, { allowOther: on })).then((ok) => ok && refresh())} />
+                <ToggleSwitch id="allow-other-switch" checked={group.allowOther} labelledBy="allow-other-label" className="py-0" onChange={(on) => void run(() => updateChoiceGroup(group.id, { allowOther: on }), on ? `Students can type their own ${group.itemNoun.toLowerCase()}.` : `Students can only choose a listed ${group.itemNoun.toLowerCase()}.`).then((ok) => ok && refresh())} />
               </div>
             )}
 

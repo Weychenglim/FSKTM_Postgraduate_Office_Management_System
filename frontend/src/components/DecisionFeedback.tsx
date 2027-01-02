@@ -4,7 +4,7 @@ import {PortalToast} from './PortalPrimitives';
 export type FeedbackTone = 'info' | 'success' | 'warning' | 'danger';
 export type PublishDecisionFeedback = (message: string, tone: FeedbackTone, operationId?: string, retryRefresh?: () => Promise<unknown>) => void;
 const DecisionFeedback = createContext<PublishDecisionFeedback | null>(null);
-type Notice = {eventId: number; message: string; tone: FeedbackTone; retryRefresh?: () => Promise<unknown>};
+type Notice = {eventId: number; at: number; message: string; tone: FeedbackTone; retryRefresh?: () => Promise<unknown>};
 
 /** The native top layer makes body portals inert. Wait until their output is usable. */
 function useFeedbackSuspended() {
@@ -19,12 +19,20 @@ function useFeedbackSuspended() {
   return suspended;
 }
 
+/** A newer outcome takes over once this one has had its second on screen. Outcomes published together take turns. */
+function lifetime([notice, ...waiting]: Notice[], shownAt: number) {
+  const newer = waiting.filter(item => item.at - notice.at > 200).length;
+  if (newer) return Math.max(0, 1000 / newer - (performance.now() - shownAt));
+  return notice.tone === 'success' || notice.tone === 'info' ? 4000 : undefined;
+}
+
 /** A keyed owner gives each authenticated session its own queue and callback lifetime. */
 function FeedbackOwner({children}: {children: React.ReactNode}) {
   const [queue, setQueue] = useState<Notice[]>([]);
   const mounted = useRef(true);
   const nextEvent = useRef(0);
   const operations = useRef(new Set<string>());
+  const shown = useRef({eventId: 0, at: 0});
   const suspended = useFeedbackSuspended();
   useEffect(() => {mounted.current = true; return () => {mounted.current = false;};}, []);
   const publish = useMemo<PublishDecisionFeedback>(() => (message, tone, operationId, retryRefresh) => {
@@ -33,14 +41,15 @@ function FeedbackOwner({children}: {children: React.ReactNode}) {
       if (operations.current.has(operationId)) return;
       operations.current.add(operationId);
     }
-    const notice = {eventId: ++nextEvent.current, message, tone, retryRefresh};
+    const notice = {eventId: ++nextEvent.current, at: performance.now(), message, tone, retryRefresh};
     setQueue(current => [...current, notice]);
   }, []);
-  const notice = queue[0];
+  const notice = suspended ? undefined : queue[0];
+  if (shown.current.eventId !== (notice?.eventId ?? 0)) shown.current = {eventId: notice?.eventId ?? 0, at: performance.now()};
   return <DecisionFeedback.Provider value={publish}>
     {children}
-    {notice && !suspended && <PortalToast eventId={notice.eventId} message={notice.message} tone={notice.tone} retryRefresh={notice.retryRefresh}
-      durationMs={notice.tone === 'success' || notice.tone === 'info' ? 4000 : undefined}
+    {notice && <PortalToast eventId={notice.eventId} message={notice.message} tone={notice.tone} retryRefresh={notice.retryRefresh}
+      durationMs={lifetime(queue, shown.current.at)}
       onClose={() => setQueue(current => current[0]?.eventId === notice.eventId ? current.slice(1) : current)}/>}
   </DecisionFeedback.Provider>;
 }

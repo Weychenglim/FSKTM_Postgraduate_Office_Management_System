@@ -48,7 +48,7 @@ import {DecisionFeedbackProvider, useDecisionFeedback} from './DecisionFeedback'
 import {DecisionDialog} from './DecisionDialog';
 import {PortalModal, useModalTitle} from './PortalModal';
 import {PortalConfirmModal} from './PortalPrimitives';
-import {decisionFailure} from '../utils/decisionSubmission';
+import {completeDecision, decisionFailure} from '../utils/decisionSubmission';
 
 interface RubricsManagementViewProps {
   onBack: () => void;
@@ -381,10 +381,10 @@ const RubricsManagementContent: React.FC<RubricsManagementViewProps> = ({
       committed=true; setComponentOpen(false);
       const empty = {...EMPTY_COMPONENT, displayOrder: String(selected.components.length + (componentForm.id ? 1 : 2))};
       setComponentForm(empty); setComponentBaseline(empty);
+      showToast(componentForm.id ? 'Rubric component updated.' : 'Rubric component added.');
       const refreshed = await getRubricVersion(selected.id);
       replaceRubric(refreshed, true);
       const freshEmpty = emptyComponentFor(refreshed); setComponentForm(freshEmpty); setComponentBaseline(freshEmpty);
-      showToast(componentForm.id ? 'Rubric component updated.' : 'Rubric component added.');
     } catch (componentError) {
       if(committed){setSavedReadBlocked(true);return;}
       if (decisionFailure(componentError).blocked) setMutationBlock('component');
@@ -399,19 +399,19 @@ const RubricsManagementContent: React.FC<RubricsManagementViewProps> = ({
   const deactivateComponent = async (component: RubricComponent) => {
     if (!selected||!startWrite()) return false;
     setComponentActionError(null);
-    let committed=false;
     try {
-      await updateRubricComponent(
-        selected.id,
-        Number(component.id),
-        { isActive: !(component.isActive ?? component.status === 'ACTIVE') },
+      const outcome = await completeDecision(
+        () => updateRubricComponent(
+          selected.id,
+          Number(component.id),
+          { isActive: !(component.isActive ?? component.status === 'ACTIVE') },
+        ),
+        async () => replaceRubric(await getRubricVersion(selected.id), true),
       );
-      committed=true;
-      const refreshed = await getRubricVersion(selected.id);
-      replaceRubric(refreshed, true);
-      return;
+      if (outcome.refreshFailed) setSavedReadBlocked(true);
+      void outcome.refreshing?.then(late => { if (late.refreshFailed) setSavedReadBlocked(true); });
+      return {...outcome, refreshHandledInline: true};
     } catch (componentError) {
-      if(committed){setSavedReadBlocked(true);return {refreshFailed: true, refreshHandledInline: true};}
       setComponentActionError(marksMutationErrorMessage(componentError));
       throw componentError;
     } finally {

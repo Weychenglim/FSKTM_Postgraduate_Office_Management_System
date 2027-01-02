@@ -102,9 +102,10 @@ function DelegationsContent({ office = false, regularProgramme = '', effectivePr
       if (revoking) await revokeCoordinatorDelegation(revoking.id, reason.trim());
       else await createCoordinatorDelegation({ ...values, justification: values.justification.trim() });
       cancel();
+      publish('Coordinator delegation saved.', 'success');
       const refreshed = await load();
       setNeedsReview(!refreshed);
-      publish(refreshed ? 'Coordinator delegation saved.' : 'Coordinator delegation saved, but the latest records could not be loaded. Review latest delegations before making more changes.', refreshed ? 'success' : 'warning');
+      if (!refreshed) publish('Coordinator delegation saved, but the latest records could not be loaded. Review latest delegations before making more changes.', 'warning');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Unable to save the delegation.');
       if (failure instanceof ApiError && (failure.status === 409 || failure.status === 403)) setNeedsReview(true);

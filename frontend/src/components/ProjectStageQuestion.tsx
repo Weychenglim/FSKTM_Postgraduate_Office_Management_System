@@ -8,6 +8,7 @@ import { BookOpenCheck, ChevronRight } from 'lucide-react';
 import type { ProjectStageQuestion as Question, StudentProject } from '../services/registrySemestersApi';
 import { answerMyProjectStage, requestProjectStageCorrection } from '../services/registrySemestersApi';
 import { confirmText, stageCard } from '../utils/projectStages';
+import { useDecisionFeedback } from './DecisionFeedback';
 import { DialogShell } from './DocumentDialogs';
 import { PortalButton, PortalConfirmModal, StatusBadge } from './PortalPrimitives';
 
@@ -19,6 +20,7 @@ export const ProjectStageQuestion: React.FC<{
   onUpdate: (project: StudentProject) => void;
 }> = ({ question, onUpdate }) => {
   const titleId = useId();
+  const publish = useDecisionFeedback();
   const [confirming, setConfirming] = useState<'YES' | 'NO' | null>(null);
   const [correcting, setCorrecting] = useState(false);
   const [note, setNote] = useState('');
@@ -35,6 +37,7 @@ export const ProjectStageQuestion: React.FC<{
     setProblem(null);
     try {
       onUpdate(await answerMyProjectStage(confirming));
+      publish?.('Your answer has been saved.', 'success');
     } catch (err) {
       setProblem(errorText(err, 'Your answer could not be saved. Please try again.'));
     } finally {
@@ -50,6 +53,7 @@ export const ProjectStageQuestion: React.FC<{
       onUpdate(await requestProjectStageCorrection(note));
       setCorrecting(false);
       setNote('');
+      publish?.('Your correction request has been sent to your programme coordinator.', 'success');
     } catch (err) {
       setProblem(errorText(err, 'Your request could not be sent. Please try again.'));
     } finally {

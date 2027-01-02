@@ -3,7 +3,10 @@ export interface DecisionOutcome {
   successMessage?: string;
   retryRefresh?: () => Promise<unknown>;
   refreshHandledInline?: boolean;
+  refreshing?: Promise<DecisionOutcome>;
 }
+
+const REFRESH_WAIT_MS = 1000;
 
 export function savedDecisionFeedback(message: string, outcome?: DecisionOutcome | void) {
   if (outcome && outcome.refreshFailed) return {
@@ -14,12 +17,25 @@ export function savedDecisionFeedback(message: string, outcome?: DecisionOutcome
   return {message, tone: 'success' as const, retryRefresh: undefined};
 }
 
-/** Refresh is secondary to the committed action: never offer to submit it again. */
+/** Show a saved action, and show it again only when a slow refresh fails afterwards. */
+export function publishSavedDecision(
+  message: string,
+  outcome: DecisionOutcome | void,
+  publish: (notice: ReturnType<typeof savedDecisionFeedback>) => void,
+) {
+  publish(savedDecisionFeedback(message, outcome));
+  if (outcome) void outcome.refreshing?.then(late => {
+    if (late.refreshFailed) publish(savedDecisionFeedback(message, late));
+  });
+}
+
+/** Refresh is secondary to the committed action: never offer to submit it again, or hold back its message. */
 export async function completeDecision(save: () => Promise<unknown>, refresh?: () => Promise<unknown>): Promise<DecisionOutcome> {
   const route = typeof window === 'undefined' ? undefined : window.location.href;
   await save();
-  if (refresh) {
-    try { await refresh(); }
+  if (!refresh) return {};
+  const reload = async (): Promise<DecisionOutcome> => {
+    try { await refresh(); return {}; }
     catch {
       let pendingRetry: Promise<unknown> | undefined;
       return {
@@ -33,8 +49,11 @@ export async function completeDecision(save: () => Promise<unknown>, refresh?: (
         },
       };
     }
-  }
-  return {};
+  };
+  const refreshing = reload();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<DecisionOutcome>(resolve => { timer = setTimeout(() => resolve({refreshing}), REFRESH_WAIT_MS); });
+  return Promise.race([refreshing, slow]).finally(() => clearTimeout(timer));
 }
 
 export function createDecisionSubmission() {

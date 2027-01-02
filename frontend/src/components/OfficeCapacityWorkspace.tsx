@@ -218,12 +218,12 @@ function OfficeCapacityWorkspaceContent({ onBack, backLabel }: { onBack: () => v
   const settlePreparation = () => {setPendingPreparationClose(false); close();};
   const create = async (source: SemesterCapacityPlan | null = null) => {
     if (!ready || !mutable || semesterId === null || writing.current) return; writing.current = true; setSaving(true); setDrawerError(null);
-    try { const created = await createSemesterCapacityPlan(semesterId, source?.id ?? null); const refreshed = await load(semesterId); openPlan(created, 'editor', false); if (!refreshed) {setError(null); setCommittedRefreshFailed(true);} notify(refreshed ? `Draft v${created.version} created. You are now editing it.` : `Draft v${created.version} was created, but the latest limits could not be loaded. Reload before another action.`, refreshed ? 'success' : 'warning'); }
+    try { const created = await createSemesterCapacityPlan(semesterId, source?.id ?? null); notify(`Draft v${created.version} created. You are now editing it.`); const refreshed = await load(semesterId); openPlan(created, 'editor', false); if (!refreshed) {setError(null); setCommittedRefreshFailed(true); notify(`Draft v${created.version} was created, but the latest limits could not be loaded. Reload before another action.`, 'warning');} }
     catch (reason) { setDrawerError(capacityConflictMessage(reason)); } finally { writing.current = false; setSaving(false); }
   };
   const revise = async (source: SemesterCapacityPlan) => {
     if (!ready || !mutable || writing.current) return; writing.current = true; setSaving(true); setDrawerError(null);
-    try { const created = await cloneSemesterCapacityPlan(source.id); const refreshed = semesterId !== null && await load(semesterId); openPlan(created, 'editor', false); if (!refreshed) {setError(null); setCommittedRefreshFailed(true);} notify(refreshed ? `Draft v${created.version} created from version ${source.version}.` : `Draft v${created.version} was created from version ${source.version}, but the latest limits could not be loaded. Reload before another action.`, refreshed ? 'success' : 'warning'); }
+    try { const created = await cloneSemesterCapacityPlan(source.id); notify(`Draft v${created.version} created from version ${source.version}.`); const refreshed = semesterId !== null && await load(semesterId); openPlan(created, 'editor', false); if (!refreshed) {setError(null); setCommittedRefreshFailed(true); notify(`Draft v${created.version} was created from version ${source.version}, but the latest limits could not be loaded. Reload before another action.`, 'warning');} }
     catch (reason) { setDrawerError(capacityConflictMessage(reason)); } finally { writing.current = false; setSaving(false); }
   };
   const openPreparation = () => { copyGeneration.current++; setCopySource(null); setCopyLoading(false); setDrawerError(null); setDrawer('prepare'); };

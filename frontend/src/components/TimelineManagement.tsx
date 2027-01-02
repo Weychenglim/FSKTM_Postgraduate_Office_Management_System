@@ -2,7 +2,7 @@ import {DecisionFeedbackProvider, useDecisionFeedback} from './DecisionFeedback'
 import { PortalSelect } from './PortalSelect';
 import { DecisionDialog } from './DecisionDialog';
 import { LinkedPeriodStatus } from './LinkedPeriodStatus';
-import { completeDecision, savedDecisionFeedback } from '../utils/decisionSubmission';
+import { completeDecision, publishSavedDecision, savedDecisionFeedback } from '../utils/decisionSubmission';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -333,9 +333,10 @@ const TimelineManagementContent: React.FC<TimelineManagementProps> = ({
   };
   const refreshCommitted = async (message: string, fromAddDialog = false) => {
     const outcome = await completeDecision(async () => {}, () => loadEntries(true));
-    const notice = savedDecisionFeedback(message, outcome);
-    if (fromAddDialog && addDialogOpen.current) setCompletion(notice);
-    else feedback?.(notice.message, notice.tone, undefined, notice.retryRefresh);
+    publishSavedDecision(message, outcome, notice => {
+      if (fromAddDialog && addDialogOpen.current) setCompletion(notice);
+      else feedback?.(notice.message, notice.tone, undefined, notice.retryRefresh);
+    });
   };
   const handleAddEntry = async (newEntryVal: Omit<TimelineEntry, 'id' | 'status'>) => {
     if (savingEntryRef.current) return false;

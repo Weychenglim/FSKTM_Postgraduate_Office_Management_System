@@ -446,6 +446,11 @@ export const StudentRecordPage: React.FC<StudentRecordPageProps> = ({ student, r
                           onListChanged();
                           notify(message);
                         }}
+                        onGraduated={(message) => {
+                          setStudent((current) => (current ? { ...current, displayStatus: 'Graduated' } : current));
+                          refresh();
+                          notify(message);
+                        }}
                       />
                     </StudentStatusCards>
 
