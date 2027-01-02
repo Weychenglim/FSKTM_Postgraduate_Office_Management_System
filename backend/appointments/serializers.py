@@ -1589,7 +1589,7 @@ class StudentPanelAppointmentSerializer(serializers.Serializer):
     studentName = serializers.CharField()
     studentId = serializers.CharField()
     programme = serializers.CharField()
-    semester = serializers.CharField()
+    semester = serializers.CharField(allow_null=True)
     semesterId = serializers.IntegerField(allow_null=True)
     semesterCode = serializers.CharField(allow_null=True)
     researchTitle = serializers.CharField()
@@ -1617,7 +1617,7 @@ def student_panel_appointment_payload(profile):
         "studentName": profile.display_name,
         "studentId": profile.matric_no,
         "programme": profile.programme,
-        "semester": "Legacy / Unassigned",
+        "semester": None,
         "semesterId": None,
         "semesterCode": None,
         "researchTitle": profile.proposed_topic,
@@ -1698,7 +1698,7 @@ def student_panel_appointment_payload(profile):
 def pending_student_panel_payload_from_user(user):
     application = (
         SupervisorApplication.objects.filter(student__user=user)
-        .select_related("academic_semester", "proposed_supervisor")
+        .select_related("proposed_supervisor")
         .order_by("-updated_at", "-pk")
         .first()
     )
@@ -1717,17 +1717,9 @@ def pending_student_panel_payload_from_user(user):
         "studentName": user.full_name,
         "studentId": student_no_for_user(user),
         "programme": department_for_user(user),
-        "semester": (
-            application.academic_semester.label
-            if application and application.academic_semester_id
-            else "Not available yet"
-        ),
-        "semesterId": application.academic_semester_id if application else None,
-        "semesterCode": (
-            application.academic_semester.code
-            if application and application.academic_semester_id
-            else None
-        ),
+        "semester": None,
+        "semesterId": None,
+        "semesterCode": None,
         "researchTitle": (
             application.research_title if application else "Not available yet"
         ),

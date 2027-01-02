@@ -1,0 +1,847 @@
+{
+ "categories": [
+  {
+   "name": "Student application",
+   "position": 1
+  },
+  {
+   "name": "Admission and offer letter",
+   "position": 2
+  },
+  {
+   "name": "Course registration",
+   "position": 3
+  },
+  {
+   "name": "Fees and funding",
+   "position": 4
+  },
+  {
+   "name": "During the semester",
+   "position": 5
+  },
+  {
+   "name": "Exams and grades",
+   "position": 6
+  },
+  {
+   "name": "Research project, dissertation and thesis",
+   "position": 7
+  },
+  {
+   "name": "Completion and graduation",
+   "position": 8
+  }
+ ],
+ "settings": {
+  "contact_text": "Please contact the FSKTM Postgraduate Office. Visit the counter during office hours, or email the office with your question and your matric number.",
+  "common_questions": [
+   "When can I register?",
+   "What is the passing grade for a course?",
+   "Can I pay the fees in instalments?",
+   "How do I get a supervisor and title for my research project?"
+  ]
+ },
+ "entries": [
+  {
+   "question": "Where can I get the timetable of the course?",
+   "answer": "The current one is the [timetable for Semester I, 2026/2027](https://fsktm.um.edu.my/fsktm/doc/postgraduate/timetable/TTPGSEM1_2627V2.pdf). It lists classes by programme, day and time.\n\nTimetables can be revised during the semester, so check the [FSKTM Postgraduate page](https://fsktm.um.edu.my/postgraduate) for the latest version.\n\nSource: [FSKTM Postgraduate page](https://fsktm.um.edu.my/postgraduate)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 1,
+   "source_ref": "course-registration-categorized-1",
+   "source_text": "1 Where can I get the timetable of the course? Please refer to https://fsktm.um.edu.my/postgraduate",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": []
+  },
+  {
+   "question": "What subjects do I have to take to complete the programme?",
+   "answer": "Each programme has its own structure:\n- **Data Science:** 42 credits (20 core, 12 elective, 10 research project)\n- **Cyber Security:** 43 credits (25 core, 8 elective, 10 research project)\n- **Artificial Intelligence:** 42 credits (26 core, 6 elective, 10 research project)\n\nNot every elective runs each semester. The course list for your intake is in the [postgraduate handbook](https://fsktm.um.edu.my/postgraduate-handbook).\n\nSource: FSKTM programme pages for [Data Science](https://fsktm.um.edu.my/master-of-data-science-coursework), [Cyber Security](https://fsktm.um.edu.my/master-of-cyber-security-coursework) and [Artificial Intelligence](https://fsktm.um.edu.my/master-of-artificial-intelligence-coursework)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 4,
+   "source_ref": "course-registration-categorized-4",
+   "source_text": "4 What subjects do I have to take to complete the program? The information can be found in the annual postgraduate handbook under the section for respective program. Please visit fsktm.um.edu.my/postgraduate.",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": [
+    "What courses are in my programme?",
+    "Which subjects are compulsory for my degree?"
+   ]
+  },
+  {
+   "question": "Can I apply for an exemption from the BM course?",
+   "answer": "Yes. BM (Bahasa Malaysia) courses from Malaysian public universities are accepted. You can also be exempted with a pass in Bahasa Malaysia or Bahasa Melayu at SPM level, or Level III of the Sijil Bahasa Malaysia or Bahasa Melayu Universiti.\n\nOtherwise, you must take the BM course at UM before you graduate. For details, see the [Faculty of Languages and Linguistics](https://fll.um.edu.my/malay-language) or email fll_info@um.edu.my.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Offer letter guide, 2025/2026](https://apium.um.edu.my/Postgraduate%20file/Attachment%20of%20Offer%20Letter/20252026%20Intake%20Session/2025.2026%20Session%20-%20Appendix%20A%20for%20Master%20by%20Coursework%20Semester%201.pdf)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 7,
+   "source_ref": "course-registration-categorized-7",
+   "source_text": "7 Can I apply for Exemption of BM course? Yes, BM (Bahasa Malaysia) courses from Malaysia public universities are accepted. You are required to attend BM course under UM before Graduation. If you need more details, you can check out their official website: https://fll.um.edu.my/malay-language",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": []
+  },
+  {
+   "question": "Do I need to study the Malay language?",
+   "answer": "Yes, if you are an international student. The Malay language course is a graduation requirement, so you must complete it before you finish your programme.\n\nYou can be exempted if you have at least a pass in:\n- Bahasa Malaysia or Bahasa Melayu at SPM level\n- Level III of the Sijil Bahasa Malaysia or Bahasa Melayu Universiti, or an equivalent level\n- a Bahasa Malaysia or Bahasa Melayu course recognised by the University\n\nMalaysian students have their own requirement: an SPM pass, Level III, or the GLT7000 exemption test.\n\nSource: [Offer letter guide, 2025/2026](https://apium.um.edu.my/Postgraduate%20file/Attachment%20of%20Offer%20Letter/20252026%20Intake%20Session/2025.2026%20Session%20-%20Appendix%20A%20for%20Master%20by%20Coursework%20Semester%201.pdf)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 8,
+   "source_ref": "student-application-categorized-8",
+   "source_text": "8 Do I need to study Malay language? All International students accepted into any program will also be required to undergo a course in the Malay language (local language) during their studies in UM prior to completion of their programme.",
+   "source_note": "",
+   "source_page": 1,
+   "other_ways": []
+  },
+  {
+   "question": "How can I apply for an exemption from the Malay language requirement?",
+   "answer": "Fill in the [Application for Exemption from the Bahasa Malaysia Language Requirement](https://docs.google.com/forms/d/e/1FAIpQLSdOYufvbSrElh-5eTiNw_rKDX5MargI2t1clSqtBvvITHJRaQ/viewform) form.\n\nMalaysian students without an SPM or Level III pass can sit the GLT7000 Malay Language Exemption Test, set by the [Faculty of Languages and Linguistics](https://fll.um.edu.my/malay-language). For test details, email fll_info@um.edu.my.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Offer letter guide, 2025/2026](https://apium.um.edu.my/Postgraduate%20file/Attachment%20of%20Offer%20Letter/20252026%20Intake%20Session/2025.2026%20Session%20-%20Appendix%20A%20for%20Master%20by%20Coursework%20Semester%201.pdf)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 8,
+   "source_ref": "course-registration-categorized-8",
+   "source_text": "8 How can I apply for an exemption from the Malay Language requirement? Please obtain the application form from the link : APPLICATION FOR EXEMPTION FROM THE BAHASA MALAYSIA LANGUAGE REQUIREMENT",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": []
+  },
+  {
+   "question": "I wish to switch my added modules. Can I do that?",
+   "answer": "Not once you have reached the fourth step, which is generating the invoice. Changes aren't allowed from that point.\n\nYou can add or drop modules during the registration week, but only before you confirm your registration. The Regulations don't allow any add or drop after verification. If you think there is a mistake, contact the faculty office as soon as you can.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 9,
+   "source_ref": "course-registration-categorized-9",
+   "source_text": "9 I wish to switch my added modules. Can I do that? Modifications are not permitted as you have already reached the fourth step, which is generative Invoice",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": [
+    "Can I drop a course after registering?",
+    "Can I add or drop a course?",
+    "Can I withdraw from one subject?",
+    "Can I change my subjects after I have registered?"
+   ]
+  },
+  {
+   "question": "I am a Master's by coursework student. Can I take Research Methodology (WOX7001) and P1 in the same semester?",
+   "answer": "No. You may only register for the Research Project after completing at least three (3) core discipline courses, and WOX7001 must be one of them.\n\nSo take Research Methodology (WOX7001) and two other core courses first, then register for P1 in a later semester. This is also stated in the postgraduate handbook.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Postgraduate handbook](https://fsktm.um.edu.my/postgraduate-handbook)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 11,
+   "source_ref": "course-registration-categorized-11",
+   "source_text": "11 I'm Master of Coursework students. Am I allowed to take research methodology (WOX7001) together with P1 in same semester? No.Students are only allowed to register for Research Project after completing at least three (3) core discipline courses (including WOX7001)",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": []
+  },
+  {
+   "question": "How do I apply for credit transfer?",
+   "answer": "Apply through MAYA, with the processing fee, which isn't refunded. The faculty maps each course you took before against a UM course.\n\nA course can only be transferred if:\n- you got at least **grade B**, 65 marks or 3.00 grade points\n- it has the same number of credits or more\n- at least **80%** of its content overlaps with the UM course\n- it came from an accredited or recognised programme\n\nWhen to apply:\n- **Transfer with grade**, which counts in your CGPA: by **week 4** of a normal semester. Later applications are considered the next semester.\n- **Transfer without grade**, shown as Grade K and not counted in your CGPA: within your **first 2 semesters**.\n\nCredits through APEL.C are limited to one third of your programme's credits. The research project can't be transferred through APEL.C or a MOOC.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 11,
+   "source_ref": "during-semester-categorized-11",
+   "source_text": "11 How do I apply for credit transfer? Applications must be made through MAYA, but you need to check the rules and regulations for transfer credit before proceed.",
+   "source_note": "answer text appears garbled (column bleed)",
+   "source_page": 6,
+   "other_ways": [
+    "Can I transfer my credits from another university?",
+    "Can I transfer credits from my previous master's?",
+    "pindah kredit"
+   ]
+  },
+  {
+   "question": "If I did not take the SPM and only possess Cambridge qualifications, can I be exempted from the Bahasa Malaysia (BM) competency requirement?",
+   "answer": "Yes. You need to register for GLT7000 (Bahasa Melayu Exemption), the exemption test set by the Faculty of Languages and Linguistics. It is one of the ways to meet the Bahasa Malaysia requirement.\n\nFor test dates and details, see the [Malay language page](https://fll.um.edu.my/malay-language) or email fll_info@um.edu.my.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Offer letter guide, 2025/2026](https://apium.um.edu.my/Postgraduate%20file/Attachment%20of%20Offer%20Letter/20252026%20Intake%20Session/2025.2026%20Session%20-%20Appendix%20A%20for%20Master%20by%20Coursework%20Semester%201.pdf)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 14,
+   "source_ref": "course-registration-categorized-14",
+   "source_text": "14 If I did not take the SPM and only possess Cambridge qualifications, can I be exempted from the Bahasa Malaysia (BM) competency requirement? Yes, you are required to register for GLT7000 (Bahasa Melayu Exemption).",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": [
+    "I only have Cambridge results. Do I need to take BM?"
+   ]
+  },
+  {
+   "question": "I am a Master's by coursework student. Can I take a break after P1 and not continue with P2 in the next semester?",
+   "answer": "No. P1 and P2 must be taken in two consecutive semesters. If you don't complete them within 2 semesters, you fail the module.\n\nSo check that you can commit to both semesters before you register for P1. If you are worried about this, speak to your supervisor before you register.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 15,
+   "source_ref": "course-registration-categorized-15",
+   "source_text": "15 I'm Master of Coursework students, can I take a break after i take P1, and not continue P2 in upcoming semester? No, P1 and P2 must be take in two consequtive semesters. Fail to complete it in 2 semester will be result in failing the module.",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": []
+  },
+  {
+   "question": "Where can I get an online copy of the postgraduate handbook?",
+   "answer": "See the [Programme Handbook page](https://fsktm.um.edu.my/postgraduate-handbook) on the FSKTM website, under Student > Postgraduate. There is one handbook for each academic session, so open the one for the year you started. It has the courses and programme structure for your intake.\n\nThe same section links to the [Rules and Regulations](https://fsktm.um.edu.my/rules-and-regulations), [Guidelines and Policies](https://fsktm.um.edu.my/guidelines-and-policies) and [Forms and Templates](https://fsktm.um.edu.my/forms-and-templates) pages.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Programme Handbook page](https://fsktm.um.edu.my/postgraduate-handbook)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 1056,
+   "source_ref": "all-all-56",
+   "source_text": "56 Where can I get an online copy of the postgraduate handbook? Please refer to https://fsktm.um.edu.my/postgraduate",
+   "source_note": "Found only on the ALL sheet of the PDF.",
+   "source_page": 13,
+   "other_ways": [
+    "Where is the programme handbook?",
+    "buku panduan"
+   ]
+  },
+  {
+   "question": "What is the minimum number of subjects I can register for each semester?",
+   "answer": "The faculty doesn't set a minimum or maximum number of subjects. It depends on how much you can cope with, and the faculty recommends **at least two subjects** each semester. Remember that the passing grade is B.\n\nUnder the Regulations, full-time study means at least **12 credits** in a normal semester. Fewer than 12 credits counts as part-time.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 1057,
+   "source_ref": "all-all-57",
+   "source_text": "57 What is the minimum total number of subjects that can be registered every semester? There's no minimum or maximum number of subjects a student should take as this depends on their preference and capability to cope (the passing grade is a B), but we normally recommend",
+   "source_note": "Found only on the ALL sheet of the PDF. about 98 characters missing versus the PDF row",
+   "source_page": 13,
+   "other_ways": [
+    "How many subjects should I take per semester?",
+    "Is there a maximum number of courses per semester?"
+   ]
+  },
+  {
+   "question": "What happens if I don't register for a semester?",
+   "answer": "Course registration must be finished in [MAYA](https://maya.um.edu.my) before each semester begins. The dates are shown in MAYA and the [Academic Calendar](https://aasd.um.edu.my/academic-calendar).\n\nIf you don't register, you can't follow the courses and you are recorded as **Not Registered**. If a technical error or a late payment stopped you, you can appeal for late registration through MAYA. A registration approved after the deadline may carry a late fee.\n\nIf you don't register for **2 normal semesters in a row** and then miss the next registration too, you stop being a student and your studies are ended.\n\nIf you need a break, apply to withdraw from the semester instead. See \"Can I withdraw from a semester for personal reasons?\"\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "Course registration",
+   "portal_link": "",
+   "position": 1060,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "I forgot to register this semester",
+    "What if I miss the registration deadline?",
+    "How do I register for courses every semester?",
+    "I had a problem during registration because of a technical error or a late payment. What can I do?",
+    "When does course registration open?",
+    "When do I register my subjects?",
+    "Bila pendaftaran kursus dibuka?",
+    "Bila boleh daftar subjek?"
+   ]
+  },
+  {
+   "question": "Can I get a discount on the fees if I pay in full?",
+   "answer": "No, there is no discount for paying in full. Fees are charged each semester when you complete your enrolment.\n\nUM alumni can get a 10% tuition fee reduction. For other help with fees, see the [postgraduate financial aid page](https://aasd.um.edu.my/financial-aid-for-postgraduate).\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Offer letter guide, 2025/2026](https://apium.um.edu.my/Postgraduate%20file/Attachment%20of%20Offer%20Letter/20252026%20Intake%20Session/2025.2026%20Session%20-%20Appendix%20A%20for%20Master%20by%20Coursework%20Semester%201.pdf)",
+   "category": "Fees and funding",
+   "portal_link": "",
+   "position": 4,
+   "source_ref": "admission-offer-letter-categorized-4",
+   "source_text": "4 Can I get a discount for the fees if I pay in full? No",
+   "source_note": "",
+   "source_page": 4,
+   "other_ways": []
+  },
+  {
+   "question": "Are there scholarships?",
+   "answer": "Yes. UM lists these options for postgraduate students:\n- **UM Scholarship Scheme (UMSS):** for students appointed as Graduate Research Assistants, open all year\n- **UM Alumni Privilege:** a tuition reduction for UM alumni\n- **PTPTN loan:** for students at Malaysian institutions, open all year\n- **Fee Reduction Scheme:** for local candidates with disabilities and senior citizens, closes 29 November 2026\n- **PTE x UM Scholarship 2026:** for international students, closes 31 December 2026\n\nCheck each scheme's page for its conditions.\n\nSource: [Financial aid for postgraduate students](https://aasd.um.edu.my/financial-aid-for-postgraduate)",
+   "category": "Fees and funding",
+   "portal_link": "",
+   "position": 12,
+   "source_ref": "course-registration-categorized-12",
+   "source_text": "12 Scholarship? Funding Opportunities International applicants may refer to the financial aid options here: https://aasd.um.edu.my/financial-aid-for-postgraduate",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": []
+  },
+  {
+   "question": "Can I pay the fees in instalments?",
+   "answer": "No. Fees can't be paid in instalments, and the Pay Later button is only for undergraduate students. You must pay all fees when you register each semester.\n\nPay by FPX or online credit card through the MAYA Portal. Cash isn't accepted. If fees aren't paid, you may be stopped from registering for the next semester, and your results and transcript may be withheld.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Offer letter guide, 2025/2026](https://apium.um.edu.my/Postgraduate%20file/Attachment%20of%20Offer%20Letter/20252026%20Intake%20Session/2025.2026%20Session%20-%20Appendix%20A%20for%20Master%20by%20Coursework%20Semester%201.pdf)",
+   "category": "Fees and funding",
+   "portal_link": "",
+   "position": 16,
+   "source_ref": "course-registration-categorized-16",
+   "source_text": "16 Can I pay the fee by intallment? No",
+   "source_note": "",
+   "source_page": 5,
+   "other_ways": [
+    "Can I pay by instalment?",
+    "Is there an instalment plan for tuition?",
+    "Boleh bayar yuran secara ansuran?",
+    "Can I pay my fees in cash or by bank deposit?",
+    "Can I use the Pay Later button?"
+   ]
+  },
+  {
+   "question": "How much is the total fee?",
+   "answer": "For the 2026/2027 full-time intake, the total for the minimum period of study is:\n- Master of Data Science: RM23,371.00 (Malaysian), RM41,663.80 (international)\n- Master of Cyber Security: RM26,460.80 (Malaysian), RM48,073.30 (international)\n- Master of Artificial Intelligence: RM25,928.80 (Malaysian), RM48,073.00 (international)\n\nThese totals include the admission fee and service fees. They don't include accommodation, and the international totals don't include 6% SST. Extra modules or semesters cost more, and UM may change fees without notice.\n\nFor fee questions, email bursar_student@um.edu.my.\n\nSource: [Malaysian fee sheet](https://fsktm.um.edu.my/fsktm/doc/postgraduate/fees/Fees_PG_C.pdf), [international fee sheet](https://fsktm.um.edu.my/fsktm/doc/postgraduate/fees/Fees_PG_NC.pdf)",
+   "category": "Fees and funding",
+   "portal_link": "",
+   "position": 20,
+   "source_ref": "student-application-categorized-20",
+   "source_text": "20 How much is the total fee? The fee structure is provided at https://study.um.edu.my/programmes. You can estimate the costs based on the duration of your study.",
+   "source_note": "",
+   "source_page": 2,
+   "other_ways": [
+    "How much are the fees?",
+    "What are the tuition fees?",
+    "Berapa yuran pengajian?"
+   ]
+  },
+  {
+   "question": "How do I apply for a PTPTN education loan?",
+   "answer": "Apply online on the [PTPTN website](https://www.ptptn.gov.my).\n\nWhen you check on the PTPTN portal whether your programme is eligible, search for its Malay name, for example **Sarjana Sains Data** for Data Science or **Sarjana Kepintaran Buatan** for Artificial Intelligence.\n\nFor other funding, see \"Are there scholarships?\"\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "Fees and funding",
+   "portal_link": "",
+   "position": 1045,
+   "source_ref": "all-all-45",
+   "source_text": "45 How do I apply for a National Higher Education Fund (PTPTN) education loan? Students can apply for National Higher Education Fund (PTPTN) education loans online at website PTPTN and Register",
+   "source_note": "Found only on the ALL sheet of the PDF.",
+   "source_page": 12,
+   "other_ways": [
+    "Can I get a PTPTN loan for my master's?",
+    "My programme doesn't show up on the PTPTN portal",
+    "PTPTN loan"
+   ]
+  },
+  {
+   "question": "What happens if I don't pay my fees on time?",
+   "answer": "Unpaid fees can lead to any of these:\n- you can't register for the next semester\n- your exam results, transcript or degree scroll are held back\n- you can't submit a dissertation for examination\n- you can't receive your degree at the convocation ceremony\n\nIf fees stay unpaid past the University's deadline, your student status may be ended. For fee questions, email bursar_student@um.edu.my.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "Fees and funding",
+   "portal_link": "",
+   "position": 1059,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "What if I can't pay my fees?",
+    "Can I register if I still owe fees?",
+    "yuran tertunggak"
+   ]
+  },
+  {
+   "question": "I am a Master's student, can I do an internship?",
+   "answer": "No. Master's by coursework students don't have to do an internship, and the programme doesn't include one.\n\nIf a company needs proof that you are a student, request a **Student Confirmation Letter** in Letters. The office checks each request before the letter is issued.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "During the semester",
+   "portal_link": "LETTERS",
+   "position": 1,
+   "source_ref": "during-semester-categorized-1",
+   "source_text": "1 I am a Master's student, can I do an internship? For your information, Master students are not required to undergo an internship. The faculty will only issue a letter confirming your student status if needed. Please fill up this form to request a Confirmation Letter. We will review and process the application within three (3) to five (5) working days. \"Universiti Malaya shall not be held responsible for any claims, liabilities, or issues arising from the student's internship placement, as the Master in Data Science programme does not include internship as part of its programme requirements\"",
+   "source_note": "",
+   "source_page": 6,
+   "other_ways": []
+  },
+  {
+   "question": "I am planning to attend a seminar. Where can I apply to attend the seminar?",
+   "answer": "Use the **Application to Attend a Conference** form on the [Forms and Templates](https://fsktm.um.edu.my/forms-and-templates) page. It is the faculty's form for attending a conference or seminar.\n\nThe page doesn't say where to send it, so check with the TDIT office at tdit_fsktm@um.edu.my.\n\nSource: [Forms and Templates](https://fsktm.um.edu.my/forms-and-templates)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 3,
+   "source_ref": "during-semester-categorized-3",
+   "source_text": "3 I am planning to attend a seminar. Where can I apply to attend the seminar? Please refer to our website : https://fsktm.um.edu.my/forms-and-templates",
+   "source_note": "",
+   "source_page": 6,
+   "other_ways": []
+  },
+  {
+   "question": "How do I apply for the Article Page Charge Fund?",
+   "answer": "Ask the TDIT office at tdit_fsktm@um.edu.my, because the faculty's forms page doesn't currently list this form.\n\nThe university also funds publication fees through [UMResearch](https://umresearch.um.edu.my/join-us/article-processing-charge-apc/). For students, the research supervisor makes the application, within one year of the article being published.\n\nSource: [UMResearch Article Processing Charge](https://umresearch.um.edu.my/join-us/article-processing-charge-apc/)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 4,
+   "source_ref": "during-semester-categorized-4",
+   "source_text": "4 How do I apply for the Article Page Charge Fund? Please refer to our website : https://fsktm.um.edu.my/forms-and-templates",
+   "source_note": "",
+   "source_page": 6,
+   "other_ways": []
+  },
+  {
+   "question": "Can I appeal for an extension of the maximum period of study?",
+   "answer": "Yes. Fill in the Appeal to Extend Maximum Period of Candidature form from [Forms and Templates](https://fsktm.um.edu.my/forms-and-templates), and send it through the TDIT office at tdit_fsktm@um.edu.my. Appeal in your last semester, before your candidature lapses.\n\nAn extension can be up to 3 semesters and depends on your performance. After the longest extension, your status becomes Failed and Exit.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 8,
+   "source_ref": "during-semester-categorized-8",
+   "source_text": "8 Can I appeal for extension of the maximum period of study? Yes. Please contact TDIT office to Appeal to Extend Maximum Period of Candidature at least before 1 semester expired.",
+   "source_note": "",
+   "source_page": 6,
+   "other_ways": []
+  },
+  {
+   "question": "How long does my Master's programme take?",
+   "answer": "A Master's by coursework takes **at least 3 semesters**, including 1 Special Semester, and **at most 8 semesters**.\n\nIf you need more time than the maximum, you can appeal in your last semester for an extension of up to 3 semesters. See \"Can I appeal for an extension of the maximum period of study?\"\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf), [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 9,
+   "source_ref": "student-application-categorized-9",
+   "source_text": "9 What is the official duration of the PhD and Master’s? Master coursework: Minimum 3 semester (Including 1 Short semester), Maximum 8 Semester Master Mixmode: Minimum 3 semester, Maximum 8 Semester Master by Research: Minimum 2 semester, Maximum 8 Semester PhD: Minimum 4 semester, maximum 12 semester",
+   "source_note": "",
+   "source_page": 1,
+   "other_ways": [
+    "How many semesters does a Master's degree take?",
+    "How long is the Master's programme?",
+    "What is the official duration of the Master's programme?",
+    "What is the maximum period of study?"
+   ]
+  },
+  {
+   "question": "How do I apply to withdraw from a semester on medical grounds?",
+   "answer": "Apply through MAYA, with a medical report from a registered medical practitioner at the University Student Health Clinic, a government hospital, University of Malaya Medical Centre, a teaching hospital or a private medical centre.\n\n- **Before the seventh lecture week:** if approved, you aren't charged fees and the course record is deleted.\n- **After the seventh lecture week:** if approved, the course shows Grade W1 and you still pay the fees.\n\nYou can't withdraw once the examination period has started. The Dean of the Faculty decides. A semester approved on medical grounds doesn't count towards your maximum duration.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 9,
+   "source_ref": "during-semester-categorized-9",
+   "source_text": "9 How do I apply for withdrawal from semester on medical reasons? Application for withdrawal from a semester on medical reasons must be supported by a medical report issued by a Registered Medical Practitioner from the University Student Health Clinic/Government Hospital/University of Malaya Medical Centre/Teaching Hospital/Private Medical Centre or relevant documentary proof. Applications must be made through the website MAYA.",
+   "source_note": "",
+   "source_page": 6,
+   "other_ways": [
+    "Can I take medical leave from a semester?",
+    "Can I withdraw from a semester because I am ill?",
+    "I am sick and need to stop this semester",
+    "tarik diri semester sebab sakit"
+   ]
+  },
+  {
+   "question": "Can I withdraw from a semester for personal reasons?",
+   "answer": "Yes, but only after you have completed at least one semester, unless the reason is medical. Applications go to the Dean of the Faculty.\n\nWhat happens depends on when you withdraw:\n- **Weeks 1 to 2:** no fees and no grade, but the semester still counts towards your maximum period of study.\n- **Weeks 3 to 7:** you pay the fees, your courses show Grade W1, and the semester counts.\n- **After week 7:** not allowed, except for medical reasons.\n\nYou can withdraw for at most 2 normal semesters during your studies, and not in your last semester. You also pay a minimum fee to keep your place, and you can't withdraw once the exam period has started.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 10,
+   "source_ref": "during-semester-categorized-10",
+   "source_text": "10 Can I withdraw from semester for personal reasons? Yes. A student is only allowed to withdraw from a semester after he has undergone at least one semester of his programme of study unless it is due to medical reasons. A withdrawal from a semester on personal",
+   "source_note": "about 84 characters missing versus the PDF row",
+   "source_page": 6,
+   "other_ways": [
+    "Can I take a semester off?",
+    "Can I defer a semester?",
+    "How do I take leave from my studies?"
+   ]
+  },
+  {
+   "question": "How do I apply to withdraw from the University or my programme?",
+   "answer": "Submit your University or Programme Withdrawal application through MAYA. It goes to the Dean of the Faculty through the Deputy Dean.\n\nIf you are approved after the second lecture week, you must pay the prescribed fees, and your courses that semester show Grade W2. The decision is final, and you can't take the application back.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 12,
+   "source_ref": "during-semester-categorized-12",
+   "source_text": "12 How do I apply for University/ Programme withdrawal? Students can submit the University/ Programme Withdrawal through the website MAYA.",
+   "source_note": "",
+   "source_page": 6,
+   "other_ways": []
+  },
+  {
+   "question": "Does the university assist with accommodation?",
+   "answer": "Yes, through the Residential Section of the Student Affairs Division. The Thirteenth Residential College (KK13) is listed as housing postgraduate students, and its fees depend on the block and room type. Accommodation fees aren't included in tuition.\n\nThe page doesn't give postgraduate application steps, so please contact the section:\n- Email: hep_penginapan@um.edu.my or jsepp@um.edu.my\n- Phone: 03-7967 3385 or 03-7967 3410\n- Office: Level 2, Block E, Perdanasiswa Complex, Monday to Friday, 9.00 am to 4.30 pm\n\nSource: [Student Affairs accommodation page](https://hep.um.edu.my/accommodation)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 15,
+   "source_ref": "student-application-categorized-15",
+   "source_text": "15 Does the university assist with accommodation? Please refer to the portal of Student Affairs Division at https://hep.um.edu.my/accommodation",
+   "source_note": "",
+   "source_page": 2,
+   "other_ways": [
+    "Where can I stay while studying?",
+    "Is there a hostel or student housing?"
+   ]
+  },
+  {
+   "question": "How do I renew my student pass?",
+   "answer": "Hand in your renewal to the Student Pass and Visa Unit, Academic Services Department, **at least 3 months before your pass expires**. If your documents are complete less than 1 month before it expires, you also pay RM100 for a Special Pass.\n\nYou need:\n- one recent passport photo, 45 mm by 35 mm, on a white background\n- two copies of every page of your passport, which must be valid for at least 18 more months and have at least 6 blank pages\n- a confirmation letter from the faculty, signed by the Dean or Deputy Dean, plus one copy. Request the **Student Pass Renewal Letter** in Letters\n- two copies of last semester's exam results\n- your attendance report, at least 80% for each subject\n- two copies of your Etiqa insurance cover note\n- the receipts for the visa fee, paid to EMGS by JomPAY, and for the RM50 processing fee, paid through [UM ePay](https://epay.um.edu.my)\n\nFor questions, email visa@um.edu.my or call 03-7967 7857 or 03-7967 7858.\n\nSource: [Extension of Student Pass form, July 2025](https://aasd.um.edu.my/visa/visa%20july%20updated/No.4_EXTENSION%20STUDENT%20PASS%20APPLICATION%20FORM.pdf)",
+   "category": "During the semester",
+   "portal_link": "LETTERS",
+   "position": 17,
+   "source_ref": "student-application-categorized-17",
+   "source_text": "17 Where can I get information on visa applications? Please refer to the portal of International Student Services Unit at https://aasd.um.edu.my/new-student-pass- overview Visa Unit UM can be contacted via email at visa@um.edu.my",
+   "source_note": "",
+   "source_page": 2,
+   "other_ways": [
+    "My student pass is expiring. What do I do?",
+    "How do I extend my visa?",
+    "student pass renewal",
+    "How do I renew my visa?"
+   ]
+  },
+  {
+   "question": "Do I have to attend every class?",
+   "answer": "Yes. Attending all teaching and learning activities is compulsory. If you miss a class, tell your lecturer the reason straight away and give your supporting documents.\n\nInternational students also need attendance of at least **80%** in each subject to renew their student pass.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), [Extension of Student Pass form, July 2025](https://aasd.um.edu.my/visa/visa%20july%20updated/No.4_EXTENSION%20STUDENT%20PASS%20APPLICATION%20FORM.pdf)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 24,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "What is the attendance requirement?",
+    "Can I skip classes?"
+   ]
+  },
+  {
+   "question": "Can I change from full-time to part-time study?",
+   "answer": "Yes, but only **once** during your studies. Apply to the Dean of the Faculty:\n- full-time students: by week 7 of your 4th semester at the latest\n- part-time students: by week 7 of your 6th semester at the latest\n\nIf it is approved, the change starts the following semester. Your remaining maximum period follows the new method of study, and you pay its fees from that semester. Fees you have already paid aren't adjusted.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 26,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "Can I switch to part-time?",
+    "Can I change from part-time to full-time?"
+   ]
+  },
+  {
+   "question": "Can I change to a different programme, for example from Data Science to Artificial Intelligence?",
+   "answer": "No. The Regulations don't allow a change of programme. To study a different programme, you must withdraw from your current one and apply again for the new one.\n\nIf you are accepted, you get a new period of study, and the fees you paid for your old programme don't carry over. You can apply for credit transfer for courses you have already passed. See \"How do I apply for credit transfer?\"\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 27,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "Can I switch programme?",
+    "How do I transfer to another master's programme?",
+    "tukar program"
+   ]
+  },
+  {
+   "question": "How do I get a letter confirming that I am a student?",
+   "answer": "Request it here in the portal. Open **Letters** and choose the letter you need:\n- **Student Confirmation Letter:** for banks, agencies, sponsors and transport companies. You choose who it is for.\n- **Student Pass Renewal Letter:** for international students renewing their pass.\n\nThe office checks each request, and you get a notice when your letter is ready to download.",
+   "category": "During the semester",
+   "portal_link": "LETTERS",
+   "position": 28,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "I need a confirmation letter for my bank",
+    "How do I get a student status letter?",
+    "surat pengesahan pelajar"
+   ]
+  },
+  {
+   "question": "Where can I find the faculty's forms?",
+   "answer": "All faculty forms are on the [Forms and Templates](https://fsktm.um.edu.my/forms-and-templates) page, under Student > Postgraduate on the FSKTM website. They include the supervisor appointment forms, the change of supervisor form, the appeal to extend your period of study, and the form to attend a conference.\n\nRules, guidelines and report templates are on the [Rules and Regulations](https://fsktm.um.edu.my/rules-and-regulations) and [Guidelines and Policies](https://fsktm.um.edu.my/guidelines-and-policies) pages.\n\nSource: [FSKTM Postgraduate page](https://fsktm.um.edu.my/postgraduate)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 30,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "Where can I download forms?",
+    "borang"
+   ]
+  },
+  {
+   "question": "How do I contact the postgraduate office?",
+   "answer": "Email the Deputy Dean's postgraduate office at tdit_fsktm@um.edu.my, or call 03-7967 6316. Include your matric number and programme.\n\n- For fees, email bursar_student@um.edu.my.\n- For student pass and visa matters, email visa@um.edu.my.\n\nSource: [FSKTM Postgraduate page](https://fsktm.um.edu.my/postgraduate), [Research project timeline, Semester I 2026/2027](https://fsktm.um.edu.my/fsktm/doc/postgraduate/TIMELINE%20OF%20SUBMISSION%20OF%20RESEARCH%20PROJECT%20%20SEM%20I%2020262027%20SESSION.pdf)",
+   "category": "During the semester",
+   "portal_link": "",
+   "position": 31,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "What is the PG office email?",
+    "Who do I contact about my studies?",
+    "TDIT office"
+   ]
+  },
+  {
+   "question": "What is the passing grade for a course?",
+   "answer": "**Grade B**, which is 65 marks or more. B- and every grade below it is a fail for a Master's course.\n\n- 90 to 100: A+ (4.0)\n- 80 to 89.99: A (4.0)\n- 75 to 79.99: A- (3.7)\n- 70 to 74.99: B+ (3.3)\n- 65 to 69.99: B (3.0), the lowest pass\n- 60 to 64.99: B- (2.7), a fail\n- below 60: C+ down to F, all fails\n\nA B- still counts in your GPA and CGPA, but it doesn't give you the credits for your degree.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "Exams and grades",
+   "portal_link": "",
+   "position": 18,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "What grade do I need to pass?",
+    "Is B- a pass?",
+    "what is the passing grade",
+    "Apakah gred lulus?"
+   ]
+  },
+  {
+   "question": "How are my GPA and CGPA calculated?",
+   "answer": "- **GPA:** the grade points you earned in a semester, divided by the credits you took that semester.\n- **CGPA:** the grade points from your first semester until now, divided by all the credits you have taken.\n\nA course's grade points are its credits times the grade point of your grade. For example, a 3-credit course with B+ (3.3) gives 9.9 grade points.\n\nFails such as B- still count in your GPA and CGPA. When you repeat a failed course, only your best grade counts. Credits transferred without a grade (Grade K) don't count. Your GPA and CGPA are never rounded up.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "Exams and grades",
+   "portal_link": "",
+   "position": 19,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "How do I calculate my CGPA?",
+    "cara kira CGPA"
+   ]
+  },
+  {
+   "question": "What happens if my GPA falls below 3.00?",
+   "answer": "You must keep your GPA and CGPA at **3.00 or above** every semester.\n\n- If your GPA in a semester is below 3.00, you get the result **Probation**, and you stay on academic probation from the next semester you register until your GPA reaches 3.00. The Dean or Deputy Dean tells you what you need to do.\n- If your GPA is below 3.00 for **3 semesters in a row**, including any Special Semester, you fail and your studies are ended.\n\nYou also need a final CGPA of 3.00 or above to graduate.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "Exams and grades",
+   "portal_link": "",
+   "position": 20,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "What is academic probation?",
+    "What happens if my CGPA is low?"
+   ]
+  },
+  {
+   "question": "What happens if I fail a course?",
+   "answer": "- **Core course:** you must take it again until you pass, within your maximum period of study.\n- **Elective course:** you can take it again, or take another elective from the same group instead.\n\nWhen you repeat a course, only your best grade counts in your CGPA. If you take a different elective instead, both grades count.\n\nIf you fail the same course **3 times**, your studies are ended.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "Exams and grades",
+   "portal_link": "",
+   "position": 21,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "Can I retake a subject I failed?",
+    "I failed a subject. What now?",
+    "gagal subjek"
+   ]
+  },
+  {
+   "question": "I was sick and missed my final exam. What should I do?",
+   "answer": "Write to the Dean of the Faculty **within 2 working days** of your last exam paper. Attach:\n- a medical certificate **and** a doctor's report from the UM clinic, a government hospital, a teaching hospital, UMMC or a private medical centre. Medical certificates from private clinics aren't accepted.\n- or, for a death or emergency in your close family, a report from the District Officer, the police or another responsible party\n\nThe Committee of Examiners then decides whether you get zero for that exam or sit a **Special Examination**, held within 2 weeks of their decision. If you don't write in, you get zero for the final exam.\n\nIf you fall ill during an exam, tell the invigilator straight away so a doctor can see you.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "Exams and grades",
+   "portal_link": "",
+   "position": 22,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "Can I sit a special exam?",
+    "I missed my exam because I was sick",
+    "MC during exam"
+   ]
+  },
+  {
+   "question": "How do I appeal my exam result?",
+   "answer": "Appeal **within 7 days** of the official release of your results:\n- pay the appeal fee, which isn't refunded even if the appeal succeeds\n- fill in the University's appeal form\n- hand the form and a copy of the receipt to the Dean of the Faculty\n\nA second examiner then reviews your work with the original examiner, and the Faculty Appeals Committee decides whether your mark stays or changes. Late, incomplete or unpaid appeals aren't accepted.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "Exams and grades",
+   "portal_link": "",
+   "position": 23,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "Can I ask for a re-mark?",
+    "I am not happy with my grade",
+    "rayuan keputusan peperiksaan"
+   ]
+  },
+  {
+   "question": "What counts as plagiarism or academic dishonesty?",
+   "answer": "The Regulations list these, among others:\n- **Plagiarism:** using someone else's ideas, writing, data or invention, including anything made by AI, and presenting it as your own\n- **False citing:** citing sources you never used\n- **Falsifying data:** changing or making up data or results\n- **Helping others cheat:** copying, getting someone to write your work, or lending your work to be copied\n- **Cheating in exams:** having material you aren't allowed in an exam or assessment\n- **Contract cheating:** paying someone else to do your work\n\nAny of these can lead to disciplinary action, and plagiarism in a dissertation can end your studies. The faculty's [How to Avoid Plagiarism handbook](https://fsktm.um.edu.my/fsktm/doc/postgraduate/How_To_Avoid_Plagiarism_A_Handbook_For_Postgraduate_Students.pdf) explains how to cite properly.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), [Guidelines and Policies](https://fsktm.um.edu.my/guidelines-and-policies)",
+   "category": "Exams and grades",
+   "portal_link": "",
+   "position": 25,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "What is plagiarism?",
+    "What happens if I plagiarise?"
+   ]
+  },
+  {
+   "question": "Where can I find the potential RP/Dissertation title?",
+   "answer": "See the [Research Project and Dissertation page](https://fsktm.um.edu.my/research-research-project-dissertation) under FSKTM website > Student > Postgraduate.\n\nIt has title lists by programme for Data Science, Cyber Security, Artificial Intelligence, Computer Science (Applied Computing) and Software Engineering. It also has the timeline for submitting your research project in Semester I, 2026/2027.\n\nSource: [Research Project and Dissertation page](https://fsktm.um.edu.my/research-research-project-dissertation)",
+   "category": "Research project, dissertation and thesis",
+   "portal_link": "",
+   "position": 1,
+   "source_ref": "rp-dissertation-thesis-categorized-1",
+   "source_text": "1 Where can I find the potential RP/Dissertation title? Refer to FSKTM website > Student > Postgraduate > RP & Dissertation.",
+   "source_note": "",
+   "source_page": 7,
+   "other_ways": []
+  },
+  {
+   "question": "What is the word limit for my research project report?",
+   "answer": "The faculty sets these word limits:\n- **Master's research project (coursework):** 10,000 to 30,000 words\n- **Master's dissertation (mixed mode):** 14,000 to 40,000 words\n- **Master's thesis (research):** 18,000 to 60,000 words\n- **PhD thesis:** 30,000 to 100,000 words\n\nOnly the main text counts, from the first chapter to the final chapter. Attachments, references, pictures and diagrams don't count. With your supervisor's support, you can apply to the Faculty to submit up to 10% below the minimum.\n\nSource: [Minimum and Maximum Word Limit](https://fsktm.um.edu.my/fsktm/doc/postgraduate/Minimum%20and%20Maximum%20Word%20Limit.pdf)",
+   "category": "Research project, dissertation and thesis",
+   "portal_link": "",
+   "position": 2,
+   "source_ref": "rp-dissertation-thesis-categorized-2",
+   "source_text": "2 Some PhD programs have requirements that aren't stated in the basic criteria when registering; suddenly, there are unwritten requirements. For example, needing 80,000 words, even though there are theses that don't need to reach 80,000 words because they are technical theses the maximum minimum refer website",
+   "source_note": "",
+   "source_page": 7,
+   "other_ways": [
+    "What is the word limit for my thesis?",
+    "How many words should my dissertation be?",
+    "How long should my research project report be?"
+   ]
+  },
+  {
+   "question": "Where can I find the format for my research project report?",
+   "answer": "Use the format on the [Guidelines and Policies](https://fsktm.um.edu.my/guidelines-and-policies) page, under Guidelines of Preparation of Research Project, Dissertation and Thesis. It has:\n- the MS Word template\n- the guidelines for preparing a research report, dissertation or thesis\n- the APA formatting and style guide, 7th edition\n- the word limits and the original work declaration\n\nThe research project timeline asks every coursework student to use this format.\n\nSource: [Guidelines and Policies](https://fsktm.um.edu.my/guidelines-and-policies), [Research project timeline, Semester I 2026/2027](https://fsktm.um.edu.my/fsktm/doc/postgraduate/TIMELINE%20OF%20SUBMISSION%20OF%20RESEARCH%20PROJECT%20%20SEM%20I%2020262027%20SESSION.pdf)",
+   "category": "Research project, dissertation and thesis",
+   "portal_link": "",
+   "position": 3,
+   "source_ref": "rp-dissertation-thesis-categorized-3",
+   "source_text": "3 I am a mixed mode student. How can I access the dissertation format? Please refer to our website : https://fsktm.um.edu.my/guidelines-and-policies",
+   "source_note": "",
+   "source_page": 7,
+   "other_ways": [
+    "Is there a template for the research project report?",
+    "What format should my report follow?"
+   ]
+  },
+  {
+   "question": "How do I change my supervisor?",
+   "answer": "You can only change your supervisor before your Candidature Defence (CD).\n\nFill in the Change of Supervisor, Co-Supervisor or Field of Research form from [Forms and Templates](https://fsktm.um.edu.my/forms-and-templates), and send it to the TDIT office at tdit_fsktm@um.edu.my. We will tell you once the Faculty Meeting has approved it.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "Research project, dissertation and thesis",
+   "portal_link": "",
+   "position": 5,
+   "source_ref": "during-semester-categorized-5",
+   "source_text": "5 How to Change of Supervisor? You are only allowed to change the Supervisor before CD. Complete the Form and send to TDIT office. We will notified you once Faculty Meeting approved.",
+   "source_note": "",
+   "source_page": 6,
+   "other_ways": [
+    "Can I switch to a different supervisor?",
+    "I want a new supervisor"
+   ]
+  },
+  {
+   "question": "How do I add a co-supervisor?",
+   "answer": "You can only add or change a co-supervisor before your Candidature Defence (CD).\n\nFill in the Change of Supervisor, Co-Supervisor or Field of Research form from [Forms and Templates](https://fsktm.um.edu.my/forms-and-templates), and send it to the TDIT office at tdit_fsktm@um.edu.my. We will tell you once the Faculty Meeting has approved it.\n\nSource: [FSKTM FAQ](https://fsktm.um.edu.my/fsktm/doc/postgraduate/FAQ.pdf)",
+   "category": "Research project, dissertation and thesis",
+   "portal_link": "",
+   "position": 6,
+   "source_ref": "during-semester-categorized-6",
+   "source_text": "6 How to add Co-Supervisor? You are only allowed to change the Co-Supervisor before CD. Complete the Form and send to TDIT office. We will notified you once Faculty Meeting approved.",
+   "source_note": "",
+   "source_page": 6,
+   "other_ways": []
+  },
+  {
+   "question": "How do I get a supervisor and title for my research project?",
+   "answer": "Do this in **week 2** of the semester you register for the Research Project (P1):\n- Download the **Application Form for the Appointment of Supervisor and Confirmation of Title for Research Project** from [Forms and Templates](https://fsktm.um.edu.my/forms-and-templates), under Registration of Dissertation/Research Project, Masters by Coursework.\n- Download the **Research Intent** for your programme from the [Research Project and Dissertation page](https://fsktm.um.edu.my/research-research-project-dissertation). Project titles offered by lecturers are listed there too.\n- Get your supervisor to sign both forms.\n- Submit both through your programme's online form, linked in the research project timeline.\n\nThe faculty emails you and your supervisor with the decision. You can only start your project once your title and supervisor are approved. In this portal, also upload the signed form in File Submission.\n\nSource: [Research project timeline, Semester I 2026/2027](https://fsktm.um.edu.my/fsktm/doc/postgraduate/TIMELINE%20OF%20SUBMISSION%20OF%20RESEARCH%20PROJECT%20%20SEM%20I%2020262027%20SESSION.pdf)",
+   "category": "Research project, dissertation and thesis",
+   "portal_link": "FILES",
+   "position": 7,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "How do I choose a supervisor?",
+    "How do I register my research project title?",
+    "supervisor appointment form"
+   ]
+  },
+  {
+   "question": "When are the research project presentations and report deadlines?",
+   "answer": "For Semester I, 2026/2027 (the dates may change):\n- **P1 proposal presentation:** weeks 13 to 17, 4 January to 12 February 2027. Then give your P1 report to your supervisor. Artificial Intelligence students also fill in their programme's online form.\n- **P2 final presentation:** weeks 13 to 15, 4 to 29 January 2027.\n- **P2 final report:** email the report and its Turnitin report to your supervisor to review first. After your presentation, upload the final report, signed by your supervisor, through your programme's online form.\n\nLate submissions affect the examination of your report and may make you fail the Research Project. Each semester's timeline is on the [Research Project and Dissertation page](https://fsktm.um.edu.my/research-research-project-dissertation). For questions, call 03-7967 6316.\n\nSource: [Research project timeline, Semester I 2026/2027](https://fsktm.um.edu.my/fsktm/doc/postgraduate/TIMELINE%20OF%20SUBMISSION%20OF%20RESEARCH%20PROJECT%20%20SEM%20I%2020262027%20SESSION.pdf)",
+   "category": "Research project, dissertation and thesis",
+   "portal_link": "",
+   "position": 8,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "When is the P1 presentation?",
+    "What is the deadline for the research project?",
+    "When do I submit my research report?"
+   ]
+  },
+  {
+   "question": "What kind of research project should I do?",
+   "answer": "It depends on your programme:\n- **Data Science:** a data-driven problem using data analytics, statistics and machine learning, usually ending in a predictive model or a data-driven solution. For example, predicting customer churn, or time-series analysis for stock prediction.\n- **Artificial Intelligence:** designing and building AI algorithms or systems, such as deep learning, computer vision, natural language processing or reinforcement learning, with attention to AI ethics and explainability. For example, a deep learning model for autonomous vehicle navigation.\n\nEach programme's project titles, Cyber Security's included, are on the [Research Project and Dissertation page](https://fsktm.um.edu.my/research-research-project-dissertation).\n\nSource: [Research project guideline for MDS and MAI](https://fsktm.um.edu.my/fsktm/doc/postgraduate/2024%20Research%20Project%20for%20MDS%20and%20MAI%20Programs.pdf)",
+   "category": "Research project, dissertation and thesis",
+   "portal_link": "",
+   "position": 9,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "research project topic ideas",
+    "What is the difference between the Data Science and AI research project?"
+   ]
+  },
+  {
+   "question": "How can I get my transcript?",
+   "answer": "The official academic transcript is issued only after you finish your studies and receive the Senate's letter. Requests from current students aren't processed.\n\nTo apply:\n- fill in the Application for Universiti Malaya Academic Transcript form\n- pay **RM50** for each copy through [UM ePay](https://epay.um.edu.my)\n- email the form, the payment proof and a copy of your IC or passport to verify_um@um.edu.my\n\nMaster's transcripts take about 10 working days. Requests sent within one month before convocation are processed after the ceremony.\n\nIf you need proof before then, request a letter in Letters, such as the Completion Letter.\n\nSource: [Transcript application](https://aasd.um.edu.my/transcript-application)",
+   "category": "Completion and graduation",
+   "portal_link": "LETTERS",
+   "position": 4,
+   "source_ref": "completion-graduation-categorized-4",
+   "source_text": "4 How can I obtain the transcript? Please refer to the website ASD COMPLETION & GRADUATION",
+   "source_note": "about 20 characters missing versus the PDF row",
+   "source_page": 8,
+   "other_ways": [
+    "How do I request my academic transcript?",
+    "transkrip"
+   ]
+  },
+  {
+   "question": "What do I need to graduate?",
+   "answer": "For a Master's by coursework, you must:\n- have a final CGPA of **3.00** or above\n- pass all the credits your programme requires: 42 for Data Science and Artificial Intelligence, 43 for Cyber Security\n- meet any other requirements of your programme\n- meet the language requirement, such as the Malay language course for international students\n- have taken at least two thirds of your credits from UM courses\n\nThe University Senate approves your results before you can graduate.\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations), FSKTM programme pages for [Data Science](https://fsktm.um.edu.my/master-of-data-science-coursework), [Cyber Security](https://fsktm.um.edu.my/master-of-cyber-security-coursework) and [Artificial Intelligence](https://fsktm.um.edu.my/master-of-artificial-intelligence-coursework)",
+   "category": "Completion and graduation",
+   "portal_link": "",
+   "position": 5,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "What are the graduation requirements?",
+    "How many credits do I need to graduate?",
+    "syarat bergraduat",
+    "What CGPA do I need to graduate?"
+   ]
+  },
+  {
+   "question": "How do I graduate with distinction?",
+   "answer": "You are awarded a Master's Degree (With Distinction) if you:\n- finish with a CGPA of **3.70** or above\n- never failed a course\n- never repeated a course\n- complete your coursework within **4 semesters** of your first registration\n\nSource: [Master's Degree Regulations 2024](https://fsktm.um.edu.my/rules-and-regulations)",
+   "category": "Completion and graduation",
+   "portal_link": "",
+   "position": 6,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "What is a master's with distinction?",
+    "dengan kepujian"
+   ]
+  },
+  {
+   "question": "How do I attend the convocation ceremony?",
+   "answer": "For the 2026 ceremony:\n- Update your graduate profile in MAYA. Check the spelling of your name, because it is printed on your scroll.\n- Complete the SKPG tracer study at [graduan.mohe.gov.my](https://graduan.mohe.gov.my).\n- Settle all outstanding fees.\n- After your invitation email, confirm your attendance in MAYA under Graduation > Graduation Verification, from 17 to 30 October 2026.\n- Generate your QR ticket in MAYA from 28 to 30 October 2026, and collect your gown at the Examination Building on 31 October or 1 November 2026.\n- Attend the graduate briefing on 14 November 2026. The ceremony runs from 17 to 26 November 2026 at Dewan Tunku Canselor.\n\nReturn your gown and collect your scroll at the One Stop Centre from 17 to 29 November 2026. The dates change every year.\n\nSource: [UM Convocation important dates 2026](https://umconvo.um.edu.my/important-dates-2026)",
+   "category": "Completion and graduation",
+   "portal_link": "",
+   "position": 7,
+   "source_ref": null,
+   "source_text": "",
+   "source_note": "",
+   "source_page": null,
+   "other_ways": [
+    "When is convocation?",
+    "How do I register for convocation?",
+    "konvokesyen"
+   ]
+  }
+ ]
+}

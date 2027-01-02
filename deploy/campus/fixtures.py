@@ -107,7 +107,7 @@ def publish(office, current, now):
     return semester
 
 
-def seed():
+def seed(student_domain="siswa.um.edu.my", staff_domain="um.edu.my", *, student_scenarios=None):
     now = timezone.now()
     today = timezone.localdate(now)
     year = today.year - (today.month < 10)
@@ -116,7 +116,7 @@ def seed():
     rows = []
 
     def account(name, role, number, scenario):
-        domain = "siswa.um.edu.my" if role == User.Role.STUDENT else "um.edu.my"
+        domain = student_domain if role == User.Role.STUDENT else staff_domain
         first, *_, last = name.lower().split()
         email = f"{first}.{last}{number[-2:]}@{domain}"
         password = secrets.token_urlsafe(15)
@@ -161,6 +161,7 @@ def seed():
             stage = ["New application", "Awaiting lecturer", "Awaiting coordinator",
                      "New application", "Supervisor appointed", "Supervisor appointed",
                      "Supervisor appointed", "Ready for registry review"][i]
+            stage = (student_scenarios or {}).get(number, stage)
             user = account(name, User.Role.STUDENT, number, f"{course} / {stage}")
             student = Student.objects.create(user=user, matric_no=number, intake_semester=intake.label,
                                               programme=coordinator.lecturer.programme)

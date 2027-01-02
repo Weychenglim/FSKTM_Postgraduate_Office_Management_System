@@ -51,6 +51,10 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(services[name]["image"], services["prepare"]["image"])
                 self.assertEqual(services[name]["environment"]["DJANGO_DEBUG"], "False")
                 self.assertEqual(services[name]["environment"]["ENABLE_DEMO_ACCOUNTS"], "False")
+                if target == "uat":
+                    self.assertEqual(services[name]["environment"]["REGISTRY_STUDENT_EMAIL_DOMAIN"], "siswa.um.uat")
+                else:
+                    self.assertNotIn("REGISTRY_STUDENT_EMAIL_DOMAIN", services[name]["environment"])
             self.assertTrue(Path(services["db"]["volumes"][1]["source"]).is_file())
             self.assertTrue(all(mount["read_only"] for mount in services["web"]["volumes"]))
             self.assertFalse(any(mount["source"] == "media" for mount in services["web"]["volumes"]))

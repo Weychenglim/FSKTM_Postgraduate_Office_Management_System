@@ -413,7 +413,7 @@ export interface StudentPanelAppointmentView extends WorkflowAgeingMetadata {
   studentName: string;
   studentId: string;
   programme: string;
-  semester: string;
+  semester: string | null;
   researchTitle: string;
   researchProfile?: StudentResearchProfileSummary | null;
   supervisorName: string;

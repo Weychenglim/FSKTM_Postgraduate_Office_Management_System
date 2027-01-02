@@ -1,6 +1,8 @@
 name: fsktm-uat
 
 x-api-image: &api-image fsktm-uat-api:local
+x-uat-environment: &uat-environment
+  REGISTRY_STUDENT_EMAIL_DOMAIN: siswa.um.uat
 
 services:
   db:
@@ -8,15 +10,18 @@ services:
   prepare:
     extends: {file: ../compose.yaml, service: prepare}
     image: *api-image
+    environment: *uat-environment
     build:
       context: ../..
       dockerfile: deploy/docker/api.Dockerfile
   django:
     extends: {file: ../compose.yaml, service: django}
     image: *api-image
+    environment: *uat-environment
   scheduler:
     extends: {file: ../compose.yaml, service: scheduler}
     image: *api-image
+    environment: *uat-environment
   web:
     extends: {file: ../compose.yaml, service: web}
     image: fsktm-uat-web:local

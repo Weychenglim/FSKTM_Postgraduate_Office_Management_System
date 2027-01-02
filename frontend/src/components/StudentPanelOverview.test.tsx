@@ -25,7 +25,16 @@ test('Current project stage sits beside Programme in both Panel states',()=>{
   assert.match(confirmed, /Programme<\/dt>.*Your project stage<\/dt><dd[^>]*>RP2<span[^>]*>Semester II 2026\/2027<\/span>/);
   const pending=render({...appointment,status:'PENDING',readinessState:'FACULTY_PROCESSING',projectStage:'P1',projectSemester:appointment.semester});
   assert.match(pending, /Programme<\/dt>.*Your project stage<\/dt><dd[^>]*>RP1<\/dd>/);
+  assert.match(pending, /Panel recommendation semester<\/dt><dd[^>]*>Semester I 2026\/2027<\/dd>/);
   assert.doesNotMatch(pending, /Current project stage/);
+});
+
+test('without a Panel recommendation only the current project semester is displayed',()=>{
+  for (const readinessState of ['SUPERVISOR_REQUIRED', 'SUPERVISOR_APPROVAL_PENDING', 'READY_FOR_PANEL_RECOMMENDATION', 'FACULTY_PROCESSING'] as const) {
+    const html=render({...appointment,status:'PENDING',readinessState,semester:null,projectStage:'P1',projectSemester:appointment.semester});
+    assert.match(html,/Your project stage<\/dt><dd[^>]*>RP1<span[^>]*>Semester I 2026\/2027<\/span>/);
+    assert.doesNotMatch(html,/>Semester<\/dt>|Panel recommendation semester|Legacy \/ Unassigned|Not available yet/);
+  }
 });
 
 test('Student overview separates current identity, confirmed member and saved research',()=>{

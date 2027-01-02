@@ -58,7 +58,11 @@ The authenticated `/api/dashboard/tasks/` endpoint retains the 20-row default fo
 
 ## UAT and production deployment (22 December 2026)
 
-[UAT](deploy/uat/README.md) and [production](deploy/production/README.md) extend services from [deploy/compose.yaml](deploy/compose.yaml). Each directory has a Compose entry point, separate environment file and project-scoped volumes. UAT builds the Dockerfiles in `deploy/docker` and reports CSP violations. Production takes explicit image references for the same reviewed release and enforces CSP.
+The [Azure UAT guide](deploy/uat/AZURE.md) describes the single-VM deployment. Azure maps the public IP to the VM’s private address, where Docker publishes Nginx. The shared Nginx site template sets `server_names_hash_bucket_size 128` in the HTTP context so the full Azure hostname fits. The network security group restricts SSH and HTTPS, with public HTTP for certificate validation and redirects. The guide uses a managed identity for private Blob backup uploads and separates platform alerts from local service checks. These host settings are outside Compose.
+
+[UAT](deploy/uat/README.md) and [production](deploy/production/README.md) extend services from [deploy/compose.yaml](deploy/compose.yaml). Each directory has a Compose entry point, separate environment file and project-scoped volumes. UAT builds the Dockerfiles in `deploy/docker` and reports CSP violations. Its Compose file sets `REGISTRY_STUDENT_EMAIL_DOMAIN=siswa.um.uat` for prepare, Django and the scheduler. Registry autofill and the Excel template use that setting. Fictional staff use `@um.uat` by convention. The mail backend applies no UAT filter.
+
+The optional [Phase 12 installer](deploy/uat/seed.py) packages the [shared UAT loader](deploy/uat/data/load.py), Campus scenarios, FAQ data and office files named in the manifest. It runs in a one-off UAT Django container, locks the existing technical administrator row, checks for a new portal, then creates and validates the scenarios in one transaction. The default run uses temporary media and rolls back. A failed save cleans up only files written by that attempt. Applying writes a private credential sheet on the VM. Only this setup process uses a dummy mail backend, including its transaction callbacks. No Campus database, mail, passwords or uploads are transferred. Production takes explicit image references for the same reviewed release and enforces CSP.
 
 The preparation job migrates PostgreSQL, creates the database cache and collects static files before Gunicorn starts. One scheduler runs the management commands in each environment. Only Nginx publishes ports. It sees collected static files and TLS credentials without access to private media. The shared tools in `deploy/scripts` take an explicit environment, pause writes for paired database and media backups, and restore only into new drill projects. The FAQ cache is rebuildable.
 
@@ -569,6 +573,8 @@ RecommendPanelMemberDrawer remains the existing RecordPage-backed form and uses 
 
 ## Student Panel overview presentation — Phase 3 (26 October 2026)
 
+The student Panel response supplies a nullable appointment-workflow semester. It comes from the current Panel recommendation or confirmed appointment and stays null before either exists. `projectSemester` remains the independent academic registration semester. The overview omits the Panel semester row when that value is null.
+
 StudentPanelAppointmentOverview composes existing PortalCard, SupervisionDetailSection, PanelDetailFact and standalone StudentResearchProfileSection primitives. The public StudentPanelAppointmentView remains the only data contract; both CONFIRMED status and readiness are required before rendering member/contact/date fields. The page uses the shared 28px gap and xl main-plus-20rem guidance aside, regular 14px answers and 18px research title. Explicit fact rendering avoids spreading staff data into the Student view. The existing API loader, retry and focus reload remain; Refresh appointment now connects the existing optional callback and respects its busy prop. No backend, schema, API, dependencies, staff presentation or global styles change. Scoped mounted browser checks cover every readiness state, exact callbacks/navigation, loading/retry/refresh, missing data, full long research, geometry and private-field suppression.
 
 ## Panel appointment detail presentation — Phase 2 (26 October 2026)
@@ -1030,6 +1036,8 @@ CoordinatorFiltersBar retains its original layout and independently controls sta
 Workload filters use their existing `rounded-xl border border-slate-200` utilities. The Office dashboard stylesheet must not remove their side borders or corner radius; shared Office filter spacing and background styles remain in place.
 
 ## Complete Office attention workspace (2026-10-20)
+
+For FR-61, the Office summary includes an optional `singleRequest` containing only `recordType` and `recordId` when a supervision or panel group contains exactly one eligible request. The count covers the authorised group before search or pagination. The dashboard and inbox share the request route resolver. Groups with multiple records or missing or unrecognised targets keep the filtered queue. Record access remains subject to the existing detail endpoint permissions.
 
 GET /api/dashboard/attention/ is authenticated and Office-only, accepts q/category/responsibility/programme/page/size, and returns filtered results, pagination, programme facets and full category summaries. It uses the existing action builder with an explicit uncapped limit; the legacy builder/endpoint still default to 20 actions. Exclude completed actions and informational timeline events, retain calendar setup, and count capacity role entries separately. Batch programme enrichment and filter before paging; summary totals cover the complete eligible source. No migrations or academic writes.
 
